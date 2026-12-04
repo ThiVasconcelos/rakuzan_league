@@ -10,23 +10,40 @@ import { Schedule } from './components/Schedule'
 import { Section } from './components/Section'
 import { StandingsTable } from './components/StandingsTable'
 import { Teams } from './components/Teams'
-import { TAVERN_PATH } from './routes'
+import { ADMIN_PATH, JOIN_PATH, PLAYERS_PATH, PRESIDENT_PATH, TAVERN_PATH } from './routes'
 
-// Loaded on demand: the 3D scene stays out of the main bundle.
+// Loaded on demand: each area stays out of the home page's bundle.
 const Tavern = lazy(() => import('./tavern/Tavern'))
+const PlayersPage = lazy(() => import('./players/PlayersPage'))
+const PlayerPage = lazy(() => import('./players/PlayerPage'))
+const AdminPage = lazy(() => import('./admin/AdminPage'))
+const PresidentPage = lazy(() => import('./admin/PresidentPage'))
+const JoinPage = lazy(() => import('./join/JoinPage'))
+
+const LAZY_ROUTES = [
+  { path: TAVERN_PATH, Page: Tavern },
+  { path: PLAYERS_PATH, Page: PlayersPage },
+  { path: `${PLAYERS_PATH}/:idSlug`, Page: PlayerPage },
+  { path: ADMIN_PATH, Page: AdminPage },
+  { path: PRESIDENT_PATH, Page: PresidentPage },
+  { path: JOIN_PATH, Page: JoinPage },
+]
 
 export function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route
-        path={TAVERN_PATH}
-        element={
-          <Suspense>
-            <Tavern />
-          </Suspense>
-        }
-      />
+      {LAZY_ROUTES.map(({ path, Page }) => (
+        <Route
+          key={path}
+          path={path}
+          element={
+            <Suspense>
+              <Page />
+            </Suspense>
+          }
+        />
+      ))}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
