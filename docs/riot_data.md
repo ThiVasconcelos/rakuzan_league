@@ -490,14 +490,20 @@ for newer champions (it spells `FiddleSticks`, Data Dragon `Fiddlesticks`).
 
 Performance: a card never parses raw JSON. `cards.Sync` derives one
 `card_games` row (`0004_cards.sql`) per account and stored match, once; a
-row records `formulaVersion`, and bumping it re-derives every row. Every
-card runs `Sync` first, which returns at once when no match or match ID
-was stored since its last run. The card then counts every league player's
-games by queue and position (an index covers it) and sums the metrics of
-its peers only. Measured on 2026-12-04 with 1,489 matches: deriving all of
-them took ~1 s (1.3 ms per match on one core, mostly JSON decoding; `Sync`
-uses every CPU) and a card ~5 ms; with all 29 rostered players linked
-(simulated, 11,244 rows) a card took ~40 ms.
+row records `formulaVersion`, and bumping it re-derives every row. `Sync`
+holds its lock one batch of 100 matches at a time, so concurrent runs take
+turns, and it returns at once when no match or match ID was stored since
+its last complete run. A card first derives what is pending for up to 2 s,
+then uses the rows derived so far: on a new database or after a
+`formulaVersion` bump, early cards lack the games still pending. Running
+`Sync` after each ingest run keeps that work off card requests. The card
+then counts every league player's games by queue and position (index:
+`0006_cards_position.sql`) and sums the metrics of its peers only.
+Measured on 2026-12-04 with 1,489 matches: deriving all of them took ~1 s
+on every CPU and ~3.4 s on one (2.3 ms per match, mostly JSON decoding); a
+card requested on one core during that run returned in 2.1 s, and a card
+otherwise takes ~5 ms. With all 29 rostered players linked (simulated,
+11,244 rows) a card took ~40 ms.
 
 ## Collection
 

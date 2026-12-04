@@ -42,7 +42,3 @@ CREATE TABLE card_games (
     quick_dodges_per_min      REAL,
     PRIMARY KEY (puuid, match_id)
 );
-
--- Every card counts the games of each league player by queue and position
--- to find the peers it compares with; this index answers that alone.
-CREATE INDEX card_games_position ON card_games (puuid, queue_id, position) WHERE usable = 1;

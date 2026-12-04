@@ -3,6 +3,7 @@ package cards
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/db"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
@@ -492,6 +494,77 @@ func TestSync(t *testing.T) {
 			Scan(&usable, &version); err != nil || usable != 1 || version != formulaVersion {
 			t.Errorf("row for %s: usable %d, version %d, err %v", puuid, usable, version, err)
 		}
+	}
+}
+
+func TestBuildSyncTime(t *testing.T) {
+	f := newFixture(t)
+	id := f.player("A", "a", "")
+	f.games("a", soloQueue.id, syncBatch+5, nil)
+	saved := cardSyncTime
+	cardSyncTime = 0 // one batch
+	t.Cleanup(func() { cardSyncTime = saved })
+	if c := f.card(id); c.Games != syncBatch {
+		t.Errorf("card over %d games, want the %d derived", c.Games, syncBatch)
+	}
+	if n, err := Sync(t.Context(), f.db); err != nil || n != 5 {
+		t.Fatalf("Sync = %d, %v; want 5", n, err)
+	}
+	if c := f.card(id); c.Games != syncBatch+5 {
+		t.Errorf("card over %d games, want %d", c.Games, syncBatch+5)
+	}
+}
+
+func TestSyncWaitEndsWithContext(t *testing.T) {
+	f := newFixture(t)
+	f.games("a", soloQueue.id, 1, nil)
+	syncSem <- struct{}{} // another Sync's batch
+	defer func() { <-syncSem }()
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := Sync(ctx, f.db)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("err = %v, want context.DeadlineExceeded", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Sync still waits for the lock after its context ended")
+	}
+}
+
+// TestPositionIndexMigration covers databases that applied 0004_cards.sql
+// before the index moved to its own migration: production without the
+// index, some development databases with it.
+func TestPositionIndexMigration(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "league.db")
+	for _, dropIndex := range []bool{false, true} {
+		conn, err := db.Open(t.Context(), path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if dropIndex {
+			if _, err := conn.Exec(`DROP INDEX card_games_position`); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := conn.Exec(`DELETE FROM schema_migrations WHERE name = 'migrations/0006_cards_position.sql'`); err != nil {
+			t.Fatal(err)
+		}
+		conn.Close()
+		if conn, err = db.Open(t.Context(), path); err != nil {
+			t.Fatalf("reopen (index dropped: %v): %v", dropIndex, err)
+		}
+		var n int
+		if err := conn.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'card_games_position'`).
+			Scan(&n); err != nil || n != 1 {
+			t.Errorf("index dropped %v: %d indexes, err %v", dropIndex, n, err)
+		}
+		conn.Close()
 	}
 }
 

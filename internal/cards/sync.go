@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 )
 
 // formulaVersion versions the card_games derivation. Bump it when a metric
@@ -22,11 +23,17 @@ const formulaVersion = 1
 // shares one database connection, so a batch keeps writes short.
 const syncBatch = 100
 
-// syncMu serializes Sync, since concurrent card requests would derive the
-// same matches, and guards synced.
+// cardSyncTime bounds the deriving a card request does (Build): on a new
+// database or after a formulaVersion bump, deriving every stored match can
+// outlast the server's write timeout.
+var cardSyncTime = 2 * time.Second
+
+// syncSem serializes Sync batches, since concurrent Syncs would derive the
+// same matches, and guards synced. A channel, so a wait ends with its
+// context.
 var (
-	syncMu sync.Mutex
-	synced = map[*sql.DB]sources{}
+	syncSem = make(chan struct{}, 1)
+	synced  = map[*sql.DB]sources{}
 )
 
 // sources fingerprints the tables Sync reads. riot_matches only gains rows.
@@ -65,39 +72,61 @@ var insertGame = func() string {
 
 // Sync derives the card_games rows still missing: one per account in
 // player_matches whose match detail is stored, unless already derived with
-// the current formulaVersion. Each batch commits on its own, so an ended
-// context keeps the progress. When no match or match ID was stored since
-// its last complete run on db, it returns at once. It returns how many rows
-// it wrote.
+// the current formulaVersion. It holds the lock one batch at a time and
+// each batch commits on its own, so concurrent Syncs take turns and an
+// ended context keeps the progress. When no match or match ID was stored
+// since its last complete run on db, it returns at once. It returns how
+// many rows it wrote.
 //
-// Build calls it, so a card never misses a stored game; calling it after
-// each ingest run keeps that work off card requests.
+// Build derives for at most cardSyncTime, so a card lacks the games still
+// pending after it; calling Sync after each ingest run keeps that work off
+// card requests.
 func Sync(ctx context.Context, db *sql.DB) (int, error) {
-	syncMu.Lock()
-	defer syncMu.Unlock()
+	return syncUntil(ctx, db, time.Time{})
+}
+
+// syncUntil is Sync stopping after the first batch that ends past
+// deadline; a zero deadline never stops it.
+func syncUntil(ctx context.Context, db *sql.DB, deadline time.Time) (int, error) {
 	src, err := readSources(ctx, db)
 	if err != nil {
 		return 0, fmt.Errorf("read card sources: %w", err)
 	}
-	if last, ok := synced[db]; ok && last == src {
-		return 0, nil
-	}
 	written := 0
 	for {
-		batch, err := pendingMatches(ctx, db)
-		if err != nil {
+		n, done, err := syncStep(ctx, db, src)
+		written += n
+		if err != nil || done || (!deadline.IsZero() && time.Now().After(deadline)) {
 			return written, err
 		}
-		if len(batch) == 0 {
-			synced[db] = src
-			return written, nil
-		}
-		games := deriveAll(batch)
-		if err := storeGames(ctx, db, games); err != nil {
-			return written, err
-		}
-		written += len(games)
 	}
+}
+
+// syncStep derives one batch under the lock. done reports that no match was
+// pending, so every match in src is derived.
+func syncStep(ctx context.Context, db *sql.DB, src sources) (written int, done bool, err error) {
+	select {
+	case syncSem <- struct{}{}:
+	case <-ctx.Done():
+		return 0, false, ctx.Err()
+	}
+	defer func() { <-syncSem }()
+	if last, ok := synced[db]; ok && last == src {
+		return 0, true, nil
+	}
+	batch, err := pendingMatches(ctx, db)
+	if err != nil {
+		return 0, false, err
+	}
+	if len(batch) == 0 {
+		synced[db] = src
+		return 0, true, nil
+	}
+	games := deriveAll(batch)
+	if err := storeGames(ctx, db, games); err != nil {
+		return 0, false, err
+	}
+	return len(games), false, nil
 }
 
 // storedMatch is a stored match detail and the accounts it still needs

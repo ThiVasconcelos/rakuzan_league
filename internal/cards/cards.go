@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"time"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
@@ -170,8 +171,9 @@ var (
 )
 
 // Build returns the card of a player, compared with the other approved
-// players of the current season. It derives the stored matches not derived
-// yet first (Sync).
+// players of the current season. It first derives the stored matches not
+// derived yet (Sync), for at most cardSyncTime: past it, the card lacks the
+// games still pending.
 func Build(ctx context.Context, db *sql.DB, playerID int64) (Card, error) {
 	seasonID, err := league.CurrentSeasonID(ctx, db)
 	if err != nil && !errors.Is(err, league.ErrNoSeason) {
@@ -190,7 +192,7 @@ func Build(ctx context.Context, db *sql.DB, playerID int64) (Card, error) {
 		card.Status = StatusNoRiotAccount
 		return card, nil
 	}
-	if _, err := Sync(ctx, db); err != nil {
+	if _, err := syncUntil(ctx, db, time.Now().Add(cardSyncTime)); err != nil {
 		return Card{}, err
 	}
 	subjects, err := loadSubjects(ctx, db, seasonID, self)
