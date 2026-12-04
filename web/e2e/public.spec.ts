@@ -175,3 +175,49 @@ test('lets the mouse reach the tooltip and Escape dismiss it', async ({ page, ha
   await page.keyboard.press('Escape')
   await expect(tooltip).toHaveCount(0)
 })
+
+// The e2e server has sign-in on with a fake Discord client (playwright.config.ts),
+// so the nav offers it; a signed-in user comes from answering /api/me here.
+test('offers Discord sign-in on the bar, down to 320px', async ({ page }) => {
+  const signIn = page.getByRole('link', { name: 'Entrar com Discord' })
+  await expect(signIn).toBeVisible()
+  await expect(signIn).toHaveAttribute('href', '/api/auth/discord/login')
+  expect(await overflow(page)).toBe(0)
+
+  // The narrowest phone: brand, language, account and menu still share the bar.
+  await page.setViewportSize({ width: 320, height: 640 })
+  await expect(signIn).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Switch to English' })).toBeInViewport()
+  expect(await overflow(page)).toBe(0)
+})
+
+test('opens the account and signs out', async ({ page }) => {
+  const avatar = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
+  await page.route('**/api/me', (route) =>
+    route.fulfill({ json: { user: { id: 1, discordId: '1', name: 'Tester', avatarUrl: avatar }, roles: [] } }),
+  )
+  await page.reload()
+
+  await page.getByRole('button', { name: 'Tester, sua conta' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Sua conta' })
+  await expect(dialog).toContainText('Você entrou pelo Discord como Tester.')
+  expect(await overflow(page)).toBe(0)
+  // The real server ends the (cookie-less) session; the nav offers sign-in again.
+  await dialog.getByRole('button', { name: 'Sair' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Entrar com Discord' })).toBeVisible()
+})
+
+test('explains a failed sign-in once', async ({ page }) => {
+  await page.goto('/?authError=access_denied')
+  const dialog = page.getByRole('dialog', { name: 'Não foi possível entrar' })
+  await expect(dialog).toContainText('O login foi cancelado no Discord.')
+  await expect(page).not.toHaveURL(/authError/)
+  expect(await overflow(page)).toBe(0)
+
+  await dialog.getByRole('button', { name: 'Fechar' }).click()
+  await expect(dialog).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('.series').first()).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
