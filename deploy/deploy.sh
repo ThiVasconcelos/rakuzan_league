@@ -11,14 +11,44 @@ seed=seed/season-2026-27.json # applied only when the VM has no database yet
 
 if [ $# -eq 0 ]; then
   release=$(date -u +%Y%m%dT%H%M%SZ)
-  out=$(mktemp -d)
-  trap 'rm -rf "$out"' EXIT
+  # Only a commit ships: anything else in the tree may be half done. Checked
+  # again after the build, in case the tree moved under it.
+  commit=$(git rev-parse -q --verify HEAD) || { echo "deploy ships a commit, and there is none yet" >&2; exit 1; }
+  clean() { [ "$(git rev-parse HEAD)" = "$commit" ] && [ -z "$(git status --porcelain)" ]; }
+  clean || { echo "deploy ships a commit: commit or stash every change first" >&2; exit 1; }
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+
+  # A migration that shipped is frozen: the server applies each file once, by
+  # name, so an edit would never reach the database. Line endings aside.
+  mkdir "$tmp/shipped"
+  ssh "$host" 'cd /opt/rakuzan/releases && find . \( -path "./*" ! -path "./*/*" \) -o -path "./*/migrations/*.sql" |
+    tar -cf - --no-recursion -T -' | tar -xf - -C "$tmp/shipped"
+  shopt -s nullglob
+  for r in "$tmp"/shipped/*; do
+    [ -d "$r/migrations" ] || {
+      echo "release ${r##*/} on the VM predates this check: start the database over (docs/deploy.md)" >&2
+      exit 1
+    }
+    for f in "$r"/migrations/*.sql; do
+      diff --strip-trailing-cr "$f" "internal/db/migrations/${f##*/}" >&2 || {
+        echo "internal/db/migrations/${f##*/} is not what release ${r##*/} shipped: put the change in a new migration" >&2
+        exit 1
+      }
+    done
+  done
+
+  go test ./...
+  out=$tmp/release
   GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "$out/bin/server" ./cmd/server
   # Straight into the release, not web/dist: another build there cannot mix in.
   npm --prefix web run build -- --outDir "$out/web" --emptyOutDir
   cp -r seed "$out/seed"
+  cp -r internal/db/migrations "$out/migrations" # what the server embeds, for the check above
+  echo "$commit" >"$out/commit"
   mkdir "$out/deploy"
   cp deploy/Caddyfile deploy/rakuzan.service "$out/deploy/"
+  clean || { echo "the tree changed during the build: deploy again once it is committed" >&2; exit 1; }
   tar -czf - -C "$out" . | ssh "$host" \
     "sudo install -d -m 0755 /opt/rakuzan/releases/$release && sudo tar -xzf - --no-same-owner -C /opt/rakuzan/releases/$release"
 elif [[ $1 =~ ^[0-9]{8}T[0-9]{6}Z$ ]]; then
@@ -45,7 +75,7 @@ install -m 0644 "$dir/deploy/rakuzan.service" /etc/systemd/system/rakuzan.servic
 systemctl daemon-reload
 
 # Atomic switch: current points to the release; bin and web point into current.
-prev=$(readlink current || true)
+prev=$(readlink -e current || true) # empty when it points nowhere (database started over)
 ln -sfn "$dir" current.new && mv -T current.new current
 for link in bin web; do [ -L "$link" ] || ln -s "current/$link" "$link"; done
 
@@ -67,7 +97,7 @@ for i in $(seq 20); do
   curl -fs http://127.0.0.1:8080/api/health && break
   [ "$i" -lt 20 ] || {
     journalctl -u rakuzan -n 30 --no-pager
-    echo "health check failed${prev:+; roll back with: deploy/deploy.sh ${prev#releases/}}" >&2
+    echo "health check failed${prev:+; roll back with: deploy/deploy.sh ${prev##*/}}" >&2
     exit 1
   }
   sleep 1

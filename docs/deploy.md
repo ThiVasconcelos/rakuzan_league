@@ -18,7 +18,7 @@ Files in [`deploy/`](../deploy):
 
 | Path | What |
 | --- | --- |
-| `/opt/rakuzan/releases/<UTC time>/` | One per deploy: `bin/server`, `web/` (the built site), `seed/`, `deploy/`. The five newest are kept |
+| `/opt/rakuzan/releases/<UTC time>/` | One per deploy: `bin/server`, `web/` (the built site), `seed/`, `migrations/`, `deploy/`, and `commit` (the hash it was built from). The five newest are kept |
 | `/opt/rakuzan/current` | Symlink to the live release; `bin` and `web` point into it |
 | `/opt/rakuzan/data/league.db` | SQLite database, owned by the `rakuzan` system user |
 | `/etc/rakuzan/env` | Server environment (`0600`), written once by `provision.sh`; later edits live only on the VM |
@@ -63,16 +63,22 @@ From Git Bash at the repo root:
 deploy/deploy.sh
 ```
 
-It cross-compiles the server (`linux/arm64`, no cgo), builds the site
-straight into the release (not `web/dist`), uploads both with `seed/` and
-the config files, then on the VM: validates the Caddyfile, installs it and
-the unit, switches `current` atomically, seeds `seed/season-2026-27.json`
-when there is no database yet (first deploy only, never `-replace`),
-restarts the server, reloads Caddy and checks `/api/health`. A failed step
-stops the deploy.
+It ships a commit, never the working tree: it refuses uncommitted or
+untracked changes, and again if the tree changed while it built. It also
+refuses when a migration a release on the VM shipped is gone or differs
+(line endings aside), and when a release on the VM predates that check.
+Then it runs `go test ./...`, cross-compiles the server (`linux/arm64`, no
+cgo), builds the site straight into the release (not `web/dist`), uploads
+both with `seed/`, the migrations (for that check) and the config files,
+then on the VM: validates the Caddyfile, installs it and the unit,
+switches `current` atomically, seeds `seed/season-2026-27.json` when there
+is no database yet (first deploy only, never `-replace`), restarts the
+server, reloads Caddy and checks `/api/health`. A failed step stops the
+deploy.
 
-Migrations run when the server starts and are recorded by file name: a
-migration that reached production is never edited, a change is a new file.
+Migrations run when the server starts and are recorded by file name only:
+an edited migration would never run in production. So a migration that
+shipped is never edited; a change is a new file.
 
 ## Roll back
 
@@ -85,12 +91,18 @@ The database is not rolled back: migrations a newer release applied stay.
 
 ## Start the database over
 
-Only while it holds nothing but the seed (before the league uses the site):
+Only while it holds nothing but the seed (before the league uses the site).
+It is also the way past a refused deploy when a shipped migration changed
+or a release predates the check:
 
 ```
-ssh oci-1ocpu6gb "sudo systemctl stop rakuzan && sudo sh -c 'rm -f /opt/rakuzan/data/league.db*'"
+ssh oci-1ocpu6gb "sudo systemctl stop rakuzan && sudo sh -c 'rm -rf /opt/rakuzan/data/league.db* /opt/rakuzan/releases/*'"
 deploy/deploy.sh                     # seeds a new database
 ```
+
+The old releases go too: their migrations are not the ones the new
+database runs, so none is safe to roll back to. The site is down until the
+deploy succeeds.
 
 ## Logs and status
 
