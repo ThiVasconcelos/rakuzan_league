@@ -1,0 +1,182 @@
+// Command server runs the Rakuzan League API, seeds a season, or collects
+// ranked Riot data once.
+//
+//	server [serve]
+//	server seed [-replace] FILE
+//	server ingest
+//
+// When RIOT_API is set, serve also collects Riot data at startup and then
+// every INGEST_INTERVAL.
+package main
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"flag"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"sync"
+	"syscall"
+	"time"
+	_ "time/tzdata" // season timezones must load on hosts without tzdata
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/api"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/config"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/db"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/ingest"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
+)
+
+const usage = "usage: server [serve] | server seed [-replace] FILE | server ingest"
+
+func main() {
+	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	if err := run(context.Background(), os.Args[1:], logger); err != nil {
+		logger.Error(err.Error())
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, args []string, logger *slog.Logger) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	cmd := "serve"
+	if len(args) > 0 {
+		cmd, args = args[0], args[1:]
+	}
+	switch cmd {
+	case "serve", "seed":
+	case "ingest":
+		if len(args) > 0 {
+			return errors.New(usage)
+		}
+		if cfg.RiotAPIKey == "" {
+			return errors.New("ingest: RIOT_API is not set (see .env.example)")
+		}
+	default:
+		return errors.New(usage)
+	}
+
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	conn, err := db.Open(ctx, cfg.DatabasePath)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+
+	switch cmd {
+	case "seed":
+		return seed(ctx, conn, args, logger)
+	case "ingest":
+		return collector(cfg, conn, logger)(ctx)
+	}
+	return serve(ctx, cfg, conn, logger)
+}
+
+// ingestLockSuffix names the collector lock file after the database file.
+const ingestLockSuffix = ".ingest-lock"
+
+// collector returns one Riot ingest run that holds the collector lock. The
+// app rate limits apply per key while each process counts only its own
+// requests, so serve's runs and server ingest must never overlap.
+func collector(cfg config.Config, conn *sql.DB, logger *slog.Logger) func(context.Context) error {
+	in := ingest.New(conn, riot.New(cfg.RiotAPIKey), logger, cfg.RankedSince)
+	return func(ctx context.Context) error {
+		unlock, err := db.Lock(ctx, cfg.DatabasePath+ingestLockSuffix)
+		if errors.Is(err, db.ErrLocked) {
+			return errors.New("ingest: another collector is running (serve or server ingest)")
+		}
+		if err != nil {
+			return err
+		}
+		defer unlock()
+		return in.Run(ctx)
+	}
+}
+
+func serve(ctx context.Context, cfg config.Config, conn *sql.DB, logger *slog.Logger) error {
+	ctx, cancel := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	defer wg.Wait() // after cancel: the database closes once collection stops
+	defer cancel()
+	switch {
+	case cfg.RiotAPIKey == "":
+		logger.Info("riot collection off: RIOT_API is not set")
+	case cfg.IngestInterval == 0:
+		logger.Info("riot collection off: INGEST_INTERVAL is 0")
+	default:
+		logger.Info("riot collection on", "every", cfg.IngestInterval, "since", cfg.RankedSince.Format(time.DateOnly))
+		collect := collector(cfg, conn, logger)
+		wg.Go(func() { ingestEvery(ctx, collect, cfg.IngestInterval, logger) })
+	}
+
+	if cfg.Auth.ClientID == "" {
+		logger.Info("discord sign-in off: DISCORD_CLIENT_ID is not set")
+	} else {
+		logger.Info("discord sign-in on", "public_url", cfg.Auth.PublicURL, "admins", len(cfg.Auth.Admins))
+	}
+
+	srv := &http.Server{
+		Addr:              cfg.HTTPAddr,
+		Handler:           api.New(conn, logger, cfg.Auth),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	errc := make(chan error, 1)
+	go func() { errc <- srv.ListenAndServe() }()
+	logger.Info("listening", "addr", cfg.HTTPAddr)
+
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+	}
+	shutdown, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancelShutdown()
+	return srv.Shutdown(shutdown)
+}
+
+// ingestEvery calls collect now and then interval after each call returns,
+// so runs never overlap, until ctx is done. A failed run is logged; the next
+// one retries.
+func ingestEvery(ctx context.Context, collect func(context.Context) error, interval time.Duration, logger *slog.Logger) {
+	for {
+		if err := collect(ctx); err != nil && ctx.Err() == nil {
+			logger.Error("ingest failed", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(interval):
+		}
+	}
+}
+
+func seed(ctx context.Context, conn *sql.DB, args []string, logger *slog.Logger) error {
+	flags := flag.NewFlagSet("seed", flag.ContinueOnError)
+	replace := flags.Bool("replace", false, "delete an existing season with the same slug first, results included")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if flags.NArg() != 1 {
+		return errors.New(usage)
+	}
+	file, err := league.ReadSeedFile(flags.Arg(0))
+	if err != nil {
+		return err
+	}
+	if err := file.Apply(ctx, conn, *replace); err != nil {
+		return err
+	}
+	logger.Info("seeded", "season", file.Slug)
+	return nil
+}
