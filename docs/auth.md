@@ -1,0 +1,115 @@
+# Auth
+
+Sign-in with Discord only. Code: `internal/auth` (OAuth flow, users,
+sessions), `internal/api/auth.go` (cookies, endpoints, middleware),
+`web/src/auth` (nav control, `useMe`).
+
+## Decision: no Better Auth port
+
+The plan was Better Auth with a Go port on the server. Time-boxed review of
+the community ports (2026-12-04):
+
+| Port | Verdict |
+|---|---|
+| `nimi-io/better-auth-go` | No license, so all rights reserved: unusable. 6 commits, one author. |
+| `jeromesth/go-better-auth` | MIT, no releases, idle since 2026-04. SQLite only through cgo (`mattn/go-sqlite3`); we build pure Go for `linux/arm64`. Discord without PKCE. |
+| `eadwinCode/better-auth-go` | The strongest: MIT, tagged `v1.1.0`, tested against the TypeScript implementation, pure-Go SQLite adapter, hashed session tokens. But one maintainer, four months old, 3 stars: no track record for our one security-critical dependency. Its user model requires a unique email, which scope `identify` does not give (its Discord preset asks for `email` and skips PKCE). It also adds account and verification tables and a provider-token cipher key we would never use. |
+
+Decision: the Discord OAuth2 authorization-code flow with PKCE on the
+standard library, no new dependency. The SPA does not use
+`better-auth/react`; `useMe` reads `GET /api/me`. Revisit if we ever need
+more providers or passwords.
+
+## Flow
+
+1. "Entrar com Discord" links to `GET /api/auth/discord/login`. The server
+   draws a random state and PKCE verifier, keeps both in the `rl_oauth`
+   cookie for 10 minutes, and redirects to Discord: scope `identify`, S256
+   challenge, `prompt=none` (a returning user skips the consent screen).
+2. Discord sends the browser to `PUBLIC_URL/api/auth/discord/callback`. The
+   server deletes `rl_oauth` (one attempt per cookie), checks the state,
+   trades the code for an access token (client secret over HTTP Basic, plus
+   the verifier), reads `GET /users/@me` and drops the token: Discord tokens
+   are never stored.
+3. It upserts the user by Discord ID (name: `global_name`, else
+   `username`; avatar hash), starts a session and redirects to
+   `PUBLIC_URL/`.
+4. A failure redirects to `PUBLIC_URL/?authError=<code>`: `access_denied`
+   (cancelled on Discord), `invalid_state` (cookie missing, expired or not
+   matching), `discord_failed`, `internal`. The site shows the message and
+   drops the parameter.
+
+## Sessions
+
+- Cookie `rl_session`: 32 random bytes, base64url. HttpOnly,
+  `SameSite=Lax`, `Path=/`, 30 days from sign-in, no renewal. When
+  `PUBLIC_URL` is https the cookies are also `Secure` and `__Host-`
+  prefixed (`__Host-rl_session`, `__Host-rl_oauth`).
+- The database keeps only the token's SHA-256 (`sessions.token_hash`). An
+  expired session reads as signed out; expired rows are deleted on the next
+  sign-in. Every sign-in starts a new session; logout deletes it.
+- `players.user_id` (nullable, unique) will link a player to the Discord
+  account that claims it ([league_rules.md](league_rules.md), Linking a
+  Discord account to a player).
+
+## Endpoints
+
+| Endpoint | Answer |
+|---|---|
+| `GET /api/auth/discord/login` | 302 to Discord; 503 `auth_disabled` when sign-in is off |
+| `GET /api/auth/discord/callback` | 302 to the site (above) |
+| `POST /api/auth/logout` | 204 and clears the cookie, with or without a session |
+| `GET /api/me` | 200 `{user: {id, discordId, name, avatarUrl}, roles: [...]}`; 401 `unauthorized` when signed out or the session is unknown or expired (the cookie is cleared); 401 `auth_disabled` when sign-in is off, so the site hides its button |
+
+`discordId` is a string: snowflakes overflow JavaScript numbers.
+
+## Roles
+
+`admin`: the Discord user IDs in `ADMIN_DISCORD_IDS`, checked on every
+request, so editing the list takes effect on restart. President, player and
+voter come from league data later ([league_rules.md](league_rules.md),
+Roles).
+
+## Protecting endpoints
+
+In `internal/api`, wrap a handler in `s.requireUser` or `s.requireAdmin`
+and read the user with `auth.UserFrom(r.Context())`. They answer 401
+`unauthorized` (or `auth_disabled`) and, for non-admins, 403 `forbidden`.
+
+State-changing requests (any method but GET, HEAD and OPTIONS) pass two
+checks on top of the `SameSite=Lax` cookie; logout runs them too:
+
+1. **Same origin.** `Sec-Fetch-Site` must be `same-origin`; a browser that
+   sends no fetch metadata must send an `Origin` matching the host or
+   `PUBLIC_URL` (`http.CrossOriginProtection`). Otherwise 403
+   `cross_origin`.
+2. **JSON body.** `Content-Type: application/json` (parameters allowed),
+   otherwise 415 `json_required`. A cross-site page cannot send it without
+   a CORS preflight, and the API grants no CORS.
+
+So the frontend sends `Content-Type: application/json` on every POST, PUT,
+PATCH and DELETE, even with an empty body. GET handlers never change state.
+
+## Configuration
+
+`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `PUBLIC_URL` and
+`ADMIN_DISCORD_IDS`, described in [.env.example](../.env.example). Without
+a client ID sign-in is off. Browse the site at exactly `PUBLIC_URL` — in
+dev `http://localhost:5173`, not `127.0.0.1:5173` — since the state cookie
+belongs to that host.
+
+## Discord application
+
+Once, at <https://discord.com/developers/applications>:
+
+1. New Application.
+2. OAuth2: copy the Client ID and reset the Client Secret into
+   `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` — `.env` locally,
+   `/etc/rakuzan/env` on the VM. The secret goes nowhere else.
+3. OAuth2 → Redirects: add both
+   - `http://localhost:5173/api/auth/discord/callback`
+   - `https://rakuzanleague.site/api/auth/discord/callback`
+4. Leave Public Client off: the server keeps the secret. No bot, no other
+   scopes.
+5. Admin IDs: in Discord, Settings → Advanced → Developer Mode, then
+   right-click a user → Copy User ID.
