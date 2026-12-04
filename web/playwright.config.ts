@@ -26,11 +26,21 @@ export default defineConfig({
   webServer: [
     {
       // A throwaway database, reseeded with the real season on every run.
-      // RIOT_API is blanked so the server never calls Riot during tests.
+      // Set here, these win over .env: RIOT_API is blanked so the server
+      // never calls Riot, and a fake Discord client turns sign-in on (it
+      // only reaches Discord on a callback, which no test makes).
       command: 'go run ./cmd/server seed -replace seed/season-2026-27.json && go run ./cmd/server serve',
       cwd: '..',
       url: `http://127.0.0.1:${API_PORT}/api/health`,
-      env: { DATABASE_PATH: 'tmp/e2e.db', HTTP_ADDR: `127.0.0.1:${API_PORT}`, RIOT_API: '' },
+      env: {
+        DATABASE_PATH: 'tmp/e2e.db',
+        HTTP_ADDR: `127.0.0.1:${API_PORT}`,
+        RIOT_API: '',
+        PUBLIC_URL: `http://127.0.0.1:${WEB_PORT}`,
+        DISCORD_CLIENT_ID: 'e2e',
+        DISCORD_CLIENT_SECRET: 'e2e',
+        ADMIN_DISCORD_IDS: '',
+      },
       timeout: 180_000,
     },
     {
