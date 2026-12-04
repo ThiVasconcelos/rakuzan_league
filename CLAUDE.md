@@ -17,8 +17,9 @@ reference for rules, calendar and team data. Never extend or port its code.
 
 - Backend: Go — API, Riot API workers, auth.
 - Frontend: React SPA (Vite), i18n `pt-BR` / `en`.
-- Auth: Better Auth — Go port on the server (which port: pending a
-  spike), official `better-auth/react` client. Sign-in with Discord only.
+- Auth: Discord OAuth2 (authorization code + PKCE) on the standard library,
+  sessions in SQLite. No Better Auth port was trustworthy enough — why:
+  [docs/auth.md](docs/auth.md). Sign-in with Discord only.
 - Database: SQLite via `modernc.org/sqlite` (pure Go, no cgo).
 - E2E: Playwright.
 - Hosting: one OCI VM (Ubuntu 22.04, ARM64), domain `rakuzanleague.site`.
@@ -34,8 +35,10 @@ cd web && npm run test:e2e                          # Playwright, starts its own
 
 ## Deploy
 
-Manual, over SSH (`ssh oci-1ocpu6gb`). No CI. Build on the dev machine
-(Go cross-compiles to `linux/arm64`), ship the artifacts, restart.
+Manual, over SSH (`ssh oci-1ocpu6gb`), with `deploy/deploy.sh`. No CI.
+It ships the committed HEAD only (a dirty tree is refused), runs the
+tests, cross-compiles to `linux/arm64`, and refuses a migration that
+changed since it shipped. Details: [docs/deploy.md](docs/deploy.md).
 
 ## Environment
 
@@ -55,6 +58,9 @@ Manual, over SSH (`ssh oci-1ocpu6gb`). No CI. Build on the dev machine
 - [docs/riot_data.md](docs/riot_data.md) — what the Riot API returns, its
   limits, and how we collect it.
 - [docs/tavern.md](docs/tavern.md) — the betting satire: rules and scene.
+- [docs/players.md](docs/players.md) — the players list and player page.
+- [docs/auth.md](docs/auth.md) — Discord sign-in, sessions, roles.
+- [docs/deploy.md](docs/deploy.md) — the VM, deploys, rollbacks, resets.
 - [docs/style_guide/regex.md](docs/style_guide/regex.md).
 
 ## Testing

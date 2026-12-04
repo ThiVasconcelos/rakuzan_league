@@ -37,8 +37,9 @@ Files in [`deploy/`](../deploy):
   new external origin (fonts, images, scripts, API calls) needs a CSP
   change in `deploy/Caddyfile`.
 - The environment has no `RIOT_API` and `INGEST_INTERVAL=0`: the VM does
-  not collect Riot data, so player cards stay empty. No `DISCORD_*`
-  either: sign-in is off.
+  not collect Riot data, so player cards stay empty. `DISCORD_CLIENT_ID`,
+  `DISCORD_CLIENT_SECRET` and `ADMIN_DISCORD_IDS` were added by hand
+  (`provision.sh` writes the file only once): sign-in is on.
 - unattended-upgrades covers Ubuntu's archives only. Upgrade Caddy now and
   then: `sudo apt-get install --only-upgrade caddy`.
 
