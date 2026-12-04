@@ -1,0 +1,119 @@
+{
+  "slug": "2026-27",
+  "name": "Rakuzan League 2026/27",
+  "timezone": "America/Sao_Paulo",
+  "reserveDay": "2027-02-08",
+  "breaks": [{ "startsOn": "2026-12-22", "endsOn": "2027-01-03" }],
+  "teams": [
+    {
+      "tag": "JDG",
+      "name": "Já Deu Gala",
+      "color": "#e86b8f",
+      "roster": [
+        { "nickname": "Sato" },
+        { "nickname": "Kairus" },
+        { "nickname": "Yato" },
+        { "nickname": "Gala", "riotId": "gala#zone" },
+        { "nickname": "Bsan" }
+      ]
+    },
+    {
+      "tag": "MKOI",
+      "name": "Muxxi e Koitados",
+      "color": "#2e6afe",
+      "roster": [
+        { "nickname": "Brandao" },
+        { "nickname": "Eduzy" },
+        { "nickname": "Takaheshi" },
+        { "nickname": "Ikki" },
+        { "nickname": "Muxxi" }
+      ]
+    },
+    {
+      "tag": "GEN",
+      "name": "Geralmente é Noob",
+      "color": "#b8892f",
+      "roster": [
+        { "nickname": "Bigode", "riotId": "joão bigode#garen" },
+        { "nickname": "Koba" },
+        { "nickname": "Pitbull", "riotId": "pitbull#cat" },
+        { "nickname": "Jovi", "riotId": "jovi#peep" },
+        { "nickname": "Dante" }
+      ]
+    },
+    {
+      "tag": "ACC",
+      "name": "Acchetta",
+      "color": "#8e5bd6",
+      "roster": [
+        { "nickname": "Acchetta" },
+        { "nickname": "Leo" },
+        { "nickname": "Kadmios" },
+        { "nickname": "Sove" },
+        { "nickname": "Coquette" }
+      ]
+    },
+    {
+      "tag": "KONO",
+      "name": "Kono",
+      "color": "#1fa97a",
+      "roster": [
+        { "nickname": "Vitinho" },
+        { "nickname": "Kono" },
+        { "nickname": "Sloth" }
+      ]
+    },
+    {
+      "tag": "MDP",
+      "name": "Mandioquinha Palha",
+      "color": "#e0b400",
+      "roster": [
+        { "nickname": "Bulhões" },
+        { "nickname": "Kyppe", "position": "top" },
+        { "nickname": "Gio (Sahip)", "position": "jungle" },
+        { "nickname": "Ortale" },
+        { "nickname": "Cenoura Milanesa" },
+        { "nickname": "Pikachu Dormindo (Mimi)" }
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "kind": "round",
+      "number": 1,
+      "bestOf": 3,
+      "startsOn": "2026-12-07",
+      "pairings": [["JDG", "MDP"], ["MKOI", "KONO"], ["GEN", "ACC"]]
+    },
+    {
+      "kind": "round",
+      "number": 2,
+      "bestOf": 3,
+      "startsOn": "2026-12-14",
+      "pairings": [["JDG", "KONO"], ["MDP", "ACC"], ["MKOI", "GEN"]]
+    },
+    {
+      "kind": "round",
+      "number": 3,
+      "bestOf": 3,
+      "startsOn": "2027-01-04",
+      "pairings": [["JDG", "ACC"], ["KONO", "GEN"], ["MDP", "MKOI"]]
+    },
+    {
+      "kind": "round",
+      "number": 4,
+      "bestOf": 3,
+      "startsOn": "2027-01-11",
+      "pairings": [["JDG", "GEN"], ["ACC", "MKOI"], ["KONO", "MDP"]]
+    },
+    {
+      "kind": "round",
+      "number": 5,
+      "bestOf": 3,
+      "startsOn": "2027-01-18",
+      "pairings": [["JDG", "MKOI"], ["GEN", "MDP"], ["ACC", "KONO"]]
+    },
+    { "kind": "semifinal", "number": 1, "bestOf": 5, "startsOn": "2027-01-25" },
+    { "kind": "final", "number": 1, "bestOf": 5, "startsOn": "2027-02-01" }
+  ]
+}

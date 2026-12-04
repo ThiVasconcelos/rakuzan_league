@@ -1,0 +1,141 @@
+package league
+
+import (
+	"slices"
+	"testing"
+)
+
+func played(a, b int64, scoreA, scoreB int) Series {
+	return Series{TeamA: a, TeamB: b, Result: &Result{ScoreA: scoreA, ScoreB: scoreB}}
+}
+
+func round(series ...Series) Stage {
+	return Stage{Kind: StageRound, BestOf: 3, Series: series}
+}
+
+var fourTeams = []Team{{ID: 1, Tag: "AAA"}, {ID: 2, Tag: "BBB"}, {ID: 3, Tag: "CCC"}, {ID: 4, Tag: "DDD"}}
+
+func TestStandingsOrder(t *testing.T) {
+	tests := []struct {
+		name   string
+		stages []Stage
+		want   []int64
+	}{
+		{
+			name: "no results: tag order",
+			want: []int64{1, 2, 3, 4},
+		},
+		{
+			name:   "points first, then game difference",
+			stages: []Stage{round(played(4, 1, 2, 0))},
+			want:   []int64{4, 2, 3, 1},
+		},
+		{
+			// AAA and BBB both +1 game difference; BBB has more games won,
+			// but AAA won the head-to-head.
+			name:   "head-to-head beats games won",
+			stages: []Stage{round(played(1, 2, 2, 1)), round(played(2, 3, 2, 0))},
+			want:   []int64{1, 2, 4, 3},
+		},
+		{
+			// AAA > BBB > CCC > AAA: head-to-head is level, game difference decides.
+			name:   "three-way cycle falls back to game difference",
+			stages: []Stage{round(played(1, 2, 2, 0)), round(played(2, 3, 2, 1)), round(played(3, 1, 2, 1))},
+			want:   []int64{1, 3, 2, 4},
+		},
+		{
+			name: "playoff results don't count",
+			stages: []Stage{
+				round(played(2, 1, 2, 0)),
+				{Kind: StageSemifinal, BestOf: 5, Series: []Series{played(1, 2, 3, 0)}},
+			},
+			want: []int64{2, 3, 4, 1},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := Standings(fourTeams, tt.stages)
+			ids := make([]int64, len(got))
+			for i, s := range got {
+				ids[i] = s.TeamID
+				if s.Rank != i+1 {
+					t.Errorf("team %d: rank %d at position %d", s.TeamID, s.Rank, i+1)
+				}
+			}
+			if !slices.Equal(ids, tt.want) {
+				t.Errorf("order = %v, want %v", ids, tt.want)
+			}
+		})
+	}
+}
+
+func TestStandingsRecord(t *testing.T) {
+	walkover := Series{TeamA: 1, TeamB: 2, Result: &Result{ScoreA: 0, ScoreB: 2, Walkover: true}}
+	got := Standings(fourTeams, []Stage{round(walkover, played(3, 4, 1, 2)), round(played(2, 3, 2, 1))})
+
+	want := Standing{TeamID: 2, Rank: 1, Played: 2, Won: 2, GamesWon: 4, GamesLost: 1}
+	if got[0] != want {
+		t.Errorf("leader = %+v, want %+v", got[0], want)
+	}
+	if got[0].Points() != 2 || got[0].GameDiff() != 3 {
+		t.Errorf("points %d, game diff %d; want 2, 3", got[0].Points(), got[0].GameDiff())
+	}
+}
+
+func TestQualification(t *testing.T) {
+	want := map[int]Qualification{1: QualifiesFinal, 2: QualifiesSemifinal, 3: QualifiesSemifinal, 4: Eliminated, 6: Eliminated}
+	for rank, q := range want {
+		if got := (Standing{Rank: rank}).Qualification(); got != q {
+			t.Errorf("rank %d: %s, want %s", rank, got, q)
+		}
+	}
+}
+
+func TestResolveBracket(t *testing.T) {
+	playoffs := func(semifinal Series) []Stage {
+		return []Stage{
+			round(played(1, 2, 2, 0), played(3, 4, 2, 1)),
+			round(played(1, 3, 2, 0), played(2, 4, 2, 0)),
+			{Kind: StageSemifinal, BestOf: 5, Series: []Series{semifinal}},
+			{Kind: StageFinal, BestOf: 5, Series: []Series{{}}},
+		}
+	}
+
+	t.Run("waits for the regular season", func(t *testing.T) {
+		stages := playoffs(Series{})
+		stages[0].Series[0].Result = nil
+		ResolveBracket(stages, Standings(fourTeams, stages))
+		if s := stages[2].Series[0]; s.TeamA != 0 || s.TeamB != 0 {
+			t.Errorf("semifinal resolved early: %d vs %d", s.TeamA, s.TeamB)
+		}
+	})
+
+	t.Run("seeds 2nd vs 3rd, 1st waits in the final", func(t *testing.T) {
+		stages := playoffs(Series{})
+		ResolveBracket(stages, Standings(fourTeams, stages))
+		// AAA 2-0, BBB 1-1 (+0), CCC 1-1 (-1), DDD 0-2.
+		semi, final := stages[2].Series[0], stages[3].Series[0]
+		if semi.TeamA != 2 || semi.TeamB != 3 {
+			t.Errorf("semifinal = %d vs %d, want 2 vs 3", semi.TeamA, semi.TeamB)
+		}
+		if final.TeamA != 1 || final.TeamB != 0 {
+			t.Errorf("final = %d vs %d, want 1 vs 0", final.TeamA, final.TeamB)
+		}
+	})
+
+	t.Run("semifinal winner reaches the final", func(t *testing.T) {
+		stages := playoffs(Series{Result: &Result{ScoreA: 1, ScoreB: 3}})
+		ResolveBracket(stages, Standings(fourTeams, stages))
+		if final := stages[3].Series[0]; final.TeamB != 3 {
+			t.Errorf("final side B = %d, want 3", final.TeamB)
+		}
+	})
+
+	t.Run("keeps sides already set", func(t *testing.T) {
+		stages := playoffs(Series{TeamA: 4, TeamB: 1})
+		ResolveBracket(stages, Standings(fourTeams, stages))
+		if s := stages[2].Series[0]; s.TeamA != 4 || s.TeamB != 1 {
+			t.Errorf("semifinal = %d vs %d, want 4 vs 1", s.TeamA, s.TeamB)
+		}
+	})
+}
