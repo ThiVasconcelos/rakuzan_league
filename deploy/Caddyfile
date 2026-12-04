@@ -1,0 +1,44 @@
+# Installed to /etc/caddy/Caddyfile by deploy/deploy.sh.
+# Caddy gets and renews the TLS certificates and redirects HTTP to HTTPS.
+
+{
+	servers {
+		# No HTTP/3: the firewall opens TCP 443 only, so QUIC over UDP would fail.
+		protocols h1 h2
+	}
+}
+
+rakuzanleague.site {
+	encode zstd gzip
+	root * /opt/rakuzan/web
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		# Fonts, scripts and styles are bundled; Data Dragon serves champion and icon images;
+		# three.js reads the textures embedded in the tavern's GLB models through blob: URLs.
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https://ddragon.leagueoflegends.com https://cdn.discordapp.com; connect-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+	}
+
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8080
+	}
+
+	# Vite's hashed build output never changes; a missing file is a 404, not the SPA.
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# The SPA: unknown paths fall back to index.html for the client router.
+	handle {
+		header Cache-Control no-cache
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+www.rakuzanleague.site {
+	redir https://rakuzanleague.site{uri} permanent
+}

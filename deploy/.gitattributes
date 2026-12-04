@@ -1,0 +1,2 @@
+# Shipped to Linux as is: keep LF even with core.autocrlf=true.
+* text eol=lf

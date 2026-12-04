@@ -1,0 +1,31 @@
+# Installed to /etc/systemd/system/rakuzan.service by deploy/deploy.sh.
+[Unit]
+Description=Rakuzan League server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=rakuzan
+Group=rakuzan
+EnvironmentFile=/etc/rakuzan/env
+WorkingDirectory=/opt/rakuzan
+ExecStart=/opt/rakuzan/bin/server serve
+Restart=on-failure
+RestartSec=2s
+UMask=0027
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/rakuzan/data
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
