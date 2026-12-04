@@ -10,8 +10,8 @@
       "name": "Já Deu Gala",
       "color": "#e86b8f",
       "roster": [
-        { "nickname": "Sato" },
-        { "nickname": "Kairus" },
+        { "nickname": "Sato", "riotId": "amo coral#Satin" },
+        { "nickname": "Kairuus", "riotId": "Kairuuss#747" },
         { "nickname": "Yato" },
         { "nickname": "Gala", "riotId": "gala#zone" },
         { "nickname": "Bsan" }
@@ -35,10 +35,11 @@
       "color": "#b8892f",
       "roster": [
         { "nickname": "Bigode", "riotId": "joão bigode#garen" },
+        { "nickname": "Hugo" },
         { "nickname": "Koba" },
         { "nickname": "Pitbull", "riotId": "pitbull#cat" },
         { "nickname": "Jovi", "riotId": "jovi#peep" },
-        { "nickname": "Dante" }
+        { "nickname": "Dante", "riotId": "Nyct#Lucy" }
       ]
     },
     {
@@ -47,7 +48,7 @@
       "color": "#8e5bd6",
       "roster": [
         { "nickname": "Acchetta" },
-        { "nickname": "Leo" },
+        { "nickname": "Leo", "riotId": "eudaimonia#leo" },
         { "nickname": "Kadmios" },
         { "nickname": "Sove" },
         { "nickname": "Coquette" }
@@ -70,10 +71,9 @@
       "roster": [
         { "nickname": "Bulhões" },
         { "nickname": "Kyppe", "position": "top" },
-        { "nickname": "Gio (Sahip)", "position": "jungle" },
         { "nickname": "Ortale" },
         { "nickname": "Cenoura Milanesa" },
-        { "nickname": "Pikachu Dormindo (Mimi)" }
+        { "nickname": "Pikachu Dormindo" }
       ]
     }
   ],

@@ -116,7 +116,7 @@ func TestSeedApplyAndLoad(t *testing.T) {
 		t.Errorf("progress = %d/%d, want 0/15", closed, total)
 	}
 	mdp := season.Teams[5]
-	if len(mdp.Roster) != 6 || mdp.Roster[0].Position != "top" || mdp.Roster[1].Position != "jungle" {
+	if len(mdp.Roster) != 5 || mdp.Roster[0].Nickname != "Kyppe" || mdp.Roster[0].Position != "top" {
 		t.Errorf("MDP roster not ordered by position: %+v", mdp.Roster)
 	}
 	final := season.Stages[6]
