@@ -97,7 +97,9 @@ Movement is point to point (click or arrow keys), not free WASD.
 ## Engine
 
 `internal/bets`, tables in migration `0005_bets.sql`. Every value above
-lives in `bets.Rules`; `DefaultRules` holds the numbers.
+lives in `bets.Rules`; `DefaultRules` holds the numbers. League rows the
+tavern references (teams, series, stages) cannot be deleted while it
+does; deleting the season removes everything.
 
 - **Ledger.** Every Kraken movement is a row: player, season, series,
   kind, signed amount. Rows are never updated (a trigger refuses it). A
@@ -106,26 +108,36 @@ lives in `bets.Rules`; `DefaultRules` holds the numbers.
 - **Sync.** Every write first brings the current season up to the given
   instant, in the same transaction: grant the starting balance to each
   participant (approved roster entry, substitutes included) that has none
-  this season, close the windows that are over, settle the closed series.
-  A refused operation rolls back whole. A scheduler runs Sync so windows
-  close on time.
+  this season, mark the series taking bets as open, close the windows that
+  are over, settle the closed series. A refused operation rolls back
+  whole. A scheduler runs Sync so windows open and close on time. The
+  league loader cannot run inside the transaction, so the season is read
+  just before it; if the league changed in between, the operation reads
+  it again.
 - **Window.** From the stage's Monday 00:00 until the agreed time, or
   Saturday 00:00 without one; shut early once a result is in. Playoff
-  series with undecided sides take no bets.
-- **Stakes** leave the balance when placed; changing a bet writes the
-  difference. Minimum stake = min(balance, max(`MinStake`,
-  ⌈`MinStakePercent`% × balance⌉)), on the balance before the bet. A
-  balance ≤ 0 is broke.
-- **Fines.** When a window closes, in series order, each participant who
-  did not bet and has Krakens loses the minimum stake on the balance at
-  that moment; the pot gets it and the player gets a notification. If
-  nobody could bet (sides undecided, agreed time before Monday), nobody
-  is fined.
-- **Settlement.** Each winning bet gets stake + ⌊losing pool × stake ÷
-  winning pool⌋. What the flooring leaves goes to the pot; so does the
-  whole losing pool when nobody backed the winner. With nobody on the
-  losing side, stakes come back. A bet on a team that no longer plays the
-  series (the bracket moved) is refunded. Walkovers are normal results.
+  series with undecided sides take no bets. An agreed time recorded late
+  moves the close back: what was bet from then on does not count.
+- **Stakes** leave the balance when placed. A bet can move to the other
+  side or be raised, never lowered, so a stake counts as spent: going all
+  in cannot claim alms or a loan, or dodge the fines of windows closing
+  meanwhile, and then take the stake back. Each change is a new row; the
+  latest is the bet. Minimum stake = min(balance, max(`MinStake`,
+  ⌈`MinStakePercent`% × balance⌉)), on the balance before the bet; for a
+  change, at least the stake already placed. A balance ≤ 0 is broke.
+- **Fines.** When a window closes, in series order, each participant
+  with Krakens and no bet placed before the close loses the minimum stake
+  on the balance at that moment; the pot gets it and the player gets a
+  notification. A series that never took bets (sides undecided, an agreed
+  time before Monday, a result in before the window opened) fines nobody.
+- **Settlement.** Each bet counts as it stood before the window closed:
+  what a later change raised it by is refunded, and a bet placed only
+  after the close is refunded whole. Each winning bet gets stake +
+  ⌊losing pool × stake ÷ winning pool⌋. What the flooring leaves goes to
+  the pot; so does the whole losing pool when nobody backed the winner.
+  With nobody on the losing side, stakes come back. A bet on a team that
+  no longer plays the series (the bracket moved) is refunded. Walkovers
+  are normal results.
 - **The pot** is paid when the final settles, after the final's own
   leftover went in: each winning bet of the final gets ⌊pot × stake ÷
   winning pool⌋; the leftover stays. Without winners, the pot carries over
@@ -137,14 +149,19 @@ lives in `bets.Rules`; `DefaultRules` holds the numbers.
   `LoanAmount`, owes `LoanRepayment`. Every payout and pot payout first
   repays min(amount, debt); refunds do not. Debt does not outlive the
   season.
-- **Corrections.** A series is settled for a winner. If its result now
-  names another winner, or none, every payout, refund, repayment and pot
-  payout it made gets a compensating row (same kind, negated, pointing at
-  the original), then it is settled again. Stakes and fines stand. Any
-  change before the final also re-settles a settled final, since the pot
-  changed. A score change with the same winner changes nothing; settling
-  twice changes nothing. A correction can leave a balance below zero:
-  broke until it is positive again.
+- **Corrections.** A series is settled for a winner, its two sides and
+  its window close. If any of them changes (a corrected result, a bracket
+  that moved, an agreed time recorded late) or the result is removed,
+  every payout, refund, repayment and pot payout it made gets a
+  compensating row (same kind, negated, pointing at the original), then
+  it is settled again. Stakes and fines stand. Any change before the final
+  also re-settles a settled final, since the pot changed. A reversal that
+  gives a borrower's repayment back also re-settles every series that paid
+  the borrower after their first loan, in calendar order, so the debt is
+  repaid as if the correction had come first. A score change that moves
+  none of them changes nothing; settling twice changes nothing. A
+  correction can leave a balance below zero: broke until it is positive
+  again.
 - **Leaderboard:** season balances, richest first, ties by nickname.
 - **Conservation:** grants + alms + loans = balances + pot + repaid debt +
   stakes on unsettled series.
@@ -177,8 +194,9 @@ Built 2026-12-04: `web/src/tavern/`, `tools/tavern/skn2glb.mjs`.
   source — reading a local game install's WAD files with our own parser
   (zstd: Node ≥ 22.15) — plus `.skl` and compressed `.anm` parsers.
 - **Fallbacks.** Reduced motion: every transition jumps, no rain, still
-  steam; the password is still asked. Phones, touch screens and browsers
-  without WebGL skip the walk and the password and open the system window
-  straight away *(proposed)*.
+  steam; the password is still asked. Phones, touch screens, windows
+  narrower than 768 px and browsers without WebGL skip the walk: the
+  password is asked on a plain form, then the system window opens. A
+  returning visitor who knows it goes straight to the window.
 - **Progress** (`known`, `walked`, `skip`) lives in `localStorage` until it
   moves server-side with sign-in.
