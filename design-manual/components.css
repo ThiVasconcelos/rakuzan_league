@@ -1,0 +1,1808 @@
+/*
+ * Reference component styles. Built only on tokens.css — no literal colors,
+ * font sizes, spacing or radii. The React app ports these, it doesn't fork them.
+ */
+
+/* Base */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--space-14) + var(--space-4));
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: var(--font-body);
+  -webkit-text-size-adjust: 100%;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+/* Components set display, which would beat the UA rule for [hidden]. */
+[hidden] {
+  display: none !important;
+}
+
+.container {
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* Visibility utilities */
+
+.sr-only,
+.sr-only-below-md {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.hide-below-md {
+  display: none;
+}
+
+.text-muted {
+  color: var(--color-text-muted);
+}
+
+@media (min-width: 768px) {
+  .sr-only-below-md {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
+
+  .hide-below-md {
+    display: revert;
+  }
+
+  .hide-md-up {
+    display: none;
+  }
+}
+
+/* Type */
+
+.t-display-xl {
+  font: var(--font-display-xl);
+  text-transform: uppercase;
+  letter-spacing: -1px;
+}
+
+.t-display-lg {
+  font: var(--font-display-lg);
+  text-transform: uppercase;
+}
+
+.t-display-md {
+  font: var(--font-display-md);
+  text-transform: uppercase;
+}
+
+.t-brand {
+  font: var(--font-brand);
+  text-transform: uppercase;
+}
+
+.t-title {
+  font: var(--font-title);
+}
+
+.t-title-sm {
+  font: var(--font-title-sm);
+}
+
+.t-score {
+  font: var(--font-score);
+  font-variant-numeric: tabular-nums;
+}
+
+.t-body-lg {
+  font: var(--font-body-lg);
+}
+
+.t-body {
+  font: var(--font-body);
+}
+
+.t-button {
+  font: var(--font-button);
+}
+
+.t-label {
+  font: var(--font-label);
+}
+
+.t-small {
+  font: var(--font-small);
+}
+
+.t-caption {
+  font: var(--font-caption);
+}
+
+.t-chip {
+  font: var(--font-chip);
+}
+
+/* Section */
+
+.section {
+  padding-top: var(--space-10);
+}
+
+.section__title {
+  margin-bottom: var(--space-2);
+  font: var(--font-display-lg);
+  text-transform: uppercase;
+}
+
+.section__sub {
+  margin-bottom: var(--space-6);
+  color: var(--color-text-muted);
+}
+
+@media (min-width: 768px) {
+  .section {
+    padding-top: var(--space-14);
+  }
+}
+
+/* Nav — inline links from lg; below lg they collapse into a menu sheet. */
+
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--color-nav-bg);
+  border-bottom: 1px solid var(--color-line);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.nav__inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--space-14);
+}
+
+.nav__brand {
+  margin-right: auto;
+  color: var(--color-text);
+  font: var(--font-brand);
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.nav__brand span {
+  color: var(--color-accent);
+}
+
+.nav__links {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav[data-open] .nav__links {
+  position: absolute;
+  inset: 100% 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--gutter) var(--space-4);
+  background: var(--color-surface-1);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.nav__link {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+  font: var(--font-label);
+  text-decoration: none;
+}
+
+.nav__link:hover,
+.nav__link[aria-current="page"] {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+@media (min-width: 1024px) {
+  .nav .nav__toggle {
+    display: none;
+  }
+
+  .nav__links,
+  .nav[data-open] .nav__links {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+
+  .nav__link {
+    min-height: var(--control-height-sm);
+  }
+}
+
+/* Button */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding-inline: var(--space-6);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font: var(--font-button);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.btn--primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+  transform: scale(1.04);
+}
+
+.btn--ghost {
+  background: transparent;
+  border-color: var(--color-border-control);
+  color: var(--color-text);
+}
+
+.btn--danger {
+  background: transparent;
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.btn--ghost:hover:not(:disabled),
+.btn--danger:hover:not(:disabled) {
+  background: var(--color-surface-2);
+}
+
+.btn--sm {
+  min-height: var(--control-height-sm);
+  padding-inline: var(--space-4);
+  font: var(--font-label);
+}
+
+@media (pointer: coarse) {
+  .btn--sm {
+    min-height: var(--control-height);
+  }
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn[aria-busy="true"] {
+  cursor: progress;
+}
+
+.btn[aria-busy="true"]::before {
+  content: "";
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Chip — the state → color mapping lives in README.md. */
+
+.chip {
+  --chip-color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  color: var(--chip-color);
+  font: var(--font-chip);
+  white-space: nowrap;
+}
+
+.chip--gold {
+  --chip-color: var(--color-gold);
+}
+
+.chip--accent {
+  --chip-color: var(--color-accent);
+}
+
+.chip--success {
+  --chip-color: var(--color-success);
+}
+
+.chip--warning {
+  --chip-color: var(--color-warning);
+}
+
+.chip:is(.chip--gold, .chip--accent, .chip--success, .chip--warning) {
+  background: color-mix(in srgb, var(--chip-color) var(--tint-strength), transparent);
+}
+
+/* Team tag — --team comes from data, --team-fg is derived from it. */
+
+.tag {
+  --team: var(--color-surface-2);
+  --team-fg: var(--color-text);
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--tag-md);
+  height: var(--tag-md);
+  border-radius: 50%;
+  background: var(--team);
+  color: var(--team-fg);
+  font: var(--font-tag);
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.tag--lg {
+  width: var(--tag-lg);
+  height: var(--tag-lg);
+  font: var(--font-tag-lg);
+}
+
+/* Card */
+
+.card {
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+.card__title {
+  margin-bottom: var(--space-2);
+  font: var(--font-title);
+}
+
+.card--team {
+  border-top: 3px solid var(--team);
+}
+
+.card--team .card__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.card--team .card__title {
+  margin: 0;
+}
+
+.card__list {
+  margin-top: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.card__list li {
+  padding-block: var(--space-1);
+  border-top: 1px solid var(--color-line);
+  font-weight: 500;
+}
+
+.card--image {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* A fixed-height box: it keeps its size and background even when the
+   image is missing, and crops the image instead of growing with it. */
+.card__media {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 150px;
+  overflow: hidden;
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.card__media > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+}
+
+.card__body {
+  padding: var(--space-4);
+}
+
+.card--rule .card__title {
+  color: var(--color-gold);
+  font: var(--font-title-sm);
+}
+
+.card--rule p,
+.card--image p {
+  color: var(--color-text-soft);
+}
+
+.grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .card,
+  .card__body {
+    padding: var(--space-5);
+  }
+
+  .card--image {
+    padding: 0;
+  }
+}
+
+/* Table — data tables (standings, calendar). */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table thead th {
+  padding: var(--space-2) var(--space-1);
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+  text-align: center;
+}
+
+.table td,
+.table tbody th {
+  padding: var(--space-3) var(--space-1);
+  border-top: 1px solid var(--color-line);
+  font-weight: 600;
+  text-align: center;
+}
+
+.table abbr {
+  text-decoration: none;
+}
+
+.table .table__start {
+  text-align: left;
+}
+
+@media (min-width: 768px) {
+  .table th,
+  .table td {
+    padding-inline: var(--space-2);
+  }
+}
+
+/* Standings — a .table with rank and team cells. */
+
+.standings__rank {
+  color: var(--color-text-muted);
+}
+
+.standings__team-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Series card */
+
+.series {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+.series + .series {
+  margin-top: var(--space-2);
+}
+
+/* Below md the tag stacks above the name so long names keep whole words. */
+.series__team {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+.series__team--b {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.series__team--loser,
+.series__center .is-loser {
+  color: var(--color-text-muted);
+}
+
+/* Undecided playoff side: where the team will come from. */
+.series__slot {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.series__center {
+  font: var(--font-score);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.series__center--pending {
+  color: var(--color-text-muted);
+  font: var(--font-label);
+}
+
+.series__meta {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (min-width: 768px) {
+  .series {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+    gap: var(--space-4);
+    padding: var(--space-4);
+  }
+
+  .series__team {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .series__team--b {
+    flex-direction: row-reverse;
+  }
+
+  .series__meta {
+    grid-column: auto;
+    justify-content: flex-end;
+  }
+}
+
+/* Progress */
+
+.progress {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.progress::-webkit-progress-bar {
+  background: var(--color-surface-2);
+}
+
+.progress::-webkit-progress-value {
+  background: var(--color-accent);
+  border-radius: var(--radius-pill);
+  transition: width var(--duration-slow) var(--ease-out);
+}
+
+.progress::-moz-progress-bar {
+  background: var(--color-accent);
+  border-radius: var(--radius-pill);
+}
+
+.progress__label {
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+/* Notice */
+
+.notice {
+  padding: var(--space-4) var(--space-5);
+  border-left: 3px solid var(--color-gold);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text-soft);
+  font: var(--font-body);
+  font-weight: 500;
+}
+
+/* Form controls */
+
+.field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.field__label {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.field__error {
+  color: var(--color-danger);
+  font: var(--font-caption);
+}
+
+.input {
+  width: 100%;
+  min-height: var(--control-height);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: var(--font-body);
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+/* Dialog */
+
+.dialog {
+  width: min(360px, 100vw - 2 * var(--space-4));
+  padding: var(--space-6);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-1);
+  color: var(--color-text);
+}
+
+.dialog::backdrop {
+  background: var(--color-backdrop);
+}
+
+.dialog__title {
+  margin-bottom: var(--space-4);
+  font: var(--font-display-md);
+  text-transform: uppercase;
+}
+
+.dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+}
+
+/* Hero */
+
+.hero {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  padding-block: var(--space-14) var(--space-10);
+  background: linear-gradient(120deg, var(--color-hero-tint), var(--color-bg) 70%);
+}
+
+.hero__art {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Below md the art sits behind the text, so it stays faint. */
+  opacity: 0.25;
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 55%);
+  mask-image: linear-gradient(90deg, transparent, black 55%);
+}
+
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 140px;
+  background: linear-gradient(transparent, var(--color-bg));
+  pointer-events: none;
+}
+
+.hero__content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+}
+
+.hero__title {
+  font: var(--font-display-xl);
+  letter-spacing: -1px;
+  text-transform: uppercase;
+}
+
+.hero__title span {
+  display: block;
+  color: var(--color-accent);
+}
+
+.hero__lead {
+  max-width: 480px;
+  margin-block: var(--space-6);
+  color: var(--color-text-soft);
+  font: var(--font-body-lg);
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+@media (min-width: 768px) {
+  .hero {
+    min-height: 520px;
+  }
+
+  .hero__art {
+    width: 62%;
+    opacity: 0.55;
+  }
+}
+
+/* Footer */
+
+.footer {
+  padding-block: var(--space-14);
+  color: var(--color-text-muted);
+  font: var(--font-small);
+  text-align: center;
+}
+
+.footer p {
+  max-width: 640px;
+  margin-inline: auto;
+}
+
+.footer p + p {
+  margin-top: var(--space-2);
+}
+
+/* Player card — front: the player; back: performance radar, champions and
+   highlights. --team comes from data. Faces share one grid cell, so the card
+   takes the height of the taller face. */
+
+.player-card {
+  --team: var(--color-accent);
+  width: min(100%, 340px);
+  perspective: 1200px;
+}
+
+.player-card__tilt {
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transform-style: preserve-3d;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.player-card__inner {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform var(--duration-flip) var(--ease-out);
+}
+
+.player-card[data-flipped] .player-card__inner {
+  transform: rotateY(180deg);
+}
+
+.player-card__face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  grid-area: 1 / 1;
+  gap: var(--space-4);
+  overflow: hidden;
+  padding: var(--space-5);
+  border: 1px solid color-mix(in srgb, var(--team) 40%, var(--color-line));
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(120% 55% at 50% 0%, color-mix(in srgb, var(--team) 32%, transparent), transparent 70%),
+    var(--color-surface-1);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.player-card__face--back {
+  transform: rotateY(180deg);
+  background:
+    radial-gradient(120% 40% at 50% 100%, color-mix(in srgb, var(--team) 18%, transparent), transparent 70%),
+    var(--color-surface-1);
+}
+
+/* Light that follows the pointer, like a foil card. */
+.player-card__face--front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--sheen-x, 50%) var(--sheen-y, 0%), var(--color-sheen), transparent 45%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.player-card[data-tilting] .player-card__face--front::after {
+  opacity: 1;
+}
+
+.player-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.player-card__position {
+  font: var(--font-display-md);
+  text-transform: uppercase;
+}
+
+.player-card__art {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 200px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--team) 55%, var(--color-surface-2)), var(--color-surface-2) 75%);
+}
+
+.player-card__art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 15%;
+}
+
+/* Shown until the champion art loads, or if it fails. */
+.player-card__art-initial {
+  color: color-mix(in srgb, var(--color-text) 25%, transparent);
+  font: var(--font-display-xl);
+  text-transform: uppercase;
+}
+
+/* Scrim so the caption reads on any art. */
+.player-card__art::after {
+  content: "";
+  position: absolute;
+  inset: 50% 0 0;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--color-bg) 75%, transparent));
+}
+
+.player-card__art-caption {
+  z-index: 1;
+  position: absolute;
+  inset: auto var(--space-3) var(--space-3);
+  color: var(--color-text);
+  font: var(--font-caption);
+}
+
+.player-card__name {
+  font: var(--font-display-md);
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+
+.player-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+.player-card__stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+
+.player-card__stats dt {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.player-card__stats dd {
+  margin: 0;
+  font: var(--font-score);
+}
+
+.player-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.player-card__head h4 {
+  font: var(--font-title-sm);
+}
+
+.player-card__flip {
+  width: 100%;
+  margin-top: auto;
+}
+
+/* Legend — series identity is shape + color, never color alone. */
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  color: var(--color-text-soft);
+  font: var(--font-caption);
+  list-style: none;
+}
+
+.legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.legend__item::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--series);
+}
+
+.legend__item--square::before {
+  border-radius: 2px;
+}
+
+/* Radar — axes from 0 to 100; series grow from the center when shown. */
+
+.radar {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.radar svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.radar__grid {
+  fill: none;
+  stroke: var(--color-line);
+  stroke-width: 1;
+}
+
+.radar__axis-label {
+  fill: var(--color-text-muted);
+  font: var(--font-caption);
+  cursor: default;
+}
+
+.radar__axis:is(:hover, :focus-visible, .is-active) .radar__axis-label {
+  fill: var(--color-text);
+}
+
+.radar__axis:is(:hover, :focus-visible, .is-active) .radar__grid {
+  stroke: var(--color-border-control);
+}
+
+.radar__axis {
+  outline: none;
+}
+
+/* Wide invisible stroke: the hover target is the whole spoke, not a hairline. */
+.radar__hit {
+  stroke: transparent;
+  stroke-width: 24;
+}
+
+.radar__axis:focus-visible .radar__axis-label {
+  text-decoration: underline;
+}
+
+.radar__series {
+  transform: scale(0);
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transition: transform var(--duration-draw) var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 150ms);
+}
+
+.radar[data-shown] .radar__series {
+  transform: scale(1);
+}
+
+.radar__area {
+  fill: var(--series);
+  fill-opacity: 0.16;
+  stroke: var(--series);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.radar__point {
+  fill: var(--series);
+  stroke: var(--color-surface-1);
+  stroke-width: 2;
+}
+
+.radar__tooltip {
+  position: absolute;
+  z-index: 1;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: var(--font-caption);
+  white-space: pre;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - var(--space-2)));
+}
+
+/* Champion rows — top champions on the card back. */
+
+.champ-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.champ-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  font: var(--font-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.champ-row__icon {
+  display: grid;
+  place-items: center;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text-soft);
+  font: var(--font-tag);
+}
+
+.champ-row__icon > * {
+  grid-area: 1 / 1;
+}
+
+.champ-row__icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.champ-row__name {
+  font-weight: 600;
+}
+
+.champ-row__games {
+  display: block;
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.champ-row__stat {
+  text-align: right;
+}
+
+.champ-row__stat small {
+  display: block;
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+/* Highlights — positive callouts only (no shaming, Riot policy). */
+
+.highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Line icon — 24-unit viewBox, drawn in currentColor. */
+
+.icon {
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Segmented control — switches between views of the same content. Buttons
+   with aria-pressed inside a labelled group; icon + label, never icon only. */
+
+.segmented {
+  display: inline-flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-1);
+}
+
+.segmented__option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height-sm);
+  padding-inline: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: var(--font-label);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.segmented__option:hover {
+  color: var(--color-text);
+}
+
+.segmented__option[aria-pressed="true"] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+@media (pointer: coarse) {
+  .segmented__option {
+    min-height: var(--control-height);
+  }
+}
+
+/* Basketball — our own drawing, never anime art. Marks game days. */
+
+.ball {
+  flex: none;
+  width: var(--ball-size, var(--space-4));
+  height: var(--ball-size, var(--space-4));
+}
+
+.ball--sm {
+  --ball-size: var(--space-3);
+}
+
+.ball--lg {
+  --ball-size: var(--space-6);
+}
+
+.ball__body {
+  fill: var(--color-ball);
+}
+
+.ball__seam {
+  fill: none;
+  stroke: var(--color-ball-seam);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+/* An agreed series time: the ball inside a gold ring (gold = scheduled). */
+.ball-ring {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  padding: 1px;
+  border: 2px solid var(--color-gold);
+  border-radius: 50%;
+}
+
+/* Fixture — one series in a line: small tags, "×", then time or result.
+   Too narrow for one line, the meta wraps below the teams: radius lg, not
+   pill, so a two-line fixture stays a rounded box. */
+
+.fixture {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  max-width: 100%;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+  font: var(--font-caption);
+}
+
+.fixture__teams {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+/* Undecided playoff side: text instead of a tag, so the box needs its full padding. */
+.fixture:has(> .fixture__teams > .fixture__slot:first-child) {
+  padding-left: var(--space-3);
+}
+
+.fixture .tag {
+  width: var(--tag-sm);
+  height: var(--tag-sm);
+  letter-spacing: 0;
+}
+
+.fixture__vs {
+  color: var(--color-text-muted);
+}
+
+.fixture__slot {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.fixture__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Timeline — the season as a vertical rail of stages, breaks and the
+   reserve day. State relative to today: done, current, next, later. */
+
+.timeline {
+  --marker: var(--space-6);
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline__item {
+  --marker-top: var(--space-4);
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--marker) minmax(0, 1fr);
+  column-gap: var(--space-3);
+}
+
+/* The rail runs through every marker; done items paint it brighter. */
+.timeline__item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: calc(-1 * var(--space-3));
+  left: calc(var(--marker) / 2 - 1px);
+  width: 2px;
+  background: var(--color-line);
+}
+
+.timeline__item:first-child::before {
+  top: calc(var(--marker-top) + var(--marker) / 2);
+}
+
+.timeline__item:last-child::before {
+  bottom: auto;
+  height: calc(var(--marker-top) + var(--marker) / 2);
+}
+
+.timeline__item:only-child::before {
+  content: none;
+}
+
+.timeline__item--done::before {
+  background: var(--color-border-control);
+}
+
+.timeline__marker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--marker);
+  height: var(--marker);
+  margin-top: var(--marker-top);
+  border-radius: 50%;
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+}
+
+.timeline__marker::after {
+  content: "";
+  width: var(--space-3);
+  height: var(--space-3);
+  border: 2px solid var(--color-border-control);
+  border-radius: 50%;
+}
+
+.timeline__marker:has(> svg)::after {
+  content: none;
+}
+
+.timeline__marker--done {
+  background: var(--color-surface-2);
+}
+
+/* Ring with a dot: the next item. */
+.timeline__marker--next::after {
+  border-color: var(--color-accent);
+  background: radial-gradient(circle, var(--color-accent) 0 30%, transparent 35%);
+}
+
+/* Breaks and the reserve day: small squares, like their calendar days. */
+.timeline__marker:is(.timeline__marker--break, .timeline__marker--reserve)::after {
+  width: var(--space-4);
+  height: var(--space-4);
+  border-width: 1px;
+  border-radius: var(--space-1);
+}
+
+.timeline__marker--break::after {
+  background: var(--pattern-hatch);
+}
+
+.timeline__marker--reserve::after {
+  border-style: dashed;
+}
+
+.timeline__card {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+.timeline__item--current .timeline__card {
+  border-color: var(--color-gold);
+  background: color-mix(in srgb, var(--color-gold) var(--tint-subtle), var(--color-surface-1));
+}
+
+.timeline__item--done .timeline__card {
+  padding-block: var(--space-3);
+  border-color: var(--color-line);
+  background: transparent;
+}
+
+.timeline__item--done :is(.timeline__title, .timeline__when) {
+  color: var(--color-text-muted);
+}
+
+.timeline__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.timeline__title {
+  font: var(--font-title-sm);
+}
+
+.timeline__meta {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.timeline__when {
+  font: var(--font-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline__body {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.timeline__body > .timeline__meta {
+  margin-top: calc(-1 * var(--space-2));
+}
+
+.timeline__phases {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: var(--space-2) var(--space-4);
+}
+
+.timeline__phase dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+/* Dates line up under the label, past the icon. */
+.timeline__phase dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  padding-left: calc(var(--space-4) + var(--space-2));
+  font: var(--font-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline__fixtures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* "You are here" between items when today falls outside every item. */
+.timeline__item--today {
+  --marker-top: 0px;
+  align-items: center;
+}
+
+.timeline__item--today .timeline__marker::after {
+  border: 0;
+  background: var(--color-text);
+}
+
+.timeline__today {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font: var(--font-label);
+}
+
+@media (min-width: 768px) {
+  /* Head on the left, dates on the right: one row per item. */
+  .timeline__card {
+    grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-6);
+  }
+
+  .timeline__head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+  }
+
+}
+
+/* Month calendar — a table per month, weeks start on Monday. Day modifiers
+   (round / semifinal / final tint, weekend, break, reserve, today) are also
+   used on legend keys, so the legend always matches the grid. */
+
+.cal-months {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.cal {
+  position: relative;
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+.cal__grid {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal__title {
+  padding: 0 var(--space-2) var(--space-3);
+  font: var(--font-display-md);
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.cal__year {
+  color: var(--color-text-muted);
+}
+
+.cal__weekday {
+  padding-bottom: var(--space-1);
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.cal__band th {
+  padding: var(--space-2) var(--space-1) 0;
+  overflow: hidden;
+  color: var(--color-text-soft);
+  font: var(--font-chip);
+  text-align: left;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.cal__band--semifinal th {
+  color: var(--color-accent);
+}
+
+.cal__band--final th {
+  color: var(--color-gold);
+}
+
+.cal__day {
+  padding: 0;
+  border-radius: var(--radius-sm);
+  vertical-align: top;
+}
+
+.cal__cell {
+  display: grid;
+  grid-template-rows: var(--space-6) var(--space-5);
+  justify-items: center;
+  align-items: center;
+  width: 100%;
+  padding-block: var(--space-1) 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+button.cal__cell {
+  cursor: pointer;
+}
+
+button.cal__cell:hover {
+  background: var(--color-surface-2);
+}
+
+.cal__num {
+  display: grid;
+  place-items: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: 50%;
+  color: var(--color-text-muted);
+  font: var(--font-label);
+}
+
+.cal__mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font: var(--font-chip);
+}
+
+/* Season days: a tint per stage (rounds neutral, semifinal accent, final
+   gold), one step stronger on the mandatory weekend. */
+.cal__day--round {
+  --stage: var(--color-text);
+  --tint: var(--tint-subtle);
+  --tint-weekend: var(--tint-strength);
+}
+
+.cal__day--semifinal,
+.cal__day--final {
+  --tint: var(--tint-strength);
+  --tint-weekend: var(--tint-bold);
+}
+
+.cal__day--semifinal {
+  --stage: var(--color-accent);
+}
+
+.cal__day--final {
+  --stage: var(--color-gold);
+}
+
+:is(.cal__day--round, .cal__day--semifinal, .cal__day--final) {
+  background: color-mix(in srgb, var(--stage) var(--tint), var(--color-surface-1));
+}
+
+:is(.cal__day--round, .cal__day--semifinal, .cal__day--final).cal__day--weekend {
+  background: color-mix(in srgb, var(--stage) var(--tint-weekend), var(--color-surface-1));
+}
+
+:is(.cal__day--round, .cal__day--semifinal, .cal__day--final, .cal__day--break, .cal__day--reserve) .cal__num {
+  color: var(--color-text);
+}
+
+.cal__day--break {
+  background: var(--pattern-hatch), var(--color-surface-1);
+}
+
+.cal__day--break .cal__num {
+  background: var(--color-surface-1);
+}
+
+.cal__day--reserve {
+  outline: 1px dashed var(--color-border-control);
+  outline-offset: -1px;
+}
+
+.cal__day--today .cal__num {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+
+/* Teams on hover / focus / tap. JS centers it on the day and clamps it
+   inside the month, so it never pushes the page sideways. Its width never
+   depends on where it sits: content width, capped at the month's. It sits
+   flush under the day and takes the pointer, so the mouse can move onto it
+   (WCAG 1.4.13). */
+.cal__tooltip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  width: max-content;
+  max-width: 100%;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: var(--font-caption);
+  transform: translateX(-50%);
+}
+
+.cal__tooltip .fixture {
+  padding: 0;
+  background: none;
+}
+
+/* Legend keys: a mini day (tint, pattern, outline) or a marker. */
+.legend__item:has(> .legend__key)::before {
+  content: none;
+}
+
+.legend__key {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--space-5);
+  height: var(--space-5);
+  border-radius: var(--space-1);
+}
+
+.legend__key.cal__day--today {
+  border-radius: 50%;
+  background: var(--color-text);
+}
+
+/* The calendar legend sits on the month surface, so keys look like days. */
+.cal-legend {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+/* Motion */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+
+  .btn {
+    transform: none !important;
+  }
+}

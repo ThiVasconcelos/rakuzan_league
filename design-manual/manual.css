@@ -1,0 +1,196 @@
+/* Layout helpers for the manual page itself — not part of the design system. */
+
+code {
+  font-family: var(--family-mono);
+  font-size: 0.9em;
+}
+
+.manual-group + .manual-group {
+  margin-top: var(--space-10);
+}
+
+.manual-group__title {
+  margin-bottom: var(--space-4);
+  font: var(--font-title);
+}
+
+.manual-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.manual-stack > * + * {
+  margin-top: var(--space-4);
+}
+
+.manual-note {
+  margin-top: var(--space-3);
+  color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+/* A note that introduces the demo below it. */
+.manual-note--lead {
+  margin: 0 0 var(--space-4);
+}
+
+.timeline + .manual-note--lead {
+  margin-top: var(--space-8);
+}
+
+/* Squeezes a demo to show how it wraps. */
+.manual-narrow {
+  max-width: 240px;
+  margin-top: var(--space-3);
+}
+
+/* Swatches */
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: var(--space-3);
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+.swatch__chip {
+  flex: none;
+  width: var(--space-10);
+  height: var(--space-10);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+
+.swatch__name {
+  overflow-wrap: anywhere;
+  font: var(--font-label);
+  font-family: var(--family-mono);
+}
+
+.swatch__value {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+/* Contrast table */
+
+.contrast {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.contrast th,
+.contrast td {
+  padding: var(--space-2);
+  border-top: 1px solid var(--color-line);
+  text-align: right;
+}
+
+.contrast th:first-child,
+.contrast td:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.contrast tbody th {
+  font: var(--font-caption);
+  font-family: var(--family-mono);
+}
+
+.contrast thead th {
+  border-top: 0;
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.contrast .is-fail {
+  color: var(--color-danger);
+}
+
+.scroll-x {
+  overflow-x: auto;
+}
+
+/* Type specimens */
+
+.specimen {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+
+.specimen__meta {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+  overflow-wrap: anywhere;
+}
+
+.specimen__sample {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Spacing and radius */
+
+.space-row {
+  display: grid;
+  grid-template-columns: 7rem 3rem 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-1);
+  font: var(--font-caption);
+}
+
+.space-row__bar {
+  height: var(--space-3);
+  background: var(--color-accent);
+}
+
+.radius-box {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 64px;
+  border: 1px solid var(--color-border-control);
+  background: var(--color-surface-2);
+  font: var(--font-caption);
+}
+
+/* Team color checker */
+
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.picker input[type="color"] {
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  background: none;
+}
+
+.verdict--pass {
+  color: var(--color-success);
+}
+
+.verdict--fail {
+  color: var(--color-danger);
+}

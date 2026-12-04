@@ -1,0 +1,837 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Design Manual · Rakuzan League</title>
+    <link rel="stylesheet" href="fonts.css" />
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="components.css" />
+    <link rel="stylesheet" href="manual.css" />
+    <script src="manual.js" defer></script>
+  </head>
+  <body>
+    <nav class="nav" aria-label="Manual">
+      <div class="container nav__inner">
+        <a class="nav__brand" href="#top">Rakuzan <span>League</span></a>
+        <ul class="nav__links" id="nav-links">
+          <li><a class="nav__link" href="#color">Color</a></li>
+          <li><a class="nav__link" href="#type">Type</a></li>
+          <li><a class="nav__link" href="#spacing">Spacing</a></li>
+          <li><a class="nav__link" href="#components">Components</a></li>
+        </ul>
+        <button class="btn btn--primary btn--sm" type="button" data-dialog="sign-in">Sign in</button>
+        <button class="btn btn--ghost btn--sm nav__toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+      </div>
+    </nav>
+
+    <header class="hero" id="top">
+      <div class="container hero__content">
+        <h1 class="hero__title">Design<span>Manual</span></h1>
+        <p class="hero__lead">
+          Tokens and components for Rakuzan League. Values live in <code>tokens.css</code>, rules in
+          <code>README.md</code> — this page only renders them.
+        </p>
+        <div class="hero__actions">
+          <a class="btn btn--primary" href="#components">Components</a>
+          <a class="btn btn--ghost" href="#color">Tokens</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Color -->
+      <section class="section" id="color">
+        <h2 class="section__title">Color</h2>
+        <p class="section__sub">Dark only. Values are read live from <code>tokens.css</code>.</p>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Neutrals</h3>
+          <div class="swatches" data-swatches="--color-bg --color-surface-1 --color-surface-2 --color-line --color-border-control --color-text --color-text-soft --color-text-muted --color-hero-tint"></div>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Brand and status</h3>
+          <div class="swatches" data-swatches="--color-accent --color-accent-hover --color-on-accent --color-gold --color-success --color-warning --color-danger"></div>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Basketball</h3>
+          <div class="swatches" data-swatches="--color-ball --color-ball-seam"></div>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Patterns</h3>
+          <div class="swatches" data-swatches="--pattern-hatch"></div>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Contrast</h3>
+          <div class="card scroll-x">
+            <table class="contrast" data-contrast-fg="--color-text --color-text-soft --color-text-muted --color-accent --color-gold --color-success --color-warning --color-danger --color-border-control --color-ball" data-contrast-graphics="--color-border-control --color-ball" data-contrast-bg="--color-bg --color-surface-1 --color-surface-2"></table>
+          </div>
+          <p class="manual-note">Text needs 4.5:1; control borders and meaningful graphics (the ball) 3:1. Failures show in red.</p>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Team colors</h3>
+          <div class="manual-row">
+            <span class="tag" data-team="JDG">JDG</span>
+            <span class="tag" data-team="MKOI">MKOI</span>
+            <span class="tag" data-team="GEN">GEN</span>
+            <span class="tag" data-team="ACC">ACC</span>
+            <span class="tag" data-team="KONO">KONO</span>
+            <span class="tag" data-team="MDP">MDP</span>
+          </div>
+          <p class="manual-note">Tag text is derived: white or page background, whichever contrasts more.</p>
+          <div class="card picker" style="margin-top: var(--space-4)">
+            <label class="field">
+              <span class="field__label">Try a team color</span>
+              <input type="color" id="team-color" value="#e0b400" />
+            </label>
+            <span class="tag tag--lg" id="team-color-tag">TAG</span>
+            <p id="team-color-result" role="status"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Type -->
+      <section class="section" id="type">
+        <h2 class="section__title">Type</h2>
+        <p class="section__sub">Barlow Condensed for display, Barlow for everything else. Self-hosted.</p>
+
+        <div class="specimen"><p class="specimen__sample t-display-xl" data-type="--font-display-xl">Rakuzan</p></div>
+        <div class="specimen"><p class="specimen__sample t-display-lg" data-type="--font-display-lg">Standings</p></div>
+        <div class="specimen"><p class="specimen__sample t-display-md" data-type="--font-display-md">Sign in</p></div>
+        <div class="specimen"><p class="specimen__sample t-brand" data-type="--font-brand">Rakuzan League</p></div>
+        <div class="specimen"><p class="specimen__sample t-title" data-type="--font-title">Round 4</p></div>
+        <div class="specimen"><p class="specimen__sample t-title-sm" data-type="--font-title-sm">Semifinal</p></div>
+        <div class="specimen"><p class="specimen__sample t-score" data-type="--font-score">2 – 1</p></div>
+        <div class="specimen"><p class="specimen__sample t-body-lg" data-type="--font-body-lg">Six teams, single round robin in BO3, then playoffs in BO5.</p></div>
+        <div class="specimen"><p class="specimen__sample t-body" data-type="--font-body">A team that misses the mandatory weekend loses by walkover.</p></div>
+        <div class="specimen"><p class="specimen__sample t-button" data-type="--font-button">Agree on a time</p></div>
+        <div class="specimen"><p class="specimen__sample t-label" data-type="--font-label">Standings · Schedule · Playoffs</p></div>
+        <div class="specimen"><p class="specimen__sample t-small" data-type="--font-small">Rakuzan League 2026/27</p></div>
+        <div class="specimen"><p class="specimen__sample t-caption" data-type="--font-caption">Agreed time (Mon 07/12 to Fri 11/12)</p></div>
+        <div class="specimen"><p class="specimen__sample t-chip" data-type="--font-chip">Finished</p></div>
+      </section>
+
+      <!-- Spacing -->
+      <section class="section" id="spacing">
+        <h2 class="section__title">Spacing</h2>
+        <p class="section__sub">4px grid. Radius and layout below.</p>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Scale</h3>
+          <div data-spaces="--space-1 --space-2 --space-3 --space-4 --space-5 --space-6 --space-8 --space-10 --space-14"></div>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Radius</h3>
+          <div class="manual-row">
+            <div class="radius-box" style="border-radius: var(--radius-sm)">sm</div>
+            <div class="radius-box" style="border-radius: var(--radius-md)">md</div>
+            <div class="radius-box" style="border-radius: var(--radius-lg)">lg</div>
+            <div class="radius-box" style="border-radius: var(--radius-pill)">pill</div>
+          </div>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Layout</h3>
+          <p class="t-body">
+            Container max <code>--container-max</code>, gutter <code>--gutter</code> (16px, 24px from md).
+            Breakpoints <code>md</code> 768px and <code>lg</code> 1024px, mobile first. No horizontal page
+            scroll at any width from 320px.
+          </p>
+        </div>
+      </section>
+
+      <!-- Components -->
+      <section class="section" id="components">
+        <h2 class="section__title">Components</h2>
+        <p class="section__sub">Reference implementations in <code>components.css</code>. Sample data only.</p>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Buttons</h3>
+          <div class="manual-row">
+            <button class="btn btn--primary" type="button">Primary</button>
+            <button class="btn btn--ghost" type="button">Ghost</button>
+            <button class="btn btn--danger" type="button">Danger</button>
+            <button class="btn btn--primary" type="button" disabled>Disabled</button>
+            <button class="btn btn--primary" type="button" aria-busy="true">Saving</button>
+          </div>
+          <div class="manual-row" style="margin-top: var(--space-3)">
+            <button class="btn btn--primary btn--sm" type="button">Small</button>
+            <button class="btn btn--ghost btn--sm" type="button">Small ghost</button>
+            <button class="btn btn--danger btn--sm" type="button">Small danger</button>
+          </div>
+          <p class="manual-note">Small buttons grow to 44px on touch screens.</p>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Chips</h3>
+          <div class="manual-row">
+            <span class="chip">Mandatory weekend</span>
+            <span class="chip chip--gold">Scheduled · Wed 13/01 21:00</span>
+            <span class="chip chip--accent">Awaiting result</span>
+            <span class="chip chip--success">Finished</span>
+            <span class="chip chip--warning">Walkover</span>
+            <span class="chip chip--warning">Walkover overdue</span>
+          </div>
+          <div class="manual-row" style="margin-top: var(--space-3)">
+            <span class="chip chip--gold">Final</span>
+            <span class="chip chip--accent">Semifinal</span>
+            <span class="chip">Eliminated</span>
+          </div>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Team tags</h3>
+          <div class="manual-row">
+            <span class="tag" data-team="MKOI">MKOI</span>
+            <span class="tag tag--lg" data-team="MKOI">MKOI</span>
+          </div>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Standings</h3>
+          <div class="card">
+            <table class="table">
+              <caption class="sr-only">Standings after round 3 (sample)</caption>
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col" class="table__start">Team</th>
+                  <th scope="col" class="hide-below-md"><abbr title="Played">P</abbr></th>
+                  <th scope="col"><abbr title="Won">W</abbr></th>
+                  <th scope="col"><abbr title="Lost">L</abbr></th>
+                  <th scope="col"><abbr title="Game difference">GD</abbr></th>
+                  <th scope="col"><abbr title="Points">Pts</abbr></th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="standings__rank">1</td>
+                  <th scope="row" class="table__start"><span class="standings__team-cell"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span><span class="sr-only-below-md">Já Deu Gala</span></span></th>
+                  <td class="hide-below-md">3</td><td>3</td><td>0</td><td>+5</td><td>3</td>
+                  <td><span class="chip chip--gold">Final</span></td>
+                </tr>
+                <tr>
+                  <td class="standings__rank">2</td>
+                  <th scope="row" class="table__start"><span class="standings__team-cell"><span class="tag" data-team="MKOI" aria-hidden="true">MKOI</span><span class="sr-only-below-md">Muxxi e Koitados</span></span></th>
+                  <td class="hide-below-md">3</td><td>2</td><td>1</td><td>+2</td><td>2</td>
+                  <td><span class="chip chip--accent"><span class="hide-md-up">Semi</span><span class="hide-below-md">Semifinal</span></span></td>
+                </tr>
+                <tr>
+                  <td class="standings__rank">3</td>
+                  <th scope="row" class="table__start"><span class="standings__team-cell"><span class="tag" data-team="GEN" aria-hidden="true">GEN</span><span class="sr-only-below-md">Geralmente é Noob</span></span></th>
+                  <td class="hide-below-md">3</td><td>2</td><td>1</td><td>+1</td><td>2</td>
+                  <td><span class="chip chip--accent"><span class="hide-md-up">Semi</span><span class="hide-below-md">Semifinal</span></span></td>
+                </tr>
+                <tr>
+                  <td class="standings__rank">4</td>
+                  <th scope="row" class="table__start"><span class="standings__team-cell"><span class="tag" data-team="MDP" aria-hidden="true">MDP</span><span class="sr-only-below-md">Mandioquinha Palha</span></span></th>
+                  <td class="hide-below-md">3</td><td>1</td><td>2</td><td>−1</td><td>1</td>
+                  <td><span class="chip"><span class="hide-md-up">Out</span><span class="hide-below-md">Eliminated</span></span></td>
+                </tr>
+                <tr>
+                  <td class="standings__rank">5</td>
+                  <th scope="row" class="table__start"><span class="standings__team-cell"><span class="tag" data-team="ACC" aria-hidden="true">ACC</span><span class="sr-only-below-md">Acchetta</span></span></th>
+                  <td class="hide-below-md">3</td><td>1</td><td>2</td><td>−2</td><td>1</td>
+                  <td><span class="chip"><span class="hide-md-up">Out</span><span class="hide-below-md">Eliminated</span></span></td>
+                </tr>
+                <tr>
+                  <td class="standings__rank">6</td>
+                  <th scope="row" class="table__start"><span class="standings__team-cell"><span class="tag" data-team="KONO" aria-hidden="true">KONO</span><span class="sr-only-below-md">Kono</span></span></th>
+                  <td class="hide-below-md">3</td><td>0</td><td>3</td><td>−5</td><td>0</td>
+                  <td><span class="chip"><span class="hide-md-up">Out</span><span class="hide-below-md">Eliminated</span></span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="manual-note">Below md: tag only (name stays for screen readers), no P column, short status labels.</p>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Series</h3>
+          <article class="series">
+            <div class="series__team"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span>Já Deu Gala</div>
+            <div class="series__center"><span class="sr-only">Já Deu Gala won</span>2 – <span class="is-loser">1</span></div>
+            <div class="series__team series__team--b series__team--loser"><span class="tag" data-team="MKOI" aria-hidden="true">MKOI</span>Muxxi e Koitados</div>
+            <div class="series__meta"><span class="chip chip--success">Finished</span></div>
+          </article>
+          <article class="series">
+            <div class="series__team series__team--loser"><span class="tag" data-team="KONO" aria-hidden="true">KONO</span>Kono</div>
+            <div class="series__center"><span class="sr-only">Mandioquinha Palha won by walkover</span><span class="is-loser">0</span> – 2</div>
+            <div class="series__team series__team--b"><span class="tag" data-team="MDP" aria-hidden="true">MDP</span>Mandioquinha Palha</div>
+            <div class="series__meta"><span class="chip chip--warning">Walkover</span></div>
+          </article>
+          <article class="series">
+            <div class="series__team"><span class="tag" data-team="GEN" aria-hidden="true">GEN</span>Geralmente é Noob</div>
+            <div class="series__center series__center--pending">BO3</div>
+            <div class="series__team series__team--b"><span class="tag" data-team="ACC" aria-hidden="true">ACC</span>Acchetta</div>
+            <div class="series__meta"><span class="chip chip--gold">Scheduled · Wed 13/01 21:00</span></div>
+          </article>
+          <article class="series">
+            <div class="series__team"><span class="tag" data-team="MKOI" aria-hidden="true">MKOI</span>Muxxi e Koitados</div>
+            <div class="series__center series__center--pending">BO5</div>
+            <div class="series__team series__team--b"><span class="tag" data-team="GEN" aria-hidden="true">GEN</span>Geralmente é Noob</div>
+            <div class="series__meta"><span class="chip chip--accent">Awaiting result</span></div>
+          </article>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Progress</h3>
+          <progress class="progress" max="15" value="9" aria-labelledby="progress-label"></progress>
+          <p class="progress__label" id="progress-label">9 of 15 series played</p>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Notice</h3>
+          <p class="notice">Holiday break from 22/12 to 03/01. The league resumes on 04/01.</p>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Segmented control</h3>
+          <div class="segmented" role="group" aria-label="Show calendar as">
+            <button type="button" class="segmented__option" aria-pressed="true">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" /></svg>
+              List
+            </button>
+            <button type="button" class="segmented__option" aria-pressed="false">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+              Calendar
+            </button>
+          </div>
+          <p class="manual-note">Two views of the same content. Icon + label; the pressed option is the current view.</p>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Basketball</h3>
+          <template id="ball">
+            <svg class="ball" viewBox="0 0 24 24" aria-hidden="true">
+              <circle class="ball__body" cx="12" cy="12" r="11" />
+              <path class="ball__seam" d="M12 1v22M1 12h22M4.2 4.2c4 3.8 4 11.8 0 15.6M19.8 4.2c-4 3.8-4 11.8 0 15.6" />
+              <circle class="ball__seam" cx="12" cy="12" r="11" />
+            </svg>
+          </template>
+          <div class="manual-row">
+            <i data-ball="sm"></i>
+            <i data-ball></i>
+            <i data-ball="lg"></i>
+            <span class="ball-ring"><i data-ball="sm"></i></span>
+          </div>
+          <p class="manual-note">
+            Our own drawing, never anime art. Small, default (mandatory weekend) and large (this week's stage); in a
+            gold ring, a series with an agreed time. Always decorative: the element it sits in carries the text.
+          </p>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Fixture</h3>
+          <div class="manual-row">
+            <span class="fixture"><span class="fixture__teams"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span><span class="fixture__vs" aria-hidden="true">×</span><span class="tag" data-team="GEN" aria-hidden="true">GEN</span><span class="sr-only">Já Deu Gala versus Geralmente é Noob</span></span><span class="fixture__meta"><span class="ball-ring"><i data-ball="sm"></i></span>Thu 14/01, 21:00</span></span>
+            <span class="fixture"><span class="fixture__teams"><span class="tag" data-team="KONO" aria-hidden="true">KONO</span><span class="fixture__vs" aria-hidden="true">×</span><span class="tag" data-team="GEN" aria-hidden="true">GEN</span><span class="sr-only">Kono versus Geralmente é Noob</span></span><span class="fixture__meta">1–2</span></span>
+            <span class="fixture"><span class="fixture__teams"><span class="tag" data-team="ACC" aria-hidden="true">ACC</span><span class="fixture__vs" aria-hidden="true">×</span><span class="tag" data-team="MKOI" aria-hidden="true">MKOI</span><span class="sr-only">Acchetta versus Muxxi e Koitados</span></span><span class="fixture__meta">Awaiting result</span></span>
+            <span class="fixture"><span class="fixture__teams"><span class="fixture__slot" aria-hidden="true">2nd place</span><span class="fixture__vs" aria-hidden="true">×</span><span class="fixture__slot" aria-hidden="true">3rd place</span><span class="sr-only">2nd place versus 3rd place</span></span><span class="fixture__meta">No time yet</span></span>
+          </div>
+          <div class="manual-narrow">
+            <span class="fixture"><span class="fixture__teams"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span><span class="fixture__vs" aria-hidden="true">×</span><span class="fixture__slot" aria-hidden="true">Semifinal winner</span><span class="sr-only">Já Deu Gala versus Semifinal winner</span></span><span class="fixture__meta"><span class="ball-ring"><i data-ball="sm"></i></span>Wed 03/02, 21:00</span></span>
+          </div>
+          <p class="manual-note">One series in a line: time (ball in the ring), result or status. Too narrow, the meta wraps below the teams.</p>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Season timeline</h3>
+          <p class="manual-note manual-note--lead">Sample, today Wed 13/01: past, this week, up next, later.</p>
+          <ol class="timeline">
+            <li class="timeline__item timeline__item--done">
+              <span class="timeline__marker timeline__marker--done" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" /></svg></span>
+              <div class="timeline__card">
+                <div class="timeline__head"><h4 class="timeline__title">Round 3</h4><span class="chip">Past</span></div>
+                <div class="timeline__body"><p class="timeline__when">Mon 04/01 to Sun 10/01</p></div>
+              </div>
+            </li>
+            <li class="timeline__item timeline__item--current">
+              <span class="timeline__marker" aria-hidden="true"><i data-ball="lg"></i></span>
+              <div class="timeline__card">
+                <div class="timeline__head"><h4 class="timeline__title">Round 4</h4><span class="chip chip--gold">This week</span><p class="timeline__meta">BO3</p></div>
+                <div class="timeline__body">
+                  <dl class="timeline__phases">
+                    <div class="timeline__phase">
+                      <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>Agree on a time</dt>
+                      <dd>Mon 11/01 to Fri 15/01<span class="chip chip--gold">Today</span></dd>
+                    </div>
+                    <div class="timeline__phase">
+                      <dt><i data-ball></i>Mandatory weekend</dt>
+                      <dd>Sat 16/01 to Sun 17/01</dd>
+                    </div>
+                  </dl>
+                  <ul class="timeline__fixtures">
+                    <li><span class="fixture"><span class="fixture__teams"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span><span class="fixture__vs" aria-hidden="true">×</span><span class="tag" data-team="GEN" aria-hidden="true">GEN</span><span class="sr-only">Já Deu Gala versus Geralmente é Noob</span></span><span class="fixture__meta"><span class="ball-ring"><i data-ball="sm"></i></span>Thu 14/01, 21:00</span></span></li>
+                    <li><span class="fixture"><span class="fixture__teams"><span class="tag" data-team="ACC" aria-hidden="true">ACC</span><span class="fixture__vs" aria-hidden="true">×</span><span class="tag" data-team="MKOI" aria-hidden="true">MKOI</span><span class="sr-only">Acchetta versus Muxxi e Koitados</span></span><span class="fixture__meta">Awaiting result</span></span></li>
+                    <li><span class="fixture"><span class="fixture__teams"><span class="tag" data-team="KONO" aria-hidden="true">KONO</span><span class="fixture__vs" aria-hidden="true">×</span><span class="tag" data-team="MDP" aria-hidden="true">MDP</span><span class="sr-only">Kono versus Mandioquinha Palha</span></span><span class="fixture__meta">No time yet</span></span></li>
+                  </ul>
+                </div>
+              </div>
+            </li>
+            <li class="timeline__item timeline__item--next">
+              <span class="timeline__marker timeline__marker--next" aria-hidden="true"></span>
+              <div class="timeline__card">
+                <div class="timeline__head"><h4 class="timeline__title">Round 5</h4><span class="chip chip--accent">Up next</span><p class="timeline__meta">BO3 · Starts in 5 days</p></div>
+                <div class="timeline__body">
+                  <dl class="timeline__phases">
+                    <div class="timeline__phase">
+                      <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>Agree on a time</dt>
+                      <dd>Mon 18/01 to Fri 22/01</dd>
+                    </div>
+                    <div class="timeline__phase">
+                      <dt><i data-ball></i>Mandatory weekend</dt>
+                      <dd>Sat 23/01 to Sun 24/01</dd>
+                    </div>
+                  </dl>
+                  <ul class="timeline__fixtures">
+                    <li><span class="fixture"><span class="fixture__teams"><span class="tag" data-team="GEN" aria-hidden="true">GEN</span><span class="fixture__vs" aria-hidden="true">×</span><span class="tag" data-team="MDP" aria-hidden="true">MDP</span><span class="sr-only">Geralmente é Noob versus Mandioquinha Palha</span></span><span class="fixture__meta"><span class="ball-ring"><i data-ball="sm"></i></span>Wed 20/01, 19:00</span></span></li>
+                    <li><span class="fixture"><span class="fixture__teams"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span><span class="fixture__vs" aria-hidden="true">×</span><span class="tag" data-team="MKOI" aria-hidden="true">MKOI</span><span class="sr-only">Já Deu Gala versus Muxxi e Koitados</span></span><span class="fixture__meta"><span class="ball-ring"><i data-ball="sm"></i></span>Wed 20/01, 21:30</span></span></li>
+                    <li><span class="fixture"><span class="fixture__teams"><span class="tag" data-team="ACC" aria-hidden="true">ACC</span><span class="fixture__vs" aria-hidden="true">×</span><span class="tag" data-team="KONO" aria-hidden="true">KONO</span><span class="sr-only">Acchetta versus Kono</span></span><span class="fixture__meta">No time yet</span></span></li>
+                  </ul>
+                </div>
+              </div>
+            </li>
+            <li class="timeline__item timeline__item--later">
+              <span class="timeline__marker timeline__marker--later" aria-hidden="true"></span>
+              <div class="timeline__card">
+                <div class="timeline__head"><h4 class="timeline__title">Semifinal</h4><p class="timeline__meta">BO5</p></div>
+                <div class="timeline__body">
+                  <dl class="timeline__phases">
+                    <div class="timeline__phase">
+                      <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>Agree on a time</dt>
+                      <dd>Mon 25/01 to Fri 29/01</dd>
+                    </div>
+                    <div class="timeline__phase">
+                      <dt><i data-ball></i>Mandatory weekend</dt>
+                      <dd>Sat 30/01 to Sun 31/01</dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            </li>
+            <li class="timeline__item timeline__item--later">
+              <span class="timeline__marker timeline__marker--reserve" aria-hidden="true"></span>
+              <div class="timeline__card">
+                <div class="timeline__head"><h4 class="timeline__title">Reserve day</h4></div>
+                <div class="timeline__body"><p class="timeline__when">Mon 08/02</p><p class="timeline__meta">Kept free for rescheduling</p></div>
+              </div>
+            </li>
+          </ol>
+
+          <p class="manual-note manual-note--lead">Today between items, Mon 21/12: a "today" row sits on the rail. Breaks use the hatched square.</p>
+          <ol class="timeline">
+            <li class="timeline__item timeline__item--done">
+              <span class="timeline__marker timeline__marker--done" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" /></svg></span>
+              <div class="timeline__card">
+                <div class="timeline__head"><h4 class="timeline__title">Round 2</h4><span class="chip">Past</span></div>
+                <div class="timeline__body"><p class="timeline__when">Mon 14/12 to Sun 20/12</p></div>
+              </div>
+            </li>
+            <li class="timeline__item timeline__item--today">
+              <span class="timeline__marker" aria-hidden="true"></span>
+              <p class="timeline__today">Today is Mon 21/12</p>
+            </li>
+            <li class="timeline__item timeline__item--next">
+              <span class="timeline__marker timeline__marker--break" aria-hidden="true"></span>
+              <div class="timeline__card">
+                <div class="timeline__head"><h4 class="timeline__title">Break</h4><span class="chip chip--accent">Up next</span><p class="timeline__meta">Starts tomorrow</p></div>
+                <div class="timeline__body"><p class="timeline__when">Tue 22/12 to Sun 03/01</p><p class="timeline__meta">Back on Mon 04/01</p></div>
+              </div>
+            </li>
+            <li class="timeline__item timeline__item--later">
+              <span class="timeline__marker timeline__marker--later" aria-hidden="true"></span>
+              <div class="timeline__card">
+                <div class="timeline__head"><h4 class="timeline__title">Round 3</h4><p class="timeline__meta">BO3</p></div>
+                <div class="timeline__body">
+                  <dl class="timeline__phases">
+                    <div class="timeline__phase">
+                      <dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>Agree on a time</dt>
+                      <dd>Mon 04/01 to Fri 08/01</dd>
+                    </div>
+                    <div class="timeline__phase">
+                      <dt><i data-ball></i>Mandatory weekend</dt>
+                      <dd>Sat 09/01 to Sun 10/01</dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            </li>
+          </ol>
+        </div>
+
+        <div class="manual-group" id="month-calendar">
+          <h3 class="manual-group__title">Month calendar</h3>
+          <p class="manual-note manual-note--lead">Sample, today Wed 13/01. Hover, focus or tap a day with a gold ring to see its series.</p>
+          <div class="manual-stack">
+            <ul class="legend cal-legend" aria-label="Calendar legend">
+              <li class="legend__item"><span class="legend__key cal__day--round" aria-hidden="true"></span>Agree on a time</li>
+              <li class="legend__item"><span class="legend__key cal__day--round cal__day--weekend" aria-hidden="true"><i data-ball></i></span>Mandatory weekend</li>
+              <li class="legend__item"><span class="legend__key" aria-hidden="true"><span class="ball-ring"><i data-ball="sm"></i></span></span>Series scheduled</li>
+              <li class="legend__item"><span class="legend__key cal__day--break" aria-hidden="true"></span>Break</li>
+              <li class="legend__item"><span class="legend__key cal__day--reserve" aria-hidden="true"></span>Reserve day</li>
+              <li class="legend__item"><span class="legend__key cal__day--today" aria-hidden="true"></span>Today</li>
+              <li class="legend__item"><span class="legend__key cal__day--semifinal" aria-hidden="true"></span>Semifinal</li>
+              <li class="legend__item"><span class="legend__key cal__day--final" aria-hidden="true"></span>Final</li>
+            </ul>
+            <div class="cal-months">
+              <div class="cal">
+                <table class="cal__grid">
+                  <caption class="cal__title">January <span class="cal__year">2027</span></caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" class="cal__weekday"><span aria-hidden="true">Mon</span><span class="sr-only">Monday</span></th>
+                      <th scope="col" class="cal__weekday"><span aria-hidden="true">Tue</span><span class="sr-only">Tuesday</span></th>
+                      <th scope="col" class="cal__weekday"><span aria-hidden="true">Wed</span><span class="sr-only">Wednesday</span></th>
+                      <th scope="col" class="cal__weekday"><span aria-hidden="true">Thu</span><span class="sr-only">Thursday</span></th>
+                      <th scope="col" class="cal__weekday"><span aria-hidden="true">Fri</span><span class="sr-only">Friday</span></th>
+                      <th scope="col" class="cal__weekday"><span aria-hidden="true">Sat</span><span class="sr-only">Saturday</span></th>
+                      <th scope="col" class="cal__weekday"><span aria-hidden="true">Sun</span><span class="sr-only">Sunday</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="cal__band"><th colspan="7" scope="rowgroup">Break</th></tr>
+                    <tr>
+                      <td></td>
+                      <td></td>
+                      <td></td>
+                      <td></td>
+                      <td class="cal__day cal__day--break"><div class="cal__cell"><span class="cal__num">1</span><span class="sr-only">Break</span></div></td>
+                      <td class="cal__day cal__day--break"><div class="cal__cell"><span class="cal__num">2</span><span class="sr-only">Break</span></div></td>
+                      <td class="cal__day cal__day--break"><div class="cal__cell"><span class="cal__num">3</span><span class="sr-only">Break</span></div></td>
+                    </tr>
+                  </tbody>
+                  <tbody>
+                    <tr class="cal__band cal__band--round"><th colspan="7" scope="rowgroup">Round 3</th></tr>
+                    <tr>
+                      <td class="cal__day cal__day--round"><div class="cal__cell"><span class="cal__num">4</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--round"><div class="cal__cell"><span class="cal__num">5</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--round"><div class="cal__cell"><span class="cal__num">6</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--round"><button type="button" class="cal__cell" data-tip="tip-2027-01-07"><span class="cal__num">7</span><span class="cal__mark" aria-hidden="true"><span class="ball-ring"><i data-ball="sm"></i></span></span><span class="sr-only">Agree on a time</span><span class="sr-only">Series scheduled: Kono versus Geralmente é Noob 1–2</span></button></td>
+                      <td class="cal__day cal__day--round"><div class="cal__cell"><span class="cal__num">8</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--round cal__day--weekend"><div class="cal__cell"><span class="cal__num">9</span><span class="cal__mark" aria-hidden="true"><i data-ball></i></span><span class="sr-only">Mandatory weekend</span></div></td>
+                      <td class="cal__day cal__day--round cal__day--weekend"><div class="cal__cell"><span class="cal__num">10</span><span class="cal__mark" aria-hidden="true"><i data-ball></i></span><span class="sr-only">Mandatory weekend</span></div></td>
+                    </tr>
+                  </tbody>
+                  <tbody>
+                    <tr class="cal__band cal__band--round"><th colspan="7" scope="rowgroup">Round 4</th></tr>
+                    <tr>
+                      <td class="cal__day cal__day--round"><div class="cal__cell"><span class="cal__num">11</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--round"><button type="button" class="cal__cell" data-tip="tip-2027-01-12"><span class="cal__num">12</span><span class="cal__mark" aria-hidden="true"><span class="ball-ring"><i data-ball="sm"></i></span></span><span class="sr-only">Agree on a time</span><span class="sr-only">Series scheduled: Acchetta versus Muxxi e Koitados Awaiting result</span></button></td>
+                      <td class="cal__day cal__day--round cal__day--today" aria-current="date"><div class="cal__cell"><span class="cal__num">13</span><span class="sr-only">Agree on a time, Today</span></div></td>
+                      <td class="cal__day cal__day--round"><button type="button" class="cal__cell" data-tip="tip-2027-01-14"><span class="cal__num">14</span><span class="cal__mark" aria-hidden="true"><span class="ball-ring"><i data-ball="sm"></i></span></span><span class="sr-only">Agree on a time</span><span class="sr-only">Series scheduled: Já Deu Gala versus Geralmente é Noob 21:00</span></button></td>
+                      <td class="cal__day cal__day--round"><div class="cal__cell"><span class="cal__num">15</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--round cal__day--weekend"><div class="cal__cell"><span class="cal__num">16</span><span class="cal__mark" aria-hidden="true"><i data-ball></i></span><span class="sr-only">Mandatory weekend</span></div></td>
+                      <td class="cal__day cal__day--round cal__day--weekend"><div class="cal__cell"><span class="cal__num">17</span><span class="cal__mark" aria-hidden="true"><i data-ball></i></span><span class="sr-only">Mandatory weekend</span></div></td>
+                    </tr>
+                  </tbody>
+                  <tbody>
+                    <tr class="cal__band cal__band--round"><th colspan="7" scope="rowgroup">Round 5</th></tr>
+                    <tr>
+                      <td class="cal__day cal__day--round"><div class="cal__cell"><span class="cal__num">18</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--round"><div class="cal__cell"><span class="cal__num">19</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--round"><button type="button" class="cal__cell" data-tip="tip-2027-01-20"><span class="cal__num">20</span><span class="cal__mark" aria-hidden="true"><span class="ball-ring"><i data-ball="sm"></i></span>2</span><span class="sr-only">Agree on a time</span><span class="sr-only">Series scheduled: Geralmente é Noob versus Mandioquinha Palha 19:00; Já Deu Gala versus Muxxi e Koitados 21:30</span></button></td>
+                      <td class="cal__day cal__day--round"><div class="cal__cell"><span class="cal__num">21</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--round"><div class="cal__cell"><span class="cal__num">22</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--round cal__day--weekend"><div class="cal__cell"><span class="cal__num">23</span><span class="cal__mark" aria-hidden="true"><i data-ball></i></span><span class="sr-only">Mandatory weekend</span></div></td>
+                      <td class="cal__day cal__day--round cal__day--weekend"><div class="cal__cell"><span class="cal__num">24</span><span class="cal__mark" aria-hidden="true"><i data-ball></i></span><span class="sr-only">Mandatory weekend</span></div></td>
+                    </tr>
+                  </tbody>
+                  <tbody>
+                    <tr class="cal__band cal__band--semifinal"><th colspan="7" scope="rowgroup">Semifinal</th></tr>
+                    <tr>
+                      <td class="cal__day cal__day--semifinal"><div class="cal__cell"><span class="cal__num">25</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--semifinal"><div class="cal__cell"><span class="cal__num">26</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--semifinal"><div class="cal__cell"><span class="cal__num">27</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--semifinal"><div class="cal__cell"><span class="cal__num">28</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--semifinal"><div class="cal__cell"><span class="cal__num">29</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--semifinal cal__day--weekend"><div class="cal__cell"><span class="cal__num">30</span><span class="cal__mark" aria-hidden="true"><i data-ball></i></span><span class="sr-only">Mandatory weekend</span></div></td>
+                      <td class="cal__day cal__day--semifinal cal__day--weekend"><div class="cal__cell"><span class="cal__num">31</span><span class="cal__mark" aria-hidden="true"><i data-ball></i></span><span class="sr-only">Mandatory weekend</span></div></td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div class="cal__tooltip" id="tip-2027-01-07" aria-hidden="true" hidden>
+                  <span class="text-muted">Thu 07/01</span>
+                  <span class="fixture"><span class="fixture__teams"><span class="tag" data-team="KONO" aria-hidden="true">KONO</span><span class="fixture__vs" aria-hidden="true">×</span><span class="tag" data-team="GEN" aria-hidden="true">GEN</span><span class="sr-only">Kono versus Geralmente é Noob</span></span><span class="fixture__meta">1–2</span></span>
+                </div>
+                <div class="cal__tooltip" id="tip-2027-01-12" aria-hidden="true" hidden>
+                  <span class="text-muted">Tue 12/01</span>
+                  <span class="fixture"><span class="fixture__teams"><span class="tag" data-team="ACC" aria-hidden="true">ACC</span><span class="fixture__vs" aria-hidden="true">×</span><span class="tag" data-team="MKOI" aria-hidden="true">MKOI</span><span class="sr-only">Acchetta versus Muxxi e Koitados</span></span><span class="fixture__meta">Awaiting result</span></span>
+                </div>
+                <div class="cal__tooltip" id="tip-2027-01-14" aria-hidden="true" hidden>
+                  <span class="text-muted">Thu 14/01</span>
+                  <span class="fixture"><span class="fixture__teams"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span><span class="fixture__vs" aria-hidden="true">×</span><span class="tag" data-team="GEN" aria-hidden="true">GEN</span><span class="sr-only">Já Deu Gala versus Geralmente é Noob</span></span><span class="fixture__meta"><span class="ball-ring"><i data-ball="sm"></i></span>21:00</span></span>
+                </div>
+                <div class="cal__tooltip" id="tip-2027-01-20" aria-hidden="true" hidden>
+                  <span class="text-muted">Wed 20/01</span>
+                  <span class="fixture"><span class="fixture__teams"><span class="tag" data-team="GEN" aria-hidden="true">GEN</span><span class="fixture__vs" aria-hidden="true">×</span><span class="tag" data-team="MDP" aria-hidden="true">MDP</span><span class="sr-only">Geralmente é Noob versus Mandioquinha Palha</span></span><span class="fixture__meta"><span class="ball-ring"><i data-ball="sm"></i></span>19:00</span></span>
+                  <span class="fixture"><span class="fixture__teams"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span><span class="fixture__vs" aria-hidden="true">×</span><span class="tag" data-team="MKOI" aria-hidden="true">MKOI</span><span class="sr-only">Já Deu Gala versus Muxxi e Koitados</span></span><span class="fixture__meta"><span class="ball-ring"><i data-ball="sm"></i></span>21:30</span></span>
+                </div>
+              </div>
+              <div class="cal">
+                <table class="cal__grid">
+                  <caption class="cal__title">February <span class="cal__year">2027</span></caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" class="cal__weekday"><span aria-hidden="true">Mon</span><span class="sr-only">Monday</span></th>
+                      <th scope="col" class="cal__weekday"><span aria-hidden="true">Tue</span><span class="sr-only">Tuesday</span></th>
+                      <th scope="col" class="cal__weekday"><span aria-hidden="true">Wed</span><span class="sr-only">Wednesday</span></th>
+                      <th scope="col" class="cal__weekday"><span aria-hidden="true">Thu</span><span class="sr-only">Thursday</span></th>
+                      <th scope="col" class="cal__weekday"><span aria-hidden="true">Fri</span><span class="sr-only">Friday</span></th>
+                      <th scope="col" class="cal__weekday"><span aria-hidden="true">Sat</span><span class="sr-only">Saturday</span></th>
+                      <th scope="col" class="cal__weekday"><span aria-hidden="true">Sun</span><span class="sr-only">Sunday</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="cal__band cal__band--final"><th colspan="7" scope="rowgroup">Final</th></tr>
+                    <tr>
+                      <td class="cal__day cal__day--final"><div class="cal__cell"><span class="cal__num">1</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--final"><div class="cal__cell"><span class="cal__num">2</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--final"><div class="cal__cell"><span class="cal__num">3</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--final"><div class="cal__cell"><span class="cal__num">4</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--final"><div class="cal__cell"><span class="cal__num">5</span><span class="sr-only">Agree on a time</span></div></td>
+                      <td class="cal__day cal__day--final cal__day--weekend"><div class="cal__cell"><span class="cal__num">6</span><span class="cal__mark" aria-hidden="true"><i data-ball></i></span><span class="sr-only">Mandatory weekend</span></div></td>
+                      <td class="cal__day cal__day--final cal__day--weekend"><div class="cal__cell"><span class="cal__num">7</span><span class="cal__mark" aria-hidden="true"><i data-ball></i></span><span class="sr-only">Mandatory weekend</span></div></td>
+                    </tr>
+                  </tbody>
+                  <tbody>
+                    <tr class="cal__band"><th colspan="7" scope="rowgroup">Reserve day</th></tr>
+                    <tr>
+                      <td class="cal__day cal__day--reserve"><div class="cal__cell"><span class="cal__num">8</span><span class="sr-only">Reserve day</span></div></td>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">9</span></div></td>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">10</span></div></td>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">11</span></div></td>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">12</span></div></td>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">13</span></div></td>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">14</span></div></td>
+                    </tr>
+                  </tbody>
+                  <tbody>
+                    <tr>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">15</span></div></td>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">16</span></div></td>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">17</span></div></td>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">18</span></div></td>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">19</span></div></td>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">20</span></div></td>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">21</span></div></td>
+                    </tr>
+                  </tbody>
+                  <tbody>
+                    <tr>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">22</span></div></td>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">23</span></div></td>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">24</span></div></td>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">25</span></div></td>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">26</span></div></td>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">27</span></div></td>
+                      <td class="cal__day"><div class="cal__cell"><span class="cal__num">28</span></div></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Cards</h3>
+          <div class="grid-cards">
+            <div class="card card--team" data-team="JDG">
+              <div class="card__header"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span><h4 class="card__title">Já Deu Gala</h4></div>
+              <ul class="card__list"><li>Sato</li><li>Kairus</li><li>Yato</li><li>Gala</li><li>Bsan</li></ul>
+            </div>
+            <div class="card card--image">
+              <div class="card__media">Art TBD</div>
+              <div class="card__body"><h4 class="card__title">Semifinal</h4><p>2nd vs 3rd, best of 5. The winner plays the final.</p></div>
+            </div>
+            <div class="card card--rule">
+              <h4 class="card__title">Walkover</h4>
+              <p>A team that misses the mandatory weekend loses 2–0 (BO3) or 3–0 (BO5).</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="manual-group" id="player-card">
+          <h3 class="manual-group__title">Player card</h3>
+          <p class="manual-note manual-note--lead">
+            Sample data, not real stats. Axes as decided in docs/league_rules.md. Hover
+            to tilt, flip to see the back. Art and icons: Data Dragon.
+          </p>
+          <div class="manual-row" style="align-items: flex-start; gap: var(--space-6)">
+            <article class="player-card" data-team="GEN" aria-label="Pitbull">
+              <div class="player-card__tilt">
+                <div class="player-card__inner">
+                  <section class="player-card__face player-card__face--front">
+                    <div class="player-card__top">
+                      <span class="player-card__position">Top</span>
+                      <span class="tag" data-team="GEN">GEN</span>
+                    </div>
+                    <div class="player-card__art">
+                      <span class="player-card__art-initial" aria-hidden="true">P</span>
+                      <img alt="" data-champion-art="Darius" />
+                      <span class="player-card__art-caption">Main · Darius</span>
+                    </div>
+                    <div>
+                      <h4 class="player-card__name">Pitbull</h4>
+                      <p class="player-card__meta">pitbull#cat <span class="chip">Gold II · 54 LP</span></p>
+                    </div>
+                    <dl class="player-card__stats">
+                      <div><dt>KDA</dt><dd>3.1</dd></div>
+                      <div><dt>CS/min</dt><dd>7.4</dd></div>
+                      <div><dt>Win rate</dt><dd>53%</dd></div>
+                    </dl>
+                    <button class="btn btn--ghost btn--sm player-card__flip" type="button" data-flip>Performance</button>
+                  </section>
+                  <section class="player-card__face player-card__face--back">
+                    <div class="player-card__head"><h4>Performance</h4></div>
+                    <div class="radar" data-radar='{"axes":["Fighting","Damage","Survival","Farming","Vision","Early game","Precision","Evasion"],"series":[{"name":"Ranked","values":[72,64,45,68,41,77,38,55]},{"name":"League","values":[80,70,52,60,52,74,44,61]}]}'></div>
+                    <ul class="champ-list">
+                      <li class="champ-row">
+                        <span class="champ-row__icon"><span aria-hidden="true">Da</span><img alt="" data-champion-icon="Darius" /></span>
+                        <span><span class="champ-row__name">Darius</span><span class="champ-row__games">48 games</span></span>
+                        <span class="champ-row__stat">56%<small>win rate</small></span>
+                        <span class="champ-row__stat">3.2<small>KDA</small></span>
+                      </li>
+                      <li class="champ-row">
+                        <span class="champ-row__icon"><span aria-hidden="true">Se</span><img alt="" data-champion-icon="Sett" /></span>
+                        <span><span class="champ-row__name">Sett</span><span class="champ-row__games">31 games</span></span>
+                        <span class="champ-row__stat">52%<small>win rate</small></span>
+                        <span class="champ-row__stat">2.8<small>KDA</small></span>
+                      </li>
+                      <li class="champ-row">
+                        <span class="champ-row__icon"><span aria-hidden="true">Ga</span><img alt="" data-champion-icon="Garen" /></span>
+                        <span><span class="champ-row__name">Garen</span><span class="champ-row__games">22 games</span></span>
+                        <span class="champ-row__stat">59%<small>win rate</small></span>
+                        <span class="champ-row__stat">3.6<small>KDA</small></span>
+                      </li>
+                    </ul>
+                    <ul class="highlights">
+                      <li class="chip chip--accent">Best laner in the league</li>
+                      <li class="chip chip--accent">59% on Garen</li>
+                    </ul>
+                    <button class="btn btn--ghost btn--sm player-card__flip" type="button" data-flip>Back to card</button>
+                  </section>
+                </div>
+              </div>
+            </article>
+
+            <article class="player-card" data-team="JDG" aria-label="Gala">
+              <div class="player-card__tilt">
+                <div class="player-card__inner">
+                  <section class="player-card__face player-card__face--front">
+                    <div class="player-card__top">
+                      <span class="player-card__position">Mid</span>
+                      <span class="tag" data-team="JDG">JDG</span>
+                    </div>
+                    <div class="player-card__art">
+                      <span class="player-card__art-initial" aria-hidden="true">G</span>
+                      <img alt="" data-champion-art="Ahri" />
+                      <span class="player-card__art-caption">Main · Ahri</span>
+                    </div>
+                    <div>
+                      <h4 class="player-card__name">Gala</h4>
+                      <p class="player-card__meta">gala#zone <span class="chip">Platinum IV · 12 LP</span></p>
+                    </div>
+                    <dl class="player-card__stats">
+                      <div><dt>KDA</dt><dd>3.8</dd></div>
+                      <div><dt>CS/min</dt><dd>8.1</dd></div>
+                      <div><dt>Win rate</dt><dd>51%</dd></div>
+                    </dl>
+                    <button class="btn btn--ghost btn--sm player-card__flip" type="button" data-flip>Performance</button>
+                  </section>
+                  <section class="player-card__face player-card__face--back">
+                    <div class="player-card__head"><h4>Performance</h4></div>
+                    <div class="radar" data-radar='{"axes":["Fighting","Damage","Survival","Farming","Vision","Early game","Precision","Evasion"],"series":[{"name":"Ranked","values":[64,78,58,81,58,62,83,70]},{"name":"League","values":[70,72,61,76,61,60,79,74]}]}'></div>
+                    <ul class="champ-list">
+                      <li class="champ-row">
+                        <span class="champ-row__icon"><span aria-hidden="true">Ah</span><img alt="" data-champion-icon="Ahri" /></span>
+                        <span><span class="champ-row__name">Ahri</span><span class="champ-row__games">40 games</span></span>
+                        <span class="champ-row__stat">55%<small>win rate</small></span>
+                        <span class="champ-row__stat">4.1<small>KDA</small></span>
+                      </li>
+                      <li class="champ-row">
+                        <span class="champ-row__icon"><span aria-hidden="true">Sy</span><img alt="" data-champion-icon="Syndra" /></span>
+                        <span><span class="champ-row__name">Syndra</span><span class="champ-row__games">25 games</span></span>
+                        <span class="champ-row__stat">48%<small>win rate</small></span>
+                        <span class="champ-row__stat">3.4<small>KDA</small></span>
+                      </li>
+                      <li class="champ-row">
+                        <span class="champ-row__icon"><span aria-hidden="true">Or</span><img alt="" data-champion-icon="Orianna" /></span>
+                        <span><span class="champ-row__name">Orianna</span><span class="champ-row__games">18 games</span></span>
+                        <span class="champ-row__stat">61%<small>win rate</small></span>
+                        <span class="champ-row__stat">4.4<small>KDA</small></span>
+                      </li>
+                    </ul>
+                    <ul class="highlights">
+                      <li class="chip chip--accent">Top farmer in the league</li>
+                      <li class="chip chip--accent">8.1 CS/min</li>
+                    </ul>
+                    <button class="btn btn--ghost btn--sm player-card__flip" type="button" data-flip>Back to card</button>
+                  </section>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Form controls</h3>
+          <div class="grid-cards">
+            <label class="field">
+              <span class="field__label">Agreed time</span>
+              <input class="input" type="datetime-local" value="2027-01-13T21:00" />
+            </label>
+            <label class="field">
+              <span class="field__label">Role</span>
+              <select class="input">
+                <option>Top</option>
+                <option>Jungle</option>
+                <option selected>Mid</option>
+                <option>Bot</option>
+                <option>Support</option>
+              </select>
+            </label>
+            <div class="field">
+              <label class="field__label" for="riot-id">Riot ID</label>
+              <input class="input" id="riot-id" value="Sato" aria-invalid="true" aria-describedby="riot-id-error" />
+              <span class="field__error" id="riot-id-error">Use the Name#TAG format.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Dialog</h3>
+          <button class="btn btn--ghost" type="button" data-dialog="sign-in">Open dialog</button>
+        </div>
+      </section>
+    </main>
+
+    <dialog class="dialog" id="sign-in" aria-labelledby="sign-in-title">
+      <form method="dialog">
+        <h2 class="dialog__title" id="sign-in-title">Sign in</h2>
+        <p class="t-body" style="color: var(--color-text-soft)">Sample dialog. Real sign-in goes through Discord.</p>
+        <div class="dialog__actions">
+          <button class="btn btn--primary" value="ok">Continue</button>
+          <button class="btn btn--ghost" value="cancel">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+
+    <footer class="footer container">
+      <p>Rakuzan League design manual — reference only.</p>
+      <p>
+        Rakuzan League isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or
+        anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated
+        properties are trademarks or registered trademarks of Riot Games, Inc.
+      </p>
+    </footer>
+  </body>
+</html>
