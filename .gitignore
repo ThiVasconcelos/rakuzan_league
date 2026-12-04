@@ -1,0 +1,41 @@
+# Secrets — only .env.example is committed
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+
+# SQLite databases (league data, Riot data)
+*.db
+*.db-shm
+*.db-wal
+data/
+
+# Build output and scratch
+bin/
+dist/
+tmp/
+*.log
+*.stackdump
+
+# Copyrighted art (Kuroko no Basket) — kept local, never in this public repo
+web/public/art/
+
+# Node
+node_modules/
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
