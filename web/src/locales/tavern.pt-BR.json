@@ -1,0 +1,51 @@
+{
+  "title": "Taverna do Kraken",
+  "exit": "Voltar ao site",
+  "walk": {
+    "forward": "Andar",
+    "back": "Voltar",
+    "hint": "Clique, Espaço ou → para andar. ← para voltar."
+  },
+  "stops": {
+    "mouth": "Um beco escuro. Garoa fina, chão molhado, luzes roxas balançando no fio.",
+    "lamps": "Lixo, um gato preto, um poste que pisca. Ninguém por perto. Quase ninguém.",
+    "door": "Uma porta pesada, sem placa e sem maçaneta. Só um kraken de neon em cima.",
+    "inside": "Calor, fumaça e cheiro de cerveja. Bem-vindo à Taverna do Kraken.",
+    "bar": "Gragas cuida do balcão. Kai'Sa bebe sozinha e não quer papo.",
+    "floor": "Vel'Koz flutua no canto anotando dívidas. Sivir observa das sombras. Samira se esquenta perto da lareira.",
+    "table": "Garen te espera na mesa dele."
+  },
+  "door": {
+    "knock": "Bater na porta",
+    "knocking": "Toc, toc, toc.",
+    "ask": "A portinhola se abre. Dois olhos te encaram. — Senha?",
+    "wrong": "— Errado. Tenta de novo, ou some daqui.",
+    "right": "— Pode entrar.",
+    "known": "— Ah, é você. Entra."
+  },
+  "slot": {
+    "label": "Senha",
+    "submit": "Responder",
+    "wrong": "Senha errada."
+  },
+  "system": {
+    "tag": "Sistema",
+    "title": "Mesa do Garen",
+    "greeting": "Você chegou à mesa. Aqui ficam seu saldo, as séries abertas e suas apostas.",
+    "balance": "Saldo",
+    "unknown": "???",
+    "currency": "Krakens Dourados",
+    "soon": "Em breve",
+    "bets": "Apostas",
+    "betsSoon": "Em breve: as séries abertas e as suas apostas aparecem aqui.",
+    "notifications": "Avisos",
+    "noNotifications": "Nada por enquanto.",
+    "skip": "Pular a caminhada da próxima vez",
+    "skipHint": "Por enquanto vale só neste aparelho.",
+    "close": "Fechar",
+    "reopen": "Abrir a janela do sistema"
+  },
+  "fallback": {
+    "note": "A caminhada pelo beco é só no computador, com WebGL. Daqui você vai direto para a mesa."
+  }
+}

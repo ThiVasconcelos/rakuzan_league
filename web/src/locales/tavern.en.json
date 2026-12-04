@@ -1,0 +1,51 @@
+{
+  "title": "The Kraken's Tavern",
+  "exit": "Back to the site",
+  "walk": {
+    "forward": "Walk",
+    "back": "Back",
+    "hint": "Click, Space or → to walk. ← to go back."
+  },
+  "stops": {
+    "mouth": "A dark alley. Light drizzle, wet ground, purple lights swaying on the wire.",
+    "lamps": "Trash, a black cat, a flickering street lamp. Nobody around. Almost nobody.",
+    "door": "A heavy door: no sign, no handle. Just a neon kraken above it.",
+    "inside": "Heat, smoke and the smell of beer. Welcome to the Kraken's Tavern.",
+    "bar": "Gragas runs the bar. Kai'Sa drinks alone and wants no small talk.",
+    "floor": "Vel'Koz floats in the corner, keeping tabs on debts. Sivir watches from the shadows. Samira warms up by the fire.",
+    "table": "Garen is waiting at his table."
+  },
+  "door": {
+    "knock": "Knock on the door",
+    "knocking": "Knock, knock, knock.",
+    "ask": "The slot slides open. Two eyes stare at you. — Password?",
+    "wrong": "— Wrong. Try again, or get lost.",
+    "right": "— Come in.",
+    "known": "— Oh, it's you. Come in."
+  },
+  "slot": {
+    "label": "Password",
+    "submit": "Answer",
+    "wrong": "Wrong password."
+  },
+  "system": {
+    "tag": "System",
+    "title": "Garen's table",
+    "greeting": "You reached the table. Your balance, the open series and your bets live here.",
+    "balance": "Balance",
+    "unknown": "???",
+    "currency": "Golden Krakens",
+    "soon": "Coming soon",
+    "bets": "Bets",
+    "betsSoon": "Coming soon: the open series and your bets show up here.",
+    "notifications": "Notifications",
+    "noNotifications": "Nothing yet.",
+    "skip": "Skip the walk next time",
+    "skipHint": "For now it only applies on this device.",
+    "close": "Close",
+    "reopen": "Open the system window"
+  },
+  "fallback": {
+    "note": "The walk through the alley needs a desktop browser with WebGL. From here you go straight to the table."
+  }
+}
