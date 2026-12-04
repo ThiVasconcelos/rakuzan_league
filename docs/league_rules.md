@@ -93,10 +93,19 @@ Positions: Top, Jungle, Mid, Bot, Support, Substitute.
    (from the first stage's Monday to the end of the final's week) a
    signing stays pending until an admin approves it; before or after
    that, the president's signing is final.
-4. An admin approves or rejects pending players and free agents.
-5. Riot data (rank, ranked games) is collected **only for approved
+4. **Team application:** a signed-in user can apply as the captain of a
+   new team, bringing their players: team tag, name and color (the team
+   color rule applies), and each player's Riot ID (BR) and position. The
+   whole application stays **pending** until an admin approves it — any
+   entry into the league needs an admin. On approval the team exists, the
+   applicant is its president, and its players are approved (data
+   collection starts). Players link their Discord later by claiming
+   themselves.
+5. An admin approves or rejects pending players, free agents and team
+   applications.
+6. Riot data (rank, ranked games) is collected **only for approved
    players** — rostered players and approved free agents.
-6. An admin can edit a player's data and trigger a refresh of their Riot
+7. An admin can edit a player's data and trigger a refresh of their Riot
    data at any time.
 
 ## Linking a Discord account to a player
@@ -179,3 +188,6 @@ before the matching feature is built.
 8. **Remakes:** does a remade game count, and does it reuse the same
    tournament code?
 9. **Draft:** standard tournament draft, or fearless?
+10. **New teams mid-season:** an approved team application during a running
+    season — does the team join the current season (new pairings) or wait
+    for the next one?
