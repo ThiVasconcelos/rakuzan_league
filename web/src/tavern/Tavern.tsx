@@ -7,7 +7,8 @@ import { type StopId, World } from './world'
 import './tavern.css'
 
 // The tavern (docs/tavern.md). Desktop gets the first-person walk; narrow
-// or touch screens, and browsers without WebGL, go straight to the table.
+// or touch screens, and browsers without WebGL, skip it: the password,
+// then the table.
 
 const DESKTOP = '(min-width: 768px) and (pointer: fine)'
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
@@ -58,7 +59,9 @@ function Walk({ onFail }: { onFail: () => void }) {
         },
         onLost: onFail,
       })
-    } catch {
+    } catch (error) {
+      // No WebGL, most likely; a bug (say, a palette too long) shows here.
+      console.error(error)
       onFail()
       return
     }
@@ -88,12 +91,11 @@ function Walk({ onFail }: { onFail: () => void }) {
     }
   }
 
-  const answer = (value: string) => {
-    if (!isPassword(value)) {
+  const answer = (right: boolean) => {
+    if (!right) {
       setDoor('wrong')
       return
     }
-    writeFlag('known', true)
     setDoor('right')
     void enter()
   }
@@ -113,11 +115,12 @@ function Walk({ onFail }: { onFail: () => void }) {
 
   const back = async () => {
     if (busy || !world.current) return
-    // At the slot, back means stepping away from the door.
+    // At the slot, back means stepping away from the door. The slot goes
+    // first, so nobody answers it on the way out.
     if (door !== 'closed') {
+      setDoor('closed')
       setMoving(true)
       await world.current.leaveDoor()
-      setDoor('closed')
       setMoving(false)
     } else if (world.current.walk(-1)) {
       setMoving(true)
@@ -194,18 +197,33 @@ function Walk({ onFail }: { onFail: () => void }) {
   )
 }
 
-// Phones, tablets and browsers without WebGL: no walk, straight to the
-// system window. Closing it leaves a way back in.
+// Phones, tablets and browsers without WebGL: no walk. The password is
+// still asked once, then the system window; closing it leaves a way back in.
 function Fallback() {
   const { t } = useTranslation('tavern')
-  const [open, setOpen] = useState(true)
+  const [known, setKnown] = useState(() => readFlag('known'))
+  const [wrong, setWrong] = useState(false)
+  const [open, setOpen] = useState(known)
+  const answer = (right: boolean) => {
+    setWrong(!right)
+    setKnown(right)
+    setOpen(right)
+  }
   return (
     <main className="tavern tavern--fallback">
       <h1 className="sr-only">{t('title')}</h1>
       <Link className="btn btn--ghost btn--sm tavern__exit" to="/">
         {t('exit')}
       </Link>
-      {!open && (
+      {!known && (
+        <section className="tavern__box">
+          <p className="tavern__caption" aria-live="polite">
+            {t(wrong ? 'door.wrong' : 'door.ask')}
+          </p>
+          <Slot wrong={wrong} onAnswer={answer} />
+        </section>
+      )}
+      {known && !open && (
         <button className="btn btn--primary" type="button" onClick={() => setOpen(true)}>
           {t('system.reopen')}
         </button>
@@ -215,7 +233,8 @@ function Fallback() {
   )
 }
 
-function Slot({ wrong, onAnswer }: { wrong: boolean; onAnswer: (value: string) => void }) {
+// The door slot. A right answer is remembered: the doorman knows you.
+function Slot({ wrong, onAnswer }: { wrong: boolean; onAnswer: (right: boolean) => void }) {
   const { t } = useTranslation('tavern')
   const id = useId()
   const errorId = useId()
@@ -224,7 +243,9 @@ function Slot({ wrong, onAnswer }: { wrong: boolean; onAnswer: (value: string) =
       className="tavern__slot"
       onSubmit={(event) => {
         event.preventDefault()
-        onAnswer(String(new FormData(event.currentTarget).get('password') ?? ''))
+        const right = isPassword(String(new FormData(event.currentTarget).get('password') ?? ''))
+        if (right) writeFlag('known', true)
+        onAnswer(right)
       }}
     >
       <div className="field">

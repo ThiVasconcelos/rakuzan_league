@@ -8,7 +8,8 @@ import * as THREE from 'three'
 
 // Rows of the low-resolution frame, about; width follows the viewport.
 const FRAME_ROWS = 216
-const MAX_COLORS = 48
+// Palette entries the shader holds; setLook refuses a longer palette.
+const MAX_COLORS = 64
 
 export interface Look {
   palette: readonly string[]
@@ -183,6 +184,9 @@ export class PixelRenderer {
   }
 
   setLook(look: Look) {
+    if (look.palette.length > MAX_COLORS) {
+      throw new Error(`tavern palette has ${look.palette.length} colors; the shader holds ${MAX_COLORS}`)
+    }
     const u = this.post.material.uniforms
     // Kept as raw sRGB: the shader writes straight to the canvas.
     const srgb = (hex: string) => new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace)
@@ -218,6 +222,14 @@ export class PixelRenderer {
     this.target.setSize(this.width, this.height)
     this.post.material.uniforms.texel.value.set(1 / this.width, 1 / this.height)
     for (const callback of this.onSize) callback(this.width, this.height)
+  }
+
+  // Builds the scene's shaders ahead of its first frame. Bound to the
+  // target as render() draws, or three builds variants render() never uses.
+  compile(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
+    this.renderer.setRenderTarget(this.target)
+    this.renderer.compile(scene, camera)
+    this.renderer.setRenderTarget(null)
   }
 
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {

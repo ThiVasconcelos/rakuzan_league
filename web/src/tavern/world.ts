@@ -98,8 +98,8 @@ export class World {
     this.pixel.resize()
     if (options.motion) window.addEventListener('pointermove', this.onPointer)
     this.enterStage(this.alley, 0)
-    // Compile both stages now, so the door does not hitch.
-    this.pixel.renderer.compile(this.tavern.scene, this.camera)
+    // Build the tavern's shaders now, so the door does not hitch.
+    this.pixel.compile(this.tavern.scene, this.camera)
     this.frame = requestAnimationFrame(this.tick)
   }
 
