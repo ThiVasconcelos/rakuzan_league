@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import './auth.css'
+import { DiscordMark } from './DiscordMark'
 import { type Me, SIGN_IN_URL, useMe } from './useMe'
 
 // Sign-in failures the server sends back as ?authError= (internal/api/auth.go).
@@ -30,21 +31,11 @@ export function Account() {
 function SignInLink() {
   const { t } = useTranslation('auth')
   return (
-    <a className="btn btn--primary btn--sm account-signin" href={SIGN_IN_URL}>
-      <svg
-        className="account-icon"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={2}
-        strokeLinecap="round"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 21a8 8 0 0 1 16 0" />
-      </svg>
-      <span className="sr-only-below-md">{t('signIn')}</span>
+    <a className="signin" href={SIGN_IN_URL}>
+      <span className="signin__item">
+        <DiscordMark />
+        <span className="sr-only-below-md">{t('signIn')}</span>
+      </span>
     </a>
   )
 }
@@ -70,14 +61,16 @@ function AccountMenu({ me, signOut }: { me: Me; signOut: () => Promise<boolean> 
   return (
     <>
       <button
-        className="btn btn--ghost btn--sm account-button"
+        className="signin"
         type="button"
         aria-haspopup="dialog"
         aria-label={t('accountOf', { name })}
         onClick={() => setOpen(true)}
       >
-        <img className="account-avatar" src={avatarUrl} alt="" referrerPolicy="no-referrer" />
-        <span className="hide-below-md account-name">{name}</span>
+        <span className="signin__item signin__item--account">
+          <img className="signin__avatar" src={avatarUrl} alt="" referrerPolicy="no-referrer" />
+          <span className="signin__name hide-below-md">{name}</span>
+        </span>
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title={t('account')}>
         <p className="account-text account-who">

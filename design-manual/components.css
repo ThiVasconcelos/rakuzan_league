@@ -1225,7 +1225,8 @@ figure {
 /* Segmented control — switches between views of the same content. Buttons
    with aria-pressed inside a labelled group; icon + label, never icon only. */
 
-.segmented {
+.segmented,
+.signin {
   display: inline-flex;
   gap: var(--space-1);
   padding: var(--space-1);
@@ -1234,7 +1235,8 @@ figure {
   background: var(--color-surface-1);
 }
 
-.segmented__option {
+.segmented__option,
+.signin__item {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -1256,7 +1258,8 @@ figure {
   color: var(--color-text);
 }
 
-.segmented__option[aria-pressed="true"] {
+.segmented__option[aria-pressed="true"],
+.signin__item {
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
@@ -1264,6 +1267,83 @@ figure {
 @media (pointer: coarse) {
   .segmented__option {
     min-height: var(--control-height);
+  }
+}
+
+/* Sign-in — the segmented control's track and chosen option as one control,
+   so the nav's "sign in with Discord" reads like the calendar's views. Its
+   height matches the nav's small buttons. Below md it is a circle with the
+   Discord mark; the label stays for screen readers. Signed in, the item
+   holds the avatar and name in the unchosen-option style. */
+
+.signin {
+  flex: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.signin__item {
+  --signin-item: calc(var(--control-height-sm) - var(--space-2) - 2px);
+  justify-content: center;
+  width: var(--signin-item);
+  min-height: var(--signin-item);
+  padding-inline: 0;
+}
+
+.signin:hover .signin__item {
+  background: var(--color-accent-hover);
+}
+
+.signin__item--account {
+  background: transparent;
+  color: var(--color-text);
+}
+
+.signin:hover .signin__item--account {
+  background: var(--color-surface-2);
+}
+
+.signin__mark {
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
+  fill: currentColor;
+}
+
+/* A long name ellipsizes instead of pushing the nav. */
+.signin__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.signin__avatar {
+  flex: none;
+  width: var(--signin-item);
+  height: var(--signin-item);
+  border-radius: 50%;
+  background: var(--color-surface-2);
+  object-fit: cover;
+}
+
+@media (pointer: coarse) {
+  .signin__item {
+    --signin-item: calc(var(--control-height) - var(--space-2) - 2px);
+  }
+}
+
+@media (min-width: 768px) {
+  .signin__item {
+    width: auto;
+    padding-inline: var(--space-3);
+  }
+
+  /* Avatar flush left, name after it. */
+  .signin__item--account {
+    max-width: 16rem;
+    padding-inline: 0 var(--space-3);
   }
 }
 

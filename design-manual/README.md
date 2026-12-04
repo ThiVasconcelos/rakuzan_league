@@ -158,6 +158,20 @@ keeps the width.
 
 Fixed from the prototype: small buttons were ~30px tall — too small to tap.
 
+### Sign-in
+
+The nav's account control, in the calendar's segmented look: the same
+track (`.signin` shares `.segmented`'s rules) holding one item.
+
+- **Signed out:** the chosen-option pill (accent) with the Discord mark and
+  "Sign in with Discord". The mark is Discord's logo, unaltered, in the
+  pill's text color — allowed for sign-in buttons; never recolor or
+  redraw it.
+- **Signed in:** the unchosen-option style with the avatar flush left and
+  the name, which ellipsizes.
+- Same height as the nav's small buttons; below `md` a circle (mark or
+  avatar) with the label kept for screen readers.
+
 ### Chip
 
 The state → color mapping lives here and only here:
