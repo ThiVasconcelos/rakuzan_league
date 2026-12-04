@@ -99,6 +99,10 @@ Added some stuff to the standings and fixed bugs.   # bad
   Derive everything else from it — never repeat a date or a rule in two
   places.
 - Prefer the standard library over a new dependency.
+- Migrations are append-only: never edit a migration that is committed —
+  databases that already ran it will not run it again. Add a new numbered
+  migration instead (use `IF NOT EXISTS` where a dev database may already
+  have the change).
 
 ## Regex
 
