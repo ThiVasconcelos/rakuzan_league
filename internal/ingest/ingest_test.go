@@ -121,6 +121,16 @@ func newIngester(t *testing.T, f *fakeRiot) (*Ingester, *sql.DB) {
 	if err := seed.Apply(t.Context(), conn, false); err != nil {
 		t.Fatal(err)
 	}
+	// The tests decide who has a Riot ID, whatever the seed lists today.
+	exec(t, conn, `UPDATE players SET riot_game_name = NULL, riot_tag_line = NULL`)
+	for nickname, id := range map[string][2]string{
+		"Pitbull": {"pitbull", "cat"},
+		"Bigode":  {"joão bigode", "garen"},
+		"Gala":    {"gala", "zone"},
+		"Jovi":    {"jovi", "peep"},
+	} {
+		exec(t, conn, `UPDATE players SET riot_game_name = ?, riot_tag_line = ? WHERE nickname = ?`, id[0], id[1], nickname)
+	}
 	in := New(conn, f, slog.New(slog.NewTextHandler(t.Output(), nil)), since)
 	in.now = func() time.Time { return now }
 	return in, conn
