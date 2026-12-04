@@ -1,0 +1,184 @@
+# The tavern — betting satire
+
+A joke betting game among league players, a satire of betting sites.
+**No money, ever:** the currency cannot be bought, sold, transferred or
+exchanged for anything, and there are no real prizes. That keeps it out of
+Brazil's betting law and within Riot's policies.
+
+Decided on 2026-12-04. Items marked *(proposed)* still need a confirmation.
+
+## Access
+
+- Hidden route, not in the nav — something like
+  `/beco-escuro-do-perigo/taverna-do-kraken/nada-ilegal` *(wording
+  proposed)*.
+- Players on a roster, substitutes included, signed in with Discord.
+- Desktop first. The bet screen itself must still work on a phone.
+- No E2E tests (CLAUDE.md); the betting rules get Go unit tests.
+
+## The walk
+
+First-person, pixel-art look: three.js renders a low-resolution frame
+(~320×180), upscaled with nearest-neighbor, limited palette and outlines.
+Movement is point to point (click or arrow keys), not free WASD.
+
+1. A dark alley: bricks, trash cans, wet ground reflecting street lamps,
+   purple string lights.
+2. **First visit:** you knock on the hidden door, a slot opens and someone
+   asks for the password: **KOBA DE CALCINHA** — a league joke, not an
+   account password. Typing it opens the door (case and extra spaces
+   ignored *(proposed)*).
+3. Inside, a clandestine tavern in warm red and orange brick:
+   - Gragas, gangster style, behind the bar;
+   - Kai'Sa at the bar;
+   - Vel'Koz floating — the loan shark;
+   - Samira — hands out alms to the broke;
+   - Sivir — steals from those who did not bet;
+   - Garen at the table.
+4. Walking up to Garen's table opens the bet screen: balance, open series,
+   bets, notifications. It is an isekai-style magic **system window** —
+   a glowing, translucent panel floating in front of you, with the tavern
+   still visible behind it. It is a real HTML overlay (readable, keyboard
+   and screen-reader friendly), not part of the 3D render.
+
+- The walk, password included, is **mandatory once** per user. After that,
+  a toggle in the bet screen menu skips the next walks: the system window
+  opens straight away, over the tavern at Garen's table.
+- Champions are the real game models (CommunityDragon), converted to glTF
+  and rendered through the same pixel shader, with idle animations. Spike
+  with Garen first. Riot allows game art in free fan content — never its
+  logos.
+- Reference mood: pixel-art alley at night (purple lights, wet street) and
+  a warm brick speakeasy.
+
+## Currency
+
+- **Golden Krakens** — Bilgewater's coin *(proposed name)*.
+- Everyone starts the season with **300**.
+
+## Bets
+
+- **Every series, everyone bets** on one side. Players in the series must
+  bet on their own team.
+- Minimum stake: 10% of the balance, rounded up, at least 10
+  *(proposed)*.
+- Window: opens on the stage's Monday; closes at the agreed time, or on
+  Saturday 00:00 when there is none *(proposed)*.
+- **Missed bet — the alley fine:** Sivir steals the minimum stake. The
+  player sees a notification the next time they open the bet screen.
+- **Payout (pari-mutuel):** winners get their stake back plus a share of
+  the losing side's pool proportional to their stake. Example: on side A,
+  João bet 40 and Mike 60; side B lost 500 → João gets 200 (40%) and Mike
+  300 (60%), plus their stakes.
+- Nobody bet on the winning side: the losing pool goes to the alley pot,
+  shared by the final's winners *(proposed)*. Sivir's fines go there too
+  *(proposed)*.
+- Walkovers count as normal results *(proposed)*.
+- The final has no special rule: whoever went broke stays broke.
+
+## Broke (0 Krakens)
+
+- **Vel'Koz's tab:** borrow once per season; repaid from the next winnings
+  — 50 now, 75 back *(terms proposed)*.
+- **Samira's alms:** a small amount per round while at zero — 20
+  *(amount proposed)*.
+
+## Leaderboard
+
+- "The alley's rich" ranking of balances.
+- The richest at the end gets the title "Baron of Bilgewater" on their
+  profile *(proposed)*.
+
+## Open questions
+
+1. Can signed-in non-players walk in and watch?
+2. The proposed values above.
+
+## Engine
+
+`internal/bets`, tables in migration `0005_bets.sql`. Every value above
+lives in `bets.Rules`; `DefaultRules` holds the numbers.
+
+- **Ledger.** Every Kraken movement is a row: player, season, series,
+  kind, signed amount. Rows are never updated (a trigger refuses it). A
+  balance is the sum of a player's rows in the season. Rows without a
+  player are the alley pot, which spans seasons.
+- **Sync.** Every write first brings the current season up to the given
+  instant, in the same transaction: grant the starting balance to each
+  participant (approved roster entry, substitutes included) that has none
+  this season, close the windows that are over, settle the closed series.
+  A refused operation rolls back whole. A scheduler runs Sync so windows
+  close on time.
+- **Window.** From the stage's Monday 00:00 until the agreed time, or
+  Saturday 00:00 without one; shut early once a result is in. Playoff
+  series with undecided sides take no bets.
+- **Stakes** leave the balance when placed; changing a bet writes the
+  difference. Minimum stake = min(balance, max(`MinStake`,
+  ⌈`MinStakePercent`% × balance⌉)), on the balance before the bet. A
+  balance ≤ 0 is broke.
+- **Fines.** When a window closes, in series order, each participant who
+  did not bet and has Krakens loses the minimum stake on the balance at
+  that moment; the pot gets it and the player gets a notification. If
+  nobody could bet (sides undecided, agreed time before Monday), nobody
+  is fined.
+- **Settlement.** Each winning bet gets stake + ⌊losing pool × stake ÷
+  winning pool⌋. What the flooring leaves goes to the pot; so does the
+  whole losing pool when nobody backed the winner. With nobody on the
+  losing side, stakes come back. A bet on a team that no longer plays the
+  series (the bracket moved) is refunded. Walkovers are normal results.
+- **The pot** is paid when the final settles, after the final's own
+  leftover went in: each winning bet of the final gets ⌊pot × stake ÷
+  winning pool⌋; the leftover stays. Without winners, the pot carries over
+  to the next season's final.
+- **Broke players claim** alms and loans; neither is automatic, since
+  automatic alms would lift a player off zero and lock them out of the
+  loan. Alms: once per stage — the latest stage that started, so a break
+  counts as the stage before it. Loan: `LoansPerSeason`, credits
+  `LoanAmount`, owes `LoanRepayment`. Every payout and pot payout first
+  repays min(amount, debt); refunds do not. Debt does not outlive the
+  season.
+- **Corrections.** A series is settled for a winner. If its result now
+  names another winner, or none, every payout, refund, repayment and pot
+  payout it made gets a compensating row (same kind, negated, pointing at
+  the original), then it is settled again. Stakes and fines stand. Any
+  change before the final also re-settles a settled final, since the pot
+  changed. A score change with the same winner changes nothing; settling
+  twice changes nothing. A correction can leave a balance below zero:
+  broke until it is positive again.
+- **Leaderboard:** season balances, richest first, ties by nickname.
+- **Conservation:** grants + alms + loans = balances + pot + repaid debt +
+  stakes on unsettled series.
+
+## Spike results
+
+Built 2026-12-04: `web/src/tavern/`, `tools/tavern/skn2glb.mjs`.
+
+- **Look.** Works as planned: a ~216-row HDR frame (about 360×225 on a
+  16:10 screen), then one pass for ACES tone mapping, depth outlines, 4×4
+  Bayer dithering, snapping to a per-scene palette (OKLab distance) and a
+  vignette; CSS upscales it at a whole-pixel scale. Textures are 64 texels
+  per meter, about one per screen pixel at 4 m — finer bricks averaged
+  into noise.
+- **Performance.** 60 fps in both scenes at 1440×900 on an integrated AMD
+  Radeon GPU. The frame size does not grow with the window, so neither
+  does the cost. The tavern is its own lazy chunk (681 kB, 175 kB gzip:
+  three.js); the alley's wet street renders the scene twice (`Reflector`).
+- **Real models.** All six regulars are game models: the script reads each
+  base skin's `skin0.bin.json` (mesh, texture, per-submesh textures,
+  submeshes hidden by default, in-game scale) and the `.skn`, and writes
+  one GLB (1.8 MB for the six, loaded once the room is up). Submeshes with
+  special shaders (Kai'Sa's wing membrane) and Samira's loose weapons are
+  left out. League skins glow a little on their own (`selfIllumination`);
+  the scene does the same, or dark skins vanish in the corners.
+- **No idle animations yet.** CommunityDragon serves meshes and textures
+  but not skeletons (`.skl`) or animations (`.anm`): the animation graph
+  names `garen_2013_idle1.anm`, which returns 404. The regulars stand in
+  bind pose (an A-pose) and breathe; Vel'Koz bobs. Animations need another
+  source — reading a local game install's WAD files with our own parser
+  (zstd: Node ≥ 22.15) — plus `.skl` and compressed `.anm` parsers.
+- **Fallbacks.** Reduced motion: every transition jumps, no rain, still
+  steam; the password is still asked. Phones, touch screens and browsers
+  without WebGL skip the walk and the password and open the system window
+  straight away *(proposed)*.
+- **Progress** (`known`, `walked`, `skip`) lives in `localStorage` until it
+  moves server-side with sign-in.

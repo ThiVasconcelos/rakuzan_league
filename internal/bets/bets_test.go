@@ -1,0 +1,1108 @@
+package bets_test
+
+import (
+	"cmp"
+	"database/sql"
+	"errors"
+	"fmt"
+	"maps"
+	"math/rand/v2"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/bets"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/db"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
+)
+
+const seedPath = "../../seed/season-2026-27.json"
+
+var saoPaulo = func() *time.Location {
+	loc, err := time.LoadLocation("America/Sao_Paulo")
+	if err != nil {
+		panic(err)
+	}
+	return loc
+}()
+
+func at(year int, month time.Month, day, hour int) time.Time {
+	return time.Date(year, month, day, hour, 0, 0, 0, saoPaulo)
+}
+
+// Round 1 runs Monday 2026-12-07 to Sunday 2026-12-13, round 2 the week
+// after.
+var (
+	round1Mon = at(2026, time.December, 7, 0)
+	round1Tue = at(2026, time.December, 8, 12)
+	round1Sat = at(2026, time.December, 12, 0) // windows without an agreed time close
+	round1Sun = at(2026, time.December, 13, 20)
+	round2Mon = at(2026, time.December, 14, 0)
+	round2Tue = at(2026, time.December, 15, 12)
+	round2Sat = at(2026, time.December, 19, 0)
+	round2Sun = at(2026, time.December, 20, 20)
+)
+
+type fixture struct {
+	t  *testing.T
+	db *sql.DB
+	e  *bets.Engine
+}
+
+// newFixture returns an engine over a fresh database seeded with the
+// 2026/27 season.
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	conn, err := db.Open(t.Context(), filepath.Join(t.TempDir(), "league.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	seed, err := league.ReadSeedFile(seedPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := seed.Apply(t.Context(), conn, false); err != nil {
+		t.Fatal(err)
+	}
+	return &fixture{t: t, db: conn, e: bets.New(conn, bets.DefaultRules())}
+}
+
+func (f *fixture) exec(query string, args ...any) {
+	f.t.Helper()
+	if _, err := f.db.ExecContext(f.t.Context(), query, args...); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func (f *fixture) scalar(query string, args ...any) int64 {
+	f.t.Helper()
+	var n int64
+	if err := f.db.QueryRowContext(f.t.Context(), query, args...).Scan(&n); err != nil {
+		f.t.Fatalf("%s: %v", query, err)
+	}
+	return n
+}
+
+func (f *fixture) player(nickname string) int64 {
+	f.t.Helper()
+	return f.scalar(`SELECT id FROM players WHERE nickname = ?`, nickname)
+}
+
+func (f *fixture) team(tag string) int64 {
+	f.t.Helper()
+	return f.scalar(`SELECT id FROM teams WHERE tag = ?`, tag)
+}
+
+// series is the regular season series between two teams, sides in order.
+func (f *fixture) series(a, b string) int64 {
+	f.t.Helper()
+	return f.scalar(`
+		SELECT se.id FROM series se
+		JOIN teams ta ON ta.id = se.team_a_id JOIN teams tb ON tb.id = se.team_b_id
+		WHERE ta.tag = ? AND tb.tag = ?`, a, b)
+}
+
+func (f *fixture) playoff(kind league.StageKind) int64 {
+	f.t.Helper()
+	return f.scalar(`SELECT se.id FROM series se JOIN stages st ON st.id = se.stage_id WHERE st.kind = ?`, kind)
+}
+
+// join adds a player to a team's roster.
+func (f *fixture) join(nickname, tag, status string) {
+	f.t.Helper()
+	f.exec(`INSERT INTO players (nickname) VALUES (?) ON CONFLICT DO NOTHING`, nickname)
+	f.exec(`INSERT INTO roster_entries (team_id, player_id, position, status) VALUES (?, ?, 'substitute', ?)`,
+		f.team(tag), f.player(nickname), status)
+}
+
+// result enters, corrects or (nil) removes a series result.
+func (f *fixture) result(series int64, r *league.Result) {
+	f.t.Helper()
+	if r == nil {
+		f.exec(`UPDATE series SET score_a = NULL, score_b = NULL, walkover = 0 WHERE id = ?`, series)
+		return
+	}
+	f.exec(`UPDATE series SET score_a = ?, score_b = ?, walkover = ? WHERE id = ?`,
+		r.ScoreA, r.ScoreB, r.Walkover, series)
+}
+
+// agree records the agreed time of a series.
+func (f *fixture) agree(series int64, when time.Time) {
+	f.t.Helper()
+	f.exec(`UPDATE series SET scheduled_at = ? WHERE id = ?`, when.UTC().Format(time.RFC3339), series)
+}
+
+func (f *fixture) sync(now time.Time) {
+	f.t.Helper()
+	if err := f.e.Sync(f.t.Context(), now); err != nil {
+		f.t.Fatalf("Sync(%s) = %v", now, err)
+	}
+}
+
+func (f *fixture) bet(nickname string, series int64, tag string, stake int64, now time.Time) {
+	f.t.Helper()
+	if err := f.e.PlaceBet(f.t.Context(), f.player(nickname), series, f.team(tag), stake, now); err != nil {
+		f.t.Fatalf("%s bets %d on %s: %v", nickname, stake, tag, err)
+	}
+}
+
+func (f *fixture) wallet(nickname string) bets.Wallet {
+	f.t.Helper()
+	w, err := f.e.Wallet(f.t.Context(), f.player(nickname))
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return w
+}
+
+func (f *fixture) pot() int64 {
+	f.t.Helper()
+	pot, err := f.e.Pot(f.t.Context())
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return pot
+}
+
+// debt is what every borrower still owes Vel'Koz.
+func (f *fixture) debt() int64 {
+	f.t.Helper()
+	return f.scalar(`SELECT (SELECT COALESCE(SUM(owed), 0) FROM loans) +
+		(SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind = 'loan_repayment')`)
+}
+
+func (f *fixture) leaderboard() []bets.Rich {
+	f.t.Helper()
+	board, err := f.e.Leaderboard(f.t.Context())
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return board
+}
+
+// flows nets a series' ledger rows of one kind by nickname, "pot" for the
+// alley pot, leaving out what nets to zero.
+func (f *fixture) flows(series int64, kind bets.Kind) map[string]int64 {
+	f.t.Helper()
+	rows, err := f.db.QueryContext(f.t.Context(), `
+		SELECT COALESCE(p.nickname, 'pot'), SUM(l.amount)
+		FROM ledger l LEFT JOIN players p ON p.id = l.player_id
+		WHERE l.series_id = ? AND l.kind = ?
+		GROUP BY l.player_id HAVING SUM(l.amount) <> 0`, series, kind)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var (
+			who    string
+			amount int64
+		)
+		if err := rows.Scan(&who, &amount); err != nil {
+			f.t.Fatal(err)
+		}
+		out[who] = amount
+	}
+	return out
+}
+
+// checkConservation asserts no Kraken is made or lost: what came in
+// (grants, alms, loans) is in balances, the pot, Vel'Koz's repayments or
+// stakes on series not settled yet.
+func (f *fixture) checkConservation() {
+	f.t.Helper()
+	in := f.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind IN ('grant', 'alms', 'loan')`)
+	repaid := -f.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind = 'loan_repayment'`)
+	open := f.scalar(`
+		SELECT COALESCE(SUM(b.stake), 0) FROM bets b
+		LEFT JOIN bet_series bs ON bs.series_id = b.series_id
+		WHERE bs.winner_id IS NULL
+			AND b.id = (SELECT MAX(id) FROM bets WHERE player_id = b.player_id AND series_id = b.series_id)`)
+	var balances int64
+	for _, r := range f.leaderboard() {
+		balances += r.Balance
+	}
+	pot := f.pot()
+	if in != balances+pot+repaid+open {
+		f.t.Errorf("in %d != balances %d + pot %d + repaid %d + open stakes %d", in, balances, pot, repaid, open)
+	}
+	if pot < 0 {
+		f.t.Errorf("pot = %d, want >= 0", pot)
+	}
+}
+
+func TestMinimumStake(t *testing.T) {
+	rules := bets.DefaultRules()
+	tests := []struct {
+		balance, want int64
+	}{
+		{-20, 0}, // a correction can leave a balance below zero: broke
+		{0, 0},
+		{5, 5}, // capped at the balance
+		{9, 9},
+		{10, 10},
+		{99, 10}, // 9.9 rounds up to 10
+		{101, 11},
+		{300, 30},
+	}
+	for _, tt := range tests {
+		if got := rules.MinimumStake(tt.balance); got != tt.want {
+			t.Errorf("MinimumStake(%d) = %d, want %d", tt.balance, got, tt.want)
+		}
+	}
+}
+
+func TestPlaceBet(t *testing.T) {
+	agreed := func(when time.Time) func(*fixture) {
+		return func(f *fixture) { f.agree(f.series("JDG", "MDP"), when) }
+	}
+	wednesday21 := at(2026, time.December, 9, 21)
+	sunday15 := at(2026, time.December, 13, 15)
+	allIn := func(f *fixture) { f.bet("Brandao", f.series("JDG", "MDP"), "MDP", 300, round1Tue) }
+	tests := []struct {
+		name     string
+		setup    func(*fixture)
+		nickname string
+		series   func(*fixture) int64 // default JDG vs MDP
+		team     string
+		stake    int64
+		now      time.Time // default round1Tue
+		want     error
+	}{
+		{name: "outsider backs either side", nickname: "Brandao", team: "MDP", stake: 30},
+		{name: "player backs own team", nickname: "Sato", team: "JDG", stake: 30},
+		{name: "player backs the opponent", nickname: "Sato", team: "MDP", stake: 30, want: bets.ErrOwnTeam},
+		{name: "approved substitute takes part", nickname: "Mike", team: "MDP", stake: 30,
+			setup: func(f *fixture) { f.join("Mike", "MDP", "approved") }},
+		{name: "pending player is left out", nickname: "Mike", team: "JDG", stake: 30, want: bets.ErrNotParticipant,
+			setup: func(f *fixture) { f.join("Mike", "GEN", "pending") }},
+		{name: "player off every roster", nickname: "Mike", team: "JDG", stake: 30, want: bets.ErrNotParticipant,
+			setup: func(f *fixture) { f.exec(`INSERT INTO players (nickname) VALUES ('Mike')`) }},
+		{name: "team not in the series", nickname: "Brandao", team: "GEN", stake: 30, want: bets.ErrNotASide},
+		{name: "unknown series", nickname: "Brandao", team: "JDG", stake: 30, want: bets.ErrUnknownSeries,
+			series: func(*fixture) int64 { return 1 << 40 }},
+		{name: "stake below the minimum", nickname: "Brandao", team: "MDP", stake: 29, want: bets.ErrStakeTooLow},
+		{name: "all in", nickname: "Brandao", team: "MDP", stake: 300},
+		{name: "stake above the balance", nickname: "Brandao", team: "MDP", stake: 301, want: bets.ErrStakeTooHigh},
+		{name: "broke", nickname: "Brandao", team: "MDP", stake: 10, want: bets.ErrBroke,
+			setup: func(f *fixture) { f.bet("Brandao", f.series("MKOI", "KONO"), "MKOI", 300, round1Tue) }},
+		{name: "before Monday 00:00", nickname: "Brandao", team: "MDP", stake: 30, want: bets.ErrWindowClosed,
+			now: round1Mon.Add(-time.Second)},
+		{name: "Monday 00:00", nickname: "Brandao", team: "MDP", stake: 30, now: round1Mon},
+		{name: "last second before Saturday", nickname: "Brandao", team: "MDP", stake: 30,
+			now: round1Sat.Add(-time.Second)},
+		{name: "Saturday 00:00 without an agreed time", nickname: "Brandao", team: "MDP", stake: 30,
+			now: round1Sat, want: bets.ErrWindowClosed},
+		{name: "last second before the agreed time", nickname: "Brandao", team: "MDP", stake: 30,
+			setup: agreed(wednesday21), now: wednesday21.Add(-time.Second)},
+		{name: "at the agreed time", nickname: "Brandao", team: "MDP", stake: 30,
+			setup: agreed(wednesday21), now: wednesday21, want: bets.ErrWindowClosed},
+		{name: "agreed on Sunday: open on Saturday", nickname: "Brandao", team: "MDP", stake: 30,
+			setup: agreed(sunday15), now: at(2026, time.December, 12, 10)},
+		// A stake counts as spent, so a bet is never lowered: going all in
+		// cannot claim alms, or dodge the fines of windows closing meanwhile,
+		// and then take the stake back.
+		{name: "lowered after claiming alms", nickname: "Brandao", team: "MDP", stake: 30, want: bets.ErrStakeTooLow,
+			setup: func(f *fixture) {
+				allIn(f)
+				if err := f.e.TakeAlms(f.t.Context(), f.player("Brandao"), round1Tue); err != nil {
+					f.t.Fatalf("alms when all in: %v", err)
+				}
+			}},
+		{name: "lowered after the other windows closed", nickname: "Brandao", team: "MDP", stake: 30,
+			want: bets.ErrStakeTooLow, now: at(2026, time.December, 12, 10),
+			setup: func(f *fixture) {
+				agreed(sunday15)(f)
+				allIn(f)
+			}},
+		{name: "result already in", nickname: "Brandao", team: "MDP", stake: 30, want: bets.ErrWindowClosed,
+			setup: func(f *fixture) { f.result(f.series("JDG", "MDP"), &league.Result{ScoreA: 2}) }},
+		{name: "playoff sides undecided", nickname: "Brandao", team: "MKOI", stake: 10, want: bets.ErrSidesUndecided,
+			series: func(f *fixture) int64 { return f.playoff(league.StageSemifinal) },
+			now:    at(2027, time.January, 25, 12)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			if tt.setup != nil {
+				tt.setup(f)
+			}
+			series := f.series("JDG", "MDP")
+			if tt.series != nil {
+				series = tt.series(f)
+			}
+			now := cmp.Or(tt.now, round1Tue)
+			err := f.e.PlaceBet(t.Context(), f.player(tt.nickname), series, f.team(tt.team), tt.stake, now)
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("PlaceBet() = %v, want %v", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestChangeBet(t *testing.T) {
+	f := newFixture(t)
+	series := f.series("JDG", "MDP")
+	steps := []struct {
+		team        string
+		stake       int64
+		want        error
+		wantBalance int64
+	}{
+		{"MDP", 100, nil, 200},
+		{"MDP", 99, bets.ErrStakeTooLow, 200}, // never lowered
+		{"JDG", 100, nil, 200},                // moved to the other side
+		{"JDG", 300, nil, 0},                  // raised
+		{"MDP", 301, bets.ErrStakeTooHigh, 0},
+	}
+	for _, s := range steps {
+		err := f.e.PlaceBet(t.Context(), f.player("Brandao"), series, f.team(s.team), s.stake, round1Tue)
+		if !errors.Is(err, s.want) {
+			t.Fatalf("bet %d on %s = %v, want %v", s.stake, s.team, err, s.want)
+		}
+		if got := f.wallet("Brandao").Balance; got != s.wantBalance {
+			t.Errorf("after bet %d on %s: balance %d, want %d", s.stake, s.team, got, s.wantBalance)
+		}
+	}
+	placed, err := f.e.Bets(t.Context(), f.player("Brandao"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []bets.Bet{{SeriesID: series, TeamID: f.team("JDG"), Stake: 300}}; !slices.Equal(placed, want) {
+		t.Errorf("Bets() = %+v, want %+v", placed, want)
+	}
+}
+
+type placed struct {
+	nickname string
+	team     string
+	stake    int64
+}
+
+func TestSettle(t *testing.T) {
+	tests := []struct {
+		name   string
+		bets   []placed
+		result league.Result // JDG vs MDP
+		want   map[string]int64
+	}{
+		{
+			name:   "pari-mutuel: João 40 and Mike 60 share the 500 lost",
+			bets:   []placed{{"João", "JDG", 40}, {"Mike", "JDG", 60}, {"Brandao", "MDP", 250}, {"Eduzy", "MDP", 250}},
+			result: league.Result{ScoreA: 2, ScoreB: 1},
+			want:   map[string]int64{"João": 40 + 200, "Mike": 60 + 300},
+		},
+		{
+			name:   "flooring leftover goes to the pot",
+			bets:   []placed{{"Brandao", "JDG", 30}, {"Eduzy", "JDG", 30}, {"Ikki", "JDG", 30}, {"Koba", "MDP", 100}},
+			result: league.Result{ScoreA: 2, ScoreB: 0},
+			want:   map[string]int64{"Brandao": 30 + 33, "Eduzy": 30 + 33, "Ikki": 30 + 33, "pot": 1},
+		},
+		{
+			name:   "nobody backed the winner: the losing pool goes to the pot",
+			bets:   []placed{{"Koba", "MDP", 100}, {"Brandao", "MDP", 50}},
+			result: league.Result{ScoreA: 2, ScoreB: 1},
+			want:   map[string]int64{"pot": 150},
+		},
+		{
+			name:   "nobody backed the loser: stakes come back",
+			bets:   []placed{{"Koba", "JDG", 50}},
+			result: league.Result{ScoreA: 2, ScoreB: 0},
+			want:   map[string]int64{"Koba": 50},
+		},
+		{
+			name:   "walkover is a normal result",
+			bets:   []placed{{"Brandao", "MDP", 30}, {"Sato", "JDG", 40}},
+			result: league.Result{ScoreA: 0, ScoreB: 2, Walkover: true},
+			want:   map[string]int64{"Brandao": 30 + 40},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.join("João", "GEN", "approved")
+			f.join("Mike", "GEN", "approved")
+			series := f.series("JDG", "MDP")
+			for _, b := range tt.bets {
+				f.bet(b.nickname, series, b.team, b.stake, round1Tue)
+			}
+			f.result(series, &tt.result)
+			f.sync(round1Sun)
+			if got := f.flows(series, bets.KindPayout); !maps.Equal(got, tt.want) {
+				t.Errorf("payouts = %v, want %v", got, tt.want)
+			}
+			f.checkConservation()
+		})
+	}
+}
+
+func TestFines(t *testing.T) {
+	f := newFixture(t)
+	jdgMdp, mkoiKono, genAcc := f.series("JDG", "MDP"), f.series("MKOI", "KONO"), f.series("GEN", "ACC")
+	f.bet("Brandao", jdgMdp, "MDP", 30, round1Tue)
+	f.bet("Eduzy", mkoiKono, "MKOI", 300, round1Tue) // all in: broke when the other windows close
+	f.sync(round1Sat)
+
+	type fine struct {
+		series, amount int64
+	}
+	// Windows close in series order; each fine is the minimum stake on the
+	// balance left at that moment.
+	tests := []struct {
+		nickname string
+		want     []fine
+	}{
+		{"Koba", []fine{{jdgMdp, 30}, {mkoiKono, 27}, {genAcc, 25}}},
+		{"Brandao", []fine{{mkoiKono, 27}, {genAcc, 25}}},
+		{"Eduzy", nil},
+	}
+	for _, tt := range tests {
+		notes, err := f.e.Notifications(t.Context(), f.player(tt.nickname), round1Sat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []fine
+		for _, n := range notes {
+			if n.Kind != bets.KindFine || !n.At.Equal(round1Sat) {
+				t.Errorf("%s: notification %+v, want a fine at %s", tt.nickname, n, round1Sat)
+			}
+			got = append(got, fine{n.SeriesID, -n.Amount})
+		}
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("%s fined %v, want %v", tt.nickname, got, tt.want)
+		}
+		again, err := f.e.Notifications(t.Context(), f.player(tt.nickname), round1Sat)
+		if err != nil || len(again) != 0 {
+			t.Errorf("%s: second Notifications() = %v, %v; want none", tt.nickname, again, err)
+		}
+	}
+	fined := -f.scalar(`SELECT SUM(amount) FROM ledger WHERE kind = 'fine' AND player_id IS NOT NULL`)
+	if pot := f.pot(); pot != fined {
+		t.Errorf("pot = %d, want the %d fined", pot, fined)
+	}
+	f.checkConservation()
+}
+
+// TestNoFineWithoutAWindow syncs through windows that never took bets:
+// closing them fines nobody.
+func TestNoFineWithoutAWindow(t *testing.T) {
+	semifinal := func(f *fixture) int64 { return f.playoff(league.StageSemifinal) }
+	tests := []struct {
+		name   string
+		series func(*fixture) int64
+		play   func(*fixture, int64) // ends with the window closed
+	}{
+		{
+			name:   "agreed time before the window opened",
+			series: func(f *fixture) int64 { return f.series("JDG", "MDP") },
+			play: func(f *fixture, series int64) {
+				f.agree(series, round1Mon.Add(-4*time.Hour))
+				f.sync(round1Mon.Add(time.Hour))
+			},
+		},
+		{
+			name:   "playoff sides undecided",
+			series: semifinal,
+			play: func(f *fixture, _ int64) {
+				f.sync(semiTue)
+				f.sync(semiSat.Add(time.Hour))
+			},
+		},
+		{
+			name:   "playoff sides decided after the window closed",
+			series: semifinal,
+			play: func(f *fixture, _ int64) {
+				f.sync(semiTue)
+				f.finishSeason()
+				f.sync(semiSat.Add(time.Hour))
+			},
+		},
+		{
+			name:   "result in before the window opened",
+			series: func(f *fixture) int64 { return f.series("JDG", "KONO") }, // round 2, played early
+			play: func(f *fixture, series int64) {
+				f.sync(round1Sun)
+				f.result(series, &league.Result{ScoreA: 2})
+				for _, now := range []time.Time{round2Mon, round2Tue, round2Sat} {
+					f.sync(now)
+				}
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			series := tt.series(f)
+			tt.play(f, series)
+			if closed := f.scalar(`SELECT COUNT(*) FROM bet_series WHERE series_id = ? AND closed_at IS NOT NULL`,
+				series); closed != 1 {
+				t.Fatalf("series not closed")
+			}
+			if got := f.flows(series, bets.KindFine); len(got) != 0 {
+				t.Errorf("fines = %v, want none", got)
+			}
+		})
+	}
+}
+
+func TestSyncIsIdempotent(t *testing.T) {
+	f := newFixture(t)
+	series := f.series("JDG", "MDP")
+	steps := []struct {
+		name    string
+		prepare func()
+		now     time.Time
+	}{
+		{"grant", func() {}, at(2026, time.December, 1, 12)},
+		{"grant a newcomer", func() { f.join("Mike", "GEN", "approved") }, at(2026, time.December, 2, 12)},
+		{"close", func() {
+			f.bet("Brandao", series, "JDG", 40, round1Tue)
+			f.bet("Koba", series, "MDP", 70, round1Tue)
+		}, round1Sat},
+		{"settle", func() { f.result(series, &league.Result{ScoreA: 2, ScoreB: 1}) }, round1Sun},
+		{"re-settle", func() { f.result(series, &league.Result{ScoreA: 0, ScoreB: 2}) }, round1Sun.Add(time.Hour)},
+	}
+	for _, s := range steps {
+		s.prepare()
+		f.sync(s.now)
+		rows := f.scalar(`SELECT COUNT(*) FROM ledger`)
+		board := f.leaderboard()
+		f.sync(s.now.Add(time.Minute))
+		if again := f.scalar(`SELECT COUNT(*) FROM ledger`); again != rows {
+			t.Errorf("%s: second Sync added %d ledger rows", s.name, again-rows)
+		}
+		if again := f.leaderboard(); !slices.Equal(again, board) {
+			t.Errorf("%s: second Sync changed balances", s.name)
+		}
+	}
+	if grants := f.scalar(`SELECT COUNT(*) FROM ledger WHERE kind = 'grant'`); grants != 30 {
+		t.Errorf("%d grants, want one per participant (30)", grants)
+	}
+	if got := f.scalar(`SELECT amount FROM ledger WHERE kind = 'grant' AND player_id = ?`, f.player("Mike")); got != 300 {
+		t.Errorf("newcomer granted %d, want 300", got)
+	}
+}
+
+// TestLateAgreedTime records JDG vs MDP's agreed time, Wednesday 21:00,
+// only after the match: what was bet from then on does not count.
+func TestLateAgreedTime(t *testing.T) {
+	wednesday := func(hour int) time.Time { return at(2026, time.December, 9, hour) }
+	tests := []struct {
+		name        string
+		bets        func(f *fixture, series int64) // Brandao's; Koba has 30 on MDP
+		afterSettle bool                           // the time is recorded after the series settled
+		payouts     map[string]int64
+		refunds     map[string]int64
+	}{
+		{
+			name:    "placed before the agreed time",
+			bets:    func(f *fixture, s int64) { f.bet("Brandao", s, "JDG", 300, wednesday(20)) },
+			payouts: map[string]int64{"Brandao": 300 + 30},
+		},
+		{
+			name:    "placed at the agreed time",
+			bets:    func(f *fixture, s int64) { f.bet("Brandao", s, "JDG", 300, wednesday(21)) },
+			payouts: map[string]int64{"pot": 30},
+			refunds: map[string]int64{"Brandao": 300},
+		},
+		{
+			name:    "placed after the match",
+			bets:    func(f *fixture, s int64) { f.bet("Brandao", s, "JDG", 300, wednesday(23)) },
+			payouts: map[string]int64{"pot": 30},
+			refunds: map[string]int64{"Brandao": 300},
+		},
+		{
+			name: "moved after the match: it stands as it was",
+			bets: func(f *fixture, s int64) {
+				f.bet("Brandao", s, "MDP", 30, round1Tue)
+				f.bet("Brandao", s, "JDG", 300, wednesday(23))
+			},
+			payouts: map[string]int64{"pot": 30 + 30},
+			refunds: map[string]int64{"Brandao": 300 - 30},
+		},
+		{
+			name:        "recorded after the settlement",
+			bets:        func(f *fixture, s int64) { f.bet("Brandao", s, "JDG", 300, wednesday(23)) },
+			afterSettle: true,
+			payouts:     map[string]int64{"pot": 30},
+			refunds:     map[string]int64{"Brandao": 300},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			series := f.series("JDG", "MDP")
+			f.bet("Koba", series, "MDP", 30, round1Tue)
+			tt.bets(f, series)
+			f.result(series, &league.Result{ScoreA: 2})
+			if tt.afterSettle {
+				f.sync(round1Sun) // settled with the window open until Saturday
+			}
+			f.agree(series, wednesday(21))
+			f.sync(round1Sun.Add(time.Hour))
+
+			if got := f.flows(series, bets.KindPayout); !maps.Equal(got, tt.payouts) {
+				t.Errorf("payouts = %v, want %v", got, tt.payouts)
+			}
+			if got := f.flows(series, bets.KindRefund); !maps.Equal(got, tt.refunds) {
+				t.Errorf("refunds = %v, want %v", got, tt.refunds)
+			}
+			f.checkConservation()
+		})
+	}
+}
+
+// TestCorrections enters corrections after the settlement and checks it
+// ends where entering them before would have: same balances, debts and pot.
+func TestCorrections(t *testing.T) {
+	jdgMdp := func(r *league.Result) func(*fixture) {
+		return func(f *fixture) { f.result(f.series("JDG", "MDP"), r) }
+	}
+	tests := []struct {
+		name        string
+		play        func(*fixture) // bets and results, not settled yet
+		settle      time.Time
+		corrections []func(*fixture) // entered one after the other
+	}{
+		{
+			name:        "winner corrected",
+			play:        (*fixture).betOnRound1,
+			settle:      round1Sun,
+			corrections: []func(*fixture){jdgMdp(&league.Result{ScoreA: 1, ScoreB: 2})},
+		},
+		{
+			name:        "score corrected, same winner",
+			play:        (*fixture).betOnRound1,
+			settle:      round1Sun,
+			corrections: []func(*fixture){jdgMdp(&league.Result{ScoreA: 2, ScoreB: 0})},
+		},
+		{
+			name:   "result removed, then entered again",
+			play:   (*fixture).betOnRound1,
+			settle: round1Sun,
+			corrections: []func(*fixture){
+				jdgMdp(nil),
+				jdgMdp(&league.Result{ScoreA: 0, ScoreB: 2, Walkover: true}),
+			},
+		},
+		{
+			// MDP beating GEN puts MDP third: the semifinal becomes MKOI vs
+			// MDP, still won by MKOI, and Koba's bet on GEN is refunded.
+			name: "bracket moved under a settled semifinal",
+			play: func(f *fixture) {
+				semifinal := f.playoff(league.StageSemifinal)
+				f.finishSeason()
+				f.result(semifinal, nil)
+				f.bet("Koba", semifinal, "GEN", 51, semiTue)
+				f.bet("Leo", semifinal, "MKOI", 51, semiTue)
+				f.result(semifinal, &league.Result{ScoreA: 3, ScoreB: 1})
+			},
+			settle:      finalMon,
+			corrections: []func(*fixture){func(f *fixture) { f.result(f.series("GEN", "MDP"), &league.Result{ScoreB: 2}) }},
+		},
+		{
+			// Without round 1's payout, round 2's repays the whole 75.
+			name:        "debt restored, repaid from a later payout",
+			play:        (*fixture).borrow,
+			settle:      round2Sun,
+			corrections: []func(*fixture){jdgMdp(&league.Result{ScoreA: 1, ScoreB: 2})},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			corrected := newFixture(t)
+			tt.play(corrected)
+			corrected.sync(tt.settle)
+			for i, c := range tt.corrections {
+				c(corrected)
+				corrected.sync(tt.settle.Add(time.Duration(i+1) * time.Hour))
+				corrected.checkConservation()
+			}
+
+			direct := newFixture(t)
+			tt.play(direct)
+			for _, c := range tt.corrections {
+				c(direct)
+			}
+			direct.sync(tt.settle)
+
+			if got, want := corrected.leaderboard(), direct.leaderboard(); !slices.Equal(got, want) {
+				t.Errorf("balances = %v, want %v", got, want)
+			}
+			if got, want := corrected.debt(), direct.debt(); got != want {
+				t.Errorf("debt = %d, want %d", got, want)
+			}
+			if got, want := corrected.pot(), direct.pot(); got != want {
+				t.Errorf("pot = %d, want %d", got, want)
+			}
+		})
+	}
+}
+
+// betOnRound1 bets on JDG vs MDP, with a flooring leftover, and JDG wins.
+func (f *fixture) betOnRound1() {
+	f.t.Helper()
+	series := f.series("JDG", "MDP")
+	f.bet("Brandao", series, "JDG", 40, round1Tue)
+	f.bet("Eduzy", series, "JDG", 60, round1Tue)
+	f.bet("Koba", series, "MDP", 100, round1Tue)
+	f.bet("Leo", series, "MDP", 33, round1Tue)
+	f.result(series, &league.Result{ScoreA: 2, ScoreB: 1})
+}
+
+// strength orders the teams for finishSeason: the stronger side wins.
+var strength = []string{"JDG", "MKOI", "GEN", "MDP", "KONO", "ACC"}
+
+// finishSeason enters every regular season result and the semifinal's, the
+// stronger team winning: the final is JDG vs MKOI.
+func (f *fixture) finishSeason() {
+	f.t.Helper()
+	rows, err := f.db.QueryContext(f.t.Context(), `
+		SELECT se.id, ta.tag, tb.tag FROM series se
+		JOIN teams ta ON ta.id = se.team_a_id JOIN teams tb ON tb.id = se.team_b_id`)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	results := map[int64]*league.Result{}
+	for rows.Next() {
+		var (
+			id   int64
+			a, b string
+		)
+		if err := rows.Scan(&id, &a, &b); err != nil {
+			f.t.Fatal(err)
+		}
+		results[id] = &league.Result{ScoreA: 2}
+		if slices.Index(strength, a) > slices.Index(strength, b) {
+			results[id] = &league.Result{ScoreB: 2}
+		}
+	}
+	rows.Close()
+	for id, r := range results {
+		f.result(id, r)
+	}
+	f.result(f.playoff(league.StageSemifinal), &league.Result{ScoreA: 3, ScoreB: 1}) // MKOI (2nd) beats GEN (3rd)
+}
+
+var (
+	round5Tue = at(2027, time.January, 19, 12)
+	finalMon  = at(2027, time.February, 1, 12)
+	finalSat  = at(2027, time.February, 6, 1)
+	finalSun  = at(2027, time.February, 7, 20)
+)
+
+// toFinal plays the season up to the final's open window. Brandao backs ACC
+// against KONO, who wins: nobody backed the winner, so the pot gets his 50.
+func toFinal(t *testing.T) (f *fixture, accKono, final int64) {
+	f = newFixture(t)
+	accKono = f.series("ACC", "KONO")
+	f.bet("Brandao", accKono, "ACC", 50, round5Tue)
+	f.finishSeason()
+	f.sync(finalMon)
+	return f, accKono, f.playoff(league.StageFinal)
+}
+
+func TestPotAtFinal(t *testing.T) {
+	tests := []struct {
+		name   string
+		backed [3]string // by Koba 10, Leo 20 and Vitinho 30
+		result league.Result
+		want   func(pot int64) (shares map[string]int64, left int64)
+	}{
+		{
+			name:   "the final's winners share the pot by stake",
+			backed: [3]string{"JDG", "JDG", "MKOI"},
+			result: league.Result{ScoreA: 3, ScoreB: 1},
+			want: func(pot int64) (map[string]int64, int64) {
+				koba, leo := pot*10/30, pot*20/30
+				return map[string]int64{"Koba": koba, "Leo": leo, "pot": -(koba + leo)}, pot - koba - leo
+			},
+		},
+		{
+			name:   "nobody won the final: the pot carries over",
+			backed: [3]string{"JDG", "JDG", "JDG"},
+			result: league.Result{ScoreA: 2, ScoreB: 3},
+			want: func(pot int64) (map[string]int64, int64) {
+				return map[string]int64{}, pot + 60
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f, _, final := toFinal(t)
+			for i, nickname := range []string{"Koba", "Leo", "Vitinho"} {
+				f.bet(nickname, final, tt.backed[i], int64(10*(i+1)), finalMon)
+			}
+			f.sync(finalSat) // the final's window is closed: the pot holds every fine
+			pot := f.pot()
+			f.result(final, &tt.result)
+			f.sync(finalSun)
+
+			wantShares, wantLeft := tt.want(pot)
+			if got := f.flows(final, bets.KindPotPayout); !maps.Equal(got, wantShares) {
+				t.Errorf("pot payouts = %v, want %v (pot %d)", got, wantShares, pot)
+			}
+			if got := f.pot(); got != wantLeft {
+				t.Errorf("pot left = %d, want %d", got, wantLeft)
+			}
+			f.checkConservation()
+		})
+	}
+}
+
+func TestCorrectionAfterFinal(t *testing.T) {
+	f, accKono, final := toFinal(t)
+	f.bet("Koba", final, "JDG", 10, finalMon)
+	f.bet("Leo", final, "JDG", 20, finalMon)
+	f.bet("Vitinho", final, "MKOI", 30, finalMon)
+	f.sync(finalSat)
+	pot := f.pot()
+	f.result(final, &league.Result{ScoreA: 3, ScoreB: 0})
+	f.sync(finalSun)
+
+	// ACC actually beat KONO: Brandao takes his 50 back from the pot, and
+	// the final shares what is left. The bracket does not move.
+	f.result(accKono, &league.Result{ScoreA: 2, ScoreB: 1})
+	f.sync(finalSun.Add(time.Hour))
+
+	pot -= 50
+	koba, leo := pot*10/30, pot*20/30
+	if got, want := f.flows(accKono, bets.KindPayout), map[string]int64{"Brandao": 50}; !maps.Equal(got, want) {
+		t.Errorf("ACC vs KONO payouts = %v, want %v", got, want)
+	}
+	if got, want := f.flows(final, bets.KindPotPayout), map[string]int64{"Koba": koba, "Leo": leo, "pot": -(koba + leo)}; !maps.Equal(got, want) {
+		t.Errorf("pot payouts = %v, want %v", got, want)
+	}
+	if got := f.pot(); got != pot-koba-leo {
+		t.Errorf("pot left = %d, want %d", got, pot-koba-leo)
+	}
+	f.checkConservation()
+}
+
+func TestLoan(t *testing.T) {
+	f := newFixture(t)
+	koba := f.player("Koba")
+	jdgMdp, genAcc, mkoiGen := f.series("JDG", "MDP"), f.series("GEN", "ACC"), f.series("MKOI", "GEN")
+	round2Tue := at(2026, time.December, 15, 12)
+	loan := func(now time.Time) error { return f.e.TakeLoan(t.Context(), koba, now) }
+
+	if err := loan(round1Tue); !errors.Is(err, bets.ErrNotBroke) {
+		t.Fatalf("loan with 300 = %v, want ErrNotBroke", err)
+	}
+	f.bet("Koba", genAcc, "GEN", 300, round1Tue) // all in, and GEN loses
+	f.bet("Leo", genAcc, "ACC", 30, round1Tue)
+	if err := loan(round1Tue); err != nil {
+		t.Fatalf("loan when broke = %v", err)
+	}
+	if got, want := f.wallet("Koba"), (bets.Wallet{Balance: 50, Debt: 75}); got != want {
+		t.Errorf("wallet after the loan = %+v, want %+v", got, want)
+	}
+	f.bet("Koba", jdgMdp, "JDG", 50, round1Tue) // broke again
+	if err := loan(round1Tue); !errors.Is(err, bets.ErrLoanLimit) {
+		t.Fatalf("second loan = %v, want ErrLoanLimit", err)
+	}
+
+	f.bet("Koba", jdgMdp, "JDG", 20, round1Tue) // lowered from 50
+	f.bet("Brandao", jdgMdp, "MDP", 30, round1Tue)
+	f.result(genAcc, &league.Result{ScoreA: 0, ScoreB: 2})
+	f.result(jdgMdp, &league.Result{ScoreA: 2, ScoreB: 1})
+	f.bet("Koba", mkoiGen, "GEN", 10, round2Tue)
+	f.bet("Brandao", mkoiGen, "MKOI", 100, round2Tue)
+	f.result(mkoiGen, &league.Result{ScoreA: 0, ScoreB: 2})
+	f.sync(at(2026, time.December, 20, 20))
+
+	// Each payout pays Vel'Koz first: all 50 of round 1's payout, then the
+	// other 25 of the 75 from round 2's 110.
+	tests := []struct {
+		series        int64
+		payout, repay int64
+	}{
+		{jdgMdp, 20 + 30, 50},
+		{mkoiGen, 10 + 100, 25},
+	}
+	for _, tt := range tests {
+		if got := f.flows(tt.series, bets.KindPayout)["Koba"]; got != tt.payout {
+			t.Errorf("series %d: payout %d, want %d", tt.series, got, tt.payout)
+		}
+		if got := -f.flows(tt.series, bets.KindLoanRepayment)["Koba"]; got != tt.repay {
+			t.Errorf("series %d: repaid %d, want %d", tt.series, got, tt.repay)
+		}
+	}
+	if w := f.wallet("Koba"); w.Debt != 0 || w.LoansLeft != 0 {
+		t.Errorf("wallet = %+v, want no debt and no loans left", w)
+	}
+	f.checkConservation()
+}
+
+func TestAlms(t *testing.T) {
+	f := newFixture(t)
+	koba := f.player("Koba")
+	steps := []struct {
+		name        string
+		prepare     func()
+		now         time.Time
+		want        error
+		wantBalance int64
+	}{
+		{"before the first stage", func() {}, at(2026, time.December, 1, 12), bets.ErrNoStage, 300},
+		{"not broke", func() {}, round1Tue, bets.ErrNotBroke, 300},
+		{"broke", func() { f.bet("Koba", f.series("GEN", "ACC"), "GEN", 300, round1Tue) }, round1Tue, nil, 20},
+		{"broke again in the same stage", func() { f.bet("Koba", f.series("JDG", "MDP"), "JDG", 20, round1Tue) },
+			round1Tue, bets.ErrAlmsTaken, 0},
+		{"next stage", func() {
+			f.result(f.series("GEN", "ACC"), &league.Result{ScoreA: 0, ScoreB: 2})
+			f.result(f.series("JDG", "MDP"), &league.Result{ScoreA: 0, ScoreB: 2})
+		}, at(2026, time.December, 14, 12), nil, 20},
+		// Sivir takes the 20 when round 2 closes; the break still counts as round 2.
+		{"during the break", func() {}, at(2026, time.December, 28, 12), bets.ErrAlmsTaken, 0},
+		{"round 3", func() {}, at(2027, time.January, 4, 12), nil, 20},
+	}
+	for _, s := range steps {
+		s.prepare()
+		if err := f.e.TakeAlms(t.Context(), koba, s.now); !errors.Is(err, s.want) {
+			t.Fatalf("%s: TakeAlms() = %v, want %v", s.name, err, s.want)
+		}
+		f.sync(s.now) // a refused operation rolls back whole, sync included
+		if got := f.wallet("Koba").Balance; got != s.wantBalance {
+			t.Errorf("%s: balance %d, want %d", s.name, got, s.wantBalance)
+		}
+	}
+	if err := f.e.TakeAlms(t.Context(), f.player("Sato")+1000, round1Tue); !errors.Is(err, bets.ErrNotParticipant) {
+		t.Errorf("TakeAlms(stranger) = %v, want ErrNotParticipant", err)
+	}
+	f.checkConservation()
+}
+
+func TestLeaderboard(t *testing.T) {
+	f := newFixture(t)
+	genAcc := f.series("GEN", "ACC")
+	f.bet("Koba", genAcc, "GEN", 100, round1Tue)
+	f.bet("Leo", genAcc, "ACC", 30, round1Tue)
+
+	var names []string
+	for _, r := range f.leaderboard() {
+		names = append(names, r.Nickname)
+	}
+	// Everyone else ties at 300 and sorts by nickname; Leo has 270, Koba 200.
+	head, tail := []string{"Acchetta", "Bigode", "Brandao", "Bsan", "Bulhões"}, []string{"Leo", "Koba"}
+	if len(names) != 29 || !slices.Equal(names[:len(head)], head) || !slices.Equal(names[len(names)-len(tail):], tail) {
+		t.Errorf("leaderboard = %v, want %v … %v", names, head, tail)
+	}
+}
+
+func TestSeedReplaceWipesTheTavern(t *testing.T) {
+	f, _, _ := toFinal(t)
+	seed, err := league.ReadSeedFile(seedPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := seed.Apply(t.Context(), f.db, true); err != nil {
+		t.Fatalf("Apply(replace) with bets = %v", err)
+	}
+	if rows := f.scalar(`SELECT COUNT(*) FROM ledger`); rows != 0 {
+		t.Errorf("%d ledger rows survived the season", rows)
+	}
+}
+
+// TestConservation plays whole seasons at random — bets, alms, loans,
+// walkovers and corrections — and checks after every step that Krakens are
+// neither made nor lost.
+func TestConservation(t *testing.T) {
+	for _, seed := range []uint64{1, 2, 3} {
+		t.Run(fmt.Sprint(seed), func(t *testing.T) {
+			rng := rand.New(rand.NewPCG(seed, 0))
+			f := newFixture(t)
+			rules := bets.DefaultRules()
+			ctx := t.Context()
+			type player struct{ id, team int64 }
+			var players []player
+			rows, err := f.db.QueryContext(ctx, `SELECT player_id, team_id FROM roster_entries ORDER BY player_id`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for rows.Next() {
+				var p player
+				if err := rows.Scan(&p.id, &p.team); err != nil {
+					t.Fatal(err)
+				}
+				players = append(players, p)
+			}
+			rows.Close()
+
+			var settled []int64
+			for stage := 0; ; stage++ {
+				season, err := league.LoadCurrentSeason(ctx, f.db)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if stage == len(season.Stages) {
+					break
+				}
+				league.ResolveBracket(season.Stages, league.Standings(season.Teams, season.Stages))
+				st := season.Stages[stage]
+				now := st.StartsOn.Add(36 * time.Hour)
+
+				for _, p := range players {
+					var err error
+					switch rng.IntN(4) {
+					case 0:
+						err = f.e.TakeAlms(ctx, p.id, now)
+					case 1:
+						err = f.e.TakeLoan(ctx, p.id, now)
+					}
+					if err != nil && !errors.Is(err, bets.ErrNotBroke) &&
+						!errors.Is(err, bets.ErrAlmsTaken) && !errors.Is(err, bets.ErrLoanLimit) {
+						t.Fatalf("stage %d: alms or loan: %v", stage, err)
+					}
+				}
+				for _, s := range st.Series {
+					for _, p := range players {
+						if rng.IntN(10) < 3 {
+							continue // Sivir's turn
+						}
+						team := []int64{s.TeamA, s.TeamB}[rng.IntN(2)]
+						if p.team == s.TeamA || p.team == s.TeamB {
+							team = p.team
+						}
+						w, err := f.e.Wallet(ctx, p.id)
+						if err != nil {
+							t.Fatal(err)
+						}
+						minimum := rules.MinimumStake(w.Balance)
+						if minimum == 0 {
+							continue
+						}
+						stake := minimum + rng.Int64N(w.Balance-minimum+1)
+						if err := f.e.PlaceBet(ctx, p.id, s.ID, team, stake, now); err != nil {
+							t.Fatalf("stage %d series %d: bet %d of %d: %v", stage, s.ID, stake, w.Balance, err)
+						}
+					}
+					r := league.Result{ScoreA: st.WinsNeeded(), ScoreB: rng.IntN(st.WinsNeeded()), Walkover: rng.IntN(10) == 0}
+					if r.Walkover {
+						r.ScoreB = 0
+					}
+					if rng.IntN(2) == 0 {
+						r.ScoreA, r.ScoreB = r.ScoreB, r.ScoreA
+					}
+					f.result(s.ID, &r)
+					settled = append(settled, s.ID)
+				}
+				f.sync(st.WeekendEnds().Add(20 * time.Hour))
+				f.checkConservation()
+
+				for range rng.IntN(3) { // the admin corrects earlier results
+					f.exec(`UPDATE series SET score_a = score_b, score_b = score_a WHERE id = ?`,
+						settled[rng.IntN(len(settled))])
+					f.sync(st.WeekendEnds().Add(21 * time.Hour))
+					f.checkConservation()
+				}
+			}
+			if refunds := f.scalar(`SELECT COUNT(*) FROM ledger WHERE kind = 'refund' AND reverses IS NULL`); refunds > 0 {
+				t.Logf("%d bets voided by a bracket change", refunds)
+			}
+		})
+	}
+}

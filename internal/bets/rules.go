@@ -1,0 +1,70 @@
+package bets
+
+import (
+	"time"
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
+)
+
+// Rules holds every tunable value of the tavern. docs/tavern.md marks most
+// of them as proposed.
+type Rules struct {
+	StartingBalance int64 // granted once per season
+	MinStakePercent int64 // of the balance, rounded up
+	MinStake        int64 // floor of the minimum stake
+	AlmsPerRound    int64 // Samira's alms, once per stage while broke
+	LoanAmount      int64 // what Vel'Koz lends
+	LoanRepayment   int64 // what Vel'Koz takes back from the next payouts
+	LoansPerSeason  int
+}
+
+func DefaultRules() Rules {
+	return Rules{
+		StartingBalance: 300,
+		MinStakePercent: 10,
+		MinStake:        10,
+		AlmsPerRound:    20,
+		LoanAmount:      50,
+		LoanRepayment:   75,
+		LoansPerSeason:  1,
+	}
+}
+
+// MinimumStake is the least a player holding balance may stake:
+// max(MinStake, MinStakePercent% of the balance rounded up), capped at the
+// balance. Zero means the player is broke and cannot bet.
+func (r Rules) MinimumStake(balance int64) int64 {
+	if balance <= 0 {
+		return 0
+	}
+	percent := (balance*r.MinStakePercent + 99) / 100
+	return min(balance, max(r.MinStake, percent))
+}
+
+// Window is when bets on s are taken: from the stage's Monday 00:00 until
+// the agreed time, or until the stage's Saturday 00:00 when none was agreed.
+func Window(st league.Stage, s league.Series) (opens, closes time.Time) {
+	if s.ScheduledAt.IsZero() {
+		return st.StartsOn, st.WeekendStarts()
+	}
+	return st.StartsOn, s.ScheduledAt
+}
+
+// split shares pool among stakes in proportion, flooring each share; rest is
+// what the flooring left over. Without stakes the whole pool is left over.
+func split(pool int64, stakes []int64) (shares []int64, rest int64) {
+	var total int64
+	for _, s := range stakes {
+		total += s
+	}
+	shares = make([]int64, len(stakes))
+	rest = pool
+	if total == 0 {
+		return shares, rest
+	}
+	for i, s := range stakes {
+		shares[i] = pool * s / total
+		rest -= shares[i]
+	}
+	return shares, rest
+}
