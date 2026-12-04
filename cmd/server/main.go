@@ -24,6 +24,7 @@ import (
 	_ "time/tzdata" // season timezones must load on hosts without tzdata
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/api"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/cards"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/config"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/db"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/ingest"
@@ -97,15 +98,25 @@ func collector(cfg config.Config, conn *sql.DB, logger *slog.Logger) func(contex
 			return err
 		}
 		defer unlock()
-		return in.Run(ctx)
+		ingestErr := in.Run(ctx)
+		// Derive what the run stored for player cards, so card requests need not.
+		_, syncErr := cards.Sync(ctx, conn)
+		return errors.Join(ingestErr, syncErr)
 	}
 }
 
 func serve(ctx context.Context, cfg config.Config, conn *sql.DB, logger *slog.Logger) error {
 	ctx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
-	defer wg.Wait() // after cancel: the database closes once collection stops
+	defer wg.Wait() // after cancel: the database closes once collection and card sync stop
 	defer cancel()
+	// Games stored before this start that player cards still lack: all of
+	// them on a new database or after a card formula change.
+	wg.Go(func() {
+		if _, err := cards.Sync(ctx, conn); err != nil && ctx.Err() == nil {
+			logger.Error("card sync failed", "err", err)
+		}
+	})
 	switch {
 	case cfg.RiotAPIKey == "":
 		logger.Info("riot collection off: RIOT_API is not set")
