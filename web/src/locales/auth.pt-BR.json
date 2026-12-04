@@ -1,0 +1,17 @@
+{
+  "signIn": "Entrar com Discord",
+  "account": "Sua conta",
+  "accountOf": "{{name}}, sua conta",
+  "signedInAs": "Você entrou pelo Discord como {{name}}.",
+  "signOut": "Sair",
+  "signOutFailed": "Não foi possível sair. Tente de novo.",
+  "close": "Fechar",
+  "retry": "Tentar de novo",
+  "signInFailed": "Não foi possível entrar",
+  "errors": {
+    "access_denied": "O login foi cancelado no Discord.",
+    "invalid_state": "O login expirou. Tente de novo.",
+    "discord_failed": "O Discord não respondeu. Tente de novo em instantes.",
+    "internal": "Algo deu errado no servidor. Tente de novo."
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "signIn": "Sign in with Discord",
+  "account": "Your account",
+  "accountOf": "{{name}}, your account",
+  "signedInAs": "You are signed in with Discord as {{name}}.",
+  "signOut": "Sign out",
+  "signOutFailed": "Could not sign out. Try again.",
+  "close": "Close",
+  "retry": "Try again",
+  "signInFailed": "Could not sign in",
+  "errors": {
+    "access_denied": "Sign-in was cancelled on Discord.",
+    "invalid_state": "Sign-in expired. Try again.",
+    "discord_failed": "Discord did not answer. Try again in a moment.",
+    "internal": "Something went wrong on the server. Try again."
+  }
+}

@@ -1,0 +1,160 @@
+{
+  "nav": {
+    "label": "Principal",
+    "standings": "Tabela",
+    "schedule": "Jogos",
+    "playoffs": "Playoffs",
+    "teams": "Times",
+    "rules": "Regras",
+    "menu": "Menu",
+    "otherLanguage": "EN",
+    "switchLanguage": "Switch to English"
+  },
+  "hero": {
+    "lead": "Campeonato de League of Legends com {{teams}} equipes. Todos contra todos em MD{{bestOf}}, depois semifinal e final em MD{{playoffBestOf}}.",
+    "ctaSchedule": "Ver jogos",
+    "ctaStandings": "Ver tabela",
+    "progress": "{{closed}} de {{total}} séries da fase de pontos finalizadas"
+  },
+  "standings": {
+    "title": "Classificação",
+    "sub": "Cada série vencida vale 1 ponto. Desempate: confronto direto, depois saldo de games.",
+    "caption": "Classificação da fase de pontos",
+    "rank": "#",
+    "team": "Time",
+    "played": "J",
+    "playedLong": "Jogos",
+    "won": "V",
+    "wonLong": "Vitórias",
+    "lost": "D",
+    "lostLong": "Derrotas",
+    "gameDiff": "SG",
+    "gameDiffLong": "Saldo de games",
+    "points": "Pts",
+    "pointsLong": "Pontos",
+    "status": "Situação"
+  },
+  "qualification": {
+    "final": "Final",
+    "semifinal": "Semifinal",
+    "eliminated": "Fora",
+    "short": {
+      "final": "Final",
+      "semifinal": "Semi",
+      "eliminated": "Fora"
+    }
+  },
+  "schedule": {
+    "title": "Jogos",
+    "sub": "Horários e resultados de cada série.",
+    "break": "Pausa de {{from}} a {{to}}. O campeonato volta em {{resume}}."
+  },
+  "stage": {
+    "round": "Rodada {{number}}",
+    "semifinal": "Semifinal",
+    "final": "Final",
+    "window": "Presidentes combinam o horário de {{from}} a {{to}}. Sem horário combinado, a série é obrigatória em {{saturday}} ou {{sunday}}."
+  },
+  "series": {
+    "bestOf": "MD{{count}}",
+    "won": "{{team}} venceu",
+    "wonByWalkover": "{{team}} venceu por W.O."
+  },
+  "status": {
+    "awaiting_schedule": "Obrigatória no fim de semana",
+    "scheduled": "Marcada · {{when}}",
+    "awaiting_result": "Aguardando resultado",
+    "walkover_overdue": "W.O. pendente",
+    "finished": "Finalizada",
+    "walkover": "W.O."
+  },
+  "slot": {
+    "rank_1": "1º colocado",
+    "rank_2": "2º colocado",
+    "rank_3": "3º colocado",
+    "semifinal_winner": "Vencedor da semifinal"
+  },
+  "playoffs": {
+    "title": "Playoffs",
+    "sub": "O 1º vai direto para a final; 2º e 3º jogam a semifinal. Os confrontos se preenchem quando a fase de pontos acaba.",
+    "reserve": "{{day}} fica livre para remarcações."
+  },
+  "teams": {
+    "title": "Equipes",
+    "sub": "Elencos confirmados.",
+    "president": "Presidente"
+  },
+  "position": {
+    "top": "Top",
+    "jungle": "Jungle",
+    "mid": "Mid",
+    "bot": "Bot",
+    "support": "Suporte",
+    "substitute": "Reserva"
+  },
+  "rules": {
+    "title": "Formato e regras",
+    "sub": "Tudo o que você precisa saber para jogar.",
+    "format": {
+      "title": "Fase de pontos",
+      "body": "Todos contra todos em MD{{bestOf}}: {{series}} séries em {{rounds}} rodadas, uma por semana."
+    },
+    "semifinal": {
+      "title": "Semifinal",
+      "body": "2º contra 3º colocado em MD{{bestOf}}. O vencedor vai para a final."
+    },
+    "final": {
+      "title": "Final",
+      "body": "O 1º colocado espera o vencedor da semifinal e decide o título em MD{{bestOf}}."
+    },
+    "scheduling": {
+      "title": "Horário combinado",
+      "body": "Cada rodada dura uma semana. De segunda a sexta, os presidentes combinam o horário da série."
+    },
+    "weekend": {
+      "title": "Fim de semana obrigatório",
+      "body": "Sem horário combinado, a série é obrigatória no sábado ou no domingo."
+    },
+    "walkover": {
+      "title": "W.O.",
+      "body": "Quem não aparece no fim de semana obrigatório perde por W.O.: 2–0 na MD3, 3–0 na MD5."
+    }
+  },
+  "calendar": {
+    "title": "Calendário",
+    "view": "Mostrar calendário como",
+    "list": "Lista",
+    "month": "Calendário",
+    "agree": "Combinar horário",
+    "break": "Pausa",
+    "reserveDay": "Dia reserva",
+    "reserveNote": "Livre para remarcações",
+    "resume": "Volta em {{day}}",
+    "range": "{{from}} a {{to}}",
+    "startsIn": "Começa {{when}}",
+    "today": "Hoje",
+    "todayIs": "Hoje é {{day}}",
+    "agreed": "Série marcada",
+    "noTime": "Sem horário",
+    "versus": "{{a}} contra {{b}}",
+    "legend": "Legenda do calendário",
+    "state": {
+      "done": "Já passou",
+      "current": "Esta semana",
+      "now": "Agora",
+      "next": "A seguir"
+    }
+  },
+  "footer": {
+    "legal": "Rakuzan League isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc."
+  },
+  "state": {
+    "loading": "Carregando…",
+    "retry": "Tentar de novo"
+  },
+  "errors": {
+    "season_not_found": "Nenhuma temporada cadastrada ainda.",
+    "internal": "Algo deu errado no servidor.",
+    "network": "Não foi possível carregar os dados."
+  }
+}

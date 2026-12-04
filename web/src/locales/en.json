@@ -1,0 +1,160 @@
+{
+  "nav": {
+    "label": "Main",
+    "standings": "Standings",
+    "schedule": "Schedule",
+    "playoffs": "Playoffs",
+    "teams": "Teams",
+    "rules": "Rules",
+    "menu": "Menu",
+    "otherLanguage": "PT",
+    "switchLanguage": "Mudar para português"
+  },
+  "hero": {
+    "lead": "A League of Legends championship with {{teams}} teams. Single round robin in BO{{bestOf}}, then semifinal and final in BO{{playoffBestOf}}.",
+    "ctaSchedule": "See schedule",
+    "ctaStandings": "See standings",
+    "progress": "{{closed}} of {{total}} regular season series played"
+  },
+  "standings": {
+    "title": "Standings",
+    "sub": "Each series won is worth 1 point. Tiebreakers: head-to-head, then game difference.",
+    "caption": "Regular season standings",
+    "rank": "#",
+    "team": "Team",
+    "played": "P",
+    "playedLong": "Played",
+    "won": "W",
+    "wonLong": "Won",
+    "lost": "L",
+    "lostLong": "Lost",
+    "gameDiff": "GD",
+    "gameDiffLong": "Game difference",
+    "points": "Pts",
+    "pointsLong": "Points",
+    "status": "Status"
+  },
+  "qualification": {
+    "final": "Final",
+    "semifinal": "Semifinal",
+    "eliminated": "Eliminated",
+    "short": {
+      "final": "Final",
+      "semifinal": "Semi",
+      "eliminated": "Out"
+    }
+  },
+  "schedule": {
+    "title": "Schedule",
+    "sub": "Times and results for every series.",
+    "break": "Break from {{from}} to {{to}}. The league resumes on {{resume}}."
+  },
+  "stage": {
+    "round": "Round {{number}}",
+    "semifinal": "Semifinal",
+    "final": "Final",
+    "window": "Presidents agree on a time from {{from}} to {{to}}. Without one, the series is mandatory on {{saturday}} or {{sunday}}."
+  },
+  "series": {
+    "bestOf": "BO{{count}}",
+    "won": "{{team}} won",
+    "wonByWalkover": "{{team}} won by walkover"
+  },
+  "status": {
+    "awaiting_schedule": "Mandatory on the weekend",
+    "scheduled": "Scheduled · {{when}}",
+    "awaiting_result": "Awaiting result",
+    "walkover_overdue": "Walkover overdue",
+    "finished": "Finished",
+    "walkover": "Walkover"
+  },
+  "slot": {
+    "rank_1": "1st place",
+    "rank_2": "2nd place",
+    "rank_3": "3rd place",
+    "semifinal_winner": "Semifinal winner"
+  },
+  "playoffs": {
+    "title": "Playoffs",
+    "sub": "1st goes straight to the final; 2nd and 3rd play the semifinal. The bracket fills in when the regular season ends.",
+    "reserve": "{{day}} is kept free for rescheduling."
+  },
+  "teams": {
+    "title": "Teams",
+    "sub": "Confirmed rosters.",
+    "president": "President"
+  },
+  "position": {
+    "top": "Top",
+    "jungle": "Jungle",
+    "mid": "Mid",
+    "bot": "Bot",
+    "support": "Support",
+    "substitute": "Substitute"
+  },
+  "rules": {
+    "title": "Format and rules",
+    "sub": "Everything you need to know to play.",
+    "format": {
+      "title": "Regular season",
+      "body": "Single round robin in BO{{bestOf}}: {{series}} series over {{rounds}} rounds, one per week."
+    },
+    "semifinal": {
+      "title": "Semifinal",
+      "body": "2nd vs 3rd place in BO{{bestOf}}. The winner goes to the final."
+    },
+    "final": {
+      "title": "Final",
+      "body": "1st place waits for the semifinal winner and plays for the title in BO{{bestOf}}."
+    },
+    "scheduling": {
+      "title": "Agreed time",
+      "body": "Each round lasts one week. Monday to Friday, the presidents agree on a time for the series."
+    },
+    "weekend": {
+      "title": "Mandatory weekend",
+      "body": "Without an agreed time, the series is mandatory on Saturday or Sunday."
+    },
+    "walkover": {
+      "title": "Walkover",
+      "body": "A team that misses the mandatory weekend loses by walkover: 2–0 in a BO3, 3–0 in a BO5."
+    }
+  },
+  "calendar": {
+    "title": "Calendar",
+    "view": "Show calendar as",
+    "list": "List",
+    "month": "Calendar",
+    "agree": "Agree on a time",
+    "break": "Break",
+    "reserveDay": "Reserve day",
+    "reserveNote": "Kept free for rescheduling",
+    "resume": "Back on {{day}}",
+    "range": "{{from}} to {{to}}",
+    "startsIn": "Starts {{when}}",
+    "today": "Today",
+    "todayIs": "Today is {{day}}",
+    "agreed": "Series scheduled",
+    "noTime": "No time yet",
+    "versus": "{{a}} versus {{b}}",
+    "legend": "Calendar legend",
+    "state": {
+      "done": "Past",
+      "current": "This week",
+      "now": "Now",
+      "next": "Up next"
+    }
+  },
+  "footer": {
+    "legal": "Rakuzan League isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc."
+  },
+  "state": {
+    "loading": "Loading…",
+    "retry": "Try again"
+  },
+  "errors": {
+    "season_not_found": "No season yet.",
+    "internal": "Something went wrong on the server.",
+    "network": "Couldn't load the data."
+  }
+}
