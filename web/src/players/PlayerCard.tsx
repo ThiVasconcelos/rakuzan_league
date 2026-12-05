@@ -5,6 +5,7 @@ import { formatNumber } from '../format'
 import { teamStyle } from '../season'
 import {
   AXES,
+  AXIS_KIND,
   type Axis,
   type AxisMetric,
   type AxisSeries,
@@ -194,7 +195,7 @@ function useRadarAxes(series: RadarSeries[], focus: View, all: Record<View, Axis
   const metricText = useMetricText()
   const reading = (name: string, v: AxisValue | null, view: View, axis: Axis) => {
     if (!v) return t('radar.readingMissing', { series: name, reason: t(`missing.${all[view]?.missing?.[axis] ?? 'not_enough_games'}`) })
-    const headline = v.kind === 'standard' && v.metrics[0] ? metricText(v.metrics[0]) : ''
+    const headline = AXIS_KIND[axis] === 'standard' && v.metrics[0] ? metricText(v.metrics[0]) : ''
     return headline
       ? t('radar.readingValue', { series: name, score: v.score, value: headline })
       : t('radar.reading', { series: name, score: v.score })
@@ -202,9 +203,9 @@ function useRadarAxes(series: RadarSeries[], focus: View, all: Record<View, Axis
 
   return AXES.map((axis, i) => {
     const name = t(`axis.${axis}`)
+    const kind = AXIS_KIND[axis]
     const focused = series.find((s) => s.view === focus)?.values[i] ?? null
-    const kind = series.map((s) => s.values[i]?.kind).find(Boolean) // unknown while no series has a value
-    const headline = focused?.kind === 'standard' ? focused.metrics[0] : undefined
+    const headline = kind === 'standard' ? focused?.metrics[0] : undefined
     return {
       name,
       readout: t('radar.readout', { axis: name, readings: series.map((s) => reading(s.name, s.values[i], s.view, axis)).join('; ') }),
@@ -219,7 +220,7 @@ function useRadarAxes(series: RadarSeries[], focus: View, all: Record<View, Axis
       ),
       tip: (
         <>
-          <strong>{name}</strong> {t(`axisTip.${axis}`)} {kind && t(`kind.${kind}`)}
+          <strong>{name}</strong> {t(`axisTip.${axis}`)} {t(`kind.${kind}`)}
           {series.map((s) => {
             const v = s.values[i]
             return (
@@ -328,7 +329,7 @@ export function PlayerCard({ front, profile, onDetails }: Props) {
   const series: RadarSeries[] = (['ranked', 'league'] as const).flatMap((view) => {
     const s = all[view]
     if (!s || (view === 'ranked' && !rankedShown)) return []
-    return [{ view, name: t(`view.${view}`), values: AXES.map((a) => s.values[a]) }]
+    return [{ view, name: t(`view.${view}`), values: AXES.map((a) => s.values[a] ?? null) }] // an axis the payload lacks is a gap
   })
   const axes = useRadarAxes(series, focus, all)
   const focused = all[focus]

@@ -70,6 +70,8 @@ export const TAB_PARAM = 'aba'
 // ?detalhes=ranqueadas, ?detalhes=campeonato.
 export const DETAILS_PARAM = 'detalhes'
 export const VIEW_PARAM: Record<View, string> = { ranked: 'ranqueadas', league: 'campeonato' }
+// Its champion filter, by Data Dragon id: ?campeao=Ahri; none for every champion.
+export const CHAMPION_PARAM = 'campeao'
 
 // The list a visitor walks with previous / next: a team, by its lowercase
 // tag (also its anchor on the players page), or the free agents.

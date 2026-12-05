@@ -1151,12 +1151,24 @@
           <p class="manual-note manual-note--lead">
             "Mais detalhes", from <code>data/players.js</code> (the JSON of <code>GET /api/players/{id}/details</code>
             and <code>/games</code>): in the app a dialog in the URL — full screen on phones, a large panel from md —
-            with the view switch (only with championship games). Here in place: the summary, the stat groups (the
-            first two open), the timeline section and the latest games (five shown; from md every column).
+            with the view switch (only with championship games). Here in place: the champion filter, the summary,
+            the stat groups (the first two open), the timeline section and the latest games (five shown; from md
+            every column).
           </p>
           <div class="details-panel-demo" data-details-panel>
             <h4 class="dialog__title">More details</h4>
-            <div class="details-panel__body"></div>
+            <div class="details-panel__body">
+              <div class="champion-filter">
+                <span class="champion-filter__label" data-info-demo="Champion" data-info-words="Only champions with 10 or more Solo/Duo games at one position show: with fewer, a median says little. Each counts at the position you played it most (shown on its button when it is another one); picking it recomputes the numbers from its games there alone, beside that position's reference.">Champion</span>
+                <div class="segmented segmented--scroll" role="group" aria-label="Champion">
+                  <button type="button" class="segmented__option" aria-pressed="true" aria-label="All, 200 games">All <span class="segmented__count">200</span></button>
+                  <button type="button" class="segmented__option" aria-pressed="false" aria-label="Viego, 44 games"><span class="champ-row__icon segmented__champ" aria-hidden="true"><span>Vi</span><img data-champion-icon="Viego" alt="" /></span>Viego <span class="segmented__count">44</span></button>
+                  <button type="button" class="segmented__option" aria-pressed="false" aria-label="Vel'Koz, 31 games as Mid"><span class="champ-row__icon segmented__champ" aria-hidden="true"><span>Ve</span><img data-champion-icon="Velkoz" alt="" /></span>Vel'Koz <span class="segmented__count">Mid · 31</span></button>
+                  <button type="button" class="segmented__option" aria-pressed="false" aria-label="Ekko, 18 games"><span class="champ-row__icon segmented__champ" aria-hidden="true"><span>Ek</span><img data-champion-icon="Ekko" alt="" /></span>Ekko <span class="segmented__count">18</span></button>
+                  <button type="button" class="segmented__option" aria-pressed="false" aria-label="Vayne, 12 games"><span class="champ-row__icon segmented__champ" aria-hidden="true"><span>Va</span><img data-champion-icon="Vayne" alt="" /></span>Vayne <span class="segmented__count">12</span></button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1453,6 +1465,93 @@
             </div>
           </article>
           <p class="manual-note">Series editor: the time (picker limited to the stage week) and the result, each under the presidents' words on it — only valid scores of the best-of can be picked.</p>
+
+          <article class="series-edit">
+            <div class="series-edit__head">
+              <span class="fixture"><span class="fixture__teams"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span><span class="fixture__vs" aria-hidden="true">×</span><span class="tag" data-team="MDP" aria-hidden="true">MDP</span><span class="sr-only">Já Deu Gala versus Mandioquinha Palha</span></span><span class="fixture__meta">Sat 12/12 21:00 · 2–0</span></span>
+              <span class="chip chip--success"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Finished</span>
+              <button class="btn btn--ghost btn--sm series-edit__toggle" type="button" aria-expanded="true">Close</button>
+            </div>
+            <div class="series-edit__body">
+              <div class="series-edit__part games-edit">
+                <span class="series-edit__label" id="manual-games-label">Championship games</span>
+                <p class="text-muted">Each game's numbers feed the player cards: the championship series and the Nota Rakuzan. They never change the series result.</p>
+                <div class="segmented" role="group" aria-labelledby="manual-games-label">
+                  <button type="button" class="segmented__option" aria-pressed="true" aria-label="Game 1, saved">Game 1<svg class="icon" aria-hidden="true"><use href="#i-check" /></svg></button>
+                  <button type="button" class="segmented__option" aria-pressed="false">Game 2</button>
+                </div>
+                <div class="notice notice--warning games-edit__ignored" role="group" aria-label="Game 3">
+                  <p>Game 3 is saved but no longer counts: the result now has 2 games. Remove it, or correct the result back.</p>
+                  <div class="panel-actions"><button class="btn btn--danger btn--sm" type="button">Remove</button></div>
+                </div>
+                <p class="text-muted">Typed from the post-game screen.</p>
+                <form class="panel-form" aria-label="Game 1">
+                  <div class="field">
+                    <span class="field__label" id="manual-games-blue">Blue side</span>
+                    <div class="segmented" role="group" aria-labelledby="manual-games-blue">
+                      <button type="button" class="segmented__option" aria-pressed="true"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span><span class="sr-only">Já Deu Gala</span></button>
+                      <button type="button" class="segmented__option" aria-pressed="false"><span class="tag" data-team="MDP" aria-hidden="true">MDP</span><span class="sr-only">Mandioquinha Palha</span></button>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <span class="field__label" id="manual-games-winner">Winner</span>
+                    <div class="segmented" role="group" aria-labelledby="manual-games-winner">
+                      <button type="button" class="segmented__option" aria-pressed="true"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span><span class="sr-only">Já Deu Gala</span></button>
+                      <button type="button" class="segmented__option" aria-pressed="false"><span class="tag" data-team="MDP" aria-hidden="true">MDP</span><span class="sr-only">Mandioquinha Palha</span></button>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label class="field__label" for="manual-games-duration">Duration</label>
+                    <input id="manual-games-duration" class="input" placeholder="32:15" value="31:42" aria-describedby="manual-games-duration-hint" />
+                    <span class="field__hint" id="manual-games-duration-hint">mm:ss, from the post-game screen.</span>
+                  </div>
+                  <fieldset class="games-edit__team">
+                    <legend><span class="tag" data-team="JDG" aria-hidden="true">JDG</span>Já Deu Gala · blue side</legend>
+                    <div class="games-edit__line" role="group" aria-label="JDG Top">
+                      <label class="field"><span class="field__label">Top</span><select class="input input--sm"><option>Bigode</option></select></label>
+                      <label class="field"><span class="field__label">Champion</span><input class="input input--sm" value="Garen" autocomplete="off" /></label>
+                      <div class="games-edit__stats">
+                        <label class="field"><span class="field__label">Kills</span><input class="input input--sm" inputmode="numeric" value="4" /></label>
+                        <label class="field"><span class="field__label">Deaths</span><input class="input input--sm" inputmode="numeric" value="2" /></label>
+                        <label class="field"><span class="field__label">Assists</span><input class="input input--sm" inputmode="numeric" value="6" /></label>
+                        <label class="field"><span class="field__label">CS</span><input class="input input--sm" inputmode="numeric" value="241" /></label>
+                        <label class="field"><span class="field__label">Gold</span><input class="input input--sm" inputmode="numeric" value="12840" /></label>
+                        <label class="field"><span class="field__label">Damage</span><input class="input input--sm" inputmode="numeric" value="21500" /></label>
+                        <label class="field"><span class="field__label">Vision</span><input class="input input--sm" inputmode="numeric" value="18" /></label>
+                      </div>
+                    </div>
+                    <div class="games-edit__line" role="group" aria-label="JDG Jungle">
+                      <label class="field"><span class="field__label">Jungle</span><select class="input input--sm"><option>Pitbull</option></select></label>
+                      <label class="field"><span class="field__label">Champion</span><input class="input input--sm" value="Shyvana" autocomplete="off" /></label>
+                      <div class="games-edit__stats">
+                        <label class="field"><span class="field__label">Kills</span><input class="input input--sm" inputmode="numeric" value="6" /></label>
+                        <label class="field"><span class="field__label">Deaths</span><input class="input input--sm" inputmode="numeric" value="3" /></label>
+                        <label class="field"><span class="field__label">Assists</span><input class="input input--sm" inputmode="numeric" value="9" /></label>
+                        <label class="field"><span class="field__label">CS</span><input class="input input--sm" inputmode="numeric" value="198" /></label>
+                        <label class="field"><span class="field__label">Gold</span><input class="input input--sm" inputmode="numeric" value="12110" /></label>
+                        <label class="field"><span class="field__label">Damage</span><input class="input input--sm" inputmode="numeric" value="17900" /></label>
+                        <label class="field"><span class="field__label">Vision</span><input class="input input--sm" inputmode="numeric" value="31" /></label>
+                      </div>
+                    </div>
+                  </fieldset>
+                  <div class="panel-actions">
+                    <button class="btn btn--primary btn--sm" type="button">Save game</button>
+                    <button class="btn btn--danger btn--sm" type="button">Remove</button>
+                    <span class="panel-status"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Game 1 saved</span>
+                  </div>
+                </form>
+                <form class="panel-form">
+                  <div class="field">
+                    <label class="field__label" for="manual-games-match">Attach a Riot match</label>
+                    <input id="manual-games-match" class="input" placeholder="BR1_3310192592" autocomplete="off" aria-describedby="manual-games-match-hint" />
+                    <span class="field__hint" id="manual-games-match-hint">BR1_ and the digits, or the digits alone. Tournament-code games only: Riot's API cannot read plain custom games.</span>
+                  </div>
+                  <div class="panel-actions"><button class="btn btn--ghost btn--sm" type="button" disabled>Attach</button></div>
+                </form>
+              </div>
+            </div>
+          </article>
+          <p class="manual-note">Games editor: a played series' championship games for the player cards — one option per game the score allows (a check on a saved one), a game left beyond a corrected score as a warning with Remove, then the post-game numbers per lane (two lanes shown; the panel has five per team, both teams) and the Riot match attach.</p>
 
           <ul class="member-list">
             <li class="member">

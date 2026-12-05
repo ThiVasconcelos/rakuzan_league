@@ -21,6 +21,7 @@ import {
   type View,
 } from './api'
 import {
+  CHAMPION_PARAM,
   DETAILS_PARAM,
   FREE_AGENTS,
   type FrontData,
@@ -130,15 +131,22 @@ export default function PlayerPage() {
   const asked = params.get(DETAILS_PARAM)
   const detailsView = views.find((v) => VIEW_PARAM[v] === asked) ?? views[0]
   const detailsOpen = asked !== null && profile !== undefined && detailsView !== undefined
-  const withDetails = (view: View | null) => {
+  // The panel's champion filter: kept while switching views (the panel
+  // drops one the new view does not offer), gone with the panel.
+  const champion = params.get(CHAMPION_PARAM) ?? ''
+  const withDetails = (view: View | null, pick = champion) => {
     const next = new URLSearchParams(params)
     if (view) next.set(DETAILS_PARAM, VIEW_PARAM[view])
     else next.delete(DETAILS_PARAM)
+    if (view && pick) next.set(CHAMPION_PARAM, pick)
+    else next.delete(CHAMPION_PARAM)
     const search = next.toString()
     return { pathname: location.pathname, search: search ? `?${search}` : '' }
   }
-  const openDetails = (view: View) => navigate(withDetails(view), { state: { ...pageState, details: true } })
+  const openDetails = (view: View) => navigate(withDetails(view, ''), { state: { ...pageState, details: true } })
   const pickDetails = (view: View) => navigate(withDetails(view), { replace: true, state: location.state })
+  const pickChampion = (pick: string) =>
+    detailsView && navigate(withDetails(detailsView, pick), { replace: true, state: location.state })
   const closeDetails = () => {
     if (pageState.details) navigate(-1)
     else navigate(withDetails(null), { replace: true, state: location.state })
@@ -269,6 +277,8 @@ export default function PlayerPage() {
             view={detailsView}
             views={views}
             onView={pickDetails}
+            champion={champion}
+            onChampion={pickChampion}
             onClose={closeDetails}
           />
         )}

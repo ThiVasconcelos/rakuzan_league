@@ -392,12 +392,15 @@ front is laid out to fit without scrolling.
   first when it has a value. Without championship games, no switch and
   one muted line: "no championship games yet".
 - **Radar:** two series on one 1–99 scale (docs/league_rules.md, Player
-  cards): standard axes (Damage, Survival, Farming, Vision) against fixed
-  anchors, league-referenced ones (Fighting, Early game, Precision,
-  Evasion) with a low end from the league's lobbies; each axis's tip says
-  which. Each label shows the axis, the focused score and, on a standard
-  axis, the headline's real value ("Farming 74 · 8.3 CS/min"); an axis
-  with no value shows a muted "—" and is a gap in the shape, never a 0.
+  cards): nine axes — standard ones (Damage, Survival, Farming, Gold,
+  Vision) against fixed anchors, league-referenced ones (Fighting, Early
+  game, Precision, Evasion) with a low end from the league's lobbies;
+  each axis's tip says which, even where no series has a value. Farming
+  does not apply to a support: a gap whose tip says so. Each label shows
+  the axis, the focused score and, on a standard axis, the headline's
+  real value ("Farming 74 · 8.3 CS/min"); an axis with no value shows a
+  muted "—" and is a gap in the shape, never a 0. Highlights wrap inside
+  the card rather than run past its edge.
 - **Motion:** 3D flip (`--duration-flip`); on pointer devices the card
   tilts toward the pointer with a foil sheen; the radar series grow from
   the center (`--duration-draw`), one after the other. All off under
@@ -573,10 +576,13 @@ marks, recessive grid.
   championship under 6) is hollow, and the legend adds a "small sample"
   key with a hollow marker. The focused series (the card's switch) draws
   on top; the other at half opacity with a fainter fill. The axis labels
-  are HTML buttons around the chart (anchored on the side facing out,
-  never past the chart's edge): each one's accessible name carries every
-  series' value, and it opens the axis's info tip. An sr-only table
-  carries all values.
+  are HTML buttons around the chart, never past the chart's edge: the
+  top and bottom ones grow away from their point, the side ones center on
+  it. Nine axes leave neighbors close, so a label that would cover one
+  above it moves down below it, and the radar grows by what passes the
+  chart's bottom; labels never overlap, at 320px too. Each one's
+  accessible name carries every series' value, and it opens the axis's
+  info tip. An sr-only table carries all values.
 - **Line chart** (the details panel's gold curve): one series, a 2px line
   in the view's color, round markers with a 2px surface ring (squares for
   championship), a 10% area wash, three recessive gridlines with clean
@@ -592,6 +598,34 @@ marks, recessive grid.
   by zone (the text alternative).
 - Tooltips enhance, never gate: every value is also in text or a table.
 
+### Role views
+
+The players page's "Funções" tab and the player page's role strip
+(docs/players.md, Per-role views — the contract and the numbers).
+
+- **Role strip:** five fixed rows (top → support): role icon, a share bar
+  in a neutral fill, "48 jogos · 27V-21D · 56%"; the selected row
+  outlined; rows under the minimum dimmed with an info tooltip; on phones
+  a five-segment strip inside 390px. Switching role animates the radar
+  like a view switch (off under reduced motion).
+- **Funções tab:** a third option of the players page's segmented
+  control; each role group has its name (and icon) as heading and its
+  count; mini cards carry the role numbers and a share chip ("Mid · 80%
+  do camp", "pelo elenco", "por ranked"); a sort switch (Nome | Nota
+  Rakuzan), Nome selected.
+- **Sample size:** every rate with its n; a low-sample glyph (muted, with
+  a tooltip) where the `small` flag is set — specify it here before use.
+- **Headline tiles:** four compact tiles (label, value, the typical value
+  as a tick on a short bar, n).
+- **Reference tick:** a thin bar with a tick for the reference (and, on a
+  radar axis's panel, floor / typical / excellence ticks) — never the
+  league-lowest anchor of the Nota.
+- **Champion table:** a sortable table (`aria-sort` on headers), sticky
+  first column on phones inside its own scroll container (the page never
+  scrolls sideways); rows that set the filter are links.
+- **Recent form:** four small blocks, each "last 20 vs season" with a
+  neutral arrow and the difference in text — never red/green alone.
+
 ### Details panel
 
 "Mais detalhes" (docs/players.md, docs/riot_data.md → Details): every stat
@@ -606,8 +640,47 @@ reference; the timeline; the latest games.
 - **Layout:** full screen below `md`; from `md` a panel up to 64rem wide
   and the viewport's height less `--space-6` on each side. The title ("More
   details · Pitbull", `--font-display-md`) and a round close button (cross
-  icon, "Close") stay; the view switch (Ranked | Championship, only when
-  both exist) follows; then the body scrolls.
+  icon, "Close") stay; the view switch follows; then the body scrolls.
+- **Ranked × Championship, clearly apart** (the user, 2026-12-05: "no
+  mais detalhes tem que separar bem com boa UX ranked × camp"):
+  - The switch is the first thing under the title, full width on phones,
+    a large segmented control "Ranqueadas | Camp" with each option's game
+    count; it is **always shown** — with no championship game yet, Camp
+    stays selectable and opens its empty state (what will fill it and
+    when), never a hidden option.
+  - Each view wears its series color from the radar — ranked
+    `--color-series-1`, championship `--color-series-2` — on the selected
+    option, a top rule of the panel body and the summary line's marker,
+    so a glance says which numbers are on screen; the color always comes
+    with the view's name (never color alone).
+  - The summary line opens the view in words: "Median of your 200 ranked
+    Solo/Duo games as Jungle — beside the position's typical value in the
+    reference lobbies" / "Average of your 4 championship games as Jungle —
+    beside the league's average at the position".
+  - Each view has its own champion filter (docs/players.md, Per-champion
+    view): each champion at the position it was played most at; ranked
+    lists champions with 10+ games there, championship every champion
+    played. Switching views keeps the group open/closed state but
+    resets the champion to "All" when that champion is not offered there.
+  - The two views never share a grid, a heading or a number; the timeline
+    and game list below follow the selected view.
+- **Champion filter** (`.champion-filter`): first in the body, above the
+  summary line, and kept on screen while a champion's numbers load. A
+  label ("Champion", `--font-label`, soft) with its info tip — which
+  champions the view offers and why: ranked "only champions with 10 or
+  more Solo/Duo games at one position", championship "every champion
+  played", both "each counts at the position you played it most" —, then a
+  segmented control (`.segmented--scroll`): "All" with the view's game
+  count, then each offered champion, most played first — its Data Dragon
+  icon, small and round (`.segmented__champ`, the initials when the image
+  fails), name and game count (`.segmented__count`) — "Mid · 31" when the
+  champion is measured at another position than the view's. Its
+  accessible name says it in words ("Vel'Koz, 31 games as Mid"). It scrolls sideways
+  inside itself, never the page; in the URL (`?campeao=Velkoz`), replaced
+  like the view switch, so a link opens it and Back closes the panel. The
+  summary line and the game list's title name the champion and its
+  position ("… as Mid on Vel'Koz"). A ranked view with no champion at 10 games shows "All"
+  alone, its tip saying why.
 - **Body:** a summary line (which games, the position, the queue and what
   the numbers sit beside: the position's typical value in the reference
   lobbies with the benchmark version, or the league's average at the
@@ -641,8 +714,10 @@ icon, name, then date and time in the season's time zone, queue or "vs
 {team} · game n", and duration), the result chip (Chip table), K/D/A and
 CS; from `md` also gold, damage (compact), vision, kill participation,
 damage share, CS at 10 and gold against the lane opponent at 10.
-Abbreviated headers carry their full name. Never another participant's
-data or a Riot ID read from a stored match.
+Abbreviated headers carry their full name. The game cell stays a table
+cell (its divider lines up) with the icon, never squeezed, beside the
+words; the meta line wraps, so the table fits 320px. Never another
+participant's data or a Riot ID read from a stored match.
 
 ### Rift map
 
@@ -853,7 +928,13 @@ here, never inline on public pages.
   roster lanes; a stored one is prefilled. Save game (primary), Remove
   (danger, confirms in place) and the status line; then "Attach a Riot
   match": the match ID and Attach, its hint saying only tournament-code
-  games can be read.
+  games can be read. A game stored beyond the played count (a correction
+  to fewer games left it) is a `warning` notice under the row
+  (`.games-edit__ignored`): it no longer counts, and Remove (danger,
+  confirms in place) with its status line. The duration field keeps the
+  text keyboard (a phone's numeric pad has no ":"). A failed load of the
+  games or the champions is the panel's error state with a retry, never
+  an empty form.
 - **Roster editor (`.member`):** one row per player — the nickname links to
   their page; under it the Riot ID and whether data collection found the
   account (check) or not yet; a pending chip for proposals and pending Riot
@@ -1119,5 +1200,6 @@ Never `toFixed` or string concatenation for a number shown to people.
 
 ## Not designed yet
 
-Per-champion detail and a single game's detail page. Spec each one
-here, and add it to `index.html`, before building it.
+A single game's detail page (a champion's numbers are the details
+panel's champion filter). Spec it here, and add it to `index.html`,
+before building it.

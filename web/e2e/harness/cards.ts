@@ -3,9 +3,10 @@ import type { Page, Route } from '@playwright/test'
 // Faked player card v2 data for the players specs (docs/players.md → API):
 // the e2e server collects no Riot data and has no championship game, so
 // every real card is empty. Pitbull gets a full card with both series and
-// a provisional Nota Rakuzan, Bigode a ranked-only card, Koba (no Riot
-// account) a championship series; one free agent joins the board. Data
-// Dragon art is blocked; the cards fall back to their placeholders.
+// a provisional Nota Rakuzan, Bigode a ranked-only card, Jovi a support's
+// ranked card, Koba (no Riot account) a championship series; one free
+// agent joins the board. Data Dragon art is blocked; the cards fall back
+// to their placeholders.
 
 export const RANK = { tier: 'MASTER', division: 'I', lp: 46, wins: 433, losses: 440 }
 export const STATS = { kda: 2.08, csPerMin: 6.3, winRate: 49.6 }
@@ -46,10 +47,8 @@ export const RANKED = {
       ['deathsPerMin', 0.2, 'perMin', 'median', 62],
       ['deadShare', 10.1, 'percent', 'median', 60],
     ]),
-    farming: axis(74, 'standard', 200, false, [
-      ['csPerMin', 8.3, 'perMin', 'median', 74],
-      ['goldPerMin', 452.1, 'perMin', 'median', 71],
-    ]),
+    farming: axis(74, 'standard', 200, false, [['csPerMin', 8.3, 'perMin', 'median', 74]]),
+    gold: axis(71, 'standard', 200, false, [['goldPerMin', 452.1, 'perMin', 'median', 71]]),
     vision: axis(57, 'standard', 200, false, [
       ['visionPerMin', 0.95, 'perMin', 'median', 58],
       ['controlWardsPerMin', 0.06, 'perMin', 'mean', 55],
@@ -69,6 +68,20 @@ export const RANKED = {
   missing: {},
 }
 
+// A support: farming does not apply there; gold is its economy.
+export const SUPPORT = {
+  ...RANKED,
+  games: 80,
+  position: 'support',
+  values: {
+    ...RANKED.values,
+    farming: null,
+    gold: axis(64, 'standard', 80, false, [['goldPerMin', 318.4, 'perMin', 'median', 64]]),
+    vision: axis(82, 'standard', 80, false, [['visionPerMin', 3.1, 'perMin', 'median', 82]]),
+  },
+  missing: { farming: 'not_applicable' },
+}
+
 export const LEAGUE = {
   games: 4,
   position: 'jungle',
@@ -82,10 +95,8 @@ export const LEAGUE = {
       ['damageShare', 18.4, 'percent', 'mean', 52],
     ]),
     survival: axis(66, 'standard', 4, true, [['deathsPerMin', 0.17, 'perMin', 'mean', 66]]),
-    farming: axis(69, 'standard', 4, true, [
-      ['csPerMin', 7.9, 'perMin', 'mean', 69],
-      ['goldPerMin', 448, 'perMin', 'mean', 69],
-    ]),
+    farming: axis(69, 'standard', 4, true, [['csPerMin', 7.9, 'perMin', 'mean', 69]]),
+    gold: axis(69, 'standard', 4, true, [['goldPerMin', 448, 'perMin', 'mean', 69]]),
     vision: axis(62, 'standard', 4, true, [['visionPerMin', 1.08, 'perMin', 'mean', 62]]),
     earlyGame: null,
     precision: null,
@@ -143,12 +154,15 @@ export function details(view: 'ranked' | 'league') {
       },
       { key: 'damage', stats: [stat('damagePerMin', typ, 'perMin', 612.4, 685, 'damage'), stat('physicalShare', 'ratio', 'percent', 31.2, 44)] },
       { key: 'survival', stats: [stat('timeDead', typ, 'seconds', 142, 118), stat('deadShare', typ, 'percent', 10.1, 10.4, 'survival')] },
-      { key: 'farm', stats: [stat('csPerMin', typ, 'perMin', 8.3, 6.7, 'farming'), stat('goldPerMin', typ, 'perMin', 452.1, 450, 'farming')] },
+      { key: 'farm', stats: [stat('csPerMin', typ, 'perMin', 8.3, 6.7, 'farming'), stat('goldPerMin', typ, 'perMin', 452.1, 450, 'gold')] },
       { key: 'vision', stats: [stat('visionPerMin', typ, 'perMin', 0.95, 0.87, 'vision')] },
       { key: 'objectives', stats: [stat('dragonTakedowns', typ, 'count', 1.5, 1.2)] },
       { key: 'early', stats: [stat('csAt10', typ, 'count', 60.5, 67.5, 'earlyGame')] },
     ],
     timeline: league ? null : TIMELINE,
+    champion: null,
+    champions: [],
+    minChampionGames: league ? 1 : 10,
   }
 }
 
@@ -161,7 +175,7 @@ const game = (i: number, league: boolean) => ({
   playedAt: `2026-12-0${4 - (i % 3)}T21:${10 + i}:00Z`,
   duration: 1964 - i * 60,
   position: 'jungle',
-  champion: i % 2 ? { id: 'Shyvana', name: 'Shyvana' } : VELKOZ,
+  champion: i === 2 ? { id: 'Heimerdinger', name: 'Heimerdinger' } : i % 2 ? { id: 'Shyvana', name: 'Shyvana' } : VELKOZ,
   win: i % 2 === 0,
   kills: 5 + i,
   deaths: 2,
@@ -236,6 +250,7 @@ export async function fakeCards(page: Page, { overall = OVERALL, league = true, 
       if (p.nickname === 'Pitbull')
         Object.assign(p, { status: 'ok', position: 'jungle', queue: 'solo', rank: RANK, stats: STATS, mainChampion: VELKOZ, overall: league ? overall : NO_OVERALL })
       if (p.nickname === 'Bigode') Object.assign(p, { status: 'ok', position: 'mid', queue: 'solo', rank: RANK, stats: STATS })
+      if (p.nickname === 'Jovi') Object.assign(p, { status: 'ok', position: 'support', queue: 'solo', rank: RANK, stats: STATS })
       if (p.nickname === 'Koba' && kobaLeague) p.overall = KOBA_OVERALL
     }
     body.players.push(FREE_AGENT)
@@ -290,6 +305,7 @@ export async function fakeCards(page: Page, { overall = OVERALL, league = true, 
           topChampions: CHAMPIONS,
           highlights: [
             { kind: 'axis', view: 'ranked', axis: 'precision', value: 81 },
+            { kind: 'champion', champion: { id: 'Nunu', name: 'Nunu e Willump' }, games: 20, winRate: 65 },
             { kind: 'pentakills', count: 3 },
           ],
         })
@@ -306,6 +322,18 @@ export async function fakeCards(page: Page, { overall = OVERALL, league = true, 
           axes: { benchmark: '2026.1', ranked: { ...RANKED, games: 120, position: 'mid' }, league: null },
         })
         card.player.position = 'mid'
+      }
+      if (nickname === 'Jovi') {
+        Object.assign(card, {
+          status: 'ok',
+          queue: 'solo',
+          games: 80,
+          rank: RANK,
+          stats: STATS,
+          axes: { benchmark: '2026.1', ranked: SUPPORT, league: null },
+          highlights: [{ kind: 'axis', view: 'ranked', axis: 'vision', value: 82 }],
+        })
+        card.player.position = 'support'
       }
       if (nickname === 'Koba' && kobaLeague) {
         Object.assign(card, {

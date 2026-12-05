@@ -21,18 +21,18 @@ window.MANUAL_PLAYERS = [
       }
     },
     "queue": "solo",
-    "games": 559,
+    "games": 564,
     "rank": {
-      "tier": "MASTER",
+      "tier": "DIAMOND",
       "division": "I",
-      "lp": 46,
-      "wins": 433,
-      "losses": 440
+      "lp": 25,
+      "wins": 434,
+      "losses": 444
     },
     "stats": {
-      "kda": 2.08,
+      "kda": 2.07,
       "csPerMin": 6.3,
-      "winRate": 49.6
+      "winRate": 49.4
     },
     "mainChampion": {
       "id": "Velkoz",
@@ -118,7 +118,7 @@ window.MANUAL_PLAYERS = [
             ]
           },
           "farming": {
-            "score": 61,
+            "score": 78,
             "kind": "standard",
             "games": 200,
             "small": false,
@@ -128,8 +128,16 @@ window.MANUAL_PLAYERS = [
                 "value": 6.75,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 60
-              },
+                "score": 78
+              }
+            ]
+          },
+          "gold": {
+            "score": 62,
+            "kind": "standard",
+            "games": 200,
+            "small": false,
+            "metrics": [
               {
                 "key": "goldPerMin",
                 "value": 453.13,
@@ -198,17 +206,17 @@ window.MANUAL_PLAYERS = [
             ]
           },
           "precision": {
-            "score": 70,
+            "score": 67,
             "kind": "league",
-            "games": 200,
+            "games": 138,
             "small": false,
             "metrics": [
               {
                 "key": "skillshotsHitPerMin",
-                "value": 0.63,
+                "value": 0.85,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 70
+                "score": 67
               }
             ]
           },
@@ -243,9 +251,9 @@ window.MANUAL_PLAYERS = [
       {
         "id": "Velkoz",
         "name": "Vel'Koz",
-        "games": 44,
-        "winRate": 45.5,
-        "kda": 2.22
+        "games": 45,
+        "winRate": 46.7,
+        "kda": 2.23
       },
       {
         "id": "Shyvana",
@@ -312,18 +320,18 @@ window.MANUAL_PLAYERS = [
       }
     },
     "queue": "solo",
-    "games": 329,
+    "games": 333,
     "rank": {
       "tier": "MASTER",
       "division": "I",
-      "lp": 66,
+      "lp": 0,
       "wins": 316,
-      "losses": 299
+      "losses": 303
     },
     "stats": {
-      "kda": 2.1,
+      "kda": 2.09,
       "csPerMin": 7.5,
-      "winRate": 51.4
+      "winRate": 51.1
     },
     "mainChampion": {
       "id": "Garen",
@@ -339,25 +347,25 @@ window.MANUAL_PLAYERS = [
     "axes": {
       "benchmark": "2026.1",
       "ranked": {
-        "games": 305,
+        "games": 306,
         "position": "top",
         "values": {
           "fighting": {
             "score": 54,
             "kind": "league",
-            "games": 305,
+            "games": 306,
             "small": false,
             "metrics": [
               {
                 "key": "killParticipation",
-                "value": 30.9,
+                "value": 31,
                 "unit": "percent",
                 "agg": "median",
                 "score": 54
               },
               {
                 "key": "takedownsPerMin",
-                "value": 0.33,
+                "value": 0.32,
                 "unit": "perMin",
                 "agg": "median",
                 "score": 54
@@ -365,14 +373,14 @@ window.MANUAL_PLAYERS = [
             ]
           },
           "damage": {
-            "score": 56,
+            "score": 55,
             "kind": "standard",
-            "games": 305,
+            "games": 306,
             "small": false,
             "metrics": [
               {
                 "key": "damagePerMin",
-                "value": 720.44,
+                "value": 717.57,
                 "unit": "perMin",
                 "agg": "median",
                 "score": 54
@@ -382,14 +390,14 @@ window.MANUAL_PLAYERS = [
                 "value": 20.6,
                 "unit": "percent",
                 "agg": "median",
-                "score": 57
+                "score": 56
               }
             ]
           },
           "survival": {
             "score": 83,
             "kind": "standard",
-            "games": 305,
+            "games": 306,
             "small": false,
             "metrics": [
               {
@@ -409,9 +417,9 @@ window.MANUAL_PLAYERS = [
             ]
           },
           "farming": {
-            "score": 65,
+            "score": 80,
             "kind": "standard",
-            "games": 305,
+            "games": 306,
             "small": false,
             "metrics": [
               {
@@ -419,11 +427,19 @@ window.MANUAL_PLAYERS = [
                 "value": 7.81,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 68
-              },
+                "score": 80
+              }
+            ]
+          },
+          "gold": {
+            "score": 59,
+            "kind": "standard",
+            "games": 306,
+            "small": false,
+            "metrics": [
               {
                 "key": "goldPerMin",
-                "value": 406.24,
+                "value": 405.6,
                 "unit": "perMin",
                 "agg": "median",
                 "score": 59
@@ -433,7 +449,7 @@ window.MANUAL_PLAYERS = [
           "vision": {
             "score": 53,
             "kind": "standard",
-            "games": 305,
+            "games": 306,
             "small": false,
             "metrics": [
               {
@@ -462,7 +478,7 @@ window.MANUAL_PLAYERS = [
           "earlyGame": {
             "score": 60,
             "kind": "league",
-            "games": 305,
+            "games": 306,
             "small": false,
             "metrics": [
               {
@@ -474,10 +490,10 @@ window.MANUAL_PLAYERS = [
               },
               {
                 "key": "maxCsLead",
-                "value": 18.5,
+                "value": 19,
                 "unit": "count",
                 "agg": "median",
-                "score": 56
+                "score": 57
               },
               {
                 "key": "laningLead",
@@ -488,16 +504,30 @@ window.MANUAL_PLAYERS = [
               }
             ]
           },
-          "precision": null,
+          "precision": {
+            "score": 46,
+            "kind": "league",
+            "games": 63,
+            "small": false,
+            "metrics": [
+              {
+                "key": "skillshotsHitPerMin",
+                "value": 0.47,
+                "unit": "perMin",
+                "agg": "median",
+                "score": 46
+              }
+            ]
+          },
           "evasion": {
             "score": 63,
             "kind": "league",
-            "games": 305,
+            "games": 306,
             "small": false,
             "metrics": [
               {
                 "key": "skillshotsDodgedPerMin",
-                "value": 0.65,
+                "value": 0.64,
                 "unit": "perMin",
                 "agg": "median",
                 "score": 62
@@ -512,9 +542,7 @@ window.MANUAL_PLAYERS = [
             ]
           }
         },
-        "missing": {
-          "precision": "few_skillshots"
-        }
+        "missing": {}
       },
       "league": null
     },
@@ -536,9 +564,9 @@ window.MANUAL_PLAYERS = [
       {
         "id": "Udyr",
         "name": "Udyr",
-        "games": 55,
-        "winRate": 45.5,
-        "kda": 1.68
+        "games": 57,
+        "winRate": 43.9,
+        "kda": 1.67
       }
     ],
     "highlights": [
@@ -547,6 +575,12 @@ window.MANUAL_PLAYERS = [
         "view": "ranked",
         "axis": "survival",
         "value": 83
+      },
+      {
+        "kind": "axis",
+        "view": "ranked",
+        "axis": "farming",
+        "value": 80
       },
       {
         "kind": "champion",
@@ -690,7 +724,7 @@ window.MANUAL_PLAYERS = [
             ]
           },
           "farming": {
-            "score": 53,
+            "score": 47,
             "kind": "standard",
             "games": 245,
             "small": false,
@@ -700,8 +734,16 @@ window.MANUAL_PLAYERS = [
                 "value": 6.98,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 50
-              },
+                "score": 47
+              }
+            ]
+          },
+          "gold": {
+            "score": 59,
+            "kind": "standard",
+            "games": 245,
+            "small": false,
+            "metrics": [
               {
                 "key": "goldPerMin",
                 "value": 476.95,
@@ -770,17 +812,17 @@ window.MANUAL_PLAYERS = [
             ]
           },
           "precision": {
-            "score": 61,
+            "score": 62,
             "kind": "league",
-            "games": 245,
+            "games": 232,
             "small": false,
             "metrics": [
               {
                 "key": "skillshotsHitPerMin",
-                "value": 1.18,
+                "value": 1.26,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 61
+                "score": 62
               }
             ]
           },
@@ -972,7 +1014,7 @@ window.MANUAL_PLAYERS = [
             ]
           },
           "farming": {
-            "score": 78,
+            "score": 74,
             "kind": "standard",
             "games": 27,
             "small": true,
@@ -982,8 +1024,16 @@ window.MANUAL_PLAYERS = [
                 "value": 8.23,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 68
-              },
+                "score": 74
+              }
+            ]
+          },
+          "gold": {
+            "score": 99,
+            "kind": "standard",
+            "games": 27,
+            "small": true,
+            "metrics": [
               {
                 "key": "goldPerMin",
                 "value": 589.49,
@@ -1052,7 +1102,7 @@ window.MANUAL_PLAYERS = [
             ]
           },
           "precision": {
-            "score": 49,
+            "score": 47,
             "kind": "league",
             "games": 27,
             "small": true,
@@ -1062,7 +1112,7 @@ window.MANUAL_PLAYERS = [
                 "value": 0.77,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 49
+                "score": 47
               }
             ]
           },
@@ -1117,6 +1167,12 @@ window.MANUAL_PLAYERS = [
       }
     ],
     "highlights": [
+      {
+        "kind": "axis",
+        "view": "ranked",
+        "axis": "gold",
+        "value": 99
+      },
       {
         "kind": "axis",
         "view": "ranked",
@@ -1273,7 +1329,7 @@ window.MANUAL_DETAILS = {
             "value": 20,
             "perGame": 0.1,
             "games": 200,
-            "reference": 0.114,
+            "reference": 0.113,
             "axis": null
           },
           {
@@ -1373,7 +1429,7 @@ window.MANUAL_DETAILS = {
             "value": 141,
             "perGame": 0.705,
             "games": 200,
-            "reference": 0.705,
+            "reference": 0.703,
             "axis": null
           },
           {
@@ -1413,7 +1469,7 @@ window.MANUAL_DETAILS = {
             "value": 0.63,
             "perGame": null,
             "games": 200,
-            "reference": 0.44,
+            "reference": 0.74,
             "axis": "precision"
           },
           {
@@ -1508,7 +1564,7 @@ window.MANUAL_DETAILS = {
             "value": 20756.5,
             "perGame": null,
             "games": 200,
-            "reference": 19780,
+            "reference": 19770,
             "axis": null
           },
           {
@@ -1518,7 +1574,7 @@ window.MANUAL_DETAILS = {
             "value": 714.1,
             "perGame": null,
             "games": 200,
-            "reference": 685.8,
+            "reference": 685.2,
             "axis": "damage"
           },
           {
@@ -1568,7 +1624,7 @@ window.MANUAL_DETAILS = {
             "value": 92.28,
             "perGame": null,
             "games": 200,
-            "reference": 43.32,
+            "reference": 43.29,
             "axis": null
           },
           {
@@ -1613,7 +1669,7 @@ window.MANUAL_DETAILS = {
             "value": 998.5,
             "perGame": null,
             "games": 200,
-            "reference": 1056,
+            "reference": 1055,
             "axis": null
           },
           {
@@ -1623,7 +1679,7 @@ window.MANUAL_DETAILS = {
             "value": 695.8,
             "perGame": null,
             "games": 200,
-            "reference": 798.1,
+            "reference": 797.6,
             "axis": null
           },
           {
@@ -1683,7 +1739,7 @@ window.MANUAL_DETAILS = {
             "value": 434,
             "perGame": 2.17,
             "games": 200,
-            "reference": 2.115,
+            "reference": 2.113,
             "axis": null
           },
           {
@@ -1783,8 +1839,8 @@ window.MANUAL_DETAILS = {
             "value": 453.13,
             "perGame": null,
             "games": 200,
-            "reference": 451,
-            "axis": "farming"
+            "reference": 451.1,
+            "axis": "gold"
           },
           {
             "key": "bountyGold",
@@ -1793,7 +1849,7 @@ window.MANUAL_DETAILS = {
             "value": 272.21,
             "perGame": null,
             "games": 200,
-            "reference": 244.7,
+            "reference": 244.5,
             "axis": null
           },
           {
@@ -1813,7 +1869,7 @@ window.MANUAL_DETAILS = {
             "value": 334,
             "perGame": 1.67,
             "games": 200,
-            "reference": 1.091,
+            "reference": 1.092,
             "axis": null
           },
           {
@@ -2043,7 +2099,7 @@ window.MANUAL_DETAILS = {
             "value": 11,
             "perGame": 0.055,
             "games": 200,
-            "reference": 0.073,
+            "reference": 0.072,
             "axis": null
           }
         ]
@@ -2078,7 +2134,7 @@ window.MANUAL_DETAILS = {
             "value": 6.2,
             "perGame": null,
             "games": 193,
-            "reference": 11.1,
+            "reference": 11.2,
             "axis": "earlyGame"
           },
           {
@@ -2108,7 +2164,7 @@ window.MANUAL_DETAILS = {
             "value": 14,
             "perGame": 0.07,
             "games": 200,
-            "reference": 0.053,
+            "reference": 0.054,
             "axis": null
           },
           {
@@ -2124,9 +2180,1075 @@ window.MANUAL_DETAILS = {
         ]
       }
     ],
-    "timeline": null
+    "timeline": {
+      "games": 10,
+      "goldAt": [
+        {
+          "minute": 5,
+          "value": 1857.6,
+          "games": 10
+        },
+        {
+          "minute": 10,
+          "value": 3676.1,
+          "games": 10
+        },
+        {
+          "minute": 15,
+          "value": 5643.1,
+          "games": 10
+        },
+        {
+          "minute": 20,
+          "value": 7685.38,
+          "games": 8
+        },
+        {
+          "minute": 25,
+          "value": 9740.71,
+          "games": 7
+        },
+        {
+          "minute": 30,
+          "value": 11927.5,
+          "games": 4
+        }
+      ],
+      "laneDiff": [
+        {
+          "minute": 10,
+          "gold": -163.8,
+          "cs": -4,
+          "xp": -176.8,
+          "level": -0.1,
+          "games": 10
+        },
+        {
+          "minute": 15,
+          "gold": -608.6,
+          "cs": -11.1,
+          "xp": -482.8,
+          "level": -0.5,
+          "games": 10
+        }
+      ],
+      "earlyTakedowns": 3.3,
+      "points": {
+        "kills": [
+          [
+            0.871,
+            0.775,
+            6
+          ],
+          [
+            0.82,
+            0.869,
+            8
+          ],
+          [
+            0.674,
+            0.913,
+            10
+          ],
+          [
+            0.878,
+            0.753,
+            16
+          ],
+          [
+            0.721,
+            0.673,
+            2
+          ],
+          [
+            0.741,
+            0.923,
+            4
+          ],
+          [
+            0.771,
+            0.883,
+            4
+          ],
+          [
+            0.763,
+            0.924,
+            10
+          ],
+          [
+            0.538,
+            0.639,
+            13
+          ],
+          [
+            0.623,
+            0.769,
+            13
+          ],
+          [
+            0.817,
+            0.834,
+            16
+          ],
+          [
+            0.824,
+            0.86,
+            16
+          ],
+          [
+            0.855,
+            0.814,
+            17
+          ],
+          [
+            0.934,
+            0.586,
+            9
+          ],
+          [
+            0.786,
+            0.876,
+            10
+          ],
+          [
+            0.903,
+            0.395,
+            25
+          ],
+          [
+            0.714,
+            0.668,
+            3
+          ],
+          [
+            0.936,
+            0.563,
+            4
+          ],
+          [
+            0.951,
+            0.685,
+            4
+          ],
+          [
+            0.561,
+            0.473,
+            6
+          ],
+          [
+            0.267,
+            0.12,
+            13
+          ],
+          [
+            0.65,
+            0.32,
+            17
+          ],
+          [
+            0.53,
+            0.074,
+            19
+          ],
+          [
+            0.442,
+            0.516,
+            2
+          ],
+          [
+            0.564,
+            0.932,
+            14
+          ],
+          [
+            0.06,
+            0.292,
+            15
+          ],
+          [
+            0.287,
+            0.121,
+            25
+          ],
+          [
+            0.926,
+            0.752,
+            3
+          ],
+          [
+            0.908,
+            0.837,
+            7
+          ],
+          [
+            0.28,
+            0.303,
+            21
+          ],
+          [
+            0.811,
+            0.691,
+            6
+          ],
+          [
+            0.806,
+            0.639,
+            6
+          ],
+          [
+            0.103,
+            0.473,
+            14
+          ],
+          [
+            0.06,
+            0.471,
+            17
+          ],
+          [
+            0.156,
+            0.723,
+            20
+          ],
+          [
+            0.441,
+            0.325,
+            22
+          ],
+          [
+            0.182,
+            0.709,
+            28
+          ],
+          [
+            0.115,
+            0.269,
+            29
+          ],
+          [
+            0.638,
+            0.38,
+            4
+          ],
+          [
+            0.886,
+            0.678,
+            9
+          ]
+        ],
+        "deaths": [
+          [
+            0.844,
+            0.795,
+            2
+          ],
+          [
+            0.768,
+            0.897,
+            10
+          ],
+          [
+            0.775,
+            0.887,
+            15
+          ],
+          [
+            0.57,
+            0.2,
+            18
+          ],
+          [
+            0.366,
+            0.133,
+            1
+          ],
+          [
+            0.146,
+            0.183,
+            6
+          ],
+          [
+            0.099,
+            0.142,
+            9
+          ],
+          [
+            0.248,
+            0.268,
+            12
+          ],
+          [
+            0.134,
+            0.18,
+            13
+          ],
+          [
+            0.092,
+            0.723,
+            15
+          ],
+          [
+            0.232,
+            0.245,
+            17
+          ],
+          [
+            0.095,
+            0.151,
+            18
+          ],
+          [
+            0.066,
+            0.562,
+            20
+          ],
+          [
+            0.247,
+            0.313,
+            22
+          ],
+          [
+            0.779,
+            0.921,
+            4
+          ],
+          [
+            0.816,
+            0.846,
+            8
+          ],
+          [
+            0.833,
+            0.907,
+            9
+          ],
+          [
+            0.744,
+            0.877,
+            11
+          ],
+          [
+            0.797,
+            0.886,
+            15
+          ],
+          [
+            0.771,
+            0.892,
+            17
+          ],
+          [
+            0.512,
+            0.245,
+            18
+          ],
+          [
+            0.474,
+            0.504,
+            19
+          ],
+          [
+            0.464,
+            0.427,
+            20
+          ],
+          [
+            0.713,
+            0.273,
+            24
+          ],
+          [
+            0.389,
+            0.394,
+            27
+          ],
+          [
+            0.903,
+            0.206,
+            28
+          ],
+          [
+            0.818,
+            0.693,
+            4
+          ],
+          [
+            0.911,
+            0.689,
+            9
+          ],
+          [
+            0.942,
+            0.454,
+            23
+          ],
+          [
+            0.908,
+            0.393,
+            25
+          ],
+          [
+            0.367,
+            0.554,
+            8
+          ],
+          [
+            0.285,
+            0.112,
+            20
+          ],
+          [
+            0.879,
+            0.694,
+            22
+          ],
+          [
+            0.834,
+            0.64,
+            29
+          ],
+          [
+            0.689,
+            0.697,
+            6
+          ],
+          [
+            0.751,
+            0.669,
+            17
+          ],
+          [
+            0.602,
+            0.539,
+            18
+          ],
+          [
+            0.365,
+            0.37,
+            21
+          ],
+          [
+            0.871,
+            0.606,
+            23
+          ],
+          [
+            0.482,
+            0.25,
+            27
+          ],
+          [
+            0.535,
+            0.76,
+            29
+          ],
+          [
+            0.573,
+            0.586,
+            3
+          ],
+          [
+            0.431,
+            0.468,
+            10
+          ],
+          [
+            0.466,
+            0.504,
+            11
+          ],
+          [
+            0.521,
+            0.554,
+            13
+          ],
+          [
+            0.362,
+            0.653,
+            15
+          ],
+          [
+            0.842,
+            0.789,
+            17
+          ],
+          [
+            0.178,
+            0.235,
+            20
+          ],
+          [
+            0.529,
+            0.653,
+            22
+          ],
+          [
+            0.072,
+            0.12,
+            23
+          ],
+          [
+            0.557,
+            0.058,
+            28
+          ],
+          [
+            0.872,
+            0.513,
+            31
+          ],
+          [
+            0.084,
+            0.836,
+            32
+          ],
+          [
+            0.852,
+            0.703,
+            14
+          ],
+          [
+            0.731,
+            0.765,
+            17
+          ],
+          [
+            0.283,
+            0.369,
+            21
+          ],
+          [
+            0.596,
+            0.557,
+            22
+          ],
+          [
+            0.515,
+            0.6,
+            23
+          ],
+          [
+            0.501,
+            0.524,
+            3
+          ],
+          [
+            0.806,
+            0.606,
+            6
+          ],
+          [
+            0.475,
+            0.531,
+            7
+          ],
+          [
+            0.37,
+            0.582,
+            10
+          ],
+          [
+            0.179,
+            0.235,
+            13
+          ],
+          [
+            0.518,
+            0.495,
+            15
+          ],
+          [
+            0.487,
+            0.571,
+            16
+          ],
+          [
+            0.127,
+            0.63,
+            26
+          ],
+          [
+            0.094,
+            0.14,
+            29
+          ],
+          [
+            0.116,
+            0.839,
+            32
+          ],
+          [
+            0.599,
+            0.347,
+            4
+          ],
+          [
+            0.293,
+            0.196,
+            7
+          ],
+          [
+            0.922,
+            0.375,
+            9
+          ],
+          [
+            0.644,
+            0.81,
+            13
+          ]
+        ],
+        "assists": [
+          [
+            0.886,
+            0.73,
+            2
+          ],
+          [
+            0.154,
+            0.712,
+            15
+          ],
+          [
+            0.74,
+            0.888,
+            8
+          ],
+          [
+            0.568,
+            0.56,
+            13
+          ],
+          [
+            0.795,
+            0.692,
+            26
+          ],
+          [
+            0.906,
+            0.176,
+            28
+          ],
+          [
+            0.948,
+            0.525,
+            25
+          ],
+          [
+            0.687,
+            0.658,
+            3
+          ],
+          [
+            0.53,
+            0.424,
+            11
+          ],
+          [
+            0.459,
+            0.355,
+            12
+          ],
+          [
+            0.749,
+            0.576,
+            18
+          ],
+          [
+            0.771,
+            0.538,
+            18
+          ],
+          [
+            0.909,
+            0.774,
+            22
+          ],
+          [
+            0.87,
+            0.873,
+            8
+          ],
+          [
+            0.504,
+            0.885,
+            14
+          ],
+          [
+            0.695,
+            0.812,
+            14
+          ],
+          [
+            0.811,
+            0.517,
+            23
+          ],
+          [
+            0.894,
+            0.543,
+            23
+          ],
+          [
+            0.787,
+            0.78,
+            25
+          ],
+          [
+            0.792,
+            0.742,
+            28
+          ],
+          [
+            0.576,
+            0.664,
+            29
+          ],
+          [
+            0.611,
+            0.624,
+            3
+          ],
+          [
+            0.518,
+            0.542,
+            8
+          ],
+          [
+            0.911,
+            0.703,
+            3
+          ],
+          [
+            0.915,
+            0.779,
+            3
+          ],
+          [
+            0.878,
+            0.727,
+            4
+          ],
+          [
+            0.827,
+            0.857,
+            5
+          ],
+          [
+            0.818,
+            0.909,
+            5
+          ],
+          [
+            0.928,
+            0.722,
+            6
+          ],
+          [
+            0.938,
+            0.705,
+            7
+          ],
+          [
+            0.442,
+            0.423,
+            8
+          ],
+          [
+            0.796,
+            0.475,
+            9
+          ],
+          [
+            0.916,
+            0.703,
+            10
+          ],
+          [
+            0.939,
+            0.747,
+            10
+          ],
+          [
+            0.772,
+            0.682,
+            10
+          ],
+          [
+            0.839,
+            0.651,
+            12
+          ],
+          [
+            0.38,
+            0.37,
+            13
+          ],
+          [
+            0.912,
+            0.697,
+            14
+          ],
+          [
+            0.861,
+            0.707,
+            14
+          ],
+          [
+            0.538,
+            0.535,
+            19
+          ],
+          [
+            0.35,
+            0.618,
+            19
+          ],
+          [
+            0.384,
+            0.56,
+            19
+          ],
+          [
+            0.421,
+            0.351,
+            21
+          ],
+          [
+            0.49,
+            0.687,
+            24
+          ],
+          [
+            0.585,
+            0.767,
+            25
+          ],
+          [
+            0.168,
+            0.133,
+            26
+          ],
+          [
+            0.25,
+            0.405,
+            29
+          ],
+          [
+            0.229,
+            0.419,
+            29
+          ],
+          [
+            0.33,
+            0.471,
+            29
+          ],
+          [
+            0.239,
+            0.387,
+            29
+          ],
+          [
+            0.34,
+            0.408,
+            29
+          ],
+          [
+            0.343,
+            0.432,
+            14
+          ],
+          [
+            0.652,
+            0.54,
+            22
+          ],
+          [
+            0.119,
+            0.701,
+            26
+          ],
+          [
+            0.09,
+            0.173,
+            29
+          ],
+          [
+            0.145,
+            0.897,
+            31
+          ],
+          [
+            0.229,
+            0.202,
+            7
+          ]
+        ]
+      }
+    }
   },
   "games": [
+    {
+      "matchId": "BR1_3311045289",
+      "source": "riot",
+      "queue": "solo",
+      "series": null,
+      "playedAt": "2026-12-05T15:18:10Z",
+      "duration": 1120,
+      "position": "bot",
+      "champion": {
+        "id": "Ezreal",
+        "name": "Ezreal"
+      },
+      "win": false,
+      "kills": 4,
+      "deaths": 4,
+      "assists": 1,
+      "cs": 152,
+      "gold": 7871,
+      "damage": 12268,
+      "visionScore": 12,
+      "killParticipation": 83.3,
+      "damageShare": 32.8,
+      "csAt10": 71,
+      "timeline": {
+        "goldDiff10": 367,
+        "csDiff10": -5,
+        "xpDiff10": -68,
+        "goldDiff15": -805,
+        "csDiff15": -7,
+        "xpDiff15": -499
+      }
+    },
+    {
+      "matchId": "BR1_3311037109",
+      "source": "riot",
+      "queue": "solo",
+      "series": null,
+      "playedAt": "2026-12-05T14:38:46Z",
+      "duration": 1342,
+      "position": "top",
+      "champion": {
+        "id": "Teemo",
+        "name": "Teemo"
+      },
+      "win": false,
+      "kills": 0,
+      "deaths": 10,
+      "assists": 1,
+      "cs": 185,
+      "gold": 6999,
+      "damage": 13319,
+      "visionScore": 16,
+      "killParticipation": 10,
+      "damageShare": 22.2,
+      "csAt10": 76,
+      "timeline": {
+        "goldDiff10": -434,
+        "csDiff10": 7,
+        "xpDiff10": -831,
+        "goldDiff15": -1153,
+        "csDiff15": 0,
+        "xpDiff15": -2270
+      }
+    },
+    {
+      "matchId": "BR1_3311024931",
+      "source": "riot",
+      "queue": "solo",
+      "series": null,
+      "playedAt": "2026-12-05T14:04:05Z",
+      "duration": 1735,
+      "position": "bot",
+      "champion": {
+        "id": "Samira",
+        "name": "Samira"
+      },
+      "win": false,
+      "kills": 9,
+      "deaths": 12,
+      "assists": 4,
+      "cs": 189,
+      "gold": 13434,
+      "damage": 24101,
+      "visionScore": 19,
+      "killParticipation": 43.3,
+      "damageShare": 21.4,
+      "csAt10": 56,
+      "timeline": {
+        "goldDiff10": 188,
+        "csDiff10": 7,
+        "xpDiff10": 29,
+        "goldDiff15": 782,
+        "csDiff15": 0,
+        "xpDiff15": 258
+      }
+    },
+    {
+      "matchId": "BR1_3311023267",
+      "source": "riot",
+      "queue": "solo",
+      "series": null,
+      "playedAt": "2026-12-05T13:33:48Z",
+      "duration": 1543,
+      "position": "bot",
+      "champion": {
+        "id": "Jinx",
+        "name": "Jinx"
+      },
+      "win": false,
+      "kills": 3,
+      "deaths": 4,
+      "assists": 1,
+      "cs": 215,
+      "gold": 10125,
+      "damage": 9841,
+      "visionScore": 18,
+      "killParticipation": 44.4,
+      "damageShare": 19.2,
+      "csAt10": 55,
+      "timeline": {
+        "goldDiff10": -2061,
+        "csDiff10": -22,
+        "xpDiff10": -209,
+        "goldDiff15": -2709,
+        "csDiff15": -19,
+        "xpDiff15": 211
+      }
+    },
+    {
+      "matchId": "BR1_3311014564",
+      "source": "riot",
+      "queue": "solo",
+      "series": null,
+      "playedAt": "2026-12-05T12:57:00Z",
+      "duration": 1837,
+      "position": "mid",
+      "champion": {
+        "id": "Velkoz",
+        "name": "Vel'Koz"
+      },
+      "win": true,
+      "kills": 7,
+      "deaths": 4,
+      "assists": 6,
+      "cs": 215,
+      "gold": 12613,
+      "damage": 25493,
+      "visionScore": 22,
+      "killParticipation": 39.4,
+      "damageShare": 26.9,
+      "csAt10": 65,
+      "timeline": {
+        "goldDiff10": 941,
+        "csDiff10": -6,
+        "xpDiff10": -120,
+        "goldDiff15": 1615,
+        "csDiff15": -6,
+        "xpDiff15": 531
+      }
+    },
     {
       "matchId": "BR1_3310467587",
       "source": "riot",
@@ -2150,7 +3272,14 @@ window.MANUAL_DETAILS = {
       "killParticipation": 39.3,
       "damageShare": 18.3,
       "csAt10": 77,
-      "timeline": null
+      "timeline": {
+        "goldDiff10": 318,
+        "csDiff10": -9,
+        "xpDiff10": -145,
+        "goldDiff15": 1174,
+        "csDiff15": -20,
+        "xpDiff15": -38
+      }
     },
     {
       "matchId": "BR1_3310192592",
@@ -2175,7 +3304,14 @@ window.MANUAL_DETAILS = {
       "killParticipation": 11.5,
       "damageShare": 16.2,
       "csAt10": 73,
-      "timeline": null
+      "timeline": {
+        "goldDiff10": -534,
+        "csDiff10": 2,
+        "xpDiff10": -86,
+        "goldDiff15": -2774,
+        "csDiff15": -15,
+        "xpDiff15": -2455
+      }
     },
     {
       "matchId": "BR1_3309944922",
@@ -2200,7 +3336,14 @@ window.MANUAL_DETAILS = {
       "killParticipation": 63.3,
       "damageShare": 14.4,
       "csAt10": 20,
-      "timeline": null
+      "timeline": {
+        "goldDiff10": 886,
+        "csDiff10": 3,
+        "xpDiff10": 852,
+        "goldDiff15": 996,
+        "csDiff15": 5,
+        "xpDiff15": 1655
+      }
     },
     {
       "matchId": "BR1_3309617231",
@@ -2225,7 +3368,14 @@ window.MANUAL_DETAILS = {
       "killParticipation": 50,
       "damageShare": 27.5,
       "csAt10": 71,
-      "timeline": null
+      "timeline": {
+        "goldDiff10": -927,
+        "csDiff10": -7,
+        "xpDiff10": -100,
+        "goldDiff15": -1689,
+        "csDiff15": -25,
+        "xpDiff15": -298
+      }
     },
     {
       "matchId": "BR1_3309606093",
@@ -2250,132 +3400,14 @@ window.MANUAL_DETAILS = {
       "killParticipation": 50,
       "damageShare": 24.7,
       "csAt10": 72,
-      "timeline": null
-    },
-    {
-      "matchId": "BR1_3309594042",
-      "source": "riot",
-      "queue": "solo",
-      "series": null,
-      "playedAt": "2026-11-30T23:18:16Z",
-      "duration": 1714,
-      "position": "mid",
-      "champion": {
-        "id": "Annie",
-        "name": "Annie"
-      },
-      "win": false,
-      "kills": 7,
-      "deaths": 7,
-      "assists": 7,
-      "cs": 165,
-      "gold": 11226,
-      "damage": 40339,
-      "visionScore": 34,
-      "killParticipation": 60.9,
-      "damageShare": 31.9,
-      "csAt10": 60,
-      "timeline": null
-    },
-    {
-      "matchId": "BR1_3309579607",
-      "source": "riot",
-      "queue": "solo",
-      "series": null,
-      "playedAt": "2026-11-30T22:52:30Z",
-      "duration": 934,
-      "position": "mid",
-      "champion": {
-        "id": "Fizz",
-        "name": "Fizz"
-      },
-      "win": false,
-      "kills": 7,
-      "deaths": 6,
-      "assists": 2,
-      "cs": 74,
-      "gold": 6535,
-      "damage": 10581,
-      "visionScore": 8,
-      "killParticipation": 40.9,
-      "damageShare": 24.5,
-      "csAt10": 48,
-      "timeline": null
-    },
-    {
-      "matchId": "BR1_3309557950",
-      "source": "riot",
-      "queue": "solo",
-      "series": null,
-      "playedAt": "2026-11-30T22:12:10Z",
-      "duration": 1734,
-      "position": "mid",
-      "champion": {
-        "id": "Diana",
-        "name": "Diana"
-      },
-      "win": false,
-      "kills": 3,
-      "deaths": 14,
-      "assists": 5,
-      "cs": 151,
-      "gold": 8864,
-      "damage": 26239,
-      "visionScore": 22,
-      "killParticipation": 21.6,
-      "damageShare": 22.5,
-      "csAt10": 76,
-      "timeline": null
-    },
-    {
-      "matchId": "BR1_3309551693",
-      "source": "riot",
-      "queue": "solo",
-      "series": null,
-      "playedAt": "2026-11-30T21:43:40Z",
-      "duration": 1436,
-      "position": "mid",
-      "champion": {
-        "id": "Swain",
-        "name": "Swain"
-      },
-      "win": false,
-      "kills": 12,
-      "deaths": 7,
-      "assists": 12,
-      "cs": 141,
-      "gold": 10742,
-      "damage": 41149,
-      "visionScore": 18,
-      "killParticipation": 70.6,
-      "damageShare": 39.2,
-      "csAt10": 71,
-      "timeline": null
-    },
-    {
-      "matchId": "BR1_3309447666",
-      "source": "riot",
-      "queue": "solo",
-      "series": null,
-      "playedAt": "2026-11-30T13:18:27Z",
-      "duration": 2533,
-      "position": "mid",
-      "champion": {
-        "id": "Syndra",
-        "name": "Syndra"
-      },
-      "win": true,
-      "kills": 11,
-      "deaths": 12,
-      "assists": 11,
-      "cs": 247,
-      "gold": 17142,
-      "damage": 40055,
-      "visionScore": 45,
-      "killParticipation": 39.3,
-      "damageShare": 20.6,
-      "csAt10": 58,
-      "timeline": null
+      "timeline": {
+        "goldDiff10": -382,
+        "csDiff10": -10,
+        "xpDiff10": -1090,
+        "goldDiff15": -1523,
+        "csDiff15": -24,
+        "xpDiff15": -1923
+      }
     }
   ]
 };

@@ -1809,12 +1809,16 @@ dialog.ballot:not([open]) {
    squares). A null axis is a gap: no marker, the outline breaks there. A
    hollow marker is a small sample. The focused series draws on top, the
    other faint behind it; series grow from the center when shown. The axis
-   labels are HTML buttons around the chart, each the trigger of its tip. */
+   labels are HTML buttons around the chart, each the trigger of its tip;
+   a label that would cover a neighbor moves down (--nudge, set by the
+   script), and the radar grows by what passes the chart's bottom
+   (--spill). */
 
 .radar {
   position: relative;
   display: grid;
   gap: var(--space-2);
+  padding-block-end: var(--spill, 0px);
   container: radar / inline-size;
 }
 
@@ -1892,7 +1896,7 @@ dialog.ballot:not([open]) {
   color: var(--color-text-soft);
   font: var(--font-caption);
   text-align: center;
-  translate: var(--anchor-x) var(--anchor-y);
+  translate: var(--anchor-x) calc(var(--anchor-y) + var(--nudge, 0px));
   cursor: help;
 }
 
@@ -1961,6 +1965,7 @@ dialog.ballot:not([open]) {
 
 .champ-row__icon {
   display: grid;
+  flex: none;
   place-items: center;
   width: var(--control-height-sm);
   height: var(--control-height-sm);
@@ -2001,7 +2006,8 @@ dialog.ballot:not([open]) {
   font: var(--font-caption);
 }
 
-/* Highlights — positive callouts only (no shaming, Riot policy). */
+/* Highlights — positive callouts only (no shaming, Riot policy). A long
+   one wraps inside the card instead of running past its edge. */
 
 .highlights {
   display: flex;
@@ -2010,6 +2016,11 @@ dialog.ballot:not([open]) {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.highlights .chip {
+  max-width: 100%;
+  white-space: normal;
 }
 
 /* Mini card — the small front of a player card, for lists: art crop, the
@@ -2361,7 +2372,7 @@ dialog.ballot:not([open]) {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-2);
-  width: min(100%, 340px);
+  width: min(100%, var(--card-max));
 }
 
 .player-pager .btn {
@@ -2502,7 +2513,7 @@ dialog.ballot:not([open]) {
 
 @media (min-width: 768px) {
   .player-layout__stage {
-    grid-template-columns: auto minmax(0, 340px) auto;
+    grid-template-columns: auto minmax(0, var(--card-max)) auto;
     grid-template-areas:
       "prev card next"
       ". count .";
@@ -2622,6 +2633,48 @@ dialog.details-panel:not([open]) {
 
 .details-panel > .segmented {
   align-self: start;
+}
+
+/* Champion filter — the details panel's per-view filter, first in its
+   body: the label with its info tip, then "All" and the champions the view
+   offers as a segmented control that scrolls sideways inside itself, never
+   the page. */
+.champion-filter {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.champion-filter__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-soft);
+  font: var(--font-label);
+}
+
+.segmented--scroll {
+  display: flex;
+  justify-self: start;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-color: var(--color-border-control) transparent;
+  scrollbar-width: thin;
+}
+
+.segmented--scroll .segmented__option {
+  flex: none;
+}
+
+/* A champion's icon inside a segmented option: the champion row's icon,
+   small and round. */
+.segmented__champ {
+  width: var(--space-6);
+  height: var(--space-6);
+  margin-inline-start: calc(-1 * var(--space-2));
+  border-radius: var(--radius-pill);
+  font: var(--font-chip);
 }
 
 .details-panel__body {
@@ -3097,21 +3150,24 @@ dialog.details-panel:not([open]) {
   padding-block: var(--space-2);
 }
 
-.game-list__game {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  text-align: left;
-}
-
 .table tbody th.game-list__game {
   font-weight: 400;
   text-align: left;
 }
 
+/* The row's header cell stays a table cell, so its divider lines up; the
+   icon and the words sit side by side inside it. */
+.game-list__champ {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A long name breaks rather than widen the table past a 320px screen. */
 .game-list__who {
   display: grid;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .game-list__champion {
@@ -4533,6 +4589,17 @@ button.cal__cell:hover {
   flex-wrap: wrap;
   justify-self: start;
   border-radius: var(--radius-lg);
+}
+
+/* A game stored beyond the played count: why it no longer counts, then
+   Remove. */
+.games-edit__ignored {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.games-edit__ignored > p {
+  margin: 0;
 }
 
 .games-edit__team {

@@ -136,11 +136,11 @@
       },
       "skillshotsHitPerMin": {
         "label": "Skillshots hit/min",
-        "tip": "Skillshots that hit enemy champions, per minute. Hits only, never abilities cast."
+        "tip": "Skillshots that hit enemy champions, per minute. Hits only, never abilities cast; a game without a hit is left out (the champion had no skillshot to land)."
       },
       "earlySkillshotsHit": {
         "label": "Early skillshots hit",
-        "tip": "Skillshots hit on champions early in the game, by Riot's count."
+        "tip": "Skillshots hit on champions early in the game, by Riot's count. A game without any hit is left out (the champion had no skillshot to land)."
       },
       "skillshotsDodgedPerMin": {
         "label": "Skillshots dodged/min",
@@ -446,6 +446,7 @@
     "damage": "Damage",
     "survival": "Survival",
     "farming": "Farming",
+    "gold": "Gold",
     "vision": "Vision",
     "earlyGame": "Early game",
     "precision": "Precision",
@@ -482,7 +483,8 @@
     "player_not_found": "Player not found.",
     "invalid_player_id": "That player address is not valid.",
     "invalid_view": "That details view is not valid.",
-    "invalid_limit": "That number of games is not valid."
+    "invalid_limit": "That number of games is not valid.",
+    "too_few_champion_games": "This champion does not have enough games in this view."
   },
   "page": {
     "back": "Players",
@@ -522,10 +524,11 @@
     "fighting": "How much you take part in your team's kills. 99 = pro-level kill participation.",
     "damage": "Damage to champions per minute and your share of the team's. Fixed scale: 60 = typical, 99 = top of solo queue.",
     "survival": "How rarely you die and how little of the game you spend dead. Fixed scale.",
-    "farming": "Minions and monsters per minute, and gold per minute. 99 only at 11 CS/min; 10 CS/min, the excellence standard, is 95.",
+    "farming": "Minions and monsters per minute, adjusted for game length, on your role's scale (a jungler at 7.5 equals a bot at 9.5). Support: does not apply.",
+    "gold": "Gold earned per minute. Fixed scale: 99 = top of solo queue.",
     "vision": "Vision score per minute, control wards placed and wards cleared. Fixed scale: 99 = pro-level vision.",
     "earlyGame": "CS at 10 minutes, your biggest CS lead over your lane opponent, and how often you leave lane ahead.",
-    "precision": "Skillshots that hit enemy champions, per minute. Only hits count, never abilities cast; depends on your champions.",
+    "precision": "Skillshots that hit enemy champions, per minute. Only hits count, never abilities cast; a game with no hit (a champion with no skillshot to land) is left out.",
     "evasion": "Enemy skillshots you dodged per minute, close calls included."
   },
   "kind": {
@@ -554,8 +557,9 @@
   },
   "missing": {
     "not_enough_games": "not enough data",
-    "few_skillshots": "few skillshots (under 40% of games with a hit)",
-    "no_data": "no data (typed games don't have this stat)"
+    "few_skillshots": "no skillshot hit in these games",
+    "no_data": "no data (typed games don't have this stat)",
+    "not_applicable": "does not apply at this position"
   },
   "view": {
     "label": "Series",
@@ -577,10 +581,10 @@
     "sr": "Rakuzan rating {{value}}",
     "srNone": "Rakuzan rating not out yet",
     "status": {
-      "no_games": "The rating comes after your first championship games.",
-      "few_games_one": "{{count}} championship game as {{position}}: the rating shows from 3.",
-      "few_games_other": "{{count}} championship games as {{position}}: the rating shows from 3.",
-      "few_peers": "The rating shows once 3 players at the position have 3 games ({{peers}} so far).",
+      "no_games": "The Rakuzan rating comes after your first championship games.",
+      "few_games_one": "{{count}} championship game as {{position}}: the Rakuzan rating shows from 3.",
+      "few_games_other": "{{count}} championship games as {{position}}: the Rakuzan rating shows from 3.",
+      "few_peers": "The Rakuzan rating shows once 3 players at the position have 3 games ({{peers}} so far).",
       "provisional_one": "Provisional: {{count}} game as {{position}}, weighed against {{peers}} players there; settled from 6.",
       "provisional_other": "Provisional: {{count}} games as {{position}}, weighed against {{peers}} players there; settled from 6.",
       "ok_one": "{{count}} game as {{position}}, weighed against {{peers}} players there.",
@@ -602,7 +606,24 @@
     "summaryRanked_one": "Median of your {{count}} {{queue}} game as {{position}}, beside the position's typical value in the reference games (benchmark {{benchmark}}).",
     "summaryRanked_other": "Median of your {{count}} {{queue}} games as {{position}}, beside the position's typical value in the reference games (benchmark {{benchmark}}).",
     "summaryLeague_one": "Average of your {{count}} championship game as {{position}}, beside the league's average at the position.",
-    "summaryLeague_other": "Average of your {{count}} championship games as {{position}}, beside the league's average at the position."
+    "summaryLeague_other": "Average of your {{count}} championship games as {{position}}, beside the league's average at the position.",
+    "summaryRankedChampion_one": "Median of your {{count}} {{queue}} game as {{position}} on {{champion}}, beside the position's typical value in the reference games (benchmark {{benchmark}}).",
+    "summaryRankedChampion_other": "Median of your {{count}} {{queue}} games as {{position}} on {{champion}}, beside the position's typical value in the reference games (benchmark {{benchmark}}).",
+    "summaryLeagueChampion_one": "Average of your {{count}} championship game as {{position}} on {{champion}}, beside the league's average at the position.",
+    "summaryLeagueChampion_other": "Average of your {{count}} championship games as {{position}} on {{champion}}, beside the league's average at the position."
+  },
+  "championFilter": {
+    "label": "Champion",
+    "all": "All",
+    "option_one": "{{champion}}, {{count}} game",
+    "option_other": "{{champion}}, {{count}} games",
+    "optionAt_one": "{{champion}}, {{count}} game as {{position}}",
+    "optionAt_other": "{{champion}}, {{count}} games as {{position}}",
+    "countAt": "{{position}} · {{count}}",
+    "tip": {
+      "ranked": "Only champions with {{count}} or more {{queue}} games at one position show: with fewer, a median says little. Each counts at the position you played it most (shown on its button when it is another one); picking it recomputes the numbers from its games there alone, beside that position's reference.",
+      "league": "Every champion you played in the championship shows, whatever the count. Each counts at the position you played it most (shown on its button when it is another one); picking it recomputes the numbers from its games there alone, beside the league's average at that position."
+    }
   },
   "statGroup": {
     "count_one": "{{count}} number",
@@ -675,6 +696,10 @@
       "ranked": "No timeline yet: it comes from your latest 10 ranked games, once Riot data collection reaches them.",
       "league": "No timeline: only championship games with an attached Riot match have one; typed ones don't."
     },
+    "noneChampion": {
+      "ranked": "No timeline on {{champion}} as {{position}}: it comes from your latest 10 ranked games, and none of them on {{champion}} at that position has one yet.",
+      "league": "No timeline on {{champion}}: only championship games with an attached Riot match have one; typed ones don't."
+    },
     "earlyTakedownsName": "Takedowns before 10",
     "earlyTakedowns": "Kills and assists before 10 min: {{value}} per game",
     "earlyTakedownsTip": "Average per game of kills and assists before 10:00, counted on the timeline.",
@@ -728,6 +753,10 @@
     "title": {
       "ranked": "Latest ranked games",
       "league": "Championship games"
+    },
+    "titleChampion": {
+      "ranked": "Latest ranked games as {{position}} on {{champion}}",
+      "league": "Championship games as {{position}} on {{champion}}"
     },
     "none": {
       "ranked": "No ranked games yet.",

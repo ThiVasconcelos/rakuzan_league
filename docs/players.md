@@ -53,15 +53,194 @@ docs/league_rules.md (Player cards); its look: design-manual (Player card).
 - **Back to the list** returns to the same tab, team and scroll position
   (browser history when the visitor came from the list, a link
   otherwise).
+- The details column also holds the **Nota Rakuzan** block (the value or
+  "–", captioned "Calculada só com jogos da Rakuzan League. Não é ranking
+  da Riot nem MMR.") and the "Mais detalhes" button. The data note names
+  the fixed references (the benchmark version).
+- "Mais detalhes" is linkable: `?detalhes=ranqueadas|campeonato`. Opening
+  it pushes a history entry, switching views replaces the URL, closing
+  goes back (or drops the parameter when the page opened on it).
 - States: no Riot account → the card front with a silhouette and "no Riot
-  account linked"; not enough games → the radar axes say "not enough
-  data"; loading → a card skeleton.
+  account linked" (the card still flips to its championship series once
+  championship games exist); not enough games → the radar axes say "not
+  enough data"; loading → a card skeleton.
 - A "copy link" button for sharing.
 - **Every number explains itself** (asked by the user, 2026-12-05): the
   overall rating, each radar axis, the front's stats and every stat in
   "Mais detalhes" carry an info tooltip (design-manual → Info tooltip)
   saying what it measures and how it is computed, in words written from
   docs/riot_data.md.
+
+## Per-champion view
+
+The ranked and championship views are kept clearly apart (the user,
+2026-12-05): an always-visible switch, each view in its radar series
+color and named in its summary line, its own champion filter, never one
+grid for both — design-manual → Details panel.
+
+"Mais detalhes" takes a champion filter (the user, 2026-12-05: "deixa a
+pessoa ver a performance do jogador na ranked por champion mas aí só os
+que têm 10 games ou mais, e no camp pode ver anyway").
+
+- **What is offered:** each champion is counted at the position the
+  player played it most at (a tie: the first in roster order), among the
+  view's games at any position — ranked: the card queue's games;
+  championship: this season's games. Ranked offers a champion with 10 or
+  more games there, so a picked champion always has 10+ games behind its
+  medians and never mixes roles (Vel'Koz with 30 games at mid and 15
+  spread over other lanes is offered at mid with 30; 6 at mid and 6 at top
+  is not offered); championship offers every champion played, any count.
+  A game without a position is left out.
+- **What it changes:** the same groups, recomputed from that champion's
+  games at that position only, beside that position's reference (ranked:
+  the lobby's typical value at the position; championship: the league's
+  average there, over every player's lines) — the panel's position
+  becomes the champion's. The timeline block: ranked, that champion's
+  games at that position among those with a timeline (timelines are
+  collected for the latest 10 ranked games, so often none — the block
+  says so by name); championship, its attached games. The game list: that
+  champion's latest games at that position (ranked: solo and flex, like
+  the unfiltered list).
+- **UI** (design-manual → Details panel, Champion filter): "Todos" with
+  the view's game count, then the champions with icon, name and games,
+  most played first — a champion measured at another position than the
+  view's says it ("Mid · 30"); an info tip says which champions the view
+  offers and why (ranked: under 10 games at one position are left out). In the URL (`?campeao=Velkoz`,
+  the Data Dragon id), replaced like the view switch, so a link opens it
+  and Back closes the panel; kept when switching views, back to "Todos"
+  when the other view does not offer it. The summary line and the game
+  list's title name the champion and its position.
+- **API:** `GET /api/players/{id}/details` and `…/games` take
+  `champion={id}` (Data Dragon id, exact). The details answer adds
+  `champion` (`{id, name}` of the filter, null for every champion),
+  `champions` (`[{id, name, position, games}]`, the champions offered with
+  the position they are measured at and their games there, most played
+  first, then by name; always the unfiltered list, `[]` when the view has
+  no games) and `minChampionGames` (ranked 10, championship 1); with a
+  champion, `games` is its games at its position and `position` that
+  position. A champion the view does not offer —
+  under its minimum, never played there, or unknown — answers 400
+  `too_few_champion_games` on both endpoints.
+
+## Per-role views
+
+Asked by the user, 2026-12-05: "podemos colocar filtro de role nos
+jogadores (para ver as cartinhas por role jogada no camp e não por time) e
+também podemos filtrar no jogador a role para ver as métricas". After a
+look at u.gg, dpm.lol, League of Graphs, OP.GG and Mobalytics the user
+picked the ideas below ("pode ser 15, … pode implementar tudo menos o 7"
+— the champion-specific reference was left out).
+
+- **Role strip on the player page** (`?funcao=mid`): five fixed rows, top
+  to support, each with the role icon, a share bar and "48 jogos · 27V-21D
+  · 56%" for the current view. The selected row is outlined; the default
+  is the main role; there is no "all roles". A ranked role is offered from
+  **15 games** (`minGames`, the same minimum every ranked metric needs —
+  no empty radar); a championship role from any game. Rows under the
+  minimum are dimmed, not clickable, with an info tooltip (count and
+  rule); a role with no games shows 0. On phones it is a five-segment
+  strip that never overflows 390px. One control drives the page: the
+  radar and the Nota Rakuzan, the headline tiles, Mais detalhes, the
+  games list and the champion table all follow `?funcao=`. Inside a
+  role the champion filter counts only that role's games (ranked: 10+
+  games with the champion there).
+- **Funções tab on the players page** (`?aba=funcoes`, anchors `#top`
+  `#jungle` `#mid` `#bot` `#support`): mini cards grouped by the role
+  played most in championship games this season — else the roster
+  position ("by the roster"), else for a free agent the main ranked role
+  ("by ranked"); "No role yet" last. Each mini card shows the games, win
+  rate and main champion's art **at that role** and a share chip ("Mid ·
+  80% do camp", "pelo elenco", "por ranked"); a muted "também: Top 30%"
+  line for a second role with a 20%+ share. The card links to the player
+  page at `?funcao=<that role>`. Sort "Nome | Nota Rakuzan", Nome by
+  default (neutral). The search works here too.
+- **Sample size everywhere:** every rate shows its n; the existing
+  `small` flag gets a muted low-sample glyph with a tooltip (a design
+  manual component).
+- **Headline tiles:** four numbers chosen by the role, between the card
+  and Mais detalhes, each with the role's typical value as a tick and its
+  n — top: laningLead, csPerMin, damageShare, maxCsLead; jungle:
+  killParticipation, epicShare, gankKills, csPerMin; mid: damagePerMin,
+  laningLead, csPerMin, killParticipation; bot: csPerMin, damageShare,
+  goldPerMin, damagePerMin; support: visionPerMin, controlWardsPerMin,
+  killParticipation, wardsKilledPerMin. The championship view uses typed
+  stats only (killParticipation, damageShare, csPerMin, goldPerMin,
+  visionPerMin, deathsPerMin). The list lives once in internal/cards,
+  beside the position weights, and the API returns it.
+- **References as ticks:** in Mais detalhes each stat's reference is a
+  tick on a bar; tapping a radar axis opens its metrics with the floor,
+  typical and excellence ticks — from benchmarks.json only. Never draw the
+  Nota Rakuzan's league-lowest anchor (with ~6 players per position it
+  points at one person).
+- **Champion table:** sortable — champion, games, W-L, WR, KDA, CS/min,
+  damage/min, KP, % of games leaving lane ahead; it follows the role; a
+  row with 10+ ranked games (any count in the championship view) sets the
+  champion filter, the others show without a link. No "max deaths".
+- **Recent form:** ranked only, the last 20 games at the role against the
+  whole season at the role, a neutral delta (no red/green verdict), shown
+  from 40+ games at the role; blocks WR, KDA, KP and the role's first
+  headline tile.
+- **Kept out:** no "Top X%" or position among the role's players from
+  ranked data, no autofill or off-role labels, no "worst role" wording,
+  no per-champion reference (the user dropped it).
+- **API:** `GET /api/players` `role` = `{position, source: "league" |
+  "roster" | "ranked" | null, games, share}` plus the main champion at
+  that role. Card, details, games and champion-table data take
+  `position=`; each view lists `roles: [{position, games, wins}]`; a
+  ranked role under 15 games answers 400 `too_few_role_games`. The card
+  also returns the role's headline tiles.
+
+## Stats views, phase 4
+
+Approved by the user on 2026-12-05 from the references research ("só não
+traz build mais usada e gráfico de elo, não preciso, mas pode trazer
+gráfico de elos dos últimos 10 anos, tipo por temporada o pico dele,
+concordo com o que falou de traria"). Built after the per-role views;
+each follows the role strip and the ranked × championship split.
+
+1. **Championship game page** `/jogos/{seriesId}`: the series header
+   (teams, score, MVP of the series once its poll closes), one tab per
+   game; mirrored rows by lane (top vs top …): champion, player, K/D/A,
+   KP, damage with a bar, CS, gold, vision; team totals, duration,
+   winner. Fields a typed scoreboard lacks read "não registrado", never
+   0. Each lane row shows the end-of-game gold, CS and damage difference
+   against the named league opponent (league players in championship
+   games only — the one exception to "no other participant's data").
+   Linked from series cards and from championship rows in the games
+   list. A public read endpoint.
+2. **Records:** the player's (ranked, "desde fev/2026", each linking to
+   its row in their games list) and the league's (championship games
+   only): most kills, damage, CS/min, vision… positive records only.
+3. **Positive badges** with the number in the tooltip: on the profile
+   ("Farmador: 8.9 CS/min · típico 7.1", from the role's tiles) and per
+   game from what the match keeps (Sem mortes, Pentakill, Jogo perfeito,
+   Roubo de objetivo, Primeiro sangue). No "comeback" badge (needs team
+   gold per minute we do not keep).
+4. **Lane gold at game end, per game:** "+1,2k vs rota · time +4,0k" on a
+   game row (ranked from the stored detail, championship from the typed
+   lines). Never averaged across ranked games to compare players.
+5. **Win and loss standout per championship game:** each line scored
+   against the league's mean at its position (so a support can stand
+   out), shown after the series' MVP poll closes.
+6. **Played together:** league players who queued together in ranked —
+   shown only when both players opt in (it reveals who someone queues
+   with); never called "duo".
+7. **Performance by game length** (ranked only): win rate and the role's
+   first tile by length bucket.
+8. **Games list:** grouped by day, compact rows on phones, pagination.
+9. **Series preview lane by lane:** championship data only (Nota by role,
+   championship numbers) and the official rank as text; never on or
+   linked from the tavern's bet screen.
+10. **Championship stats by role and the championship champion meta:**
+    neutral order (by name or by games, never "worst").
+11. **Minute control on the kills/deaths map:** a time range filter.
+12. **Ranked lane matchups by champion:** opponent champions faced in
+    lane with 5+ games, W-L and n, never sorted by win rate (an explicit
+    exception to showing an opponent's champion; no opponent names).
+Not built (the user): the most-used build, an LP/elo chart. **Moved after
+the tavern phase** (the user, 2026-12-05 — it needs the production API
+key first): a ten-season peak rank history (pre-2026 seasons entered by
+the player, 2026 on measured from our rank snapshots, no Riot emblems).
 
 ## Links into these pages
 
@@ -179,7 +358,7 @@ support with the missing reason `not_applicable`:
   `median` or `mean`. A metric that does not count (too few games, or not
   scored at the position, like support CS) is left out of `metrics`.
 - `missing` reasons: `not_enough_games` (no metric has the minimum),
-  `few_skillshots` (precision: under 40% of games with a hit), `no_data`
+  `few_skillshots` (precision: no game with a hit — games without a hit are left out, the user 2026-12-05), `no_data`
   (the games hold no such stat — early game, precision and evasion in
   typed championship games), `not_applicable` (the axis does not apply at
   the position — farming for support).
@@ -189,17 +368,20 @@ support with the missing reason `not_applicable`:
 - Removed from v1: `axesGames`, `axesPeers`, and `axes.ranked` as a plain
   `{axis: number}` map.
 
-### `GET /api/players/{id}/details?view=ranked|league`
+### `GET /api/players/{id}/details?view=ranked|league&champion=Velkoz`
 
-The "Mais detalhes" panel. `view` defaults to `ranked`.
+The "Mais detalhes" panel. `view` defaults to `ranked`; `champion` (a
+Data Dragon id, optional) filters it to one champion — rules:
+[Per-champion view](#per-champion-view).
 
 ```jsonc
 {
   "view": "ranked",
   "status": "ok" | "no_riot_account" | "no_games",  // no_riot_account: ranked view only
   "queue": "solo" | "flex" | null,                  // null on league
-  "position": "mid" | null,
-  "games": 200,                                     // ranked: the axes games; league: games at the league position
+  "position": "mid" | null,                         // with a champion: the position it is measured at
+  "champion": {"id": "Velkoz", "name": "Vel'Koz"} | null,  // the filter; null: every champion
+  "games": 200,                                     // ranked: the axes games; league: games at the league position; with a champion: its games there
   "benchmark": "2026.1",
   "groups": [
     {"key": "combat", "stats": [
@@ -216,7 +398,9 @@ The "Mais detalhes" panel. `view` defaults to `ranked`.
                  {"minute": 15, "gold": 310, "cs": 5.0, "xp": 120, "level": 0.3, "games": 8}],
     "earlyTakedowns": 1.4,                           // per game, before 10:00
     "points": {"kills": [[0.42, 0.61, 7]], "deaths": [[0.55, 0.38, 12]], "assists": []}
-  } | null
+  } | null,
+  "champions": [{"id": "Velkoz", "name": "Vel'Koz", "position": "mid", "games": 30}],  // offered; never filtered
+  "minChampionGames": 10                            // ranked 10, league 1
 }
 ```
 
@@ -235,14 +419,17 @@ The "Mais detalhes" panel. `view` defaults to `ranked`.
   (solo and flex); league — the attached championship games; null when
   none (always, without a Riot key). Points are `[x, y, minute]`, x and y
   0–1 in image space (origin top-left, the minimap's orientation).
-- Errors: 400 `invalid_player_id`, `invalid_view`; 404
+- Errors: 400 `invalid_player_id`, `invalid_view`,
+  `too_few_champion_games` (a champion the view does not offer); 404
   `player_not_found`.
 
-### `GET /api/players/{id}/games?view=ranked|league&limit=10`
+### `GET /api/players/{id}/games?view=ranked|league&limit=10&champion=Velkoz`
 
 The player's games, newest first: `ranked` = usable solo and flex games;
-`league` = this season's championship games at any position. `limit`
-1–20, default 10.
+`league` = this season's championship games at any position; with
+`champion`, that champion's games at the position its details are
+measured at ([Per-champion view](#per-champion-view)). `limit` 1–20,
+default 10.
 
 ```jsonc
 {"view": "league", "games": [{
@@ -266,5 +453,5 @@ The player's games, newest first: `ranked` = usable solo and flex games;
 
 - No Riot ID from a stored match and no other participant's data.
 - `no_riot_account` is not an error here: `ranked` answers an empty list.
-- Errors: 400 `invalid_player_id`, `invalid_view`, `invalid_limit`; 404
-  `player_not_found`.
+- Errors: 400 `invalid_player_id`, `invalid_view`, `invalid_limit`,
+  `too_few_champion_games`; 404 `player_not_found`.

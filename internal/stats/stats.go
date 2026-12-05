@@ -88,8 +88,8 @@ var groups = []group{
 		{key: "perfectGames", agg: aggTotal, unit: unitCount},
 		{key: "ccPerMin", unit: unitPerMin, perMin: true},
 		{key: "immobilizationsPerMin", unit: unitPerMin, perMin: true},
-		{key: "skillshotsHitPerMin", unit: unitPerMin, metric: "skillshotsHitPerMin", perMin: true},
-		{key: "earlySkillshotsHit", unit: unitCount, metric: "earlySkillshotsHit"},
+		{key: keySkillshotsHit, unit: unitPerMin, metric: keySkillshotsHit, perMin: true},
+		{key: keyEarlySkillshotsHit, unit: unitCount, metric: keyEarlySkillshotsHit},
 		{key: "skillshotsDodgedPerMin", unit: unitPerMin, metric: "skillshotsDodgedPerMin", perMin: true},
 		{key: "quickDodgesPerMin", agg: aggMean, unit: unitPerMin, metric: "quickDodgesPerMin", perMin: true},
 		{key: "castsQ", unit: unitPerMin, perMin: true, noRef: true},
@@ -179,6 +179,13 @@ var groups = []group{
 // keyEarlyTakedowns is the one stat a timeline gives per game.
 const keyEarlyTakedowns = "earlyTakedowns"
 
+// The skillshot hits: a game without one is no sample of either, the
+// champion had no skillshot to land (scanGame).
+const (
+	keySkillshotsHit      = "skillshotsHitPerMin"
+	keyEarlySkillshotsHit = "earlySkillshotsHit"
+)
+
 // metricOf returns the cards.Metrics entry of a radar-input stat.
 func metricOf(s stat) (cards.Metric, bool) {
 	i := slices.IndexFunc(cards.Metrics, func(m cards.Metric) bool { return m.Key == s.metric })
@@ -190,10 +197,13 @@ func metricOf(s stat) (cards.Metric, bool) {
 
 // game is one game's per-game values, by stat key; unknown keys are absent.
 type game struct {
-	player   int64           // championship games: whose line it is
-	position league.Position // ranked games: where it was played; empty when the game gave none
-	minutes  float64         // time played
-	values   map[string]float64
+	player      int64           // championship games: whose line it is
+	position    league.Position // where it was played; empty when a ranked game gave none
+	champion    cards.Champion  // who was played
+	championKey int             // its championId, what the queries filter on
+	minutes     float64         // time played
+	values      map[string]float64
+	timeline    *Timeline // nil without one
 }
 
 // aggregate is a stat over the games: value, the per-game rate of a total,

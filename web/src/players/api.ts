@@ -9,8 +9,24 @@ export type CardStatus = 'ok' | 'no_riot_account' | 'not_enough_data'
 export type Queue = 'solo' | 'flex'
 
 // Radar axes in their fixed order (docs/league_rules.md, Player cards).
-export const AXES = ['fighting', 'damage', 'survival', 'farming', 'vision', 'earlyGame', 'precision', 'evasion'] as const
+export const AXES = ['fighting', 'damage', 'survival', 'farming', 'gold', 'vision', 'earlyGame', 'precision', 'evasion'] as const
 export type Axis = (typeof AXES)[number]
+
+// Each axis's kind (internal/cards Axis.Kind): fixed anchors, or a
+// league-referenced low end. Known also where no series has a value, so a
+// tip can always say which (a support's farming).
+export type AxisKind = 'standard' | 'league'
+export const AXIS_KIND: Record<Axis, AxisKind> = {
+  fighting: 'league',
+  damage: 'standard',
+  survival: 'standard',
+  farming: 'standard',
+  gold: 'standard',
+  vision: 'standard',
+  earlyGame: 'league',
+  precision: 'league',
+  evasion: 'league',
+}
 
 // The two radar series and the details panel's two views: ranked games, or
 // this season's championship games.
@@ -40,13 +56,13 @@ export interface AxisMetric {
 
 export interface AxisValue {
   score: number // 1–99
-  kind: 'standard' | 'league' // fixed anchors, or a league-referenced low end
+  kind: AxisKind // the UI reads AXIS_KIND
   games: number
   small: boolean // ranked: under 30 games; league: under 6
   metrics: AxisMetric[] // the headline first
 }
 
-export type MissingReason = 'not_enough_games' | 'few_skillshots' | 'no_data'
+export type MissingReason = 'not_enough_games' | 'few_skillshots' | 'no_data' | 'not_applicable'
 
 export interface AxisSeries {
   games: number
@@ -163,15 +179,25 @@ export interface Timeline {
   points: { kills: MapPoint[]; deaths: MapPoint[]; assists: MapPoint[] }
 }
 
+// A champion the details panel's filter offers: the position its numbers
+// are measured at (where it was played most in the view) and its games there.
+export interface ChampionGames extends Champion {
+  position: Lane
+  games: number
+}
+
 export interface Details {
   view: View
   status: 'ok' | 'no_riot_account' | 'no_games'
   queue: Queue | null
   position: Lane | null
+  champion: Champion | null // the champion filter; null: every champion
   games: number
   benchmark: string
   groups: DetailGroup[]
   timeline: Timeline | null
+  champions: ChampionGames[] // the filter's champions, most played first
+  minChampionGames: number // the fewest games at one position a champion needs to be offered: ranked 10
 }
 
 // GET /api/players/{id}/games — one row per game, newest first.
@@ -247,6 +273,7 @@ export type ErrorCode =
   | 'invalid_player_id'
   | 'invalid_view'
   | 'invalid_limit'
+  | 'too_few_champion_games'
   | 'internal'
   | 'network'
 
@@ -256,6 +283,7 @@ const KNOWN_CODES: ErrorCode[] = [
   'invalid_player_id',
   'invalid_view',
   'invalid_limit',
+  'too_few_champion_games',
   'internal',
   'network',
 ]
@@ -329,14 +357,23 @@ const lists = store<undefined, PlayersList>(() => getJSON<PlayersList>('/api/pla
 const profiles = store<number, Profile>((id) => getJSON<Profile>(`/api/players/${id}`))
 // The game list's length: the latest 10 (docs/players.md).
 const GAMES_SHOWN = 10
-// The details panel: one entry per player and view ("13:league").
+// The details panel and its game list: one entry per player, view and
+// champion filter ("13:league:Ahri"; "13:league:" for every champion).
+const viewKey = (id: number, view: View, champion: string) => `${id}:${view}:${champion}`
+const viewQuery = (key: string): [string, URLSearchParams] => {
+  const [id, view, champion] = key.split(':')
+  const query = new URLSearchParams({ view })
+  if (champion) query.set('champion', champion)
+  return [id, query]
+}
 const details = store<string, Details>((key) => {
-  const [id, view] = key.split(':')
-  return getJSON<Details>(`/api/players/${id}/details?view=${view}`)
+  const [id, query] = viewQuery(key)
+  return getJSON<Details>(`/api/players/${id}/details?${query}`)
 })
 const games = store<string, GameRow[]>((key) => {
-  const [id, view] = key.split(':')
-  return getJSON<{ games: GameRow[] }>(`/api/players/${id}/games?view=${view}&limit=${GAMES_SHOWN}`).then((b) => b.games)
+  const [id, query] = viewQuery(key)
+  query.set('limit', String(GAMES_SHOWN))
+  return getJSON<{ games: GameRow[] }>(`/api/players/${id}/games?${query}`).then((b) => b.games)
 })
 
 // Warms the profile of a player the visitor is likely to open next.
@@ -381,10 +418,11 @@ export function useProfile(id: number): [Loadable<Profile>, () => void] {
   return useLoadable(id, profiles)
 }
 
-export function useDetails(id: number, view: View): [Loadable<Details>, () => void] {
-  return useLoadable(`${id}:${view}`, details)
+// champion: a Data Dragon id, or "" for every champion.
+export function useDetails(id: number, view: View, champion = ''): [Loadable<Details>, () => void] {
+  return useLoadable(viewKey(id, view, champion), details)
 }
 
-export function useGames(id: number, view: View): [Loadable<GameRow[]>, () => void] {
-  return useLoadable(`${id}:${view}`, games)
+export function useGames(id: number, view: View, champion = ''): [Loadable<GameRow[]>, () => void] {
+  return useLoadable(viewKey(id, view, champion), games)
 }

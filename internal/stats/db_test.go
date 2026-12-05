@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"reflect"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/cards"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/db"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
 )
 
 func openDB(t *testing.T) *sql.DB {
@@ -181,8 +183,12 @@ func TestBuildDetailsRanked(t *testing.T) {
 	if err := StoreTimeline(t.Context(), conn, "BR1_115", timelineFixture(t)); err != nil {
 		t.Fatal(err)
 	}
+	// 4 of the mid games without a skillshot hit: the champion had none, so
+	// their 0 early hits are no sample either; BR1_104 hit later only.
+	exec(t, conn, `UPDATE card_games SET skillshots_hit_per_min = CASE WHEN match_id < 'BR1_104' THEN 0 ELSE 1.5 END,
+		early_skillshots_hit = CASE WHEN match_id < 'BR1_105' THEN 0 ELSE 3 END`)
 
-	d, err := BuildDetails(t.Context(), conn, 1, Ranked)
+	d, err := BuildDetails(t.Context(), conn, 1, Ranked, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,13 +196,7 @@ func TestBuildDetailsRanked(t *testing.T) {
 		t.Fatalf("details = %s %s at %s on %d games, want ok solo at mid on 16", d.Status, deref(d.Queue), deref(d.Position), d.Games)
 	}
 	b := cards.Bench()
-	stats := map[string]Stat{}
-	for _, g := range d.Groups {
-		for _, s := range g.Stats {
-			stats[s.Key] = s
-		}
-	}
-	kp, kills := stats["killParticipation"], stats["kills"]
+	kp, kills := statOf(d, "killParticipation"), statOf(d, "kills")
 	if kp.Value != 50 || kp.Games != 16 || kp.Reference == nil ||
 		*kp.Reference != round(100*b.Metrics["kill_participation"].Positions["mid"].P50, 1) {
 		t.Errorf("killParticipation = %+v, want 50 on 16 games beside the mid p50", kp)
@@ -207,6 +207,140 @@ func TestBuildDetailsRanked(t *testing.T) {
 	if d.Timeline == nil || d.Timeline.Games != 1 {
 		t.Errorf("timeline = %+v, want BR1_115's", d.Timeline)
 	}
+	if hits := statOf(d, keySkillshotsHit); hits.Value != 1.5 || hits.Games != 12 {
+		t.Errorf("skillshotsHitPerMin = %+v, want 1.5 on the 12 games with a hit", hits)
+	}
+	if early := statOf(d, keyEarlySkillshotsHit); early.Value != 3 || early.Games != 12 {
+		t.Errorf("earlySkillshotsHit = %+v, want 3 on the 12 games with a hit", early)
+	}
+}
+
+// The champion filter (docs/players.md, Per-champion view): each champion
+// is counted at the position it was played most at in the view, at any
+// position — ranked offers it with 10+ games there, the championship view
+// with any —, and a pick is measured there: its games, the reference, the
+// timeline and the game list at that position. Anything else is
+// ErrTooFewChampionGames. Mid A (p-2) has 42 solo games: Wukong 10 at mid;
+// Ahri 9 at mid (one with a timeline) and 11 at top (one with a timeline);
+// Teemo 6 at mid and 6 at top. Mid is the axes position (25 games). In the
+// championship: Wukong (typed) and Ahri (attached, with a timeline) at mid,
+// Garen once at top.
+func TestChampionFilter(t *testing.T) {
+	conn := openDB(t)
+	start := time.Date(2026, 12, 12, 21, 0, 0, 0, time.UTC)
+	seedLeague(t, conn, start)
+	exec(t, conn, `UPDATE series_game_players SET champion_id = 62 WHERE game_id = 1 AND player_id = 1`)
+	exec(t, conn, `INSERT INTO series_games (id, series_id, number, match_id, blue_team_id, winner_team_id, duration, played_at)
+		VALUES (5, 1, 3, NULL, 1, 1, 1800, ?)`, start.Add(-time.Hour).UTC().Format(time.RFC3339))
+	exec(t, conn, `INSERT INTO series_game_players (game_id, player_id, team_id, position, champion_id,
+			kills, deaths, assists, cs, gold, damage, vision_score)
+		VALUES (5, 1, 1, 'top', 86, 3, 3, 3, 200, 10000, 15000, 20)`)
+	i := 0
+	for _, s := range []struct {
+		n        int
+		key      int
+		name     string
+		position *string
+	}{{10, 62, "MonkeyKing", mid}, {9, 103, "Ahri", mid}, {11, 103, "Ahri", top}, {6, 17, "Teemo", mid}, {6, 17, "Teemo", top}} {
+		for range s.n {
+			id := fmt.Sprintf("BR1_%d", 100+i)
+			storeMatch(t, conn, id, 420, start.Add(-time.Duration(i+1)*time.Hour), matchFixture(t, nil), "p-2")
+			cardGame(t, conn, "p-2", id, 420, s.position, 0.5)
+			exec(t, conn, `UPDATE card_games SET champion_id = ?, champion_name = ? WHERE match_id = ?`, s.key, s.name, id)
+			i++
+		}
+	}
+	for _, id := range []string{"BR1_118", "BR1_125"} { // Ahri at mid, Ahri at top
+		if err := StoreTimeline(t.Context(), conn, id, timelineFixture(t)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wukong, ahri, garen := cards.ChampionOf(62, ""), cards.ChampionOf(103, ""), cards.ChampionOf(86, "")
+	rankedOffers := []ChampionGames{{ahri, "top", 11}, {wukong, "mid", 10}}
+	leagueOffers := []ChampionGames{{ahri, "mid", 1}, {garen, "top", 1}, {wukong, "mid", 1}}
+	b := cards.Bench()
+
+	tests := []struct {
+		view      View
+		champion  string
+		wantErr   bool
+		games     int
+		position  string
+		timeline  int // games behind the timeline block; 0: none
+		champions []ChampionGames
+		rows      int // in the game list (limit 20)
+	}{
+		{Ranked, "", false, 25, "mid", 2, rankedOffers, 20},
+		{Ranked, "Ahri", false, 11, "top", 1, rankedOffers, 11}, // 11 at top beats 9 at mid
+		{Ranked, "MonkeyKing", false, 10, "mid", 0, rankedOffers, 10},
+		{Ranked, "Teemo", true, 0, "", 0, nil, 0}, // 12 games, but 6 at each position
+		{Ranked, "Garen", true, 0, "", 0, nil, 0}, // never played in ranked
+		{League, "", false, 2, "mid", 1, leagueOffers, 3},
+		{League, "MonkeyKing", false, 1, "mid", 0, leagueOffers, 1}, // 1 game is enough
+		{League, "Ahri", false, 1, "mid", 1, leagueOffers, 1},
+		{League, "Garen", false, 1, "top", 0, leagueOffers, 1}, // off the league position
+		{League, "Teemo", true, 0, "", 0, nil, 0},
+		{League, "monkeyking", true, 0, "", 0, nil, 0}, // IDs are exact
+	}
+	for _, tt := range tests {
+		t.Run(string(tt.view)+"/"+tt.champion, func(t *testing.T) {
+			d, err := BuildDetails(t.Context(), conn, 1, tt.view, tt.champion)
+			list, listErr := BuildGames(t.Context(), conn, 1, tt.view, MaxGames, tt.champion)
+			if tt.wantErr {
+				if !errors.Is(err, ErrTooFewChampionGames) || !errors.Is(listErr, ErrTooFewChampionGames) {
+					t.Fatalf("errors = %v, %v; want ErrTooFewChampionGames from both", err, listErr)
+				}
+				return
+			}
+			if err != nil || listErr != nil {
+				t.Fatal(err, listErr)
+			}
+			if d.Status != StatusOK || d.Games != tt.games || deref(d.Position) != tt.position ||
+				d.MinChampionGames != tt.view.minChampionGames() {
+				t.Errorf("details = %s on %d games at %q (min %d), want ok on %d at %q",
+					d.Status, d.Games, deref(d.Position), d.MinChampionGames, tt.games, tt.position)
+			}
+			if !reflect.DeepEqual(d.Champions, tt.champions) {
+				t.Errorf("champions = %+v, want %+v", d.Champions, tt.champions)
+			}
+			if (tt.champion == "") != (d.Champion == nil) || d.Champion != nil && d.Champion.ID != tt.champion {
+				t.Errorf("champion = %+v, want %q", d.Champion, tt.champion)
+			}
+			if tt.view == Ranked { // the reference of the pick's position
+				want := round(100*b.Metrics["kill_participation"].Positions[league.Position(tt.position)].P50, 1)
+				if s := statOf(d, "killParticipation"); s.Reference == nil || *s.Reference != want {
+					t.Errorf("killParticipation reference = %v, want the %s p50, %v", s.Reference, tt.position, want)
+				}
+			}
+			timeline := 0
+			if d.Timeline != nil {
+				timeline = d.Timeline.Games
+			}
+			if timeline != tt.timeline {
+				t.Errorf("timeline on %d games, want %d", timeline, tt.timeline)
+			}
+			if len(list.Games) != tt.rows {
+				t.Errorf("%d game rows, want %d", len(list.Games), tt.rows)
+			}
+			for _, r := range list.Games {
+				if tt.champion != "" && (r.Champion.ID != tt.champion || deref(r.Position) != tt.position) {
+					t.Errorf("a %s row at %s in the %s list at %s", r.Champion.ID, deref(r.Position), tt.champion, tt.position)
+				}
+			}
+		})
+	}
+}
+
+// statOf returns the stat with key in d; the zero Stat when d has none.
+func statOf(d Details, key string) Stat {
+	for _, g := range d.Groups {
+		for _, s := range g.Stats {
+			if s.Key == key {
+				return s
+			}
+		}
+	}
+	return Stat{}
 }
 
 func TestTimelines(t *testing.T) {
@@ -271,7 +405,7 @@ func TestTimelines(t *testing.T) {
 	}
 
 	// The ranked view's timeline block: the latest ranked games that have one.
-	got, err := rankedTimelines(t.Context(), conn, "p-0")
+	got, err := rankedTimelines(t.Context(), conn, "p-0", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,27 +471,35 @@ func TestLeagueGames(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := leagueGames(t.Context(), conn, 1, "mid")
+	all, err := leagueGames(t.Context(), conn, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	type line struct {
 		player   int64
+		position league.Position
 		minutes  float64
 		kp       float64
 		csPerMin float64
 		timeline bool
 	}
-	var lines []line
-	for _, g := range got {
-		lines = append(lines, line{g.player, g.minutes, g.values["killParticipation"], g.values["csPerMin"], g.timeline != nil})
+	var (
+		lines []line
+		got   []game // at mid
+	)
+	for _, g := range all {
+		lines = append(lines, line{g.player, g.position, g.minutes, g.values["killParticipation"], g.values["csPerMin"], g.timeline != nil})
+		if g.position == "mid" {
+			got = append(got, g)
+		}
 	}
 	slices.SortFunc(lines, func(a, b line) int { return cmp.Or(cmp.Compare(a.player, b.player), cmp.Compare(a.kp, b.kp)) })
 	want := []line{
-		{1, 30, 0.5, 8, false}, // typed: per minute over the game's duration
-		{1, 30, 0.7, 8, true},  // attached: its card_games row and timeline
-		{2, 30, 0, 7, false},   // typed, kill participation unknown
-		{2, 30, 0.1, 6, false},
+		{1, "mid", 30, 0.5, 8, false}, // typed: per minute over the game's duration
+		{1, "mid", 30, 0.7, 8, true},  // attached: its card_games row and timeline
+		{2, "mid", 30, 0, 7, false},   // typed, kill participation unknown
+		{2, "mid", 30, 0.1, 6, false},
+		{3, "top", 30, 0.25, 200.0 / 30, false}, // another position, loaded too
 	}
 	if !reflect.DeepEqual(lines, want) {
 		t.Errorf("lines = %+v\nwant  %+v", lines, want)
@@ -400,7 +542,7 @@ func TestGameRows(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ranked, err := rankedRows(t.Context(), conn, "p-2", 1)
+	ranked, err := rankedRows(t.Context(), conn, "p-2", nil, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -419,7 +561,7 @@ func TestGameRows(t *testing.T) {
 		t.Error("a row carries the Riot ID stored in the match")
 	}
 
-	rows, err := leagueRows(t.Context(), conn, 1, 1, 10)
+	rows, err := leagueRows(t.Context(), conn, 1, 1, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,5 @@
 import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test'
-import { fakeCards, patch, STATS, v2List, v2Profile } from './harness/cards.ts'
+import { details, fakeCards, GAMES, patch, STATS, v2List, v2Profile } from './harness/cards.ts'
 
 // The players page, the player page, card v2 and "Mais detalhes"
 // (docs/players.md), on every project. The e2e server collects no Riot
@@ -300,6 +300,28 @@ async function overlaps(a: Locator, b: Locator) {
   return p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height
 }
 
+// What is wrong with the radar's nine labels on a card's back: two that
+// overlap, one past the back's scroller or over the line under the chart,
+// or a scroller that pans sideways. Empty when all is well.
+function radarFaults(card: Locator): Promise<string[]> {
+  return card.locator('.player-card__scroll').evaluate((scroll) => {
+    const faults: string[] = []
+    const labels = [...scroll.querySelectorAll('.radar__label')].map((el) => ({ name: el.textContent, box: el.getBoundingClientRect() }))
+    const frame = scroll.getBoundingClientRect()
+    const below = scroll.querySelector('.radar + .player-card__note')?.getBoundingClientRect()
+    labels.forEach(({ name, box }, i) => {
+      for (const other of labels.slice(i + 1)) {
+        const b = other.box
+        if (box.left < b.right - 1 && b.left < box.right - 1 && box.top < b.bottom - 1 && b.top < box.bottom - 1) faults.push(`${name} covers ${other.name}`)
+      }
+      if (box.left < frame.left - 1 || box.right > frame.right + 1) faults.push(`${name} is past the card's edge`)
+      if (below && box.bottom > below.top + 1) faults.push(`${name} covers the line under the chart`)
+    })
+    if (scroll.scrollWidth > scroll.clientWidth) faults.push(`the back pans ${scroll.scrollWidth - scroll.clientWidth}px sideways`)
+    return faults
+  })
+}
+
 test('shows card v2: the Nota Rakuzan, one size, both series on one scale', async ({ page, request }) => {
   const id = await playerId(request, 'Pitbull')
   await page.goto(`/jogadores/${id}-pitbull?de=gen`)
@@ -316,10 +338,17 @@ test('shows card v2: the Nota Rakuzan, one size, both series on one scale', asyn
   expect(await size(card)).toEqual(front)
 
   // Ranked first: the label shows its score and, on a standard axis, the real value.
+  await expect(card.locator('.radar__label')).toHaveCount(9)
+  await expect(card.locator('.radar__series circle')).toHaveCount(9)
   const farm = card.getByRole('button', { name: /^Farm:/ })
   await expect(farm).toContainText('74')
   await expect(farm).toContainText('8,3 CS/min')
+  const gold = card.getByRole('button', { name: 'Ouro: Ranqueadas 71, 452 ouro/min; Campeonato 69, 448 ouro/min', exact: true })
+  await expect(gold).toContainText('71')
+  await expect(gold).toContainText('452 ouro/min')
   await expect(card.getByRole('button', { name: /^Luta:/ })).not.toContainText('/min') // league-referenced: the score only
+  await page.mouse.move(0, 0) // no tilt
+  await expect.poll(() => radarFaults(card)).toEqual([])
   const views = card.getByRole('group', { name: 'Série' })
   await expect(views.getByRole('button', { name: 'Ranqueadas' })).toHaveAttribute('aria-pressed', 'true')
   await expect(card).toContainText('Mediana dos seus 200 jogos ranqueados como Jungle')
@@ -335,6 +364,31 @@ test('shows card v2: the Nota Rakuzan, one size, both series on one scale', asyn
   await expect(card.getByText('Precisão em destaque · 81 (Ranqueadas)')).toBeVisible()
   expect(await size(card)).toEqual(front)
   expect(await overflow(page)).toBe(0)
+
+  // The design's floor: the nine labels and a long highlight still fit.
+  await page.setViewportSize({ width: 320, height: 700 })
+  await expect.poll(() => radarFaults(card)).toEqual([])
+  await views.getByRole('button', { name: 'Ranqueadas' }).click()
+  await expect.poll(() => radarFaults(card)).toEqual([])
+  await expect(card.getByText('65% de vitórias com Nunu e Willump em 20 partidas')).toBeVisible()
+  expect(await overflow(page)).toBe(0)
+})
+
+test('leaves farming out for a support, and still says what the axis is', async ({ page, request }) => {
+  const id = await playerId(request, 'Jovi')
+  await page.goto(`/jogadores/${id}-jovi?de=gen`)
+  const card = page.getByRole('article', { name: 'Jovi' })
+  await card.getByRole('button', { name: 'Desempenho' }).click()
+  await expect(card.locator('.radar__label')).toHaveCount(9)
+  await expect(card.locator('.radar__series circle')).toHaveCount(8) // a gap, never a 0
+  const farm = card.getByRole('button', { name: 'Farm: Ranqueadas: não se aplica a esta posição', exact: true })
+  await expect(farm).toContainText('—')
+  await expect(farm).toHaveAccessibleDescription(/Suporte: não se aplica\. Eixo padrão/)
+  await expect(card.getByRole('button', { name: /^Ouro:/ })).toContainText('318 ouro/min')
+  await expect(card.getByText('Visão em destaque · 82 (Ranqueadas)')).toBeVisible()
+  await page.mouse.move(0, 0) // no tilt
+  await expect.poll(() => radarFaults(card)).toEqual([])
+  expect(await overflow(page)).toBe(0)
 })
 
 test('hides the series switch without championship games', async ({ page, request }) => {
@@ -346,7 +400,7 @@ test('hides the series switch without championship games', async ({ page, reques
   await expect(card.getByRole('button', { name: /^Farm:/ })).toContainText('74')
   await expect(card.getByRole('group', { name: 'Série' })).toHaveCount(0)
   await expect(card.getByText('Nenhum jogo do campeonato ainda: só a série das ranqueadas.')).toBeVisible()
-  await expect(page.locator('.overall-line')).toContainText('A nota sai depois dos seus primeiros jogos do campeonato.')
+  await expect(page.locator('.overall-line')).toContainText('A Nota Rakuzan sai depois dos seus primeiros jogos do campeonato.')
   expect(await overflow(page)).toBe(0)
 })
 
@@ -382,11 +436,11 @@ test('explains every number in a tip, by keyboard and by tap', async ({ page, re
   // A radar axis's label is its trigger.
   await card.getByRole('button', { name: 'Desempenho' }).click()
   const farm = card.getByRole('button', { name: /^Farm:/ })
-  await expect(farm).toHaveAccessibleDescription(/99 só com 11 CS\/min/)
+  await expect(farm).toHaveAccessibleDescription(/na escala da sua posição/)
   if (isMobile) await farm.tap()
   else await farm.hover()
   await expect(tip).toContainText('Eixo padrão')
-  await expect(tip).toContainText('Ranqueadas 74: 8,3 CS/min (74) · 452 ouro/min (71) · 200 jogos')
+  await expect(tip).toContainText('Ranqueadas 74: 8,3 CS/min (74) · 200 jogos')
   expect(await overflow(page)).toBe(0)
 })
 
@@ -428,6 +482,11 @@ test('opens Mais detalhes, folds its groups on phones, and Back closes it', asyn
   await expect(games).toContainText('5/2/9')
   expect(await overflow(page)).toBe(0)
   expect(await panel.locator('.details-panel__body').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  // At the design's floor the table still fits, its icons square.
+  await page.setViewportSize({ width: 320, height: 700 })
+  await expect.poll(() => panel.locator('.details-panel__body').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  const icon = await games.locator('.champ-row__icon').first().boundingBox()
+  expect(Math.round(icon?.width ?? 0)).toBe(Math.round(icon?.height ?? -1))
 
   // The championship view replaces the URL's view; Back closes the panel.
   await panel.getByRole('button', { name: 'Campeonato', exact: true }).click()
@@ -450,6 +509,98 @@ test('opens Mais detalhes from a link, and closes it in place', async ({ page, r
   await panel.getByRole('button', { name: 'Fechar' }).click()
   await expect(panel).toBeHidden()
   await expect(page).toHaveURL(/\?de=gen$/)
+})
+
+test('filters Mais detalhes by champion, in the URL', async ({ page, request }) => {
+  // Each champion counts at the position it was played most at: ranked
+  // offers those with 10+ games there, the championship view every champion
+  // played; another one answers 400 (docs/players.md, Per-champion view).
+  // The view's position is Jungle; Vel'Koz is measured at Mid.
+  const offered = {
+    ranked: [
+      { id: 'Velkoz', name: "Vel'Koz", position: 'mid', games: 44 },
+      { id: 'Heimerdinger', name: 'Heimerdinger', position: 'jungle', games: 12 },
+    ],
+    league: [
+      { id: 'Velkoz', name: "Vel'Koz", position: 'jungle', games: 1 },
+      { id: 'Shyvana', name: 'Shyvana', position: 'jungle', games: 1 },
+    ],
+  }
+  const asked = (url: string) => {
+    const q = new URL(url).searchParams
+    const view = q.get('view') === 'league' ? 'league' : 'ranked'
+    const id = q.get('champion')
+    return { view, id, champion: offered[view].find((c) => c.id === id) } as const
+  }
+  await page.route('**/api/players/*/details?*', (route) => {
+    const { view, id, champion } = asked(route.request().url())
+    if (id && !champion) return route.fulfill({ status: 400, json: { error: 'too_few_champion_games' } })
+    const all = details(view)
+    return route.fulfill({
+      json: {
+        ...all,
+        champion: champion ? { id: champion.id, name: champion.name } : null,
+        position: champion ? champion.position : all.position,
+        games: champion ? champion.games : all.games,
+        champions: offered[view],
+        minChampionGames: view === 'ranked' ? 10 : 1,
+      },
+    })
+  })
+  await page.route('**/api/players/*/games?*', (route) => {
+    const { view, id, champion } = asked(route.request().url())
+    if (id && !champion) return route.fulfill({ status: 400, json: { error: 'too_few_champion_games' } })
+    return route.fulfill({ json: { view, games: GAMES[view].filter((g) => !id || g.champion.id === id) } })
+  })
+
+  const id = await playerId(request, 'Pitbull')
+  await page.goto(`/jogadores/${id}-pitbull?de=gen`)
+  await page.locator('.player-details').getByRole('button', { name: 'Mais detalhes' }).click()
+  const panel = page.getByRole('dialog', { name: 'Mais detalhes · Pitbull' })
+  const filter = panel.getByRole('group', { name: 'Campeão' })
+  const summary = panel.locator('.details-panel__summary')
+  await expect(filter.getByRole('button', { name: 'Todos, 200 jogos' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(filter.getByRole('button')).toHaveCount(3)
+  await expect(panel.getByRole('button', { name: 'O que é Campeão?' })).toHaveAccessibleDescription(
+    /campeões com 10 ou mais partidas Solo\/Duo numa mesma posição/,
+  )
+  // A champion measured at another position than the view's says which.
+  const velkoz = filter.getByRole('button', { name: "Vel'Koz, 44 jogos como Mid" })
+  await expect(velkoz).toContainText('Mid · 44')
+  await expect(filter.getByRole('button', { name: 'Heimerdinger, 12 jogos' })).not.toContainText('Jungle')
+
+  // One champion: the numbers at its position, the summary and the latest games.
+  await velkoz.click()
+  await expect(page).toHaveURL(/[?&]detalhes=ranqueadas&campeao=Velkoz/)
+  await expect(summary).toContainText("Mediana das suas 44 partidas Solo/Duo como Mid com Vel'Koz")
+  await expect(panel.getByRole('heading', { name: "Últimas partidas ranqueadas como Mid com Vel'Koz" })).toBeVisible()
+  const games = panel.getByRole('table', { name: 'Últimos jogos, do mais novo ao mais antigo' })
+  await expect(games.getByRole('row')).toHaveCount(2)
+  await expect(games).toContainText("Vel'Koz")
+
+  // The other view keeps a champion it offers, any count; drops one it does not.
+  await panel.getByRole('button', { name: 'Campeonato', exact: true }).click()
+  await expect(page).toHaveURL(/[?&]detalhes=campeonato&campeao=Velkoz/)
+  await expect(summary).toContainText("Média do seu 1 jogo do campeonato como Jungle com Vel'Koz")
+  await filter.getByRole('button', { name: 'Shyvana, 1 jogo' }).click()
+  await expect(summary).toContainText('Média do seu 1 jogo do campeonato como Jungle com Shyvana')
+  await panel.getByRole('button', { name: 'Ranqueadas', exact: true }).click()
+  await expect(filter.getByRole('button', { name: 'Todos, 200 jogos' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page).not.toHaveURL(/campeao=/)
+  await expect(summary).toContainText('Mediana das suas 200 partidas Solo/Duo como Jungle,')
+
+  await filter.getByRole('button', { name: 'Heimerdinger, 12 jogos' }).click()
+  await expect(summary).toContainText('com Heimerdinger')
+  expect(await overflow(page)).toBe(0)
+  expect(await panel.locator('.details-panel__body').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+
+  // Back closes the panel and its filter; a link opens both.
+  await page.goBack()
+  await expect(panel).toBeHidden()
+  await expect(page).toHaveURL(/\?de=gen$/)
+  await page.goto(`/jogadores/${id}-pitbull?de=gen&detalhes=campeonato&campeao=Velkoz`)
+  await expect(filter.getByRole('button', { name: "Vel'Koz, 1 jogo" })).toHaveAttribute('aria-pressed', 'true')
+  await expect(summary).toContainText("com Vel'Koz")
 })
 
 test('turns a card with no Riot account to its championship series', async ({ page, request }) => {

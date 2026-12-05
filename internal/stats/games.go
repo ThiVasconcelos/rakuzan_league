@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/cards"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
@@ -97,28 +96,39 @@ var ErrInvalidLimit = errors.New("stats: invalid limit")
 
 // BuildGames returns a player's latest games in view, newest first: ranked,
 // their usable solo and flex games; league, this season's championship
-// games at any position. Like the details, it first derives the player's
-// games not derived yet, for at most detailsSyncTime.
-func BuildGames(ctx context.Context, db *sql.DB, playerID int64, view View, limit int) (GameList, error) {
+// games at any position. With a champion ID, only that champion's games at
+// the position its details are measured at, when the details' champion
+// filter offers it in view (ErrTooFewChampionGames otherwise). Like the
+// details, it first derives the player's games not derived yet, for at most
+// detailsSyncTime.
+func BuildGames(ctx context.Context, db *sql.DB, playerID int64, view View, limit int, champion string) (GameList, error) {
 	if limit < 1 || limit > MaxGames {
 		return GameList{}, ErrInvalidLimit
 	}
 	out := GameList{View: view, Games: []GameRow{}}
-	puuid, err := playerPUUID(ctx, db, playerID)
+	var (
+		puuid  string
+		chosen *offer
+		err    error
+	)
+	if champion == "" {
+		puuid, err = syncPlayer(ctx, db, playerID)
+	} else {
+		var v viewGames
+		if v, err = loadView(ctx, db, playerID, view); err == nil {
+			puuid = v.puuid
+			chosen, err = pick(champions(v.all, view.minChampionGames()), champion)
+		}
+	}
 	if err != nil {
 		return GameList{}, err
-	}
-	if puuid != "" {
-		if _, err := Sync(ctx, db, []string{puuid}, time.Now().Add(detailsSyncTime)); err != nil {
-			return GameList{}, err
-		}
 	}
 	switch view {
 	case Ranked:
 		if puuid == "" {
 			return out, nil // no Riot account: no ranked game
 		}
-		out.Games, err = rankedRows(ctx, db, puuid, limit)
+		out.Games, err = rankedRows(ctx, db, puuid, chosen, limit)
 	case League:
 		seasonID, seasonErr := league.CurrentSeasonID(ctx, db)
 		if errors.Is(seasonErr, league.ErrNoSeason) {
@@ -127,7 +137,7 @@ func BuildGames(ctx context.Context, db *sql.DB, playerID int64, view View, limi
 		if seasonErr != nil {
 			return GameList{}, seasonErr
 		}
-		out.Games, err = leagueRows(ctx, db, seasonID, playerID, limit)
+		out.Games, err = leagueRows(ctx, db, seasonID, playerID, chosen, limit)
 	}
 	if err != nil {
 		return GameList{}, err
@@ -135,17 +145,19 @@ func BuildGames(ctx context.Context, db *sql.DB, playerID int64, view View, limi
 	return out, nil
 }
 
-// rankedRows returns an account's latest usable solo and flex games.
-func rankedRows(ctx context.Context, db *sql.DB, puuid string, limit int) ([]GameRow, error) {
+// rankedRows returns an account's latest usable solo and flex games; with
+// the champion filter's pick, that champion's at its position only.
+func rankedRows(ctx context.Context, db *sql.DB, puuid string, chosen *offer, limit int) ([]GameRow, error) {
+	key, position := chosen.filter()
 	rows, err := db.QueryContext(ctx, `
 		SELECT cg.match_id, cg.queue_id, rm.game_start, rm.game_duration, COALESCE(cg.position, ''),
 			cg.champion_id, cg.champion_name, cg.win, cg.kills, cg.deaths, cg.assists, cg.cs,
 			cg.kill_participation, cg.damage_share, cg.cs_at_10, d.stats, t.data
 		FROM card_games cg
 		JOIN riot_matches rm ON rm.match_id = cg.match_id`+gameJoins+`
-		WHERE cg.puuid = ? AND cg.usable = 1 AND cg.queue_id IN (?, ?)
+		WHERE cg.puuid = ? AND cg.usable = 1 AND cg.queue_id IN (?, ?)`+ofOffer("cg")+`
 		ORDER BY rm.game_start DESC, cg.match_id DESC
-		LIMIT ?`, puuid, riot.QueueRankedSolo, riot.QueueRankedFlex, limit)
+		LIMIT ?`, puuid, riot.QueueRankedSolo, riot.QueueRankedFlex, key, key, position, limit)
 	if err != nil {
 		return nil, fmt.Errorf("load ranked games: %w", err)
 	}
@@ -188,8 +200,10 @@ func rankedRows(ctx context.Context, db *sql.DB, puuid string, limit int) ([]Gam
 }
 
 // leagueRows returns a player's latest counting championship games this
-// season, at any position.
-func leagueRows(ctx context.Context, db *sql.DB, seasonID, playerID int64, limit int) ([]GameRow, error) {
+// season, at any position; with the champion filter's pick, that
+// champion's at its position only.
+func leagueRows(ctx context.Context, db *sql.DB, seasonID, playerID int64, chosen *offer, limit int) ([]GameRow, error) {
+	key, position := chosen.filter()
 	rows, err := db.QueryContext(ctx, `
 		SELECT g.match_id, se.id, g.number, g.played_at, g.duration, sgp.position, sgp.champion_id,
 			g.winner_team_id = sgp.team_id, sgp.kills, sgp.deaths, sgp.assists, sgp.cs, sgp.gold, sgp.damage,
@@ -199,9 +213,9 @@ func leagueRows(ctx context.Context, db *sql.DB, seasonID, playerID int64, limit
 		JOIN teams o ON o.id = CASE WHEN se.team_a_id = sgp.team_id THEN se.team_b_id ELSE se.team_a_id END
 		LEFT JOIN card_games cg ON cg.match_id = g.match_id AND cg.puuid = sgp.puuid AND cg.usable = 1
 		LEFT JOIN card_timelines t ON t.puuid = cg.puuid AND t.match_id = cg.match_id AND t.version = ?
-		WHERE st.season_id = ? AND sgp.player_id = ?`+leagueCounts+`
+		WHERE st.season_id = ? AND sgp.player_id = ?`+leagueCounts+ofOffer("sgp")+`
 		ORDER BY g.played_at DESC, g.id DESC
-		LIMIT ?`, timelineVersion, seasonID, playerID, limit)
+		LIMIT ?`, timelineVersion, seasonID, playerID, key, key, position, limit)
 	if err != nil {
 		return nil, fmt.Errorf("load championship games: %w", err)
 	}
@@ -261,43 +275,51 @@ const leagueJoins = `
 const leagueCounts = `
 		  AND se.score_a IS NOT NULL AND se.walkover = 0 AND g.number <= se.score_a + se.score_b`
 
-// leagueGame is one counting championship line with its per-game values.
-type leagueGame struct {
-	game
-	timeline *Timeline // an attached Riot game's; nil for a typed one
+// ofOffer keeps the rows of table t (with champion_id and position) of the
+// champion filter's pick, one championId at one position, when its three
+// arguments (offer.filter: the championId twice, then the position) are
+// set; a nil championId keeps every row.
+func ofOffer(t string) string {
+	return `
+		  AND (? IS NULL OR ` + t + `.champion_id = ? AND ` + t + `.position = ?)`
 }
 
-// leagueGames returns every counting championship line of the season at a
-// position, every player's: an attached Riot game reads its card_games,
-// card_game_details and card_timelines rows once derived; a typed
-// scoreboard gives the scoreboard stats only.
-func leagueGames(ctx context.Context, db *sql.DB, seasonID int64, position league.Position) ([]leagueGame, error) {
+// leagueGames returns every counting championship line of the season,
+// every player's at every position: an attached Riot game reads its
+// card_games, card_game_details and card_timelines rows once derived; a
+// typed scoreboard gives the scoreboard stats only.
+func leagueGames(ctx context.Context, db *sql.DB, seasonID int64) ([]game, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT sgp.player_id, g.duration, sgp.kills, sgp.deaths, sgp.assists, sgp.cs, sgp.gold, sgp.damage,
-			sgp.vision_score, sgp.kill_participation, sgp.damage_share, cg.match_id IS NOT NULL, `+gameColumns+`
+		SELECT sgp.player_id, sgp.position, sgp.champion_id, COALESCE(cg.champion_name, ''), g.duration, sgp.kills,
+			sgp.deaths, sgp.assists, sgp.cs, sgp.gold, sgp.damage, sgp.vision_score, sgp.kill_participation,
+			sgp.damage_share, cg.match_id IS NOT NULL, `+gameColumns+`
 		FROM series_game_players sgp`+leagueJoins+`
 		LEFT JOIN card_games cg ON cg.match_id = g.match_id AND cg.puuid = sgp.puuid AND cg.usable = 1`+gameJoins+`
-		WHERE st.season_id = ? AND sgp.position = ?`+leagueCounts, seasonID, string(position))
+		WHERE st.season_id = ?`+leagueCounts, seasonID)
 	if err != nil {
 		return nil, fmt.Errorf("load championship lines: %w", err)
 	}
 	defer rows.Close()
-	var out []leagueGame
+	var out []game
 	for rows.Next() {
 		var (
-			l     scoreboard
-			riotG bool
+			l        scoreboard
+			position league.Position
+			key      int
+			name     string
+			riotG    bool
 		)
-		g, t, err := scanGame(rows, &l.player, &l.duration, &l.kills, &l.deaths, &l.assists, &l.cs, &l.gold,
-			&l.damage, &l.vision, &l.killParticipation, &l.damageShare, &riotG)
+		g, err := scanGame(rows, &l.player, &position, &key, &name, &l.duration, &l.kills, &l.deaths, &l.assists,
+			&l.cs, &l.gold, &l.damage, &l.vision, &l.killParticipation, &l.damageShare, &riotG)
 		if err != nil {
 			return nil, err
 		}
 		if !riotG {
 			g = l.game()
 		}
-		g.player = l.player
-		out = append(out, leagueGame{game: g, timeline: t})
+		// An attached game's match names a champion newer than the table.
+		g.player, g.position, g.champion, g.championKey = l.player, position, cards.ChampionOf(key, name), key
+		out = append(out, g)
 	}
 	return out, rows.Err()
 }

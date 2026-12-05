@@ -1,10 +1,11 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSeason } from '../api'
+import { hideOnError } from '../art'
 import { Dialog } from '../components/Dialog'
 import { Icon } from '../components/Icon'
-import { type DetailGroup, type DetailStat, type Details, useDetails, useGames, type View } from './api'
-import { formatValue } from './card'
+import { type DetailGroup, type DetailStat, type Details, type Lane, useDetails, useGames, type View } from './api'
+import { championIcon, formatValue } from './card'
 import { ErrorState } from './ErrorState'
 import { GameList } from './GameList'
 import { InfoTip } from './InfoTip'
@@ -47,13 +48,15 @@ interface Props {
   view: View
   views: View[] // the views this player has: ranked with a Riot account, league with championship games
   onView: (view: View) => void
+  champion: string // the champion filter's Data Dragon id; "" for every champion
+  onChampion: (champion: string) => void
   onClose: () => void
 }
 
 // "Mais detalhes" (design-manual → Details panel): every stat we collect, in
 // the user's groups, beside the position's reference; the timeline; the
 // latest games. A dialog in the URL, so a link opens it and Back closes it.
-export function DetailsPanel({ playerId, nickname, open, view, views, onView, onClose }: Props) {
+export function DetailsPanel({ playerId, nickname, open, onClose, ...content }: Props) {
   const { t } = useTranslation('players')
   return (
     <Dialog open={open} onClose={() => open && onClose()} title={t('panel.title', { name: nickname })} className="details-panel">
@@ -61,13 +64,13 @@ export function DetailsPanel({ playerId, nickname, open, view, views, onView, on
         <Icon name="cross" />
         <span className="sr-only">{t('panel.close')}</span>
       </button>
-      {open && <PanelContent playerId={playerId} view={view} views={views} onView={onView} />}
+      {open && <PanelContent playerId={playerId} {...content} />}
     </Dialog>
   )
 }
 
 // Mounted only while open: the season's time zone for the game dates.
-function PanelContent({ playerId, view, views, onView }: Pick<Props, 'playerId' | 'view' | 'views' | 'onView'>) {
+function PanelContent({ playerId, view, views, onView, champion, onChampion }: Omit<Props, 'nickname' | 'open' | 'onClose'>) {
   const { t } = useTranslation('players')
   const [season] = useSeason()
   return (
@@ -85,20 +88,43 @@ function PanelContent({ playerId, view, views, onView }: Pick<Props, 'playerId' 
         key={view}
         playerId={playerId}
         view={view}
+        champion={champion}
+        onChampion={onChampion}
         timeZone={season.status === 'ready' ? season.season.timezone : undefined}
       />
     </>
   )
 }
 
-function DetailsBody({ playerId, view, timeZone }: { playerId: number; view: View; timeZone?: string }) {
-  const { t } = useTranslation(['players', 'translation'])
-  const [details, retry] = useDetails(playerId, view)
-  const [games, retryGames] = useGames(playerId, view)
+interface BodyProps {
+  playerId: number
+  view: View
+  champion: string
+  onChampion: (champion: string) => void
+  timeZone?: string
+}
 
-  if (details.status === 'loading') {
+function DetailsBody({ playerId, view, champion, onChampion, timeZone }: BodyProps) {
+  const { t } = useTranslation(['players', 'translation'])
+  // Every champion's numbers hold the filter's options, so the filter stays
+  // put while one champion's numbers load.
+  const [all] = useDetails(playerId, view)
+  const [details, retry] = useDetails(playerId, view, champion)
+  const [games, retryGames] = useGames(playerId, view, champion)
+  // A champion this view does not offer (a link, or one kept from the other
+  // view): back to every champion.
+  const offered = !(details.status === 'error' && details.code === 'too_few_champion_games')
+  useEffect(() => {
+    if (!offered) onChampion('')
+  }, [offered, onChampion])
+
+  const filter = all.status === 'ready' && all.value.status === 'ok' && (
+    <ChampionFilter details={all.value} champion={champion} onChampion={onChampion} />
+  )
+  if (details.status === 'loading' || !offered) {
     return (
       <div className="details-panel__body details-panel__body--loading" aria-busy="true">
+        {filter}
         <p className="sr-only" role="status">
           {t('state.loading', { ns: 'translation' })}
         </p>
@@ -109,15 +135,18 @@ function DetailsBody({ playerId, view, timeZone }: { playerId: number; view: Vie
   if (details.status === 'error') {
     return (
       <div className="details-panel__body">
+        {filter}
         <ErrorState code={details.code} retry={retry} />
       </div>
     )
   }
   const d = details.value
+  const position = d.position ? t(`position.${d.position}`, { ns: 'translation' }) : t('panel.anyPosition')
   return (
     <div className="details-panel__body">
+      {filter}
       <p className="details-panel__summary">
-        <Summary details={d} />
+        <Summary details={d} position={position} />
       </p>
       {d.status === 'ok' && (
         <>
@@ -134,7 +163,11 @@ function DetailsBody({ playerId, view, timeZone }: { playerId: number; view: Vie
                 <TimelineBlock timeline={d.timeline} view={view} />
               </>
             ) : (
-              <p className="details-panel__note">{t(`timeline.none.${view}`)}</p>
+              <p className="details-panel__note">
+                {d.champion
+                  ? t(`timeline.noneChampion.${view}`, { champion: d.champion.name, position })
+                  : t(`timeline.none.${view}`)}
+              </p>
             )}
           </section>
         </>
@@ -142,7 +175,9 @@ function DetailsBody({ playerId, view, timeZone }: { playerId: number; view: Vie
       {d.status !== 'no_riot_account' && (
         <section className="details-panel__section" aria-labelledby={`details-${view}-games`}>
           <h3 className="details-panel__title" id={`details-${view}-games`}>
-            {t(`games.title.${view}`)}
+            {d.champion
+              ? t(`games.titleChampion.${view}`, { champion: d.champion.name, position })
+              : t(`games.title.${view}`)}
           </h3>
           {games.status === 'loading' ? (
             <div className="details-panel__skeleton skeleton" aria-hidden="true" />
@@ -160,14 +195,81 @@ function DetailsBody({ playerId, view, timeZone }: { playerId: number; view: Vie
 }
 
 // Which games the numbers come from, and what they are compared with.
-function Summary({ details: d }: { details: Details }) {
-  const { t } = useTranslation(['players', 'translation'])
+function Summary({ details: d, position }: { details: Details; position: string }) {
+  const { t } = useTranslation('players')
   if (d.status === 'no_riot_account') return t('panel.noRiotAccount')
   if (d.status === 'no_games') return t(`panel.noGames.${d.view}`)
-  const position = d.position ? t(`position.${d.position}`, { ns: 'translation' }) : t('panel.anyPosition')
-  return d.view === 'ranked'
-    ? t('panel.summaryRanked', { count: d.games, queue: t(`queue.${d.queue ?? 'solo'}`), position, benchmark: d.benchmark })
-    : t('panel.summaryLeague', { count: d.games, position })
+  const champion = d.champion?.name
+  if (d.view === 'league') {
+    return champion
+      ? t('panel.summaryLeagueChampion', { count: d.games, position, champion })
+      : t('panel.summaryLeague', { count: d.games, position })
+  }
+  const values = { count: d.games, queue: t(`queue.${d.queue ?? 'solo'}`), position, benchmark: d.benchmark }
+  return champion ? t('panel.summaryRankedChampion', { ...values, champion }) : t('panel.summaryRanked', values)
+}
+
+// The view's champion filter (design-manual → Details panel, Champion
+// filter): "All", then every champion the view offers, most played first,
+// each with its games — and its position when it is measured at another
+// one than the view's; the tip says which champions it offers and why, so
+// a ranked view with "All" alone explains itself.
+function ChampionFilter({ details: d, champion, onChampion }: { details: Details; champion: string; onChampion: (c: string) => void }) {
+  const { t } = useTranslation(['players', 'translation'])
+  const box = useRef<HTMLDivElement>(null)
+  const group = useRef<HTMLDivElement>(null)
+  const label = t('championFilter.label')
+  // The chosen champion in sight, also when a link picked one past the edge.
+  useEffect(() => {
+    const scroller = group.current
+    const pressed = scroller?.querySelector('[aria-pressed="true"]')
+    if (!scroller || !pressed) return
+    const outer = scroller.getBoundingClientRect()
+    const inner = pressed.getBoundingClientRect()
+    if (inner.left < outer.left || inner.right > outer.right) {
+      scroller.scrollLeft += inner.left - outer.left - (outer.width - inner.width) / 2
+    }
+  }, [champion])
+  const option = (id: string, name: string, games: number, icon: boolean, lane?: Lane) => {
+    const position = lane && lane !== d.position ? t(`position.${lane}`, { ns: 'translation' }) : undefined
+    const values = { champion: name, count: games, position }
+    return (
+      <button
+        key={id}
+        type="button"
+        className="segmented__option"
+        aria-pressed={champion === id}
+        aria-label={position ? t('championFilter.optionAt', values) : t('championFilter.option', values)}
+        onClick={() => onChampion(id)}
+      >
+        {icon && (
+          <span className="champ-row__icon segmented__champ" aria-hidden="true">
+            <span>{name.slice(0, 2)}</span>
+            <img src={championIcon(id)} alt="" loading="lazy" onError={hideOnError} />
+          </span>
+        )}
+        {name}
+        <span className="segmented__count">{position ? t('championFilter.countAt', values) : games}</span>
+      </button>
+    )
+  }
+  return (
+    <div className="champion-filter" ref={box}>
+      <span className="champion-filter__label">
+        {label}
+        <InfoTip label={label} avoid={box}>
+          {t(`championFilter.tip.${d.view}`, {
+            count: d.minChampionGames,
+            queue: t(`queue.${d.queue ?? 'solo'}`),
+          })}
+        </InfoTip>
+      </span>
+      <div className="segmented segmented--scroll" role="group" aria-label={label} ref={group}>
+        {option('', t('championFilter.all'), d.games, false)}
+        {d.champions.map((c) => option(c.id, c.name, c.games, true, c.position))}
+      </div>
+    </div>
+  )
 }
 
 // One of the user's groups: a heading that folds it (folded below md but

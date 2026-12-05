@@ -56,20 +56,22 @@ export function GameList({ games, timeZone }: { games: GameRow[]; timeZone?: str
         {games.map((g) => (
           <tr key={g.matchId ?? `${g.series?.id}-${g.series?.game}`}>
             <th scope="row" className="game-list__game">
-              <span className="champ-row__icon" aria-hidden="true">
-                <span>{g.champion.name.slice(0, 2)}</span>
-                <img src={championIcon(g.champion.id)} alt="" loading="lazy" onError={hideOnError} />
-              </span>
-              <span className="game-list__who">
-                <span className="game-list__champion">{g.champion.name}</span>
-                <span className="game-list__meta">
-                  {formatDateTime(g.playedAt, lng, zone)}
-                  {' · '}
-                  {g.series
-                    ? t('games.versus', { team: g.series.opponent.name, game: g.series.game })
-                    : t(`queue.${g.queue === 'league' ? 'solo' : g.queue}`)}
-                  {' · '}
-                  {formatValue(g.duration, 'seconds', lng)}
+              <span className="game-list__champ">
+                <span className="champ-row__icon" aria-hidden="true">
+                  <span>{g.champion.name.slice(0, 2)}</span>
+                  <img src={championIcon(g.champion.id)} alt="" loading="lazy" onError={hideOnError} />
+                </span>
+                <span className="game-list__who">
+                  <span className="game-list__champion">{g.champion.name}</span>
+                  <span className="game-list__meta">
+                    {formatDateTime(g.playedAt, lng, zone)}
+                    {' · '}
+                    {g.series
+                      ? t('games.versus', { team: g.series.opponent.name, game: g.series.game })
+                      : t(`queue.${g.queue === 'league' ? 'solo' : g.queue}`)}
+                    {' · '}
+                    {formatValue(g.duration, 'seconds', lng)}
+                  </span>
                 </span>
               </span>
             </th>

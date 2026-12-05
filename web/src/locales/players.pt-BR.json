@@ -136,11 +136,11 @@
       },
       "skillshotsHitPerMin": {
         "label": "Skillshots acertadas/min",
-        "tip": "Skillshots que acertaram campeões inimigos, por minuto. Só acertos, nunca habilidades usadas."
+        "tip": "Skillshots que acertaram campeões inimigos, por minuto. Só acertos, nunca habilidades usadas; um jogo sem acerto fica de fora (o campeão não tinha skillshot para acertar)."
       },
       "earlySkillshotsHit": {
         "label": "Skillshots acertadas no começo",
-        "tip": "Skillshots acertadas em campeões no começo do jogo, pela contagem da Riot."
+        "tip": "Skillshots acertadas em campeões no começo do jogo, pela contagem da Riot. Um jogo sem nenhum acerto fica de fora (o campeão não tinha skillshot para acertar)."
       },
       "skillshotsDodgedPerMin": {
         "label": "Skillshots desviadas/min",
@@ -446,6 +446,7 @@
     "damage": "Dano",
     "survival": "Sobrevida",
     "farming": "Farm",
+    "gold": "Ouro",
     "vision": "Visão",
     "earlyGame": "Início de jogo",
     "precision": "Precisão",
@@ -482,7 +483,8 @@
     "player_not_found": "Jogador não encontrado.",
     "invalid_player_id": "Endereço de jogador inválido.",
     "invalid_view": "Visão de detalhes inválida.",
-    "invalid_limit": "Número de jogos inválido."
+    "invalid_limit": "Número de jogos inválido.",
+    "too_few_champion_games": "Este campeão não tem jogos suficientes nesta visão."
   },
   "page": {
     "back": "Jogadores",
@@ -522,10 +524,11 @@
     "fighting": "Quanto você participa dos abates do time. 99 = participação de nível profissional.",
     "damage": "Dano em campeões por minuto e sua fatia do dano do time. Escala fixa: 60 = típico, 99 = topo da solo queue.",
     "survival": "Quão pouco você morre e quanto do jogo passa morto. Escala fixa.",
-    "farming": "Tropas e monstros por minuto, e ouro por minuto. 99 só com 11 CS/min; 10 CS/min, o padrão de excelência, vale 95.",
+    "farming": "Tropas e monstros por minuto, ajustados à duração do jogo, na escala da sua posição (7,5 no jungle vale 9,5 no bot). Suporte: não se aplica.",
+    "gold": "Ouro ganho por minuto. Escala fixa: 99 = topo da solo queue.",
     "vision": "Placar de visão por minuto, sentinelas de controle colocadas e wards destruídas. Escala fixa: 99 = visão de nível profissional.",
     "earlyGame": "CS aos 10 minutos, sua maior vantagem de CS sobre o oponente de rota e quantas vezes sai da fase de rotas na frente.",
-    "precision": "Skillshots que acertam campeões inimigos, por minuto. Só acertos contam, nunca habilidades usadas; depende dos seus campeões.",
+    "precision": "Skillshots que acertam campeões inimigos, por minuto. Só acertos contam, nunca habilidades usadas; um jogo sem acerto (campeão sem skillshot para acertar) fica de fora.",
     "evasion": "Skillshots inimigas que você desviou por minuto, incluindo as por pouco."
   },
   "kind": {
@@ -554,8 +557,9 @@
   },
   "missing": {
     "not_enough_games": "dados insuficientes",
-    "few_skillshots": "poucas skillshots (menos de 40% dos jogos com acerto)",
-    "no_data": "sem dados (jogos digitados não têm essa estatística)"
+    "few_skillshots": "nenhum acerto de skillshot nesses jogos",
+    "no_data": "sem dados (jogos digitados não têm essa estatística)",
+    "not_applicable": "não se aplica a esta posição"
   },
   "view": {
     "label": "Série",
@@ -577,10 +581,10 @@
     "sr": "Nota Rakuzan {{value}}",
     "srNone": "Nota Rakuzan ainda sem valor",
     "status": {
-      "no_games": "A nota sai depois dos seus primeiros jogos do campeonato.",
-      "few_games_one": "{{count}} jogo do campeonato como {{position}}: a nota aparece a partir de 3.",
-      "few_games_other": "{{count}} jogos do campeonato como {{position}}: a nota aparece a partir de 3.",
-      "few_peers": "A nota aparece quando 3 jogadores da posição tiverem 3 jogos ({{peers}} até agora).",
+      "no_games": "A Nota Rakuzan sai depois dos seus primeiros jogos do campeonato.",
+      "few_games_one": "{{count}} jogo do campeonato como {{position}}: a Nota Rakuzan aparece a partir de 3.",
+      "few_games_other": "{{count}} jogos do campeonato como {{position}}: a Nota Rakuzan aparece a partir de 3.",
+      "few_peers": "A Nota Rakuzan aparece quando 3 jogadores da posição tiverem 3 jogos ({{peers}} até agora).",
       "provisional_one": "Provisória: {{count}} jogo como {{position}}, comparada com {{peers}} jogadores da posição; firma a partir de 6.",
       "provisional_other": "Provisória: {{count}} jogos como {{position}}, comparada com {{peers}} jogadores da posição; firma a partir de 6.",
       "ok_one": "{{count}} jogo como {{position}}, comparada com {{peers}} jogadores da posição.",
@@ -602,7 +606,24 @@
     "summaryRanked_one": "Mediana da sua {{count}} partida {{queue}} como {{position}}, ao lado do típico da posição nas partidas de referência (benchmark {{benchmark}}).",
     "summaryRanked_other": "Mediana das suas {{count}} partidas {{queue}} como {{position}}, ao lado do típico da posição nas partidas de referência (benchmark {{benchmark}}).",
     "summaryLeague_one": "Média do seu {{count}} jogo do campeonato como {{position}}, ao lado da média da liga na posição.",
-    "summaryLeague_other": "Média dos seus {{count}} jogos do campeonato como {{position}}, ao lado da média da liga na posição."
+    "summaryLeague_other": "Média dos seus {{count}} jogos do campeonato como {{position}}, ao lado da média da liga na posição.",
+    "summaryRankedChampion_one": "Mediana da sua {{count}} partida {{queue}} como {{position}} com {{champion}}, ao lado do típico da posição nas partidas de referência (benchmark {{benchmark}}).",
+    "summaryRankedChampion_other": "Mediana das suas {{count}} partidas {{queue}} como {{position}} com {{champion}}, ao lado do típico da posição nas partidas de referência (benchmark {{benchmark}}).",
+    "summaryLeagueChampion_one": "Média do seu {{count}} jogo do campeonato como {{position}} com {{champion}}, ao lado da média da liga na posição.",
+    "summaryLeagueChampion_other": "Média dos seus {{count}} jogos do campeonato como {{position}} com {{champion}}, ao lado da média da liga na posição."
+  },
+  "championFilter": {
+    "label": "Campeão",
+    "all": "Todos",
+    "option_one": "{{champion}}, {{count}} jogo",
+    "option_other": "{{champion}}, {{count}} jogos",
+    "optionAt_one": "{{champion}}, {{count}} jogo como {{position}}",
+    "optionAt_other": "{{champion}}, {{count}} jogos como {{position}}",
+    "countAt": "{{position}} · {{count}}",
+    "tip": {
+      "ranked": "Só aparecem campeões com {{count}} ou mais partidas {{queue}} numa mesma posição: com menos, a mediana diz pouco. Cada um conta na posição em que você mais o jogou (mostrada no botão quando é outra); escolhê-lo refaz os números só com as partidas dele ali, ao lado da referência dessa posição.",
+      "league": "Todo campeão que você jogou no campeonato aparece, com qualquer número de jogos. Cada um conta na posição em que você mais o jogou (mostrada no botão quando é outra); escolhê-lo refaz os números só com os jogos dele ali, ao lado da média da liga nessa posição."
+    }
   },
   "statGroup": {
     "count_one": "{{count}} número",
@@ -675,6 +696,10 @@
       "ranked": "Sem linha do tempo ainda: ela vem das suas 10 últimas partidas ranqueadas, quando a coleta da Riot chegar nelas.",
       "league": "Sem linha do tempo: só jogos do campeonato com a partida da Riot anexada têm uma; os digitados não."
     },
+    "noneChampion": {
+      "ranked": "Sem linha do tempo com {{champion}} como {{position}}: ela vem das suas 10 últimas partidas ranqueadas, e nenhuma delas com {{champion}} nessa posição tem uma ainda.",
+      "league": "Sem linha do tempo com {{champion}}: só jogos do campeonato com a partida da Riot anexada têm uma; os digitados não."
+    },
     "earlyTakedownsName": "Abates antes dos 10",
     "earlyTakedowns": "Abates e assistências antes dos 10 min: {{value}} por jogo",
     "earlyTakedownsTip": "Média por jogo de abates e assistências antes dos 10:00, contados na linha do tempo.",
@@ -728,6 +753,10 @@
     "title": {
       "ranked": "Últimas partidas ranqueadas",
       "league": "Jogos do campeonato"
+    },
+    "titleChampion": {
+      "ranked": "Últimas partidas ranqueadas como {{position}} com {{champion}}",
+      "league": "Jogos do campeonato como {{position}} com {{champion}}"
     },
     "none": {
       "ranked": "Nenhuma partida ranqueada ainda.",

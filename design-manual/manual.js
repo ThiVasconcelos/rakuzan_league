@@ -283,12 +283,13 @@
   };
 
   // Words from web/src/locales/players.en.json, for the English manual.
-  const AXES = ["fighting", "damage", "survival", "farming", "vision", "earlyGame", "precision", "evasion"];
+  const AXES = ["fighting", "damage", "survival", "farming", "gold", "vision", "earlyGame", "precision", "evasion"];
   const AXIS_NAMES = {
     fighting: "Fighting",
     damage: "Damage",
     survival: "Survival",
     farming: "Farming",
+    gold: "Gold",
     vision: "Vision",
     earlyGame: "Early game",
     precision: "Precision",
@@ -298,11 +299,24 @@
     fighting: "How much you take part in your team's kills. 99 = pro-level kill participation.",
     damage: "Damage to champions per minute and your share of the team's. Fixed scale: 60 = typical, 99 = top of solo queue.",
     survival: "How rarely you die and how little of the game you spend dead. Fixed scale.",
-    farming: "Minions and monsters per minute, and gold per minute. 99 only at 11 CS/min; 10 CS/min, the excellence standard, is 95.",
+    farming: "Minions and monsters per minute, adjusted for game length, on your role's scale (a jungler at 7.5 equals a bot at 9.5). Support: does not apply.",
+    gold: "Gold earned per minute. Fixed scale: 99 = top of solo queue.",
     vision: "Vision score per minute, control wards placed and wards cleared. Fixed scale: 99 = pro-level vision.",
     earlyGame: "CS at 10 minutes, your biggest CS lead over your lane opponent, and how often you leave lane ahead.",
-    precision: "Skillshots that hit enemy champions, per minute. Only hits count, never abilities cast; depends on your champions.",
+    precision: "Skillshots that hit enemy champions, per minute. Only hits count, never abilities cast; a game with no hit (a champion with no skillshot to land) is left out.",
     evasion: "Enemy skillshots you dodged per minute, close calls included.",
+  };
+  // Each axis's kind (web/src/players/api.ts, AXIS_KIND).
+  const AXIS_KIND = {
+    fighting: "league",
+    damage: "standard",
+    survival: "standard",
+    farming: "standard",
+    gold: "standard",
+    vision: "standard",
+    earlyGame: "league",
+    precision: "league",
+    evasion: "league",
   };
   const KIND = {
     standard: "Standard axis, 1 to 99 on a fixed scale, the same for everyone: 30 = floor, 60 = typical, 99 = excellence.",
@@ -310,8 +324,9 @@
   };
   const MISSING = {
     not_enough_games: "not enough data",
-    few_skillshots: "few skillshots (under 40% of games with a hit)",
+    few_skillshots: "no skillshot hit in these games",
     no_data: "no data (typed games don't have this stat)",
+    not_applicable: "does not apply at this position",
   };
   const METRIC = {
     killParticipation: "{} kill participation",
@@ -345,6 +360,30 @@
   };
   const metricText = (m) => (METRIC[m.key] ?? "{}").replace("{}", formatValue(m.value, m.unit));
   const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+  // Labels that would overlap move apart (web/src/players/Radar.tsx,
+  // spread): from the top down, a label that would cover one above it
+  // beside it moves down below it; the radar grows by what passes the
+  // chart's bottom. Layout boxes, so the card's flip and tilt never skew
+  // them.
+  const spreadLabels = (radar, chart) => {
+    const boxes = [...chart.querySelectorAll(".radar__label")]
+      .map((node) => {
+        const left = node.offsetLeft + Number(node.dataset.anchorX) * node.offsetWidth;
+        const top = node.offsetTop + Number(node.dataset.anchorY) * node.offsetHeight;
+        return { node, left, right: left + node.offsetWidth, height: node.offsetHeight, natural: top, top };
+      })
+      .sort((a, b) => a.natural - b.natural);
+    let bottom = chart.clientHeight;
+    boxes.forEach((box, i) => {
+      for (const above of boxes.slice(0, i)) {
+        if (above.left < box.right && box.left < above.right) box.top = Math.max(box.top, above.top + above.height + 2);
+      }
+      box.node.style.setProperty("--nudge", `${box.top - box.natural}px`);
+      bottom = Math.max(bottom, box.top + box.height);
+    });
+    radar.style.setProperty("--spill", `${bottom - chart.clientHeight}px`);
+  };
 
   // series: [{view, values: [AxisValue | null] in AXES order, missing}].
   const renderRadar = (box, series, focus) => {
@@ -397,7 +436,7 @@
     const reading = (s, i) => {
       const v = s.values[i];
       if (!v) return `${VIEW_NAME[s.view]}: ${MISSING[s.missing?.[AXES[i]] ?? "not_enough_games"]}`;
-      return v.kind === "standard" && v.metrics[0] ? `${VIEW_NAME[s.view]} ${v.score}, ${metricText(v.metrics[0])}` : `${VIEW_NAME[s.view]} ${v.score}`;
+      return AXIS_KIND[AXES[i]] === "standard" && v.metrics[0] ? `${VIEW_NAME[s.view]} ${v.score}, ${metricText(v.metrics[0])}` : `${VIEW_NAME[s.view]} ${v.score}`;
     };
     AXES.forEach((axis, i) => {
       const name = AXIS_NAMES[axis];
@@ -406,21 +445,25 @@
       const cos = Math.cos(angle(i));
       const sin = Math.sin(angle(i));
       const side = cos > 0.3 ? "start" : cos < -0.3 ? "end" : "center";
+      const anchorX = side === "start" ? 0 : side === "end" ? -1 : -0.5;
+      const anchorY = sin > 0.6 ? 0 : sin < -0.6 ? -1 : -0.5;
       const left = ((x + R_W / 2) / R_W) * 100;
       const label = el("button", "radar__label");
       label.type = "button";
       label.dataset.side = side;
+      label.dataset.anchorX = String(anchorX);
+      label.dataset.anchorY = String(anchorY);
       label.style.left = `${left}%`;
       label.style.top = `${((y + R_H / 2) / R_H) * 100}%`;
       const room = side === "start" ? 100 - left : side === "end" ? left : 2 * Math.min(left, 100 - left);
       label.style.maxWidth = `${room}%`;
-      label.style.setProperty("--anchor-x", side === "start" ? "0%" : side === "end" ? "-100%" : "-50%");
-      label.style.setProperty("--anchor-y", sin > 0.3 ? "0%" : sin < -0.3 ? "-100%" : "-50%");
+      label.style.setProperty("--anchor-x", `${anchorX * 100}%`);
+      label.style.setProperty("--anchor-y", `${anchorY * 100}%`);
       label.setAttribute("aria-label", `${name}: ${series.map((s) => reading(s, i)).join("; ")}`);
       const score = el("span", "radar__label-score", focused ? String(focused.score) : "—");
       if (!focused) score.dataset.missing = "";
       label.append(el("span", "radar__label-name", name), score);
-      if (focused?.kind === "standard" && focused.metrics[0]) {
+      if (AXIS_KIND[axis] === "standard" && focused?.metrics[0]) {
         // A unit like "deaths/min" may wrap after its slash on a narrow card.
         const value = el("span", "radar__label-value");
         metricText(focused.metrics[0])
@@ -428,8 +471,7 @@
           .forEach((part, i, all) => value.append(i < all.length - 1 ? `${part}/` : part, ...(i < all.length - 1 ? [el("wbr")] : [])));
         label.append(value);
       }
-      const kind = series.map((s) => s.values[i]?.kind).find(Boolean);
-      const words = [el("strong", "", name), ` ${AXIS_TIPS[axis]}${kind ? ` ${KIND[kind]}` : ""}`];
+      const words = [el("strong", "", name), ` ${AXIS_TIPS[axis]} ${KIND[AXIS_KIND[axis]]}`];
       for (const s of series) {
         const v = s.values[i];
         const line = el(
@@ -460,6 +502,9 @@
       table.append(row);
     });
     box.append(legend, chart, twin);
+    const observer = new ResizeObserver(() => spreadLabels(box, chart));
+    observer.observe(chart);
+    for (const label of chart.querySelectorAll(".radar__label")) observer.observe(label);
   };
 
   // Player cards, mini cards, the players grid, the player page and the
@@ -485,11 +530,11 @@
     const lane = LANE[o.position] ?? "";
     switch (o.status) {
       case "no_games":
-        return "The rating comes after your first championship games.";
+        return "The Rakuzan rating comes after your first championship games.";
       case "few_games":
-        return `${plural(o.games, "championship game")} as ${lane}: the rating shows from 3.`;
+        return `${plural(o.games, "championship game")} as ${lane}: the Rakuzan rating shows from 3.`;
       case "few_peers":
-        return `The rating shows once 3 players at the position have 3 games (${o.peers} so far).`;
+        return `The Rakuzan rating shows once 3 players at the position have 3 games (${o.peers} so far).`;
       case "provisional":
         return `Provisional: ${plural(o.games, "game")} as ${lane}, weighed against ${o.peers} players there; settled from 6.`;
       default:
@@ -883,13 +928,15 @@
       const row = el("tr");
       const game = el("th", "game-list__game");
       game.scope = "row";
+      const champ = el("span", "game-list__champ");
+      game.append(champ);
       const iconBox = el("span", "champ-row__icon");
       iconBox.setAttribute("aria-hidden", "true");
       iconBox.append(el("span", "", g.champion.name.slice(0, 2)), championImg(championIcon(g.champion.id)));
       const who = el("span", "game-list__who");
       const when = new Date(g.playedAt).toLocaleString("en-GB", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
       who.append(el("span", "game-list__champion", g.champion.name), el("span", "game-list__meta", `${when} · ${QUEUE[g.queue] ?? "Championship"} · ${formatValue(g.duration, "seconds")}`));
-      game.append(iconBox, who);
+      champ.append(iconBox, who);
       const result = el("span", g.win ? "chip chip--success" : "chip");
       result.append(icon(g.win ? "check" : "cross"), g.win ? "Win" : "Loss");
       const cell = (text, wide) => el("td", wide ? "hide-below-md" : "", text);

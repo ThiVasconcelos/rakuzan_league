@@ -67,6 +67,15 @@ func TestPlayerDetailsAndGames(t *testing.T) {
 		{"/api/players/1/games?limit=0", http.StatusBadRequest, codeInvalidLimit},
 		{"/api/players/1/games?limit=21", http.StatusBadRequest, codeInvalidLimit},
 		{"/api/players/1/games?limit=ten", http.StatusBadRequest, codeInvalidLimit},
+		// The champion filter: a champion the view does not offer. Ranked
+		// needs 10 games at one position (internal/stats TestChampionFilter);
+		// no Riot account or no ranked game offers none.
+		{"/api/players/1/details?champion=Ahri", http.StatusBadRequest, codeTooFewChampionGames},
+		{"/api/players/3/details?view=ranked&champion=Ahri", http.StatusBadRequest, codeTooFewChampionGames},
+		{"/api/players/1/details?view=league&champion=Annie", http.StatusBadRequest, codeTooFewChampionGames}, // player 2's
+		{"/api/players/1/details?view=league&champion=NoSuchChampion", http.StatusBadRequest, codeTooFewChampionGames},
+		{"/api/players/1/games?champion=Ahri", http.StatusBadRequest, codeTooFewChampionGames},
+		{"/api/players/1/games?view=league&champion=Annie", http.StatusBadRequest, codeTooFewChampionGames},
 	}
 	for _, tt := range errorCases {
 		var body map[string]string
@@ -80,9 +89,15 @@ func TestPlayerDetailsAndGames(t *testing.T) {
 		View, Status string
 		Queue        *string
 		Position     *string
+		Champion     *struct{ ID, Name string }
 		Games        int
 		Benchmark    string
-		Groups       []struct {
+		Champions    []struct {
+			ID, Name, Position string
+			Games              int
+		}
+		MinChampionGames int
+		Groups           []struct {
 			Key   string
 			Stats []struct {
 				Key, Agg, Unit string
@@ -122,8 +137,18 @@ func TestPlayerDetailsAndGames(t *testing.T) {
 	if _, ok := stats["soloKills"]; ok {
 		t.Error("a typed scoreboard shows a stat it does not hold")
 	}
+	if d.Champion != nil || len(d.Champions) != 1 || d.Champions[0].ID != "Ahri" || d.Champions[0].Games != 1 ||
+		d.Champions[0].Position != "mid" || d.MinChampionGames != 1 {
+		t.Errorf("league champion filter = %+v %+v (min %d), want every champion offered, none applied",
+			d.Champion, d.Champions, d.MinChampionGames)
+	}
+	// Championship: one game is enough for the filter.
+	get("/api/players/1/details?view=league&champion=Ahri", http.StatusOK, &d)
+	if d.Status != "ok" || d.Games != 1 || d.Champion == nil || d.Champion.Name != "Ahri" || len(d.Champions) != 1 {
+		t.Errorf("league details on Ahri = %+v", d)
+	}
 	get("/api/players/3/details", http.StatusOK, &d)
-	if d.Status != "no_games" || d.Queue == nil {
+	if d.Status != "no_games" || d.Queue == nil || d.Champions == nil || len(d.Champions) != 0 || d.MinChampionGames != 10 {
 		t.Errorf("ranked details of a linked player without games = %+v", d)
 	}
 
@@ -141,6 +166,10 @@ func TestPlayerDetailsAndGames(t *testing.T) {
 		series["game"] != 1.0 || series["opponent"].(map[string]any)["tag"] != "BBB" ||
 		g["champion"].(map[string]any)["id"] != "Ahri" || g["timeline"] != nil {
 		t.Errorf("league game = %v", g)
+	}
+	get("/api/players/1/games?view=league&champion=Ahri", http.StatusOK, &list)
+	if len(list.Games) != 1 || list.Games[0]["champion"].(map[string]any)["id"] != "Ahri" {
+		t.Errorf("league games on Ahri = %+v", list)
 	}
 	get("/api/players/1/games", http.StatusOK, &list)
 	if list.View != "ranked" || list.Games == nil || len(list.Games) != 0 {
