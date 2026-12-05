@@ -37,7 +37,7 @@ var serverBackoff = []time.Duration{time.Second, 2 * time.Second, 4 * time.Secon
 type Client struct {
 	key      string
 	http     *http.Client
-	platform string // br1: league-v4
+	platform string // br1: league-v4, summoner-v4
 	region   string // americas: account-v1, match-v5
 	limiter  *limiter
 	now      func() time.Time
@@ -88,6 +88,13 @@ func (c *Client) LeagueEntries(ctx context.Context, puuid string) ([]LeagueEntry
 	var entries []LeagueEntry
 	err := c.get(ctx, c.platform, nil, &entries, "/lol/league/v4/entries/by-puuid/%s", puuid)
 	return entries, err
+}
+
+// Summoner returns the account's League profile: its current profile icon.
+func (c *Client) Summoner(ctx context.Context, puuid string) (Summoner, error) {
+	var s Summoner
+	err := c.get(ctx, c.platform, nil, &s, "/lol/summoner/v4/summoners/by-puuid/%s", puuid)
+	return s, err
 }
 
 // MatchIDs returns one page of match IDs, newest first.

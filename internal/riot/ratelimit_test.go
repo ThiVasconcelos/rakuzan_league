@@ -105,6 +105,57 @@ func TestLimiterWindows(t *testing.T) {
 	}
 }
 
+func TestLimiterBackground(t *testing.T) {
+	background := Background(context.Background())
+	type step struct {
+		ctx  context.Context
+		n    int
+		want time.Duration // when the last of the n requests is let through
+	}
+	tests := []struct {
+		name   string
+		limits []limit // nil: the defaults
+		steps  []step
+	}{
+		{
+			// Background requests get 18 a second and 90 per 2 minutes.
+			name: "default app limits",
+			steps: []step{
+				{background, 18, 0},
+				{background, 1, 2 * time.Second}, // the second's share is used up
+				{background, 71, 8 * time.Second},
+				{context.Background(), 2, 8 * time.Second}, // users pass at once
+				{background, 1, 2*time.Minute + time.Second},
+			},
+		},
+		{
+			name:   "a limit of one",
+			limits: []limit{{Requests: 1, Per: time.Second}},
+			steps:  []step{{background, 1, 0}, {background, 1, 2 * time.Second}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clock := newFakeClock()
+			c := clock.use(New(testKey))
+			if tt.limits != nil {
+				c.limiter = newLimiter(tt.limits)
+			}
+			start := clock.now()
+			for i, s := range tt.steps {
+				for range s.n {
+					if err := c.wait(s.ctx); err != nil {
+						t.Fatalf("step %d: %v", i, err)
+					}
+				}
+				if got := clock.now().Sub(start); got != s.want {
+					t.Errorf("step %d let through at %s, want %s", i, got, s.want)
+				}
+			}
+		})
+	}
+}
+
 func TestLimiterWaitHonorsContext(t *testing.T) {
 	tests := []struct {
 		name string

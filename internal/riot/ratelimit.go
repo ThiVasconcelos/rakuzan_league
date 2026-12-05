@@ -19,6 +19,20 @@ type limit struct {
 // exactly Per after that send could still land inside Riot's window.
 const windowMargin = time.Second
 
+// backgroundShare is the part of every limit, in tenths, that background
+// requests may take: a data collection run fills a 2-minute window in
+// seconds, and a user waiting on a Riot check would then queue behind it.
+const backgroundShare = 9
+
+type backgroundKey struct{}
+
+// Background marks the requests made with ctx as background work, such as
+// data collection: they leave a tenth of every rate limit to the requests
+// users wait on.
+func Background(ctx context.Context) context.Context {
+	return context.WithValue(ctx, backgroundKey{}, true)
+}
+
 // limiter applies several sliding-window limits at once.
 type limiter struct {
 	mu     sync.Mutex
@@ -36,8 +50,9 @@ func newLimiter(limits []limit) *limiter {
 }
 
 // reserve takes a slot in every window at now and returns 0, or takes nothing
-// and returns how long until every window has room.
-func (l *limiter) reserve(now time.Time) time.Duration {
+// and returns how long until every window has room. A background request
+// sees only backgroundShare of each limit.
+func (l *limiter) reserve(now time.Time, background bool) time.Duration {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	var wait time.Duration
@@ -48,8 +63,13 @@ func (l *limiter) reserve(now time.Time) time.Duration {
 			sent = sent[1:]
 		}
 		l.sent[i] = sent
-		if len(sent) >= lim.Requests {
-			wait = max(wait, sent[0].Add(window).Sub(now))
+		allowed := lim.Requests
+		if background {
+			allowed = max(1, lim.Requests*backgroundShare/10)
+		}
+		if over := len(sent) - allowed; over >= 0 {
+			// Room once the oldest over+1 sends leave the window.
+			wait = max(wait, sent[over].Add(window).Sub(now))
 		}
 	}
 	if wait > 0 {
@@ -63,11 +83,12 @@ func (l *limiter) reserve(now time.Time) time.Duration {
 
 // wait blocks until the rate limits allow one more request or ctx ends.
 func (c *Client) wait(ctx context.Context) error {
+	background := ctx.Value(backgroundKey{}) != nil
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		d := c.limiter.reserve(c.now())
+		d := c.limiter.reserve(c.now(), background)
 		if d == 0 {
 			return nil
 		}

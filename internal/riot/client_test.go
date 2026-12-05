@@ -73,6 +73,13 @@ func TestEndpoints(t *testing.T) {
 			out:  []LeagueEntry{{QueueType: "RANKED_SOLO_5x5", Tier: "MASTER", Rank: "I", LeaguePoints: 46, Wins: 433, Losses: 440}},
 		},
 		{
+			name: "summoner",
+			call: func() (any, error) { return c.Summoner(ctx, "p1") },
+			body: `{"puuid":"p1","profileIconId":4,"revisionDate":1764849600000,"summonerLevel":512}`,
+			want: request{"platform", "/lol/summoner/v4/summoners/by-puuid/p1", testKey},
+			out:  Summoner{ProfileIconID: 4},
+		},
+		{
 			name: "match IDs",
 			call: func() (any, error) { return c.MatchIDs(ctx, "p1", MatchIDsQuery{Count: 2}) },
 			body: `["BR1_2","BR1_1"]`,
@@ -177,6 +184,7 @@ func TestInvalidPathSegment(t *testing.T) {
 		{"empty tag line", func() error { _, err := c.AccountByRiotID(ctx, "pitbull", ""); return err }},
 		{"empty PUUID", func() error { _, err := c.LeagueEntries(ctx, ""); return err }},
 		{"dot-dot PUUID", func() error { _, err := c.Region(ctx, ".."); return err }},
+		{"empty summoner PUUID", func() error { _, err := c.Summoner(ctx, ""); return err }},
 		{"dot match ID", func() error { _, err := c.Match(ctx, "."); return err }},
 	}
 	for _, tt := range tests {

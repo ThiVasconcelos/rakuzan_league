@@ -5,7 +5,9 @@ package riot
 
 import (
 	"errors"
+	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Ranked queues collected for player cards.
@@ -25,6 +27,35 @@ type Account struct {
 	PUUID    string `json:"puuid"`
 	GameName string `json:"gameName"`
 	TagLine  string `json:"tagLine"`
+}
+
+// Riot ID length limits, in characters: "Name#TAG".
+const (
+	minGameName, maxGameName = 3, 16
+	minTagLine, maxTagLine   = 3, 5
+)
+
+// ParseRiotID splits a Riot ID, "Name#TAG", into game name and tag line,
+// without the spaces around either. It checks the shape and Riot's length
+// limits, not that the account exists.
+func ParseRiotID(id string) (gameName, tagLine string, ok bool) {
+	gameName, tagLine, ok = strings.Cut(id, "#")
+	if !ok || strings.Contains(tagLine, "#") {
+		return "", "", false
+	}
+	gameName, tagLine = strings.TrimSpace(gameName), strings.TrimSpace(tagLine)
+	if n := utf8.RuneCountInString(gameName); n < minGameName || n > maxGameName {
+		return "", "", false
+	}
+	if n := utf8.RuneCountInString(tagLine); n < minTagLine || n > maxTagLine {
+		return "", "", false
+	}
+	return gameName, tagLine, true
+}
+
+// Summoner is the summoner-v4 profile of an account.
+type Summoner struct {
+	ProfileIconID int `json:"profileIconId"`
 }
 
 // LeagueEntry is one league-v4 ranked queue entry.
