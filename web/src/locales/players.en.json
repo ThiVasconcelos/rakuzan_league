@@ -34,13 +34,391 @@
     "flipBack": "Back to card",
     "performance": "Performance",
     "games_one": "{{queue}} · {{count}} game",
-    "games_other": "{{queue}} · {{count}} games"
+    "games_other": "{{queue}} · {{count}} games",
+    "details": "More details",
+    "leagueGames_one": "Championship · {{count}} game",
+    "leagueGames_other": "Championship · {{count}} games"
   },
   "stat": {
     "missing": "—",
     "kda": "KDA",
     "csPerMin": "CS/min",
-    "winRate": "Win rate"
+    "winRate": "Win rate",
+    "tip": {
+      "kda": "(Kills + assists) ÷ deaths, summed over the card's ranked games; with 0 deaths, divided by 1.",
+      "csPerMin": "Minions and monsters per minute: total CS ÷ total minutes of the card's ranked games.",
+      "winRate": "Wins in the card's queue this season, from Riot's official rank; without a rank, from the stored games."
+    },
+    "detail": {
+      "kills": {
+        "label": "Kills",
+        "tip": "Kills per game."
+      },
+      "deaths": {
+        "label": "Deaths",
+        "tip": "Deaths per game."
+      },
+      "assists": {
+        "label": "Assists",
+        "tip": "Assists per game."
+      },
+      "kda": {
+        "label": "KDA",
+        "tip": "(Kills + assists) ÷ deaths, summed over every game; with 0 deaths, divided by 1."
+      },
+      "killParticipation": {
+        "label": "Kill participation",
+        "tip": "Your part in your team's kills: (kills + assists) ÷ team kills."
+      },
+      "takedownsPerMin": {
+        "label": "Kills + assists/min",
+        "tip": "(Kills + assists) ÷ minutes played."
+      },
+      "doubleKills": {
+        "label": "Double kills",
+        "tip": "Double kills in your games."
+      },
+      "tripleKills": {
+        "label": "Triple kills",
+        "tip": "Triple kills in your games."
+      },
+      "quadraKills": {
+        "label": "Quadra kills",
+        "tip": "Quadra kills in your games."
+      },
+      "pentaKills": {
+        "label": "Pentakills",
+        "tip": "Pentakills in your games."
+      },
+      "firstBlood": {
+        "label": "First blood",
+        "tip": "Games where you made or helped the game's first kill."
+      },
+      "soloKills": {
+        "label": "Solo kills",
+        "tip": "Kills with no help (1v1). Shown, never scored: they get rarer in higher-level games."
+      },
+      "outnumberedKills": {
+        "label": "Outnumbered kills",
+        "tip": "Kills while your side was outnumbered in the fight."
+      },
+      "pickKillsWithAlly": {
+        "label": "Picks with an ally",
+        "tip": "Kills with an ally on an isolated enemy."
+      },
+      "immobilizeAndKill": {
+        "label": "Crowd control + kill",
+        "tip": "Enemies you immobilized who died with an ally."
+      },
+      "killsNearEnemyTurret": {
+        "label": "Kills at the enemy turret",
+        "tip": "Kills diving near an enemy turret."
+      },
+      "killsUnderOwnTurret": {
+        "label": "Kills at your turret",
+        "tip": "Kills near one of your turrets, defending."
+      },
+      "aces": {
+        "label": "Aces",
+        "tip": "Times your team took down all five enemies."
+      },
+      "perfectGames": {
+        "label": "Perfect games",
+        "tip": "Games Riot marks as perfect: none of your deaths."
+      },
+      "ccPerMin": {
+        "label": "Crowd control (s/min)",
+        "tip": "Seconds of crowd control on enemies, per minute."
+      },
+      "immobilizationsPerMin": {
+        "label": "Immobilizations/min",
+        "tip": "Times you immobilized an enemy champion, per minute."
+      },
+      "skillshotsHitPerMin": {
+        "label": "Skillshots hit/min",
+        "tip": "Skillshots that hit enemy champions, per minute. Hits only, never abilities cast."
+      },
+      "earlySkillshotsHit": {
+        "label": "Early skillshots hit",
+        "tip": "Skillshots hit on champions early in the game, by Riot's count."
+      },
+      "skillshotsDodgedPerMin": {
+        "label": "Skillshots dodged/min",
+        "tip": "Enemy skillshots you dodged, per minute."
+      },
+      "quickDodgesPerMin": {
+        "label": "Close dodges/min",
+        "tip": "Skillshots dodged at the last moment, per minute."
+      },
+      "castsQ": {
+        "label": "Q casts/min",
+        "tip": "How often you cast Q, per minute. No reference: it depends on the champion."
+      },
+      "castsW": {
+        "label": "W casts/min",
+        "tip": "How often you cast W, per minute. No reference: it depends on the champion."
+      },
+      "castsE": {
+        "label": "E casts/min",
+        "tip": "How often you cast E, per minute. No reference: it depends on the champion."
+      },
+      "castsR": {
+        "label": "R casts/min",
+        "tip": "How often you cast R (the ultimate), per minute. No reference: it depends on the champion."
+      },
+      "summonerCasts": {
+        "label": "Summoner spells",
+        "tip": "Casts of both summoner spells per game."
+      },
+      "damage": {
+        "label": "Damage to champions",
+        "tip": "Damage dealt to champions per game."
+      },
+      "damagePerMin": {
+        "label": "Damage/min",
+        "tip": "Damage dealt to champions ÷ minutes played."
+      },
+      "damageShare": {
+        "label": "Damage share",
+        "tip": "Your damage to champions ÷ your team's damage to champions."
+      },
+      "physicalShare": {
+        "label": "Physical damage",
+        "tip": "The physical part of your damage to champions, over your games' totals."
+      },
+      "magicShare": {
+        "label": "Magic damage",
+        "tip": "The magic part of your damage to champions, over your games' totals."
+      },
+      "trueShare": {
+        "label": "True damage",
+        "tip": "The true part of your damage to champions, over your games' totals."
+      },
+      "buildingDamagePerMin": {
+        "label": "Structure damage/min",
+        "tip": "Damage to turrets, inhibitors and the nexus, per minute."
+      },
+      "epicMonsterDamagePerMin": {
+        "label": "Objective damage/min",
+        "tip": "Damage to epic monsters (dragons, baron, herald), per minute."
+      },
+      "deathsPerMin": {
+        "label": "Deaths/min",
+        "tip": "Deaths ÷ minutes played."
+      },
+      "deadShare": {
+        "label": "Time dead",
+        "tip": "The share of the game you spent dead."
+      },
+      "damageTakenPerMin": {
+        "label": "Damage taken/min",
+        "tip": "All the damage you took, per minute."
+      },
+      "mitigatedPerMin": {
+        "label": "Damage mitigated/min",
+        "tip": "Damage you prevented with resistances and shields, per minute."
+      },
+      "damageTakenShare": {
+        "label": "Share of damage taken",
+        "tip": "Of the damage your team took, how much was on you. A style, never scored: tanks and players who get caught both read high."
+      },
+      "healPerMin": {
+        "label": "Healing/min",
+        "tip": "All the healing you did, per minute."
+      },
+      "timeDead": {
+        "label": "Time dead per game",
+        "tip": "Total time dead in each game."
+      },
+      "longestAlive": {
+        "label": "Longest time alive",
+        "tip": "The longest stretch without dying in each game."
+      },
+      "lowHpSurvivals": {
+        "label": "Survived on a sliver",
+        "tip": "Times you survived with under 10 health."
+      },
+      "ccSurvivals": {
+        "label": "Survived heavy crowd control",
+        "tip": "Fights where you survived three immobilizations."
+      },
+      "bigHitSurvivals": {
+        "label": "Survived a big hit",
+        "tip": "Times you took heavy damage and survived."
+      },
+      "allyHealPerMin": {
+        "label": "Healing on allies/min",
+        "tip": "Healing on allies, per minute."
+      },
+      "allyShieldPerMin": {
+        "label": "Shielding on allies/min",
+        "tip": "Damage your shields blocked on allies, per minute."
+      },
+      "saves": {
+        "label": "Allies saved",
+        "tip": "Times you saved an ally from death."
+      },
+      "supportQuest": {
+        "label": "Support quest",
+        "tip": "Support games where you finished the support item's quest in time."
+      },
+      "csPerMin": {
+        "label": "CS/min",
+        "tip": "(Minions + monsters) ÷ minutes played."
+      },
+      "laneCsPerMin": {
+        "label": "Lane CS/min",
+        "tip": "Minions killed per minute."
+      },
+      "jungleCsPerMin": {
+        "label": "Jungle CS/min",
+        "tip": "Jungle monsters killed per minute."
+      },
+      "gold": {
+        "label": "Gold per game",
+        "tip": "Gold earned in each game."
+      },
+      "goldPerMin": {
+        "label": "Gold/min",
+        "tip": "Gold earned ÷ minutes played."
+      },
+      "bountyGold": {
+        "label": "Bounty gold",
+        "tip": "Gold from bounties collected per game."
+      },
+      "enemyJungleCs": {
+        "label": "Enemy jungle CS",
+        "tip": "Monsters killed in the enemy jungle per game."
+      },
+      "buffsStolen": {
+        "label": "Buffs stolen",
+        "tip": "Enemy jungle buffs you stole."
+      },
+      "scuttles": {
+        "label": "Scuttle crabs",
+        "tip": "Scuttle crabs killed per game."
+      },
+      "visionScore": {
+        "label": "Vision score",
+        "tip": "Vision score per game."
+      },
+      "visionPerMin": {
+        "label": "Vision/min",
+        "tip": "Vision score ÷ minutes played."
+      },
+      "wardsPlacedPerMin": {
+        "label": "Wards placed/min",
+        "tip": "Wards placed per minute."
+      },
+      "controlWardsBought": {
+        "label": "Control wards bought",
+        "tip": "Control wards bought per game."
+      },
+      "controlWardsPlaced": {
+        "label": "Control wards placed",
+        "tip": "Control wards placed per game."
+      },
+      "wardsKilledPerMin": {
+        "label": "Wards cleared/min",
+        "tip": "Enemy wards destroyed per minute."
+      },
+      "visionVsLaneOpponent": {
+        "label": "Vision against your opponent",
+        "tip": "Your vision score lead over your lane opponent, by Riot's count; it can be negative."
+      },
+      "turretTakedowns": {
+        "label": "Turrets",
+        "tip": "Turrets you destroyed or helped destroy, per game."
+      },
+      "plates": {
+        "label": "Plates",
+        "tip": "Turret plates you took, per game."
+      },
+      "firstTower": {
+        "label": "First turret",
+        "tip": "Games where you destroyed or helped take the first turret."
+      },
+      "inhibitorTakedowns": {
+        "label": "Inhibitors",
+        "tip": "Inhibitors you destroyed or helped destroy, per game."
+      },
+      "nexusTakedowns": {
+        "label": "Nexus",
+        "tip": "Nexuses you destroyed or helped destroy."
+      },
+      "dragonTakedowns": {
+        "label": "Dragons",
+        "tip": "Dragons you took or helped take, per game."
+      },
+      "dragonSoul": {
+        "label": "Dragon soul",
+        "tip": "Games where your team got the soul: 4 elemental dragons (an approximation)."
+      },
+      "elders": {
+        "label": "Elder dragons",
+        "tip": "Your team's elder dragons."
+      },
+      "baronTakedowns": {
+        "label": "Barons",
+        "tip": "Barons you took or helped take, per game."
+      },
+      "heraldTakedowns": {
+        "label": "Heralds",
+        "tip": "Heralds you took or helped take, per game."
+      },
+      "voidgrubs": {
+        "label": "Voidgrubs",
+        "tip": "Voidgrubs killed per game."
+      },
+      "turretShare": {
+        "label": "Turret share",
+        "tip": "Your turrets ÷ your team's turrets."
+      },
+      "epicShare": {
+        "label": "Epic objective share",
+        "tip": "Your dragons, barons and heralds ÷ your team's."
+      },
+      "steals": {
+        "label": "Objectives stolen",
+        "tip": "Objectives you stole or helped steal."
+      },
+      "csAt10": {
+        "label": "CS at 10",
+        "tip": "Lane minions + monsters by minute 10."
+      },
+      "maxCsLead": {
+        "label": "Biggest CS lead",
+        "tip": "Your biggest CS lead over your lane opponent in the game."
+      },
+      "aheadAfterLaning": {
+        "label": "Ahead after laning",
+        "tip": "Games where you left the laning phase with more gold and XP than your opponent."
+      },
+      "maxLevelLead": {
+        "label": "Biggest level lead",
+        "tip": "Your biggest level lead over your lane opponent."
+      },
+      "aheadEarlyLaning": {
+        "label": "Ahead early in lane",
+        "tip": "Games where you were ahead in gold and XP early in the laning phase."
+      },
+      "earlyTakedowns": {
+        "label": "Takedowns before 10",
+        "tip": "Kills and assists before minute 10, from the timeline."
+      },
+      "levelOneTakedowns": {
+        "label": "Level 1 takedowns",
+        "tip": "Kills and assists before the jungle monsters spawn."
+      },
+      "gankKills": {
+        "label": "Gank kills",
+        "tip": "Kills on lanes early in the game, playing jungle."
+      },
+      "roamKills": {
+        "label": "Roam kills",
+        "tip": "Kills on other lanes early in the game, playing a lane."
+      }
+    }
   },
   "rank": {
     "label": "{{tier}} · {{lp}} LP",
@@ -74,11 +452,19 @@
     "evasion": "Evasion"
   },
   "radar": {
-    "ranked": "Ranked",
-    "caption": "Attributes from 0 to 100, compared with the league's players at the same position",
+    "caption": "Attributes from 1 to 99 per axis",
     "attribute": "Attribute",
     "notEnough": "not enough data",
-    "notEnoughNote": "Not enough data: attributes show from {{min}} ranked games."
+    "notEnoughNote": "Not enough data: attributes show from {{min}} ranked games.",
+    "smallKey": "small sample",
+    "small": "(small sample)",
+    "reading": "{{series}} {{score}}",
+    "readingValue": "{{series}} {{score}}, {{value}}",
+    "readingMissing": "{{series}}: {{reason}}",
+    "readout": "{{axis}}: {{readings}}",
+    "tipValue_one": "{{series}} {{score}}: {{metrics}} · {{count}} game",
+    "tipValue_other": "{{series}} {{score}}: {{metrics}} · {{count}} games",
+    "metricScore": "{{value}} ({{score}})"
   },
   "champion": {
     "games_one": "{{count}} game",
@@ -86,7 +472,7 @@
     "winRate": "win rate"
   },
   "highlight": {
-    "axis": "Standout {{axis}} · {{value}}",
+    "axis": "Standout {{axis}} · {{value}} ({{view}})",
     "champion_one": "{{winRate}} win rate on {{champion}} over {{count}} game",
     "champion_other": "{{winRate}} win rate on {{champion}} over {{count}} games",
     "pentakills_one": "{{count}} pentakill",
@@ -94,7 +480,9 @@
   },
   "errors": {
     "player_not_found": "Player not found.",
-    "invalid_player_id": "That player address is not valid."
+    "invalid_player_id": "That player address is not valid.",
+    "invalid_view": "That details view is not valid.",
+    "invalid_limit": "That number of games is not valid."
   },
   "page": {
     "back": "Players",
@@ -125,10 +513,246 @@
     "games_other": "Card built from {{count}} {{queue}} ranked games, from {{from}} to today — Riot's API does not reach older games.",
     "noGames": "No ranked games from this season found yet.",
     "flexFallback": "With fewer than {{min}} Solo/Duo games, the card uses Flex.",
-    "peers_one": "Attributes compared with {{count}} league player at the same position.",
-    "peers_other": "Attributes compared with {{count}} league players at the same position.",
+    "reference": "Attributes use fixed references (benchmark {{version}}), never compared with league players.",
     "notEnough": "Attributes show from {{min}} games.",
     "claimQuestion": "Is this you?",
     "claim": "Claim this player"
+  },
+  "axisTip": {
+    "fighting": "How much you take part in your team's kills. 99 = pro-level kill participation.",
+    "damage": "Damage to champions per minute and your share of the team's. Fixed scale: 60 = typical, 99 = top of solo queue.",
+    "survival": "How rarely you die and how little of the game you spend dead. Fixed scale.",
+    "farming": "Minions and monsters per minute, and gold per minute. 99 only at 11 CS/min; 10 CS/min, the excellence standard, is 95.",
+    "vision": "Vision score per minute, control wards placed and wards cleared. Fixed scale: 99 = pro-level vision.",
+    "earlyGame": "CS at 10 minutes, your biggest CS lead over your lane opponent, and how often you leave lane ahead.",
+    "precision": "Skillshots that hit enemy champions, per minute. Only hits count, never abilities cast; depends on your champions.",
+    "evasion": "Enemy skillshots you dodged per minute, close calls included."
+  },
+  "kind": {
+    "standard": "Standard axis, 1 to 99 on a fixed scale, the same for everyone: 30 = floor, 60 = typical, 99 = excellence.",
+    "league": "League axis, 1 to 99: the floor comes from the games the league plays in, and 99 only at the excellence target."
+  },
+  "metric": {
+    "killParticipation": "{{value}} kill participation",
+    "takedownsPerMin": "{{value}} kills + assists/min",
+    "damagePerMin": "{{value}} damage/min",
+    "damageShare": "{{value}} of team damage",
+    "deathsPerMin": "{{value}} deaths/min",
+    "deadShare": "{{value}} of the game dead",
+    "csPerMin": "{{value}} CS/min",
+    "goldPerMin": "{{value}} gold/min",
+    "visionPerMin": "{{value}} vision/min",
+    "controlWardsPerMin": "{{value}} control wards/min",
+    "wardsKilledPerMin": "{{value}} wards cleared/min",
+    "csAt10": "{{value}} CS at 10",
+    "maxCsLead": "{{value}} biggest CS lead",
+    "laningLead": "{{value}} of games ahead in lane",
+    "skillshotsHitPerMin": "{{value}} hits/min",
+    "skillshotsDodgedPerMin": "{{value}} dodges/min",
+    "quickDodgesPerMin": "{{value}} close dodges/min",
+    "other": "{{value}}"
+  },
+  "missing": {
+    "not_enough_games": "not enough data",
+    "few_skillshots": "few skillshots (under 40% of games with a hit)",
+    "no_data": "no data (typed games don't have this stat)"
+  },
+  "view": {
+    "label": "Series",
+    "ranked": "Ranked",
+    "league": "Championship",
+    "noLeague": "No championship games yet: only the ranked series.",
+    "rankedLine_one": "Median of your {{count}} ranked game as {{position}}; with few games it leans toward 60. Fixed references, never compared with league players.",
+    "rankedLine_other": "Median of your {{count}} ranked games as {{position}}; with few games it leans toward 60. Fixed references, never compared with league players.",
+    "leagueLine_one": "Average of your {{count}} championship game as {{position}}; with few games it leans toward the league's average there.",
+    "leagueLine_other": "Average of your {{count}} championship games as {{position}}; with few games it leans toward the league's average there.",
+    "flexLine": "Flex uses the Solo/Duo references."
+  },
+  "overall": {
+    "label": "Rakuzan rating",
+    "none": "–",
+    "caption": "Computed only from Rakuzan League games. Not a Riot ranking or MMR.",
+    "tip": "Championship games only: your averages at your position, weighed against the league's players there. 55 = the lowest level at the position in the league, 99 = excellence. Provisional until 6 games.",
+    "provisional": "Provisional",
+    "sr": "Rakuzan rating {{value}}",
+    "srNone": "Rakuzan rating not out yet",
+    "status": {
+      "no_games": "The rating comes after your first championship games.",
+      "few_games_one": "{{count}} championship game as {{position}}: the rating shows from 3.",
+      "few_games_other": "{{count}} championship games as {{position}}: the rating shows from 3.",
+      "few_peers": "The rating shows once 3 players at the position have 3 games ({{peers}} so far).",
+      "provisional_one": "Provisional: {{count}} game as {{position}}, weighed against {{peers}} players there; settled from 6.",
+      "provisional_other": "Provisional: {{count}} games as {{position}}, weighed against {{peers}} players there; settled from 6.",
+      "ok_one": "{{count}} game as {{position}}, weighed against {{peers}} players there.",
+      "ok_other": "{{count}} games as {{position}}, weighed against {{peers}} players there."
+    }
+  },
+  "info": {
+    "what": "What is {{label}}?"
+  },
+  "panel": {
+    "title": "More details · {{name}}",
+    "close": "Close",
+    "noRiotAccount": "No Riot account linked: there are no ranked games to show.",
+    "noGames": {
+      "ranked": "No usable ranked games yet.",
+      "league": "No championship games this season yet."
+    },
+    "anyPosition": "any position",
+    "summaryRanked_one": "Median of your {{count}} {{queue}} game as {{position}}, beside the position's typical value in the reference games (benchmark {{benchmark}}).",
+    "summaryRanked_other": "Median of your {{count}} {{queue}} games as {{position}}, beside the position's typical value in the reference games (benchmark {{benchmark}}).",
+    "summaryLeague_one": "Average of your {{count}} championship game as {{position}}, beside the league's average at the position.",
+    "summaryLeague_other": "Average of your {{count}} championship games as {{position}}, beside the league's average at the position."
+  },
+  "statGroup": {
+    "count_one": "{{count}} number",
+    "count_other": "{{count}} numbers",
+    "combat": {
+      "name": "Combat",
+      "tip": "Kills, deaths, assists, multikills, plays, and how much you cast abilities and spells. Each number beside the position's reference."
+    },
+    "damage": {
+      "name": "Damage",
+      "tip": "Damage to champions, your share of the team's, the damage type, and damage to structures and objectives."
+    },
+    "survival": {
+      "name": "Survival",
+      "tip": "How much you die, how much damage you take or prevent, and how often you escaped by a hair."
+    },
+    "team": {
+      "name": "Team and support",
+      "tip": "Healing and shielding on allies, allies saved and the support quest."
+    },
+    "farm": {
+      "name": "Farm and gold",
+      "tip": "Lane and jungle CS, gold, bounties and the enemy jungle."
+    },
+    "vision": {
+      "name": "Vision",
+      "tip": "Vision score, wards placed and cleared, and control wards."
+    },
+    "objectives": {
+      "name": "Objectives",
+      "tip": "Turrets, plates, inhibitors, dragons, barons, heralds, voidgrubs and steals."
+    },
+    "early": {
+      "name": "Early game",
+      "tip": "CS at 10, leads over your lane opponent and early kills."
+    }
+  },
+  "agg": {
+    "median": "Median of your games.",
+    "mean": "Average per game.",
+    "leagueMean": "Average of your championship games (per minute: total ÷ total minutes).",
+    "rate": "Share of your games.",
+    "total": "Total over your games ({{perGame}} per game).",
+    "ratio": "Ratio of your games' totals.",
+    "games_one": "Over {{count}} game.",
+    "games_other": "Over {{count}} games.",
+    "axis": "Feeds the radar's {{axis}} axis.",
+    "perGame": "{{value}}/game"
+  },
+  "unit": {
+    "count": "{{value}}",
+    "perMin": "{{value}}/min",
+    "percent": "{{value}}",
+    "seconds": "{{value}}",
+    "ratio": "{{value}}"
+  },
+  "reference": {
+    "ranked": "The position's typical value in the reference games: {{value}}.",
+    "league": "The league's average at the position this season: {{value}}."
+  },
+  "referenceShort": {
+    "ranked": "typical {{value}}",
+    "league": "league {{value}}"
+  },
+  "timeline": {
+    "title": "Timeline",
+    "games_one": "From {{count}} game with a Riot timeline.",
+    "games_other": "From {{count}} games with a Riot timeline.",
+    "none": {
+      "ranked": "No timeline yet: it comes from your latest 10 ranked games, once Riot data collection reaches them.",
+      "league": "No timeline: only championship games with an attached Riot match have one; typed ones don't."
+    },
+    "earlyTakedownsName": "Takedowns before 10",
+    "earlyTakedowns": "Kills and assists before 10 min: {{value}} per game",
+    "earlyTakedownsTip": "Average per game of kills and assists before 10:00, counted on the timeline.",
+    "gold": "Gold over the game",
+    "goldTip": "Your total gold at 5, 10, 15, 20, 25 and 30 minutes, averaged over the games with a timeline. A shorter game does not count at the minutes it never reached.",
+    "minute": "{{minute}} min",
+    "goldAt_one": "{{minute}} min: {{value}} gold ({{count}} game)",
+    "goldAt_other": "{{minute}} min: {{value}} gold ({{count}} games)",
+    "minuteHead": "Minute",
+    "goldHead": "Gold",
+    "lane": "Against your lane opponent",
+    "laneTip": "You minus the opponent at your position at 10 and 15 minutes — gold, CS, XP and level —, averaged over the games with a timeline.",
+    "atMinute": "{{minute}} min",
+    "diff": {
+      "gold": "Gold",
+      "cs": "CS",
+      "xp": "XP",
+      "level": "Level"
+    },
+    "map": "Where you killed and died",
+    "mapTip": "Each mark is a kill (circle), a death (cross) or an assist (ring) in the games with a timeline. The table counts them by map zone.",
+    "noPoints": "No kills, deaths or assists in these games.",
+    "mapShow": "Show on the map",
+    "kind": {
+      "kills_one": "{{count}} kill",
+      "kills_other": "{{count}} kills",
+      "deaths_one": "{{count}} death",
+      "deaths_other": "{{count}} deaths",
+      "assists_one": "{{count}} assist",
+      "assists_other": "{{count}} assists"
+    },
+    "kindHead": {
+      "kills": "Kills",
+      "deaths": "Deaths",
+      "assists": "Assists"
+    },
+    "zones": "By map zone",
+    "zone": "Zone",
+    "zoneName": {
+      "blueBase": "Blue base",
+      "redBase": "Red base",
+      "top": "Top lane",
+      "mid": "Mid lane",
+      "bot": "Bot lane",
+      "river": "River",
+      "blueJungle": "Blue jungle",
+      "redJungle": "Red jungle"
+    }
+  },
+  "games": {
+    "title": {
+      "ranked": "Latest ranked games",
+      "league": "Championship games"
+    },
+    "none": {
+      "ranked": "No ranked games yet.",
+      "league": "No championship games this season yet."
+    },
+    "caption": "Latest games, newest first",
+    "game": "Game",
+    "result": "Result",
+    "kda": "K/D/A",
+    "kdaLong": "Kills / deaths / assists",
+    "cs": "CS",
+    "gold": "Gold",
+    "damage": "Damage",
+    "vision": "Vision",
+    "kp": "KP",
+    "kpLong": "Kill participation",
+    "share": "Dmg %",
+    "shareLong": "Share of the team's damage",
+    "csAt10": "CS@10",
+    "csAt10Long": "CS at 10 minutes",
+    "goldDiff10": "Gold@10",
+    "goldDiff10Long": "Gold against your lane opponent at 10 minutes",
+    "versus": "vs {{team}} · game {{game}}",
+    "win": "Win",
+    "loss": "Loss",
+    "kdaValue": "{{kills}}/{{deaths}}/{{assists}}"
   }
 }

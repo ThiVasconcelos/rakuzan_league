@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { Series, Slot, Team } from '../api'
 import { formatDateTime } from '../format'
+import { isDoubleWalkover } from '../season'
 import { Basketball } from './Basketball'
 import { TeamLink, TeamTag } from './TeamTag'
 
@@ -58,6 +59,7 @@ function Meta({ series, timeZone, timeOnly, lng }: Omit<Props, 'teams'> & { lng:
   const { t } = useTranslation()
   if (series.scoreA !== null && series.scoreB !== null) {
     const score = `${series.scoreA}–${series.scoreB}`
+    if (isDoubleWalkover(series)) return t('series.doubleWalkover')
     return series.status === 'walkover' ? `${score} ${t('status.walkover')}` : score
   }
   if (series.status === 'awaiting_result' || series.status === 'walkover_overdue') return t(`status.${series.status}`)

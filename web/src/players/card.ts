@@ -1,6 +1,8 @@
 import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
+import { formatNumber } from '../format'
 import { PLAYERS_PATH } from '../routes'
-import type { CardFront, Lane, Profile, Rank, TeamRef } from './api'
+import type { CardFront, Lane, Overall, Profile, Rank, TeamRef, Unit, View } from './api'
 
 // Data Dragon, pinned to the version internal/cards/champions.json comes
 // from (design-manual/README.md → Imagery).
@@ -11,9 +13,30 @@ export const championIcon = (id: string) => `${DDRAGON}/${DDRAGON_VERSION}/img/c
 export const championArt = (id: string) => `${DDRAGON}/img/champion/loading/${id}_0.jpg`
 // A profile icon, as the claim's icon check asks the player to set it.
 export const profileIcon = (id: number) => `${DDRAGON}/${DDRAGON_VERSION}/img/profileicon/${id}.png`
+// Summoner's Rift, the minimap the kill and death map draws on.
+export const riftMap = () => `${DDRAGON}/${DDRAGON_VERSION}/img/map/map11.png`
 
-// The position as a jersey number (design-manual → Player card).
-export const JERSEY: Record<Lane, number> = { top: 1, jungle: 2, mid: 3, bot: 4, support: 5 }
+// A real value as the API sends it (docs/players.md → API): percentages
+// 0–100, seconds (shown in minutes from one up), counts and rates. Big
+// numbers lose their decimals; options add, e.g., a sign.
+export function formatValue(value: number, unit: Unit, lng: string, options?: Intl.NumberFormatOptions): string {
+  if (unit === 'percent') return formatNumber(value / 100, lng, { style: 'percent', maximumFractionDigits: 1, ...options })
+  if (unit === 'seconds') {
+    const minutes = Math.abs(value) >= 60
+    return formatNumber(minutes ? value / 60 : value, lng, {
+      style: 'unit',
+      unit: minutes ? 'minute' : 'second',
+      unitDisplay: 'short',
+      maximumFractionDigits: minutes ? 1 : 0,
+      ...options,
+    })
+  }
+  const size = Math.abs(value)
+  // A rare event's rate (0,002 per game) keeps its first digits.
+  if (size > 0 && size < 0.1) return formatNumber(value, lng, { maximumSignificantDigits: 2, ...options })
+  const digits = unit === 'ratio' || size < 10 ? 2 : size < 100 ? 1 : 0
+  return formatNumber(value, lng, { maximumFractionDigits: digits, ...options })
+}
 
 const TIERS = [
   'IRON',
@@ -42,6 +65,11 @@ export function rankLabel(t: TFunction<'players'>, rank: Rank): string {
 
 // The players page tab in the URL: ?aba=free-agents, or none for the teams.
 export const TAB_PARAM = 'aba'
+
+// "Mais detalhes" open on a player's page, and its view:
+// ?detalhes=ranqueadas, ?detalhes=campeonato.
+export const DETAILS_PARAM = 'detalhes'
+export const VIEW_PARAM: Record<View, string> = { ranked: 'ranqueadas', league: 'campeonato' }
 
 // The list a visitor walks with previous / next: a team, by its lowercase
 // tag (also its anchor on the players page), or the free agents.
@@ -77,4 +105,11 @@ export function positionKey(
 ): `position.${Lane}` | 'position.substitute' | undefined {
   if (front.substitute) return 'position.substitute'
   return front.position ? `position.${front.position}` : undefined
+}
+
+// Where the Nota Rakuzan stands, in words: its tip and the player page say it.
+export function useOverallText(overall: Overall): string {
+  const { t } = useTranslation(['players', 'translation'])
+  const position = overall.position ? t(`position.${overall.position}`, { ns: 'translation' }) : ''
+  return t(`overall.status.${overall.status}`, { count: overall.games, peers: overall.peers, position })
 }

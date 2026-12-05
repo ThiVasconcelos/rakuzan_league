@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { Series, SeriesStatus, Slot, Team } from '../api'
 import { formatDateTime, formatNumber } from '../format'
 import { SeriesMvp } from '../mvp/PollStrip'
-import { teamStyle } from '../season'
+import { isDoubleWalkover, teamStyle } from '../season'
 import { Icon, type IconName } from './Icon'
 import { TeamLink } from './TeamTag'
 
@@ -33,7 +33,9 @@ export function SeriesCard({ series, bestOf, timeZone, teams, order }: Props) {
   const teamB = series.teamB === null ? undefined : teams.get(series.teamB)
   const winner = series.winnerId === null ? undefined : teams.get(series.winnerId)
   const won = winner === undefined ? null : winner === teamA ? 'a' : 'b'
-  const result = (side: 'a' | 'b'): Result | undefined => (won === null ? undefined : won === side ? 'winner' : 'loser')
+  const bothLost = isDoubleWalkover(series)
+  const result = (side: 'a' | 'b'): Result | undefined =>
+    bothLost ? 'loser' : won === null ? undefined : won === side ? 'winner' : 'loser'
 
   // The winner's color edges the card on its side (design-manual → Series card).
   const style = { ...(winner && teamStyle(winner)), '--i': order } as CSSProperties
@@ -48,9 +50,9 @@ export function SeriesCard({ series, bestOf, timeZone, teams, order }: Props) {
               {t(series.status === 'walkover' ? 'series.wonByWalkover' : 'series.won', { team: winner.name })}
             </span>
           )}
-          <span className={won === 'b' ? 'is-loser' : undefined}>{formatNumber(series.scoreA, i18n.language)}</span>
+          <span className={result('a') === 'loser' ? 'is-loser' : undefined}>{formatNumber(series.scoreA, i18n.language)}</span>
           {' – '}
-          <span className={won === 'a' ? 'is-loser' : undefined}>{formatNumber(series.scoreB, i18n.language)}</span>
+          <span className={result('b') === 'loser' ? 'is-loser' : undefined}>{formatNumber(series.scoreB, i18n.language)}</span>
         </div>
       ) : (
         <div className="series__center series__center--pending">{t('series.bestOf', { count: bestOf })}</div>
@@ -64,7 +66,8 @@ export function SeriesCard({ series, bestOf, timeZone, teams, order }: Props) {
   )
 }
 
-// A series' status as a chip, icon + label; a scheduled one names its time.
+// A series' status as a chip, icon + label; a scheduled one names its time,
+// a double walkover says both teams lost.
 export function SeriesStatusChip({ series, timeZone }: { series: Series; timeZone: string }) {
   const { t, i18n } = useTranslation()
   const [chip, icon] = STATUS_CHIP[series.status]
@@ -73,7 +76,9 @@ export function SeriesStatusChip({ series, timeZone }: { series: Series; timeZon
       <Icon name={icon} />
       {series.status === 'scheduled' && series.scheduledAt
         ? t('status.scheduled', { when: formatDateTime(series.scheduledAt, i18n.language, timeZone) })
-        : t(`status.${series.status}`)}
+        : isDoubleWalkover(series)
+          ? t('series.doubleWalkover')
+          : t(`status.${series.status}`)}
     </span>
   )
 }

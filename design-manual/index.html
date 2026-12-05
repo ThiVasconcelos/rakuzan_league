@@ -975,19 +975,38 @@
           <h3 class="manual-group__title">Player card</h3>
           <p class="manual-note manual-note--lead">
             Real cards of four league players, rendered from <code>data/players.js</code> (the JSON of
-            <code>GET /api/players/{id}/card</code>). The jersey number is the position (Top 1, Jungle 2, Mid 3,
-            Bot 4, Support 5); faint half-court lines sit behind the front. Hover to tilt, flip to see the back. Art
-            and icons: Data Dragon.
+            <code>GET /api/players/{id}/card</code>, v2). One size for both faces (63:88). The art's corner holds
+            the Nota Rakuzan — a muted "–" until the player has enough championship games — with its label, info
+            tip and the position; faint half-court lines sit behind the front. Flip to see the back: the series
+            switch (only with championship games), the radar on one 1–99 scale whose labels are the axes' tips,
+            champions and highlights scrolling between the head and the buttons. Hover to tilt. Art and icons:
+            Data Dragon. The championship series and the Nota show here once the league has typed games and this
+            file is regenerated.
           </p>
           <div class="manual-row manual-cards" data-player-cards></div>
+        </div>
+
+        <div class="manual-group" id="info-tooltip">
+          <h3 class="manual-group__title">Info tooltip</h3>
+          <p class="manual-note manual-note--lead">
+            An "i" beside a label: hover, keyboard focus or a tap opens what the number measures and how it is
+            computed; Esc, a tap elsewhere or blur closes it. One open at a time, never over the number.
+          </p>
+          <dl class="player-card__stats manual-gap">
+            <div>
+              <dt data-info-demo="CS/min" data-info-words="Minions and monsters per minute: total CS ÷ total minutes of the card's ranked games.">CS/min</dt>
+              <dd>6.3</dd>
+            </div>
+          </dl>
         </div>
 
         <div class="manual-group" id="mini-card">
           <h3 class="manual-group__title">Mini card</h3>
           <p class="manual-note manual-note--lead">
-            The small front of a card, for lists: art crop, jersey number, team tag (a free agent shows a chip),
-            name, position, rank and three stats. The whole card is one link and tilts slightly on hover. The last
-            one has no Riot account: a silhouette and the state in words.
+            The small front of a card, for lists: art crop, the Nota Rakuzan in the corner (a muted "–" until
+            enough championship games), team tag (a free agent shows a chip), name on one line, position, rank and
+            three stats. Every mini card has one size. The whole card is one link and tilts slightly on hover. The
+            last one has no Riot account: a silhouette and the state in words.
           </p>
           <ul class="players-grid" data-mini-cards></ul>
         </div>
@@ -1056,8 +1075,9 @@
           <h3 class="manual-group__title">Player page</h3>
           <p class="manual-note manual-note--lead">
             The big card with previous / next through the list the visitor came from (under the card on phones,
-            beside it from md), and the details beside it from lg: team, ranks with the season record, every
-            champion, highlights and the data note. Opened from the list, the mini card grows into this card (View
+            beside it from md), and the details beside it from lg: team, the Nota Rakuzan with its caption, More
+            details, ranks with the season record, every champion, highlights and the data note. Opened from the
+            list, the mini card grows into this card (View
             Transitions); with reduced motion the page just changes. Above them: back to the list (below md it names
             only the list) and copy link. A team player no one has claimed yet ends with "Is this you?".
           </p>
@@ -1091,6 +1111,17 @@
                   <a class="team-link" href="#players-grid"><span class="team-link__name"></span></a>
                 </div>
               </header>
+              <section class="player-details__block" data-overall>
+                <h5 class="player-details__title">Rakuzan rating</h5>
+                <div class="overall-line">
+                  <span class="overall-line__value"></span>
+                  <span class="overall-line__text"></span>
+                </div>
+                <p class="player-details__note">Computed only from Rakuzan League games. Not a Riot ranking or MMR.</p>
+              </section>
+              <p class="player-details__actions">
+                <a class="btn btn--primary btn--sm" href="#details-panel">More details</a>
+              </p>
               <section class="player-details__block">
                 <h5 class="player-details__title">Ranked</h5>
                 <dl class="player-ranks">
@@ -1106,12 +1137,26 @@
               <section class="player-details__block" data-highlights>
                 <h5 class="player-details__title">Highlights</h5>
               </section>
-              <p class="player-details__note"></p>
+              <p class="player-details__note" data-note></p>
               <p class="player-details__claim">
                 Is this you?
                 <a class="btn btn--ghost btn--sm" href="#player-page">Claim this player</a>
               </p>
             </div>
+          </div>
+        </div>
+
+        <div class="manual-group" id="details-panel">
+          <h3 class="manual-group__title">Details panel</h3>
+          <p class="manual-note manual-note--lead">
+            "Mais detalhes", from <code>data/players.js</code> (the JSON of <code>GET /api/players/{id}/details</code>
+            and <code>/games</code>): in the app a dialog in the URL — full screen on phones, a large panel from md —
+            with the view switch (only with championship games). Here in place: the summary, the stat groups (the
+            first two open), the timeline section and the latest games (five shown; from md every column).
+          </p>
+          <div class="details-panel-demo" data-details-panel>
+            <h4 class="dialog__title">More details</h4>
+            <div class="details-panel__body"></div>
           </div>
         </div>
 
@@ -1264,7 +1309,7 @@
         <div class="manual-group">
           <h3 class="manual-group__title">Form controls</h3>
           <div class="grid-cards manual-forms">
-            <div class="field dtp" data-picker data-min="2027-01-11" data-max="2027-01-15" data-today="2027-01-13" data-date="2027-01-13" data-time="21:00">
+            <div class="field dtp" data-picker data-min="2027-01-11" data-max="2027-01-17" data-today="2027-01-13" data-date="2027-01-16" data-time="21:00">
               <span class="field__label" id="dtp-label">Agreed time</span>
               <button class="input dtp__trigger" type="button" aria-expanded="false" aria-controls="dtp-panel" aria-labelledby="dtp-label dtp-value" aria-describedby="dtp-zone">
                 <svg class="icon" aria-hidden="true"><use href="#i-calendar" /></svg><span id="dtp-value"></span>
@@ -1280,6 +1325,7 @@
                   <thead><tr><th scope="col" class="cal__weekday"><span aria-hidden="true">Mon</span><span class="sr-only">Monday</span></th><th scope="col" class="cal__weekday"><span aria-hidden="true">Tue</span><span class="sr-only">Tuesday</span></th><th scope="col" class="cal__weekday"><span aria-hidden="true">Wed</span><span class="sr-only">Wednesday</span></th><th scope="col" class="cal__weekday"><span aria-hidden="true">Thu</span><span class="sr-only">Thursday</span></th><th scope="col" class="cal__weekday"><span aria-hidden="true">Fri</span><span class="sr-only">Friday</span></th><th scope="col" class="cal__weekday"><span aria-hidden="true">Sat</span><span class="sr-only">Saturday</span></th><th scope="col" class="cal__weekday"><span aria-hidden="true">Sun</span><span class="sr-only">Sunday</span></th></tr></thead>
                   <tbody></tbody>
                 </table>
+                <p class="dtp__legend"><span data-ball="sm"></span>Weekend: the preferred time to play</p>
                 <div class="dtp__times">
                   <span class="field__label" id="dtp-times">Time</span>
                   <div class="segmented" role="group" aria-labelledby="dtp-times"><button type="button" class="segmented__option" aria-pressed="false">19:00</button><button type="button" class="segmented__option" aria-pressed="false">20:00</button><button type="button" class="segmented__option" aria-pressed="false">21:00</button><button type="button" class="segmented__option" aria-pressed="false">22:00</button></div>
@@ -1338,6 +1384,7 @@
               <button type="button" class="segmented__option" aria-pressed="false">Series</button>
               <button type="button" class="segmented__option" aria-pressed="false">Rosters</button>
               <button type="button" class="segmented__option" aria-pressed="false">Activity</button>
+              <button type="button" class="segmented__option" aria-pressed="false">Admins</button>
             </div>
           </header>
           <section class="queue-group" aria-labelledby="manual-queue-claims">
@@ -1468,6 +1515,32 @@
             <li class="audit__entry"><span class="audit__time">Thu 10/12 22:41</span><span class="audit__what"><span class="audit__who">Nelly</span> recorded the result 2–1 · Round 1 · JDG × MDP</span></li>
             <li class="audit__entry"><span class="audit__time">Thu 10/12 22:40</span><span class="audit__what"><span class="audit__who">Sato</span> confirmed the time Wed 09/12 21:00 · Round 1 · JDG × MDP</span></li>
           </ol>
+
+          <section class="queue-group" aria-labelledby="manual-admins">
+            <h4 class="queue-group__title" id="manual-admins">Current admins <span class="chip">2</span></h4>
+            <ul class="request-list">
+              <li class="request">
+                <img class="request__avatar" src="https://cdn.discordapp.com/embed/avatars/2.png" alt="" width="36" height="36" />
+                <div class="request__body">
+                  <p class="request__title">pitbull <span class="chip chip--gold">You</span> <span class="chip chip--accent">Root</span></p>
+                  <p class="request__meta">Root admin: set on the server, not here · Plays as <a class="text-link" href="#panels">Pitbull</a></p>
+                </div>
+              </li>
+              <li class="request">
+                <img class="request__avatar" src="https://cdn.discordapp.com/embed/avatars/4.png" alt="" width="36" height="36" />
+                <div class="request__body">
+                  <p class="request__title">Mike Gala</p>
+                  <p class="request__meta">Made admin by pitbull on Sat 05/12 21:00 · Plays as <a class="text-link" href="#panels">Gala</a></p>
+                  <p class="request__title">Revoke admin from Mike Gala? It takes effect at once.</p>
+                </div>
+                <div class="request__action panel-actions">
+                  <button class="btn btn--danger btn--sm" type="button">Confirm</button>
+                  <button class="btn btn--ghost btn--sm" type="button">Cancel</button>
+                </div>
+              </li>
+            </ul>
+          </section>
+          <p class="manual-note">Admins: the person's Discord avatar leads the row; a root admin has a chip and never a button; a write asks first, in the row.</p>
         </div>
 
         <div class="manual-group">

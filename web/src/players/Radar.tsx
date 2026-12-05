@@ -1,160 +1,178 @@
-import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import type { AxisValue, View } from './api'
+import { useTip } from './useTip'
 
-// Port of the design manual's radar (design-manual/manual.js). Axes run
-// 0–100; series 1 has circle markers, series 2 squares, so identity never
-// rests on color alone. A null value is "not enough data": the axis sits at
-// the center with no marker. Each axis is a focus stop named with its
-// values, as its tooltip shows them; the sr-only table carries them too.
+// Port of the design manual's radar (design-manual/manual.js; README →
+// Data viz). Axes run 1–99 on one scale for both series: ranked in series 1
+// with circle markers, championship in series 2 with squares, so identity
+// never rests on color alone. A null value is a gap — no marker, and the
+// outline breaks there — never a 0. A marker on a small sample is hollow.
+// The focused series draws on top; the other stays faint behind it. Each
+// axis label is a button that names every series' value and opens the
+// axis's info tooltip; an sr-only table carries the values too.
 
 export interface RadarSeries {
+  view: View
   name: string
-  values: (number | null)[]
+  values: (AxisValue | null)[] // one per axis, in radar order
+}
+
+export interface RadarAxis {
+  name: string
+  label: ReactNode // what the label shows: the name, the focused score, a real value
+  readout: string // its accessible name: every series' value
+  tip: ReactNode
 }
 
 interface Props {
-  axes: string[]
+  axes: RadarAxis[]
   series: RadarSeries[]
+  focus: View
   shown: boolean // the series grow from the center once shown
   caption: string // the sr-only table's caption
   heading: string // the sr-only table's first column
-  empty: string // a value with not enough data, in the tooltip and table
+  empty: string // a value with not enough data, in the table
+  small: string // the legend's key for a small sample
 }
 
-const RADIUS = 90
+// The chart's box in SVG units; the polygon's radius and where labels sit.
+const WIDTH = 300
+const HEIGHT = 260
+const RADIUS = 72
+const LABEL_AT = RADIUS + 7
 const RINGS = [0.25, 0.5, 0.75, 1]
-const SERIES_COLORS = ['--color-series-1', '--color-series-2']
+const SERIES_COLOR: Record<View, string> = { ranked: '--color-series-1', league: '--color-series-2' }
 
-export function Radar({ axes, series, shown, caption, heading, empty }: Props) {
-  const box = useRef<HTMLDivElement>(null)
-  const tooltip = useRef<HTMLDivElement>(null)
-  const labels = useRef<(SVGTextElement | null)[]>([])
-  const [active, setActive] = useState<number | null>(null)
+const angle = (i: number, n: number) => -Math.PI / 2 + (i * 2 * Math.PI) / n
+const at = (i: number, n: number, r: number) => [Math.cos(angle(i, n)) * r, Math.sin(angle(i, n)) * r]
+const points = (pairs: number[][]) => pairs.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')
 
-  const angle = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / axes.length
-  const at = (i: number, scale: number) => [Math.cos(angle(i)) * RADIUS * scale, Math.sin(angle(i)) * RADIUS * scale]
-  const polygon = (scales: number[]) => scales.map((s, i) => at(i, s).map((n) => n.toFixed(1)).join(',')).join(' ')
-  const value = (v: number | null) => (v === null ? empty : String(v))
-  const readings = (i: number) => series.map((s) => `${s.name} ${value(s.values[i])}`)
-
-  // Centered on the label, clamped inside the chart so the card never clips it.
-  useLayoutEffect(() => {
-    const label = active === null ? null : labels.current[active]
-    if (!label || !box.current || !tooltip.current) return
-    const boxRect = box.current.getBoundingClientRect()
-    const labelRect = label.getBoundingClientRect()
-    const half = tooltip.current.offsetWidth / 2
-    const center = labelRect.left + labelRect.width / 2 - boxRect.left
-    tooltip.current.style.left = `${Math.min(Math.max(center, half), boxRect.width - half)}px`
-    tooltip.current.style.top = `${labelRect.top - boxRect.top}px`
-  }, [active])
+export function Radar({ axes, series, focus, shown, caption, heading, empty, small }: Props) {
+  const n = axes.length
+  const ring = (scale: number) => points(axes.map((_, i) => at(i, n, RADIUS * scale)))
+  // Focused series last, so it draws on top.
+  const ordered = [...series].sort((a, b) => Number(a.view === focus) - Number(b.view === focus))
+  const anySmall = series.some((s) => s.values.some((v) => v?.small))
 
   return (
-    <div className="radar" ref={box} data-shown={shown || undefined}>
+    <div className="radar" data-shown={shown || undefined}>
       {series.length > 0 && (
         <ul className="legend">
-          {series.map((s, i) => (
+          {series.map((s) => (
             <li
-              key={s.name}
-              className={i === 1 ? 'legend__item legend__item--square' : 'legend__item'}
-              style={{ '--series': `var(${SERIES_COLORS[i]})` } as CSSProperties}
+              key={s.view}
+              className={s.view === 'league' ? 'legend__item legend__item--square' : 'legend__item'}
+              style={{ '--series': `var(${SERIES_COLOR[s.view]})` } as CSSProperties}
             >
               {s.name}
             </li>
           ))}
+          {anySmall && <li className="legend__item legend__item--hollow">{small}</li>}
         </ul>
       )}
-      <svg viewBox="-160 -120 320 240" role="group">
-        {RINGS.map((ring) => (
-          <polygon key={ring} className="radar__grid" points={polygon(axes.map(() => ring))} />
-        ))}
-        {axes.map((name, i) => {
-          const [x, y] = at(i, 1)
-          const [lx, ly] = at(i, 1.16)
-          const cos = Math.cos(angle(i))
-          const sin = Math.sin(angle(i))
-          return (
-            <g
-              key={name}
-              className={active === i ? 'radar__axis is-active' : 'radar__axis'}
-              tabIndex={0}
-              role="img"
-              aria-label={[name, ...readings(i)].join(', ')}
-              onPointerEnter={() => setActive(i)}
-              onPointerLeave={() => setActive(null)}
-              onFocus={() => setActive(i)}
-              onBlur={() => setActive(null)}
-            >
-              <line className="radar__grid" x1={0} y1={0} x2={x} y2={y} />
-              <line className="radar__hit" x1={0} y1={0} x2={x} y2={y} />
-              <text
-                ref={(el) => {
-                  labels.current[i] = el
-                }}
-                className="radar__axis-label"
-                x={lx.toFixed(1)}
-                y={ly.toFixed(1)}
-                textAnchor={cos > 0.3 ? 'start' : cos < -0.3 ? 'end' : 'middle'}
-                dominantBaseline={sin < -0.5 ? 'auto' : sin > 0.5 ? 'hanging' : 'middle'}
+      <div className="radar__chart">
+        <svg viewBox={`${-WIDTH / 2} ${-HEIGHT / 2} ${WIDTH} ${HEIGHT}`} aria-hidden="true">
+          {RINGS.map((r) => (
+            <polygon key={r} className="radar__grid" points={ring(r)} />
+          ))}
+          {axes.map((axis, i) => {
+            const [x, y] = at(i, n, RADIUS)
+            return <line key={axis.name} className="radar__grid" x1={0} y1={0} x2={x.toFixed(1)} y2={y.toFixed(1)} />
+          })}
+          {ordered.map((s) => {
+            const known = s.values.flatMap((v, i) => (v ? [{ i, v, xy: at(i, n, (RADIUS * v.score) / 100) }] : []))
+            // The outline only joins neighboring axes that both have a value.
+            const edges = known.filter(({ i }) => s.values[(i + 1) % n] !== null && n > 1)
+            return (
+              <g
+                key={s.view}
+                className={s.view === focus ? 'radar__series' : 'radar__series radar__series--back'}
+                style={{ '--i': s.view === 'ranked' ? 0 : 1, '--series': `var(${SERIES_COLOR[s.view]})` } as CSSProperties}
               >
-                {name}
-              </text>
-            </g>
-          )
-        })}
-        {series.map((s, i) => (
-          <g
-            key={s.name}
-            className="radar__series"
-            style={{ '--i': i, '--series': `var(${SERIES_COLORS[i]})` } as CSSProperties}
-          >
-            <polygon className="radar__area" points={polygon(s.values.map((v) => (v ?? 0) / 100))} />
-            {s.values.map((v, axis) => {
-              if (v === null) return null
-              const [x, y] = at(axis, v / 100)
-              return i === 0 ? (
-                <circle key={axis} className="radar__point" cx={x.toFixed(1)} cy={y.toFixed(1)} r={4} />
-              ) : (
-                <rect
-                  key={axis}
-                  className="radar__point"
-                  x={(x - 4).toFixed(1)}
-                  y={(y - 4).toFixed(1)}
-                  width={8}
-                  height={8}
-                />
-              )
-            })}
-          </g>
+                {known.length >= 3 && <polygon className="radar__area" points={points(known.map((k) => k.xy))} />}
+                {edges.map(({ i, xy }) => {
+                  const next = s.values[(i + 1) % n]
+                  const [x2, y2] = at((i + 1) % n, n, (RADIUS * (next?.score ?? 0)) / 100)
+                  return (
+                    <line
+                      key={i}
+                      className="radar__edge"
+                      x1={xy[0].toFixed(1)}
+                      y1={xy[1].toFixed(1)}
+                      x2={x2.toFixed(1)}
+                      y2={y2.toFixed(1)}
+                    />
+                  )
+                })}
+                {known.map(({ i, v, xy: [x, y] }) => {
+                  const className = v.small ? 'radar__point radar__point--small' : 'radar__point'
+                  return s.view === 'ranked' ? (
+                    <circle key={i} className={className} cx={x.toFixed(1)} cy={y.toFixed(1)} r={4} />
+                  ) : (
+                    <rect key={i} className={className} x={(x - 4).toFixed(1)} y={(y - 4).toFixed(1)} width={8} height={8} />
+                  )
+                })}
+              </g>
+            )
+          })}
+        </svg>
+        {axes.map((axis, i) => (
+          <AxisLabel key={axis.name} axis={axis} index={i} count={n} />
         ))}
-      </svg>
-      {active !== null && (
-        <div className="radar__tooltip" ref={tooltip} aria-hidden="true">
-          {`${axes[active]}\n${readings(active).join(' · ')}`}
-        </div>
-      )}
-      <table className="sr-only">
-        <caption>{caption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{heading}</th>
-            {series.map((s) => (
-              <th key={s.name} scope="col">
-                {s.name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {axes.map((name, i) => (
-            <tr key={name}>
-              <th scope="row">{name}</th>
+      </div>
+      <div className="sr-only">
+        <table>
+          <caption>{caption}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{heading}</th>
               {series.map((s) => (
-                <td key={s.name}>{value(s.values[i])}</td>
+                <th key={s.view} scope="col">
+                  {s.name}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {axes.map((axis, i) => (
+              <tr key={axis.name}>
+                <th scope="row">{axis.name}</th>
+                {series.map((s) => (
+                  <td key={s.view}>{s.values[i]?.score ?? empty}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
+  )
+}
+
+// An axis label around the chart, anchored on the side facing out, as a
+// button that opens the axis's tip.
+function AxisLabel({ axis, index, count }: { axis: RadarAxis; index: number; count: number }) {
+  const { props, open, tip } = useTip(axis.tip)
+  const [x, y] = at(index, count, LABEL_AT)
+  const cos = Math.cos(angle(index, count))
+  const sin = Math.sin(angle(index, count))
+  const side = cos > 0.3 ? 'start' : cos < -0.3 ? 'end' : 'center'
+  const left = ((x + WIDTH / 2) / WIDTH) * 100
+  // Never past the chart's edge: the width left on the side it grows to.
+  const room = side === 'start' ? 100 - left : side === 'end' ? left : 2 * Math.min(left, 100 - left)
+  const style = {
+    left: `${left}%`,
+    top: `${((y + HEIGHT / 2) / HEIGHT) * 100}%`,
+    maxWidth: `${room}%`,
+    '--anchor-x': side === 'start' ? '0%' : side === 'end' ? '-100%' : '-50%',
+    '--anchor-y': sin > 0.3 ? '0%' : sin < -0.3 ? '-100%' : '-50%',
+  } as CSSProperties
+  return (
+    <>
+      <button {...props} className="radar__label" data-side={side} data-open={open || undefined} style={style} aria-label={axis.readout}>
+        {axis.label}
+      </button>
+      {tip}
+    </>
   )
 }

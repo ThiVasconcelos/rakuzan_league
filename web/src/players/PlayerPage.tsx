@@ -8,9 +8,34 @@ import { TeamLink } from '../components/TeamTag'
 import { formatNumber } from '../format'
 import { flowLink } from '../join/paths'
 import { PLAYERS_PATH } from '../routes'
-import { type ErrorCode, type PlayerSummary, prefetchProfile, type Profile, type Rank, usePlayers, useProfile } from './api'
-import { FREE_AGENTS, type FrontData, frontOf, playerPath, positionKey, rankLabel, TAB_PARAM, teamKey } from './card'
+import {
+  type ErrorCode,
+  type Overall,
+  type PlayerSummary,
+  prefetchProfile,
+  type Profile,
+  type Rank,
+  usePlayers,
+  useProfile,
+  VIEWS,
+  type View,
+} from './api'
+import {
+  DETAILS_PARAM,
+  FREE_AGENTS,
+  type FrontData,
+  frontOf,
+  playerPath,
+  positionKey,
+  rankLabel,
+  TAB_PARAM,
+  teamKey,
+  useOverallText,
+  VIEW_PARAM,
+} from './card'
+import { DetailsPanel } from './DetailsPanel'
 import { ErrorState } from './ErrorState'
+import { InfoTip } from './InfoTip'
 import { ChampionList, Highlights, PlayerCard } from './PlayerCard'
 import { arrived, morph } from './transition'
 import './players.css'
@@ -42,8 +67,17 @@ const keysForPage = (event: KeyboardEvent) =>
   !isTyping(event.target) &&
   document.querySelector('dialog:modal') === null
 
+// What the page keeps in history state: whether the visitor came from the
+// list (Back returns there) and whether they opened "Mais detalhes" here
+// (closing it goes back too).
+interface PageState {
+  fromList?: boolean
+  details?: boolean
+}
+
 // A player's page (docs/players.md): the big flip card, the details beside
-// it, and previous / next through the list the visitor came from.
+// it, and previous / next through the list the visitor came from;
+// ?detalhes=ranqueadas|campeonato opens "Mais detalhes".
 export default function PlayerPage() {
   const { t } = useTranslation('players')
   const { idSlug = '' } = useParams()
@@ -62,7 +96,8 @@ export default function PlayerPage() {
   const front: FrontData | undefined = profile ? frontOf(profile) : summary
   const slug = profile?.slug ?? summary?.slug
 
-  const fromList = (location.state as { fromList?: boolean } | null)?.fromList === true
+  const pageState = (location.state as PageState | null) ?? {}
+  const fromList = pageState.fromList === true
   const requested = params.get('de')
   const context: string | undefined =
     requested && players?.some((p) => p.id === id && homeList(p) === requested)
@@ -88,8 +123,29 @@ export default function PlayerPage() {
     if (next) prefetchProfile(next.id)
   }, [profile, prev, next])
 
+  // The details panel: the views this player has, in the URL.
+  const views: View[] = VIEWS.filter((v) =>
+    v === 'ranked' ? front !== undefined && front.status !== 'no_riot_account' : (profile?.card.axes.league ?? null) !== null,
+  )
+  const asked = params.get(DETAILS_PARAM)
+  const detailsView = views.find((v) => VIEW_PARAM[v] === asked) ?? views[0]
+  const detailsOpen = asked !== null && profile !== undefined && detailsView !== undefined
+  const withDetails = (view: View | null) => {
+    const next = new URLSearchParams(params)
+    if (view) next.set(DETAILS_PARAM, VIEW_PARAM[view])
+    else next.delete(DETAILS_PARAM)
+    const search = next.toString()
+    return { pathname: location.pathname, search: search ? `?${search}` : '' }
+  }
+  const openDetails = (view: View) => navigate(withDetails(view), { state: { ...pageState, details: true } })
+  const pickDetails = (view: View) => navigate(withDetails(view), { replace: true, state: location.state })
+  const closeDetails = () => {
+    if (pageState.details) navigate(-1)
+    else navigate(withDetails(null), { replace: true, state: location.state })
+  }
+
   const go = (player: PlayerSummary | undefined) => {
-    if (player) navigate(playerPath(player, context), { replace: true, state: location.state })
+    if (player) navigate(playerPath(player, context), { replace: true, state: { fromList: pageState.fromList } })
   }
 
   // Keyboard ← / →.
@@ -166,7 +222,7 @@ export default function PlayerPage() {
     body = (
       <div className="player-layout">
         <div className="player-layout__stage" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-          <PlayerCard key={front.id} front={front} profile={profile} />
+          <PlayerCard key={front.id} front={front} profile={profile} onDetails={openDetails} />
           {walk.length > 1 && index >= 0 && (
             <nav className="player-pager" aria-label={t('page.pager', { list: listName })}>
               <button
@@ -199,10 +255,23 @@ export default function PlayerPage() {
           key={front.id}
           front={front}
           profile={profile}
-          claimable={summary !== undefined && summary.team !== null && !summary.linked}
+          claimable={summary !== undefined && !summary.linked}
           error={profileState.status === 'error' ? profileState.code : undefined}
           retry={retry}
+          onDetails={views.length > 0 && profile ? () => openDetails(views[0]) : undefined}
         />
+        {/* Outside the stage: a swipe inside the panel never changes player. */}
+        {detailsView && (
+          <DetailsPanel
+            playerId={front.id}
+            nickname={front.nickname}
+            open={detailsOpen}
+            view={detailsView}
+            views={views}
+            onView={pickDetails}
+            onClose={closeDetails}
+          />
+        )}
       </div>
     )
   }
@@ -261,13 +330,15 @@ function CopyLink({ path }: { path: string }) {
 interface DetailsProps {
   front: FrontData
   profile?: Profile
-  claimable: boolean // on a team, and no Discord user has claimed them yet
+  claimable: boolean // on the season's list (a team or the free agent board), and no Discord user has claimed them yet
   error?: ErrorCode // the profile failed to load
   retry: () => void
+  onDetails?: () => void // opens "Mais detalhes"; undefined while there is nothing to show
 }
 
-// Beside the card: team, ranks, every champion, highlights and the data note.
-function Details({ front, profile, claimable, error, retry }: DetailsProps) {
+// Beside the card: team, the Nota Rakuzan, ranks, every champion,
+// highlights and the data note.
+function Details({ front, profile, claimable, error, retry, onDetails }: DetailsProps) {
   const { t, i18n } = useTranslation(['players', 'translation'])
   const [allChampions, setAllChampions] = useState(false)
   const positionName = positionKey(front)
@@ -298,6 +369,16 @@ function Details({ front, profile, claimable, error, retry }: DetailsProps) {
           {president && <span className="chip chip--gold">{t('details.president')}</span>}
         </div>
       </header>
+
+      <OverallBlock overall={front.overall} />
+
+      {onDetails && (
+        <p className="player-details__actions">
+          <button type="button" className="btn btn--primary btn--sm" aria-haspopup="dialog" onClick={onDetails}>
+            {t('card.details')}
+          </button>
+        </p>
+      )}
 
       {front.status === 'no_riot_account' ? (
         <p className="player-details__note">{front.riotId ? t('details.notCollected') : t('details.noRiotId')}</p>
@@ -360,7 +441,7 @@ function Details({ front, profile, claimable, error, retry }: DetailsProps) {
               ? t('details.games', { count: card.games, queue: t(`queue.${card.queue}`), from: day(profile.firstGame) })
               : t('details.noGames')}
             {card.queue === 'flex' && card.status === 'ok' && <> {t('details.flexFallback', { min: profile.minGames })}</>}
-            {card.axesPeers > 0 && <> {t('details.peers', { count: card.axesPeers })}</>}
+            {card.axes.ranked && <> {t('details.reference', { version: card.axes.benchmark })}</>}
             {card.status === 'not_enough_data' && <> {t('details.notEnough', { min: profile.minGames })}</>}
           </p>
         </>
@@ -375,5 +456,26 @@ function Details({ front, profile, claimable, error, retry }: DetailsProps) {
         </p>
       )}
     </div>
+  )
+}
+
+// The Nota Rakuzan in words beside the card: the value (or "–"), where it
+// stands, and the caption that it is the league's, not Riot's.
+function OverallBlock({ overall }: { overall: Overall }) {
+  const { t } = useTranslation('players')
+  const status = useOverallText(overall)
+  const label = t('overall.label')
+  return (
+    <section className="player-details__block" aria-labelledby="details-overall">
+      <h2 className="player-details__title" id="details-overall">
+        {label}
+        <InfoTip label={label}>{t('overall.tip')}</InfoTip>
+      </h2>
+      <div className="overall-line" data-waiting={overall.value === null || undefined}>
+        <span className="overall-line__value">{overall.value ?? t('overall.none')}</span>
+        <span className="overall-line__text">{status}</span>
+      </div>
+      <p className="player-details__note">{t('overall.caption')}</p>
+    </section>
   )
 }

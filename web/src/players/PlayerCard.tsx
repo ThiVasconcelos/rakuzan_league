@@ -1,11 +1,26 @@
-import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { hideOnError } from '../art'
 import { formatNumber } from '../format'
 import { teamStyle } from '../season'
-import { AXES, type CardFront, type ChampionStats, type Highlight, type Profile, type Stats } from './api'
-import { championArt, championIcon, type FrontData, JERSEY, positionKey, rankLabel } from './card'
-import { Radar } from './Radar'
+import {
+  AXES,
+  type Axis,
+  type AxisMetric,
+  type AxisSeries,
+  type AxisValue,
+  type CardFront,
+  type ChampionStats,
+  type Highlight,
+  type Lane,
+  type Overall,
+  type Profile,
+  type Stats,
+  type View,
+} from './api'
+import { championArt, championIcon, formatValue, type FrontData, positionKey, rankLabel, useOverallText } from './card'
+import { InfoTip } from './InfoTip'
+import { Radar, type RadarAxis, type RadarSeries } from './Radar'
 import { morphName } from './transition'
 
 // Decorative: a head and shoulders where the champion art would be.
@@ -18,28 +33,41 @@ export function Silhouette({ className }: { className: string }) {
   )
 }
 
-// KDA, CS/min and win rate; a missing value shows a dash.
-export function StatList({ stats, className }: { stats: Stats; className: string }) {
+const STATS = ['kda', 'csPerMin', 'winRate'] as const
+
+// KDA, CS/min and win rate; a missing value shows a dash. With explain, each
+// label carries its info tooltip (the big card; a mini card is a link).
+export function StatList({ stats, className, explain }: { stats: Stats; className: string; explain?: boolean }) {
   const { t, i18n } = useTranslation('players')
-  const show = (v: number | null, options: Intl.NumberFormatOptions) =>
-    v === null ? t('stat.missing') : formatNumber(v, i18n.language, options)
+  const show = (key: (typeof STATS)[number]) => {
+    const v = stats[key]
+    if (v === null) return t('stat.missing')
+    if (key === 'winRate') return formatNumber(v / 100, i18n.language, { style: 'percent', maximumFractionDigits: 1 })
+    return formatNumber(v, i18n.language, key === 'kda' ? { maximumFractionDigits: 2 } : { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  }
   return (
     <dl className={className}>
-      <div>
-        <dt>{t('stat.kda')}</dt>
-        <dd>{show(stats.kda, { maximumFractionDigits: 2 })}</dd>
-      </div>
-      <div>
-        <dt>{t('stat.csPerMin')}</dt>
-        <dd>{show(stats.csPerMin, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</dd>
-      </div>
-      <div>
-        <dt>{t('stat.winRate')}</dt>
-        <dd>
-          {show(stats.winRate === null ? null : stats.winRate / 100, { style: 'percent', maximumFractionDigits: 1 })}
-        </dd>
-      </div>
+      {STATS.map((key) => (
+        <StatItem key={key} label={t(`stat.${key}`)} value={show(key)} tip={explain ? t(`stat.tip.${key}`) : undefined} />
+      ))}
     </dl>
+  )
+}
+
+function StatItem({ label, value, tip }: { label: string; value: string; tip?: string }) {
+  const box = useRef<HTMLDivElement>(null)
+  return (
+    <div ref={box}>
+      <dt>
+        {label}
+        {tip && (
+          <InfoTip label={label} avoid={box} prefer="above">
+            {tip}
+          </InfoTip>
+        )}
+      </dt>
+      <dd>{value}</dd>
+    </div>
   )
 }
 
@@ -85,7 +113,7 @@ export function Highlights({ highlights }: { highlights: Highlight[] }) {
   const text = (h: Highlight) => {
     switch (h.kind) {
       case 'axis':
-        return t('highlight.axis', { axis: t(`axis.${h.axis}`), value: h.value })
+        return t('highlight.axis', { axis: t(`axis.${h.axis}`), value: h.value, view: t(`view.${h.view}`) })
       case 'champion':
         return t('highlight.champion', { champion: h.champion.name, winRate: percent(h.winRate), count: h.games })
       case 'pentakills':
@@ -103,26 +131,170 @@ export function Highlights({ highlights }: { highlights: Highlight[] }) {
   )
 }
 
+// The Nota Rakuzan in a card's corner: the value, or a muted "–" before
+// enough championship games; its tip says what it is and where it stands.
+function OverallCorner({ overall }: { overall: Overall }) {
+  const { t } = useTranslation('players')
+  const status = useOverallText(overall)
+  const box = useRef<HTMLDivElement>(null)
+  const label = t('overall.label')
+  return (
+    <div className="overall" ref={box} data-waiting={overall.value === null || undefined}>
+      <span className="overall__value">{overall.value ?? t('overall.none')}</span>
+      <span className="overall__label">
+        {label}
+        <InfoTip label={label} avoid={box}>
+          <strong>{label}</strong> {t('overall.tip')} <em>{status}</em> {t('overall.caption')}
+        </InfoTip>
+      </span>
+      {overall.status === 'provisional' && <span className="overall__tag">{t('overall.provisional')}</span>}
+      {overall.value === null && <span className="sr-only">{status}</span>}
+    </div>
+  )
+}
+
+// A metric's real value with its unit: "8,3 CS/min", "52%".
+function useMetricText() {
+  const { t, i18n } = useTranslation('players')
+  return (m: Pick<AxisMetric, 'key' | 'value' | 'unit'>) =>
+    t(`metric.${metricKey(m.key)}`, { value: formatValue(m.value, m.unit, i18n.language) })
+}
+
+const METRICS = [
+  'killParticipation',
+  'takedownsPerMin',
+  'damagePerMin',
+  'damageShare',
+  'deathsPerMin',
+  'deadShare',
+  'csPerMin',
+  'goldPerMin',
+  'visionPerMin',
+  'controlWardsPerMin',
+  'wardsKilledPerMin',
+  'csAt10',
+  'maxCsLead',
+  'laningLead',
+  'skillshotsHitPerMin',
+  'skillshotsDodgedPerMin',
+  'quickDodgesPerMin',
+] as const
+type MetricKey = (typeof METRICS)[number]
+// An unknown key (a newer API) reads as a generic value.
+const metricKey = (key: string): MetricKey | 'other' => METRICS.find((k) => k === key) ?? 'other'
+
+// A unit like "mortes/min" may wrap after its slash on a narrow card.
+const breakAfterSlash = (text: string) =>
+  text.split('/').flatMap((part, i, all) => (i < all.length - 1 ? [`${part}/`, <wbr key={i} />] : [part]))
+
+// The radar's axes for the shown series: each label names the axis, the
+// focused series' score and, on a standard axis, its headline real value.
+function useRadarAxes(series: RadarSeries[], focus: View, all: Record<View, AxisSeries | null>): RadarAxis[] {
+  const { t } = useTranslation('players')
+  const metricText = useMetricText()
+  const reading = (name: string, v: AxisValue | null, view: View, axis: Axis) => {
+    if (!v) return t('radar.readingMissing', { series: name, reason: t(`missing.${all[view]?.missing?.[axis] ?? 'not_enough_games'}`) })
+    const headline = v.kind === 'standard' && v.metrics[0] ? metricText(v.metrics[0]) : ''
+    return headline
+      ? t('radar.readingValue', { series: name, score: v.score, value: headline })
+      : t('radar.reading', { series: name, score: v.score })
+  }
+
+  return AXES.map((axis, i) => {
+    const name = t(`axis.${axis}`)
+    const focused = series.find((s) => s.view === focus)?.values[i] ?? null
+    const kind = series.map((s) => s.values[i]?.kind).find(Boolean) // unknown while no series has a value
+    const headline = focused?.kind === 'standard' ? focused.metrics[0] : undefined
+    return {
+      name,
+      readout: t('radar.readout', { axis: name, readings: series.map((s) => reading(s.name, s.values[i], s.view, axis)).join('; ') }),
+      label: (
+        <>
+          <span className="radar__label-name">{name}</span>
+          <span className="radar__label-score" data-missing={!focused || undefined}>
+            {focused ? focused.score : t('stat.missing')}
+          </span>
+          {headline && <span className="radar__label-value">{breakAfterSlash(metricText(headline))}</span>}
+        </>
+      ),
+      tip: (
+        <>
+          <strong>{name}</strong> {t(`axisTip.${axis}`)} {kind && t(`kind.${kind}`)}
+          {series.map((s) => {
+            const v = s.values[i]
+            return (
+              <span key={s.view} className="info-tip__line" data-series={s.view}>
+                {v
+                  ? t('radar.tipValue', {
+                      series: s.name,
+                      score: v.score,
+                      metrics: v.metrics.map((m) => t('radar.metricScore', { value: metricText(m), score: m.score })).join(' · '),
+                      count: v.games,
+                    })
+                  : reading(s.name, null, s.view, axis)}
+                {v?.small && ` ${t('radar.small')}`}
+              </span>
+            )
+          })}
+        </>
+      ),
+    }
+  })
+}
+
 interface Props {
   front: FrontData
   profile?: Profile // the back's card; undefined while it loads
+  onDetails?: (view: View) => void // opens "Mais detalhes" on a view
 }
 
-// The big flip card (design-manual → Player card). It carries the same
+// The big flip card (design-manual → Player card): one fixed size, both
+// faces; the back scrolls inside itself. It carries the same
 // view-transition-name as the player's mini card on the list.
-export function PlayerCard({ front, profile }: Props) {
+export function PlayerCard({ front, profile, onDetails }: Props) {
   const { t } = useTranslation(['players', 'translation'])
   const [flipped, setFlipped] = useState(false)
   const [tilting, setTilting] = useState(false)
   const tilt = useRef<HTMLDivElement>(null)
   const frontFlip = useRef<HTMLButtonElement>(null)
   const backFlip = useRef<HTMLButtonElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
   const turned = useRef(false) // focus follows only a flip the visitor made
+
+  const card = profile?.card
+  const all: Record<View, AxisSeries | null> = { ranked: card?.axes.ranked ?? null, league: card?.axes.league ?? null }
+  const rankedShown = all.ranked !== null && AXES.some((a) => all.ranked?.values[a])
+  const [picked, setPicked] = useState<View | undefined>()
+  const focus: View = picked ?? (rankedShown || !all.league ? 'ranked' : 'league')
 
   useEffect(() => {
     if (!turned.current) return
     ;(flipped ? backFlip : frontFlip).current?.focus({ preventScroll: true })
   }, [flipped])
+
+  // Each flip shows the back from its top.
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 0
+  }, [flipped])
+
+  // The fade at a cut edge: only where more content hides.
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const mark = () => {
+      el.toggleAttribute('data-more-above', el.scrollTop > 1)
+      el.toggleAttribute('data-more-below', el.scrollTop + el.clientHeight < el.scrollHeight - 1)
+    }
+    mark()
+    const observer = new ResizeObserver(mark)
+    observer.observe(el)
+    for (const child of el.children) observer.observe(child)
+    el.addEventListener('scroll', mark, { passive: true })
+    return () => {
+      observer.disconnect()
+      el.removeEventListener('scroll', mark)
+    }
+  }, [card, focus])
 
   const flip = () => {
     turned.current = true
@@ -147,13 +319,21 @@ export function PlayerCard({ front, profile }: Props) {
     setTilting(false)
   }
 
-  const { team, position, mainChampion, status } = front
+  const { team, mainChampion, status, overall } = front
   const positionName = positionKey(front)
-  const card = profile?.card
   const linked = status !== 'no_riot_account'
-  const axes = AXES.map((a) => t(`axis.${a}`))
-  const values = card ? AXES.map((a) => card.axes.ranked[a]) : []
-  const hasAxes = values.some((v) => v !== null)
+  // A card with no Riot account still turns once championship games exist.
+  const flippable = linked || all.league !== null || overall.status !== 'no_games'
+
+  const series: RadarSeries[] = (['ranked', 'league'] as const).flatMap((view) => {
+    const s = all[view]
+    if (!s || (view === 'ranked' && !rankedShown)) return []
+    return [{ view, name: t(`view.${view}`), values: AXES.map((a) => s.values[a]) }]
+  })
+  const axes = useRadarAxes(series, focus, all)
+  const focused = all[focus]
+  const switchable = rankedShown && all.league !== null
+  const position = (p: Lane | null) => (p ? t(`position.${p}`, { ns: 'translation' }) : '')
 
   return (
     <article
@@ -166,19 +346,6 @@ export function PlayerCard({ front, profile }: Props) {
       <div className="player-card__tilt" ref={tilt} onPointerMove={onPointerMove} onPointerLeave={onPointerLeave}>
         <div className="player-card__inner">
           <section className="player-card__face player-card__face--front" inert={flipped}>
-            <div className="player-card__top">
-              <span className="player-card__position">
-                {positionName ? t(positionName, { ns: 'translation' }) : ''}
-              </span>
-              {team ? (
-                <span className="tag" style={teamStyle(team)}>
-                  <span aria-hidden="true">{team.tag}</span>
-                  <span className="sr-only">{team.name}</span>
-                </span>
-              ) : (
-                <span className="chip chip--accent">{t('freeAgent')}</span>
-              )}
-            </div>
             <div className="player-card__art">
               {mainChampion ? (
                 <>
@@ -191,10 +358,17 @@ export function PlayerCard({ front, profile }: Props) {
               ) : (
                 <Silhouette className="player-card__silhouette" />
               )}
-              {position && (
-                <span className="player-card__number" aria-hidden="true">
-                  {JERSEY[position]}
+              <div className="player-card__corner">
+                <OverallCorner overall={overall} />
+                {positionName && <span className="player-card__position">{t(positionName, { ns: 'translation' })}</span>}
+              </div>
+              {team ? (
+                <span className="tag player-card__team" style={teamStyle(team)}>
+                  <span aria-hidden="true">{team.tag}</span>
+                  <span className="sr-only">{team.name}</span>
                 </span>
+              ) : (
+                <span className="chip chip--accent player-card__team">{t('freeAgent')}</span>
               )}
             </div>
             <div>
@@ -205,48 +379,102 @@ export function PlayerCard({ front, profile }: Props) {
               </p>
             </div>
             {linked ? (
-              <StatList stats={front.stats} className="player-card__stats" />
+              <StatList stats={front.stats} className="player-card__stats" explain />
             ) : (
               <p className="player-card__note">{t('card.noAccount')}</p>
             )}
-            {linked && (
+            {flippable && (
               <button className="btn btn--ghost btn--sm player-card__flip" type="button" ref={frontFlip} onClick={flip}>
                 {t('card.flip')}
               </button>
             )}
           </section>
-          <section className="player-card__face player-card__face--back" inert={!flipped}>
-            <div className="player-card__head">
-              <h2>{t('card.performance')}</h2>
-              {card?.queue && (
-                <span className="t-caption text-muted">
-                  {t('card.games', { queue: t(`queue.${card.queue}`), count: card.games })}
-                </span>
-              )}
-            </div>
-            {card ? (
-              <>
-                <Radar
-                  axes={axes}
-                  series={hasAxes ? [{ name: t('radar.ranked'), values }] : []}
-                  shown={flipped}
-                  caption={t('radar.caption')}
-                  heading={t('radar.attribute')}
-                  empty={t('radar.notEnough')}
-                />
-                {!hasAxes && <p className="player-card__note">{t('radar.notEnoughNote', { min: profile?.minGames })}</p>}
-                {card.topChampions.length > 0 && <ChampionList champions={card.topChampions} />}
-                {card.highlights.length > 0 && <Highlights highlights={card.highlights} />}
-              </>
-            ) : (
-              <div className="player-card__loading skeleton" role="status">
-                <span className="sr-only">{t('state.loading', { ns: 'translation' })}</span>
+          {flippable && (
+            <section className="player-card__face player-card__face--back" inert={!flipped} aria-labelledby={`card-${front.id}-back`}>
+              <div className="player-card__head">
+                <h2 id={`card-${front.id}-back`}>{t('card.performance')}</h2>
+                {focused && (
+                  <span className="t-caption text-muted">
+                    {focus === 'ranked' && card?.queue
+                      ? t('card.games', { queue: t(`queue.${card.queue}`), count: focused.games })
+                      : t('card.leagueGames', { count: focused.games })}
+                  </span>
+                )}
               </div>
-            )}
-            <button className="btn btn--ghost btn--sm player-card__flip" type="button" ref={backFlip} onClick={flip}>
-              {t('card.flipBack')}
-            </button>
-          </section>
+              {card ? (
+                <>
+                  <div
+                    className="player-card__scroll"
+                    ref={scroller}
+                    tabIndex={0}
+                    role="region"
+                    aria-labelledby={`card-${front.id}-back`}
+                  >
+                    {switchable ? (
+                      <div className="segmented" role="group" aria-label={t('view.label')}>
+                        {(['ranked', 'league'] as const).map((view) => (
+                          <button
+                            key={view}
+                            type="button"
+                            className="segmented__option"
+                            aria-pressed={focus === view}
+                            onClick={() => setPicked(view)}
+                          >
+                            {t(`view.${view}`)}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      all.league === null && <p className="player-card__note">{t('view.noLeague')}</p>
+                    )}
+                    {series.length > 0 && (
+                      <Radar
+                        axes={axes}
+                        series={series}
+                        focus={focus}
+                        shown={flipped}
+                        caption={t('radar.caption')}
+                        heading={t('radar.attribute')}
+                        empty={t('radar.notEnough')}
+                        small={t('radar.smallKey')}
+                      />
+                    )}
+                    {focused && series.some((s) => s.view === focus) ? (
+                      <p className="player-card__note">
+                        {focus === 'ranked'
+                          ? t('view.rankedLine', { count: focused.games, position: position(focused.position) })
+                          : t('view.leagueLine', { count: focused.games, position: position(focused.position) })}
+                        {focus === 'ranked' && card.queue === 'flex' && <> {t('view.flexLine')}</>}
+                      </p>
+                    ) : (
+                      linked && <p className="player-card__note">{t('radar.notEnoughNote', { min: profile?.minGames })}</p>
+                    )}
+                    {card.topChampions.length > 0 && <ChampionList champions={card.topChampions} />}
+                    {card.highlights.length > 0 && <Highlights highlights={card.highlights} />}
+                  </div>
+                  <div className="player-card__actions">
+                    {onDetails && (
+                      <button className="btn btn--ghost btn--sm" type="button" aria-haspopup="dialog" onClick={() => onDetails(focus)}>
+                        {t('card.details')}
+                      </button>
+                    )}
+                    <button className="btn btn--ghost btn--sm player-card__flip" type="button" ref={backFlip} onClick={flip}>
+                      {t('card.flipBack')}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="player-card__loading skeleton" role="status">
+                    <span className="sr-only">{t('state.loading', { ns: 'translation' })}</span>
+                  </div>
+                  <button className="btn btn--ghost btn--sm player-card__flip" type="button" ref={backFlip} onClick={flip}>
+                    {t('card.flipBack')}
+                  </button>
+                </>
+              )}
+            </section>
+          )}
         </div>
       </div>
     </article>

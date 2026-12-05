@@ -34,13 +34,391 @@
     "flipBack": "Voltar à carta",
     "performance": "Desempenho",
     "games_one": "{{queue}} · {{count}} partida",
-    "games_other": "{{queue}} · {{count}} partidas"
+    "games_other": "{{queue}} · {{count}} partidas",
+    "details": "Mais detalhes",
+    "leagueGames_one": "Campeonato · {{count}} jogo",
+    "leagueGames_other": "Campeonato · {{count}} jogos"
   },
   "stat": {
     "missing": "—",
     "kda": "KDA",
     "csPerMin": "CS/min",
-    "winRate": "Vitórias"
+    "winRate": "Vitórias",
+    "tip": {
+      "kda": "(Abates + assistências) ÷ mortes, somados nas partidas ranqueadas da carta; com 0 mortes, divide por 1.",
+      "csPerMin": "Tropas e monstros por minuto: CS total ÷ minutos totais das partidas ranqueadas da carta.",
+      "winRate": "Vitórias na fila da carta nesta temporada, do ranque oficial da Riot; sem ranque, das partidas guardadas."
+    },
+    "detail": {
+      "kills": {
+        "label": "Abates",
+        "tip": "Abates por jogo."
+      },
+      "deaths": {
+        "label": "Mortes",
+        "tip": "Mortes por jogo."
+      },
+      "assists": {
+        "label": "Assistências",
+        "tip": "Assistências por jogo."
+      },
+      "kda": {
+        "label": "KDA",
+        "tip": "(Abates + assistências) ÷ mortes, somando todos os jogos; com 0 mortes, divide por 1."
+      },
+      "killParticipation": {
+        "label": "Participação em abates",
+        "tip": "Sua parte nos abates do time: (abates + assistências) ÷ abates do time."
+      },
+      "takedownsPerMin": {
+        "label": "Abates + assistências/min",
+        "tip": "(Abates + assistências) ÷ minutos jogados."
+      },
+      "doubleKills": {
+        "label": "Double kills",
+        "tip": "Double kills nos seus jogos."
+      },
+      "tripleKills": {
+        "label": "Triple kills",
+        "tip": "Triple kills nos seus jogos."
+      },
+      "quadraKills": {
+        "label": "Quadra kills",
+        "tip": "Quadra kills nos seus jogos."
+      },
+      "pentaKills": {
+        "label": "Pentakills",
+        "tip": "Pentakills nos seus jogos."
+      },
+      "firstBlood": {
+        "label": "First blood",
+        "tip": "Jogos em que você fez ou ajudou no primeiro abate da partida."
+      },
+      "soloKills": {
+        "label": "Abates solo",
+        "tip": "Abates sem ajuda de ninguém (1v1). Só mostrado, nunca pontuado: fica mais raro em partidas de nível mais alto."
+      },
+      "outnumberedKills": {
+        "label": "Abates em desvantagem",
+        "tip": "Abates com o seu lado em menor número na luta."
+      },
+      "pickKillsWithAlly": {
+        "label": "Picks com aliado",
+        "tip": "Abates em dupla com um aliado, pegando um inimigo isolado."
+      },
+      "immobilizeAndKill": {
+        "label": "Controle + abate",
+        "tip": "Inimigos que você imobilizou e que morreram com um aliado."
+      },
+      "killsNearEnemyTurret": {
+        "label": "Abates na torre inimiga",
+        "tip": "Abates mergulhando perto de uma torre inimiga."
+      },
+      "killsUnderOwnTurret": {
+        "label": "Abates na sua torre",
+        "tip": "Abates perto de uma torre sua, defendendo."
+      },
+      "aces": {
+        "label": "Aces",
+        "tip": "Vezes em que o seu time abateu os cinco inimigos."
+      },
+      "perfectGames": {
+        "label": "Partidas perfeitas",
+        "tip": "Partidas que a Riot marca como perfeitas: nenhuma morte sua."
+      },
+      "ccPerMin": {
+        "label": "CC aplicado (s/min)",
+        "tip": "Segundos de controle de grupo aplicados nos inimigos, por minuto."
+      },
+      "immobilizationsPerMin": {
+        "label": "Imobilizações/min",
+        "tip": "Vezes que você imobilizou um campeão inimigo, por minuto."
+      },
+      "skillshotsHitPerMin": {
+        "label": "Skillshots acertadas/min",
+        "tip": "Skillshots que acertaram campeões inimigos, por minuto. Só acertos, nunca habilidades usadas."
+      },
+      "earlySkillshotsHit": {
+        "label": "Skillshots acertadas no começo",
+        "tip": "Skillshots acertadas em campeões no começo do jogo, pela contagem da Riot."
+      },
+      "skillshotsDodgedPerMin": {
+        "label": "Skillshots desviadas/min",
+        "tip": "Skillshots inimigas que você desviou, por minuto."
+      },
+      "quickDodgesPerMin": {
+        "label": "Desvios por pouco/min",
+        "tip": "Skillshots desviadas por pouco, por minuto."
+      },
+      "castsQ": {
+        "label": "Usos de Q/min",
+        "tip": "Quantas vezes você usou o Q, por minuto. Sem referência: depende do campeão."
+      },
+      "castsW": {
+        "label": "Usos de W/min",
+        "tip": "Quantas vezes você usou o W, por minuto. Sem referência: depende do campeão."
+      },
+      "castsE": {
+        "label": "Usos de E/min",
+        "tip": "Quantas vezes você usou o E, por minuto. Sem referência: depende do campeão."
+      },
+      "castsR": {
+        "label": "Usos de R/min",
+        "tip": "Quantas vezes você usou o R (a ultimate), por minuto. Sem referência: depende do campeão."
+      },
+      "summonerCasts": {
+        "label": "Feitiços de invocador",
+        "tip": "Usos dos dois feitiços de invocador por jogo."
+      },
+      "damage": {
+        "label": "Dano em campeões",
+        "tip": "Dano causado a campeões por jogo."
+      },
+      "damagePerMin": {
+        "label": "Dano/min",
+        "tip": "Dano causado a campeões ÷ minutos jogados."
+      },
+      "damageShare": {
+        "label": "Fatia do dano",
+        "tip": "Seu dano em campeões ÷ o dano do time em campeões."
+      },
+      "physicalShare": {
+        "label": "Dano físico",
+        "tip": "Parte física do seu dano em campeões, nos totais dos seus jogos."
+      },
+      "magicShare": {
+        "label": "Dano mágico",
+        "tip": "Parte mágica do seu dano em campeões, nos totais dos seus jogos."
+      },
+      "trueShare": {
+        "label": "Dano verdadeiro",
+        "tip": "Parte verdadeira do seu dano em campeões, nos totais dos seus jogos."
+      },
+      "buildingDamagePerMin": {
+        "label": "Dano em estruturas/min",
+        "tip": "Dano em torres, inibidores e nexus, por minuto."
+      },
+      "epicMonsterDamagePerMin": {
+        "label": "Dano em objetivos/min",
+        "tip": "Dano em monstros épicos (dragões, barão, arauto), por minuto."
+      },
+      "deathsPerMin": {
+        "label": "Mortes/min",
+        "tip": "Mortes ÷ minutos jogados."
+      },
+      "deadShare": {
+        "label": "Tempo morto",
+        "tip": "Parte do jogo que você passou morto."
+      },
+      "damageTakenPerMin": {
+        "label": "Dano recebido/min",
+        "tip": "Todo o dano que você recebeu, por minuto."
+      },
+      "mitigatedPerMin": {
+        "label": "Dano mitigado/min",
+        "tip": "Dano que você evitou com resistências e escudos, por minuto."
+      },
+      "damageTakenShare": {
+        "label": "Parte do dano recebido",
+        "tip": "Do dano que o time recebeu, quanto foi em você. Um estilo, nunca pontuado: tanques e quem é pego sobem os dois."
+      },
+      "healPerMin": {
+        "label": "Cura/min",
+        "tip": "Toda a cura que você fez, por minuto."
+      },
+      "timeDead": {
+        "label": "Tempo morto por jogo",
+        "tip": "Tempo total morto em cada jogo."
+      },
+      "longestAlive": {
+        "label": "Maior tempo vivo",
+        "tip": "O maior trecho seguido sem morrer em cada jogo."
+      },
+      "lowHpSurvivals": {
+        "label": "Sobreviveu no talo",
+        "tip": "Vezes em que sobreviveu com menos de 10 de vida."
+      },
+      "ccSurvivals": {
+        "label": "Sobreviveu a muito CC",
+        "tip": "Lutas em que sobreviveu a três imobilizações."
+      },
+      "bigHitSurvivals": {
+        "label": "Sobreviveu a dano alto",
+        "tip": "Vezes em que levou um dano grande e sobreviveu."
+      },
+      "allyHealPerMin": {
+        "label": "Cura em aliados/min",
+        "tip": "Cura em aliados, por minuto."
+      },
+      "allyShieldPerMin": {
+        "label": "Escudo em aliados/min",
+        "tip": "Dano bloqueado por escudos seus em aliados, por minuto."
+      },
+      "saves": {
+        "label": "Aliados salvos",
+        "tip": "Vezes em que salvou um aliado da morte."
+      },
+      "supportQuest": {
+        "label": "Missão de suporte",
+        "tip": "Jogos de suporte em que completou a missão do item de suporte a tempo."
+      },
+      "csPerMin": {
+        "label": "CS/min",
+        "tip": "(Tropas + monstros) ÷ minutos jogados."
+      },
+      "laneCsPerMin": {
+        "label": "CS de rota/min",
+        "tip": "Tropas abatidas por minuto."
+      },
+      "jungleCsPerMin": {
+        "label": "CS de selva/min",
+        "tip": "Monstros da selva abatidos por minuto."
+      },
+      "gold": {
+        "label": "Ouro por jogo",
+        "tip": "Ouro ganho em cada jogo."
+      },
+      "goldPerMin": {
+        "label": "Ouro/min",
+        "tip": "Ouro ganho ÷ minutos jogados."
+      },
+      "bountyGold": {
+        "label": "Ouro de recompensa",
+        "tip": "Ouro de recompensas (bounties) coletado por jogo."
+      },
+      "enemyJungleCs": {
+        "label": "CS na selva inimiga",
+        "tip": "Monstros abatidos na selva inimiga por jogo."
+      },
+      "buffsStolen": {
+        "label": "Buffs roubados",
+        "tip": "Buffs da selva inimiga que você roubou."
+      },
+      "scuttles": {
+        "label": "Caranguejos",
+        "tip": "Caranguejos do rio abatidos por jogo."
+      },
+      "visionScore": {
+        "label": "Placar de visão",
+        "tip": "Placar de visão por jogo."
+      },
+      "visionPerMin": {
+        "label": "Visão/min",
+        "tip": "Placar de visão ÷ minutos jogados."
+      },
+      "wardsPlacedPerMin": {
+        "label": "Wards colocadas/min",
+        "tip": "Wards colocadas por minuto."
+      },
+      "controlWardsBought": {
+        "label": "Sentinelas de controle compradas",
+        "tip": "Sentinelas de controle compradas por jogo."
+      },
+      "controlWardsPlaced": {
+        "label": "Sentinelas de controle colocadas",
+        "tip": "Sentinelas de controle colocadas por jogo."
+      },
+      "wardsKilledPerMin": {
+        "label": "Wards destruídas/min",
+        "tip": "Wards inimigas destruídas por minuto."
+      },
+      "visionVsLaneOpponent": {
+        "label": "Visão contra o oponente",
+        "tip": "Sua vantagem de placar de visão sobre o oponente de rota, pela conta da Riot; pode ser negativa."
+      },
+      "turretTakedowns": {
+        "label": "Torres",
+        "tip": "Torres que você destruiu ou ajudou a destruir, por jogo."
+      },
+      "plates": {
+        "label": "Placas",
+        "tip": "Placas de torre que você pegou, por jogo."
+      },
+      "firstTower": {
+        "label": "Primeira torre",
+        "tip": "Jogos em que você destruiu ou ajudou na primeira torre."
+      },
+      "inhibitorTakedowns": {
+        "label": "Inibidores",
+        "tip": "Inibidores que destruiu ou ajudou a destruir, por jogo."
+      },
+      "nexusTakedowns": {
+        "label": "Nexus",
+        "tip": "Nexus que destruiu ou ajudou a destruir."
+      },
+      "dragonTakedowns": {
+        "label": "Dragões",
+        "tip": "Dragões que abateu ou ajudou a abater, por jogo."
+      },
+      "dragonSoul": {
+        "label": "Alma do dragão",
+        "tip": "Jogos em que o seu time pegou a alma: 4 dragões elementais (uma aproximação)."
+      },
+      "elders": {
+        "label": "Dragões anciões",
+        "tip": "Dragões anciões do seu time."
+      },
+      "baronTakedowns": {
+        "label": "Barões",
+        "tip": "Barões que abateu ou ajudou a abater, por jogo."
+      },
+      "heraldTakedowns": {
+        "label": "Arautos",
+        "tip": "Arautos que abateu ou ajudou a abater, por jogo."
+      },
+      "voidgrubs": {
+        "label": "Vastilarvas",
+        "tip": "Vastilarvas abatidas por jogo."
+      },
+      "turretShare": {
+        "label": "Parte das torres",
+        "tip": "Suas torres ÷ as torres do time."
+      },
+      "epicShare": {
+        "label": "Parte dos objetivos épicos",
+        "tip": "Seus dragões, barões e arautos ÷ os do time."
+      },
+      "steals": {
+        "label": "Objetivos roubados",
+        "tip": "Objetivos que roubou ou ajudou a roubar."
+      },
+      "csAt10": {
+        "label": "CS aos 10",
+        "tip": "Tropas de rota + monstros até os 10 minutos."
+      },
+      "maxCsLead": {
+        "label": "Maior vantagem de CS",
+        "tip": "Sua maior vantagem de CS sobre o oponente de rota no jogo."
+      },
+      "aheadAfterLaning": {
+        "label": "À frente no fim das rotas",
+        "tip": "Jogos em que saiu da fase de rotas com mais ouro e XP que o oponente."
+      },
+      "maxLevelLead": {
+        "label": "Maior vantagem de nível",
+        "tip": "Sua maior vantagem de nível sobre o oponente de rota."
+      },
+      "aheadEarlyLaning": {
+        "label": "À frente no começo das rotas",
+        "tip": "Jogos em que estava na frente em ouro e XP no começo da fase de rotas."
+      },
+      "earlyTakedowns": {
+        "label": "Abates antes dos 10",
+        "tip": "Abates e assistências antes dos 10 minutos, pela linha do tempo."
+      },
+      "levelOneTakedowns": {
+        "label": "Abates no nível 1",
+        "tip": "Abates e assistências antes de os monstros da selva nascerem."
+      },
+      "gankKills": {
+        "label": "Abates em ganks",
+        "tip": "Abates nas rotas no começo do jogo, jogando de jungle."
+      },
+      "roamKills": {
+        "label": "Abates em roams",
+        "tip": "Abates em outras rotas no começo do jogo, jogando de rota."
+      }
+    }
   },
   "rank": {
     "label": "{{tier}} · {{lp}} PDL",
@@ -74,11 +452,19 @@
     "evasion": "Esquiva"
   },
   "radar": {
-    "ranked": "Ranqueadas",
-    "caption": "Atributos de 0 a 100, comparados com os jogadores da liga na mesma posição",
+    "caption": "Atributos de 1 a 99 por eixo",
     "attribute": "Atributo",
     "notEnough": "dados insuficientes",
-    "notEnoughNote": "Dados insuficientes: os atributos aparecem a partir de {{min}} partidas ranqueadas."
+    "notEnoughNote": "Dados insuficientes: os atributos aparecem a partir de {{min}} partidas ranqueadas.",
+    "smallKey": "amostra pequena",
+    "small": "(amostra pequena)",
+    "reading": "{{series}} {{score}}",
+    "readingValue": "{{series}} {{score}}, {{value}}",
+    "readingMissing": "{{series}}: {{reason}}",
+    "readout": "{{axis}}: {{readings}}",
+    "tipValue_one": "{{series}} {{score}}: {{metrics}} · {{count}} jogo",
+    "tipValue_other": "{{series}} {{score}}: {{metrics}} · {{count}} jogos",
+    "metricScore": "{{value}} ({{score}})"
   },
   "champion": {
     "games_one": "{{count}} partida",
@@ -86,7 +472,7 @@
     "winRate": "vitórias"
   },
   "highlight": {
-    "axis": "{{axis}} em destaque · {{value}}",
+    "axis": "{{axis}} em destaque · {{value}} ({{view}})",
     "champion_one": "{{winRate}} de vitórias com {{champion}} em {{count}} partida",
     "champion_other": "{{winRate}} de vitórias com {{champion}} em {{count}} partidas",
     "pentakills_one": "{{count}} pentakill",
@@ -94,7 +480,9 @@
   },
   "errors": {
     "player_not_found": "Jogador não encontrado.",
-    "invalid_player_id": "Endereço de jogador inválido."
+    "invalid_player_id": "Endereço de jogador inválido.",
+    "invalid_view": "Visão de detalhes inválida.",
+    "invalid_limit": "Número de jogos inválido."
   },
   "page": {
     "back": "Jogadores",
@@ -125,10 +513,246 @@
     "games_other": "Carta feita com {{count}} partidas ranqueadas {{queue}}, de {{from}} até hoje — a API da Riot não alcança partidas mais antigas.",
     "noGames": "Nenhuma partida ranqueada desta temporada encontrada ainda.",
     "flexFallback": "Com menos de {{min}} partidas Solo/Duo, a carta usa a Flex.",
-    "peers_one": "Atributos comparados com {{count}} jogador da liga na mesma posição.",
-    "peers_other": "Atributos comparados com {{count}} jogadores da liga na mesma posição.",
+    "reference": "Os atributos usam referências fixas (benchmark {{version}}), sem comparar com jogadores da liga.",
     "notEnough": "Os atributos aparecem a partir de {{min}} partidas.",
     "claimQuestion": "É você?",
     "claim": "Reivindicar este jogador"
+  },
+  "axisTip": {
+    "fighting": "Quanto você participa dos abates do time. 99 = participação de nível profissional.",
+    "damage": "Dano em campeões por minuto e sua fatia do dano do time. Escala fixa: 60 = típico, 99 = topo da solo queue.",
+    "survival": "Quão pouco você morre e quanto do jogo passa morto. Escala fixa.",
+    "farming": "Tropas e monstros por minuto, e ouro por minuto. 99 só com 11 CS/min; 10 CS/min, o padrão de excelência, vale 95.",
+    "vision": "Placar de visão por minuto, sentinelas de controle colocadas e wards destruídas. Escala fixa: 99 = visão de nível profissional.",
+    "earlyGame": "CS aos 10 minutos, sua maior vantagem de CS sobre o oponente de rota e quantas vezes sai da fase de rotas na frente.",
+    "precision": "Skillshots que acertam campeões inimigos, por minuto. Só acertos contam, nunca habilidades usadas; depende dos seus campeões.",
+    "evasion": "Skillshots inimigas que você desviou por minuto, incluindo as por pouco."
+  },
+  "kind": {
+    "standard": "Eixo padrão, de 1 a 99 em escala fixa e igual para todos: 30 = piso, 60 = típico, 99 = excelência.",
+    "league": "Eixo da liga, de 1 a 99: o piso vem das partidas em que a liga joga, e 99 só na meta de excelência."
+  },
+  "metric": {
+    "killParticipation": "{{value}} de participação",
+    "takedownsPerMin": "{{value}} abates + assist./min",
+    "damagePerMin": "{{value}} dano/min",
+    "damageShare": "{{value}} do dano do time",
+    "deathsPerMin": "{{value}} mortes/min",
+    "deadShare": "{{value}} do jogo morto",
+    "csPerMin": "{{value}} CS/min",
+    "goldPerMin": "{{value}} ouro/min",
+    "visionPerMin": "{{value}} visão/min",
+    "controlWardsPerMin": "{{value}} sentinelas de controle/min",
+    "wardsKilledPerMin": "{{value}} wards destruídas/min",
+    "csAt10": "{{value}} CS aos 10",
+    "maxCsLead": "{{value}} de vantagem máx. de CS",
+    "laningLead": "{{value}} dos jogos à frente na rota",
+    "skillshotsHitPerMin": "{{value}} acertos/min",
+    "skillshotsDodgedPerMin": "{{value}} desvios/min",
+    "quickDodgesPerMin": "{{value}} desvios por pouco/min",
+    "other": "{{value}}"
+  },
+  "missing": {
+    "not_enough_games": "dados insuficientes",
+    "few_skillshots": "poucas skillshots (menos de 40% dos jogos com acerto)",
+    "no_data": "sem dados (jogos digitados não têm essa estatística)"
+  },
+  "view": {
+    "label": "Série",
+    "ranked": "Ranqueadas",
+    "league": "Campeonato",
+    "noLeague": "Nenhum jogo do campeonato ainda: só a série das ranqueadas.",
+    "rankedLine_one": "Mediana do seu {{count}} jogo ranqueado como {{position}}; com poucos jogos, puxa para 60. Referências fixas, sem comparar com jogadores da liga.",
+    "rankedLine_other": "Mediana dos seus {{count}} jogos ranqueados como {{position}}; com poucos jogos, puxa para 60. Referências fixas, sem comparar com jogadores da liga.",
+    "leagueLine_one": "Média do seu {{count}} jogo do campeonato como {{position}}; com poucos jogos, puxa para a média da liga na posição.",
+    "leagueLine_other": "Média dos seus {{count}} jogos do campeonato como {{position}}; com poucos jogos, puxa para a média da liga na posição.",
+    "flexLine": "A Flex usa as referências da Solo/Duo."
+  },
+  "overall": {
+    "label": "Nota Rakuzan",
+    "none": "–",
+    "caption": "Calculada só com jogos da Rakuzan League. Não é ranking da Riot nem MMR.",
+    "tip": "Só jogos do campeonato: suas médias na sua posição, comparadas com os jogadores da liga nessa posição. 55 = o nível mais baixo da posição na liga, 99 = excelência. Provisória até 6 jogos.",
+    "provisional": "Provisória",
+    "sr": "Nota Rakuzan {{value}}",
+    "srNone": "Nota Rakuzan ainda sem valor",
+    "status": {
+      "no_games": "A nota sai depois dos seus primeiros jogos do campeonato.",
+      "few_games_one": "{{count}} jogo do campeonato como {{position}}: a nota aparece a partir de 3.",
+      "few_games_other": "{{count}} jogos do campeonato como {{position}}: a nota aparece a partir de 3.",
+      "few_peers": "A nota aparece quando 3 jogadores da posição tiverem 3 jogos ({{peers}} até agora).",
+      "provisional_one": "Provisória: {{count}} jogo como {{position}}, comparada com {{peers}} jogadores da posição; firma a partir de 6.",
+      "provisional_other": "Provisória: {{count}} jogos como {{position}}, comparada com {{peers}} jogadores da posição; firma a partir de 6.",
+      "ok_one": "{{count}} jogo como {{position}}, comparada com {{peers}} jogadores da posição.",
+      "ok_other": "{{count}} jogos como {{position}}, comparada com {{peers}} jogadores da posição."
+    }
+  },
+  "info": {
+    "what": "O que é {{label}}?"
+  },
+  "panel": {
+    "title": "Mais detalhes · {{name}}",
+    "close": "Fechar",
+    "noRiotAccount": "Sem conta Riot vinculada: não há partidas ranqueadas para mostrar.",
+    "noGames": {
+      "ranked": "Nenhuma partida ranqueada usável ainda.",
+      "league": "Nenhum jogo do campeonato nesta temporada ainda."
+    },
+    "anyPosition": "qualquer posição",
+    "summaryRanked_one": "Mediana da sua {{count}} partida {{queue}} como {{position}}, ao lado do típico da posição nas partidas de referência (benchmark {{benchmark}}).",
+    "summaryRanked_other": "Mediana das suas {{count}} partidas {{queue}} como {{position}}, ao lado do típico da posição nas partidas de referência (benchmark {{benchmark}}).",
+    "summaryLeague_one": "Média do seu {{count}} jogo do campeonato como {{position}}, ao lado da média da liga na posição.",
+    "summaryLeague_other": "Média dos seus {{count}} jogos do campeonato como {{position}}, ao lado da média da liga na posição."
+  },
+  "statGroup": {
+    "count_one": "{{count}} número",
+    "count_other": "{{count}} números",
+    "combat": {
+      "name": "Combate",
+      "tip": "Abates, mortes, assistências, multikills, jogadas e quanto você usa habilidades e feitiços. Cada número ao lado da referência da posição."
+    },
+    "damage": {
+      "name": "Dano",
+      "tip": "Dano em campeões, sua fatia no time, o tipo de dano e o dano em estruturas e objetivos."
+    },
+    "survival": {
+      "name": "Sobrevivência",
+      "tip": "Quanto você morre, quanto dano recebe ou evita e quantas vezes escapou por pouco."
+    },
+    "team": {
+      "name": "Time e suporte",
+      "tip": "Cura e escudo em aliados, aliados salvos e a missão do suporte."
+    },
+    "farm": {
+      "name": "Farm e ouro",
+      "tip": "CS de rota e de selva, ouro, recompensas e a selva inimiga."
+    },
+    "vision": {
+      "name": "Visão",
+      "tip": "Placar de visão, wards colocadas e destruídas e sentinelas de controle."
+    },
+    "objectives": {
+      "name": "Objetivos",
+      "tip": "Torres, placas, inibidores, dragões, barões, arautos, vastilarvas e roubos."
+    },
+    "early": {
+      "name": "Início de jogo",
+      "tip": "CS aos 10, vantagens sobre o oponente de rota e abates no começo do jogo."
+    }
+  },
+  "agg": {
+    "median": "Mediana dos seus jogos.",
+    "mean": "Média por jogo.",
+    "leagueMean": "Média dos seus jogos do campeonato (por minuto: total ÷ total de minutos).",
+    "rate": "Porcentagem dos seus jogos.",
+    "total": "Total nos seus jogos ({{perGame}} por jogo).",
+    "ratio": "Razão entre os totais dos seus jogos.",
+    "games_one": "Em {{count}} jogo.",
+    "games_other": "Em {{count}} jogos.",
+    "axis": "Entra no eixo {{axis}} do radar.",
+    "perGame": "{{value}}/jogo"
+  },
+  "unit": {
+    "count": "{{value}}",
+    "perMin": "{{value}}/min",
+    "percent": "{{value}}",
+    "seconds": "{{value}}",
+    "ratio": "{{value}}"
+  },
+  "reference": {
+    "ranked": "Típico da posição nas partidas de referência: {{value}}.",
+    "league": "Média da liga na posição nesta temporada: {{value}}."
+  },
+  "referenceShort": {
+    "ranked": "típico {{value}}",
+    "league": "liga {{value}}"
+  },
+  "timeline": {
+    "title": "Linha do tempo",
+    "games_one": "De {{count}} jogo com linha do tempo da Riot.",
+    "games_other": "De {{count}} jogos com linha do tempo da Riot.",
+    "none": {
+      "ranked": "Sem linha do tempo ainda: ela vem das suas 10 últimas partidas ranqueadas, quando a coleta da Riot chegar nelas.",
+      "league": "Sem linha do tempo: só jogos do campeonato com a partida da Riot anexada têm uma; os digitados não."
+    },
+    "earlyTakedownsName": "Abates antes dos 10",
+    "earlyTakedowns": "Abates e assistências antes dos 10 min: {{value}} por jogo",
+    "earlyTakedownsTip": "Média por jogo de abates e assistências antes dos 10:00, contados na linha do tempo.",
+    "gold": "Ouro ao longo do jogo",
+    "goldTip": "Seu ouro total aos 5, 10, 15, 20, 25 e 30 minutos, na média dos jogos com linha do tempo. Um jogo mais curto não conta nos minutos a que não chegou.",
+    "minute": "{{minute}} min",
+    "goldAt_one": "{{minute}} min: {{value}} de ouro ({{count}} jogo)",
+    "goldAt_other": "{{minute}} min: {{value}} de ouro ({{count}} jogos)",
+    "minuteHead": "Minuto",
+    "goldHead": "Ouro",
+    "lane": "Contra o oponente de rota",
+    "laneTip": "Você menos o oponente da mesma posição aos 10 e aos 15 minutos — ouro, CS, XP e nível —, na média dos jogos com linha do tempo.",
+    "atMinute": "{{minute}} min",
+    "diff": {
+      "gold": "Ouro",
+      "cs": "CS",
+      "xp": "XP",
+      "level": "Nível"
+    },
+    "map": "Onde abateu e onde morreu",
+    "mapTip": "Cada marca é um abate (círculo), uma morte (x) ou uma assistência (anel) nos jogos com linha do tempo. A tabela conta por região do mapa.",
+    "noPoints": "Nenhum abate, morte ou assistência nesses jogos.",
+    "mapShow": "Mostrar no mapa",
+    "kind": {
+      "kills_one": "{{count}} abate",
+      "kills_other": "{{count}} abates",
+      "deaths_one": "{{count}} morte",
+      "deaths_other": "{{count}} mortes",
+      "assists_one": "{{count}} assistência",
+      "assists_other": "{{count}} assistências"
+    },
+    "kindHead": {
+      "kills": "Abates",
+      "deaths": "Mortes",
+      "assists": "Assist."
+    },
+    "zones": "Por região do mapa",
+    "zone": "Região",
+    "zoneName": {
+      "blueBase": "Base azul",
+      "redBase": "Base vermelha",
+      "top": "Rota do topo",
+      "mid": "Rota do meio",
+      "bot": "Rota de baixo",
+      "river": "Rio",
+      "blueJungle": "Selva azul",
+      "redJungle": "Selva vermelha"
+    }
+  },
+  "games": {
+    "title": {
+      "ranked": "Últimas partidas ranqueadas",
+      "league": "Jogos do campeonato"
+    },
+    "none": {
+      "ranked": "Nenhuma partida ranqueada ainda.",
+      "league": "Nenhum jogo do campeonato nesta temporada ainda."
+    },
+    "caption": "Últimos jogos, do mais novo ao mais antigo",
+    "game": "Jogo",
+    "result": "Resultado",
+    "kda": "K/D/A",
+    "kdaLong": "Abates / mortes / assistências",
+    "cs": "CS",
+    "gold": "Ouro",
+    "damage": "Dano",
+    "vision": "Visão",
+    "kp": "PA",
+    "kpLong": "Participação em abates",
+    "share": "Dano %",
+    "shareLong": "Fatia do dano do time",
+    "csAt10": "CS@10",
+    "csAt10Long": "CS aos 10 minutos",
+    "goldDiff10": "Ouro@10",
+    "goldDiff10Long": "Ouro contra o oponente de rota aos 10 minutos",
+    "versus": "contra {{team}} · jogo {{game}}",
+    "win": "Vitória",
+    "loss": "Derrota",
+    "kdaValue": "{{kills}}/{{deaths}}/{{assists}}"
   }
 }

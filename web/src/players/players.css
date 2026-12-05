@@ -17,7 +17,7 @@
 
 .players-toolbar__search {
   flex: 1 1 240px;
-  max-width: 360px;
+  max-width: var(--search-max);
 }
 
 .players-empty {
@@ -38,8 +38,9 @@
 }
 
 .player-card--skeleton {
+  width: min(100%, var(--card-max));
   height: auto;
-  aspect-ratio: 340 / 600;
+  aspect-ratio: var(--card-ratio);
   border-radius: var(--radius-lg);
 }
 

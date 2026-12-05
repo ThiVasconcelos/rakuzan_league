@@ -67,7 +67,7 @@
   --font-display-xl: italic 800 clamp(64px, 13vw, 168px) / 0.84 var(--family-display);
   --font-display-lg: italic 800 clamp(32px, 6vw, 44px) / 1 var(--family-display);
   --font-display-md: italic 800 30px / 1 var(--family-display);
-  --font-jersey: italic 800 72px / 0.8 var(--family-display); /* the player card's jersey number */
+  --font-jersey: italic 800 72px / 0.8 var(--family-display); /* the player card's Nota Rakuzan, the big number */
   --font-brand: italic 800 22px / 1 var(--family-display);
   --font-title: 700 24px / 1.1 var(--family-display);
   --font-title-sm: 700 20px / 1.1 var(--family-display);
@@ -108,6 +108,11 @@
   --tag-md: 36px;
   --tag-lg: 56px;
   --profile-icon: 96px; /* the claim's icon check */
+  --search-max: 360px; /* a search field's widest */
+  --card-max: 340px; /* the player card's widest */
+  --card-ratio: 63 / 88; /* the player card, both faces: a trading card */
+  --tip-max: 32ch; /* an info tooltip's widest */
+  --minimap-max: 360px; /* the kill and death map's widest */
 
   /* Motion */
   --duration-fast: 150ms;

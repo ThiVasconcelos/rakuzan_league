@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { hideOnError } from '../art'
 import { teamStyle } from '../season'
 import type { PlayerSummary } from './api'
-import { championArt, JERSEY, playerPath, positionKey } from './card'
+import { championArt, playerPath, positionKey } from './card'
 import { RankChip, Silhouette, StatList } from './PlayerCard'
 import { morphName } from './transition'
 
@@ -15,11 +15,12 @@ interface Props {
 }
 
 // The small front of a player's card (design-manual → Mini card): one link
-// to the player's page.
+// to the player's page, the Nota Rakuzan in the art's corner as on the big
+// card ("–" before enough championship games).
 export function MiniCard({ player, from, onOpen }: Props) {
   const { t } = useTranslation(['players', 'translation'])
   const to = playerPath(player, from)
-  const { team, position, mainChampion } = player
+  const { team, mainChampion, overall } = player
   const positionName = positionKey(player)
 
   return (
@@ -35,11 +36,9 @@ export function MiniCard({ player, from, onOpen }: Props) {
         ) : (
           <Silhouette className="mini-card__silhouette" />
         )}
-        {position && (
-          <span className="mini-card__number" aria-hidden="true">
-            {JERSEY[position]}
-          </span>
-        )}
+        <span className="mini-card__overall" aria-hidden="true" data-waiting={overall.value === null || undefined}>
+          {overall.value ?? t('overall.none')}
+        </span>
         {team ? (
           <span className="tag mini-card__team" style={teamStyle(team)} aria-hidden="true">
             {team.tag}
@@ -50,6 +49,9 @@ export function MiniCard({ player, from, onOpen }: Props) {
       </div>
       <div className="mini-card__body">
         <span className="mini-card__name">{player.nickname}</span>
+        <span className="sr-only">
+          {overall.value === null ? t('overall.srNone') : t('overall.sr', { value: overall.value })}
+        </span>
         <span className="mini-card__position">
           {positionName ? t(positionName, { ns: 'translation' }) : t('positionUnset')}
         </span>

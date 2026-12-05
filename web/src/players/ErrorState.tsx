@@ -9,7 +9,13 @@ export function ErrorState({ retry, ...failure }: Failure & { retry: () => void 
   const { t } = useTranslation(['players', 'translation'])
   let message: string
   if ('message' in failure) message = failure.message
-  else if (failure.code === 'player_not_found' || failure.code === 'invalid_player_id') message = t(`errors.${failure.code}`)
+  else if (
+    failure.code === 'player_not_found' ||
+    failure.code === 'invalid_player_id' ||
+    failure.code === 'invalid_view' ||
+    failure.code === 'invalid_limit'
+  )
+    message = t(`errors.${failure.code}`)
   else message = t(`errors.${failure.code}`, { ns: 'translation' })
   return (
     <div className="status-screen">

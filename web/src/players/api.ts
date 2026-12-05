@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 
-// Shapes of GET /api/players and GET /api/players/{id} — mirror
-// internal/api/players.go and internal/cards (Card, Front, Extras).
+// Shapes of the players API (docs/players.md → API) — mirror
+// internal/api/players.go and internal/cards (Card v2, Front, Extras,
+// Details, game rows).
 
 export type Lane = 'top' | 'jungle' | 'mid' | 'bot' | 'support'
 export type CardStatus = 'ok' | 'no_riot_account' | 'not_enough_data'
@@ -10,6 +11,49 @@ export type Queue = 'solo' | 'flex'
 // Radar axes in their fixed order (docs/league_rules.md, Player cards).
 export const AXES = ['fighting', 'damage', 'survival', 'farming', 'vision', 'earlyGame', 'precision', 'evasion'] as const
 export type Axis = (typeof AXES)[number]
+
+// The two radar series and the details panel's two views: ranked games, or
+// this season's championship games.
+export const VIEWS = ['ranked', 'league'] as const
+export type View = (typeof VIEWS)[number]
+
+// The Nota Rakuzan: championship games only (docs/riot_data.md, Nota Rakuzan).
+export type OverallStatus = 'no_games' | 'few_games' | 'few_peers' | 'provisional' | 'ok'
+export interface Overall {
+  value: number | null // 55–99; set only while provisional or ok
+  status: OverallStatus
+  position: Lane | null // the league position: most championship lines this season
+  games: number // championship games at that position
+  peers: number // players with 3+ games there, self included
+}
+
+export type Unit = 'perMin' | 'percent' | 'count' | 'seconds' | 'ratio'
+
+// A radar metric's real value (before shrinkage) and its score.
+export interface AxisMetric {
+  key: string // killParticipation, csPerMin… (docs/players.md)
+  value: number
+  unit: Unit
+  agg: 'median' | 'mean'
+  score: number
+}
+
+export interface AxisValue {
+  score: number // 1–99
+  kind: 'standard' | 'league' // fixed anchors, or a league-referenced low end
+  games: number
+  small: boolean // ranked: under 30 games; league: under 6
+  metrics: AxisMetric[] // the headline first
+}
+
+export type MissingReason = 'not_enough_games' | 'few_skillshots' | 'no_data'
+
+export interface AxisSeries {
+  games: number
+  position: Lane | null // whose anchors score it
+  values: Record<Axis, AxisValue | null>
+  missing: Partial<Record<Axis, MissingReason>>
+}
 
 export interface TeamRef {
   id: number
@@ -51,6 +95,7 @@ export interface CardFront {
   rank: Rank | null
   stats: Stats
   mainChampion: Champion | null
+  overall: Overall
 }
 
 export interface PlayerSummary extends CardFront {
@@ -73,7 +118,7 @@ export interface PlayersList {
 }
 
 export type Highlight =
-  | { kind: 'axis'; axis: Axis; value: number }
+  | { kind: 'axis'; view: View; axis: Axis; value: number }
   | { kind: 'champion'; champion: Champion; games: number; winRate: number }
   | { kind: 'pentakills'; count: number }
 
@@ -81,11 +126,83 @@ export type Highlight =
 export interface Card extends Omit<CardFront, 'position'> {
   player: { id: number; nickname: string; riotId: string | null; position: Lane | null; team: TeamRef | null }
   games: number
-  axes: { ranked: Record<Axis, number | null>; league: Record<Axis, number | null> | null }
-  axesGames: number
-  axesPeers: number
+  axes: {
+    benchmark: string // the benchmarks.json version behind both series
+    ranked: AxisSeries | null // null without a Riot account
+    league: AxisSeries | null // null with no championship game this season
+  }
   topChampions: ChampionStats[]
   highlights: Highlight[]
+}
+
+// GET /api/players/{id}/details — the "Mais detalhes" panel.
+export interface DetailStat {
+  key: string // docs/riot_data.md → Details
+  agg: 'median' | 'mean' | 'rate' | 'total' | 'ratio'
+  unit: Unit
+  value: number
+  perGame: number | null // a total's rate per game
+  games: number // games where it is known
+  reference: number | null // the position's typical value (ranked) or league mean (league)
+  axis: Axis | null // the radar axis it feeds
+}
+
+export interface DetailGroup {
+  key: string // combat, damage, survival, team, farm, vision, objectives, early
+  stats: DetailStat[]
+}
+
+// [x, y, minute]: x and y 0–1 in image space, origin top-left.
+export type MapPoint = [number, number, number]
+
+export interface Timeline {
+  games: number
+  goldAt: { minute: number; value: number; games: number }[]
+  laneDiff: { minute: number; gold: number | null; cs: number | null; xp: number | null; level: number | null; games: number }[]
+  earlyTakedowns: number | null // per game, before 10:00
+  points: { kills: MapPoint[]; deaths: MapPoint[]; assists: MapPoint[] }
+}
+
+export interface Details {
+  view: View
+  status: 'ok' | 'no_riot_account' | 'no_games'
+  queue: Queue | null
+  position: Lane | null
+  games: number
+  benchmark: string
+  groups: DetailGroup[]
+  timeline: Timeline | null
+}
+
+// GET /api/players/{id}/games — one row per game, newest first.
+export interface GameRow {
+  matchId: string | null // null: a typed scoreboard
+  source: 'riot' | 'manual'
+  queue: Queue | 'league'
+  series: { id: number; game: number; opponent: TeamRef } | null
+  playedAt: string
+  duration: number // seconds
+  position: Lane | null
+  champion: Champion
+  win: boolean
+  kills: number
+  deaths: number
+  assists: number
+  cs: number
+  gold: number
+  damage: number
+  visionScore: number
+  killParticipation: number | null // percent
+  damageShare: number | null // percent
+  csAt10: number | null
+  timeline: {
+    goldDiff10: number | null
+    csDiff10: number | null
+    xpDiff10: number | null
+    goldDiff15: number | null
+    csDiff15: number | null
+    xpDiff15: number | null
+  } | null
 }
 
 export interface Profile {
@@ -124,9 +241,24 @@ export function byTeam(teams: TeamRef[], players: PlayerSummary[], withPlayersOn
 }
 
 // Error codes these endpoints return, plus "network" for failed requests.
-export type ErrorCode = 'season_not_found' | 'player_not_found' | 'invalid_player_id' | 'internal' | 'network'
+export type ErrorCode =
+  | 'season_not_found'
+  | 'player_not_found'
+  | 'invalid_player_id'
+  | 'invalid_view'
+  | 'invalid_limit'
+  | 'internal'
+  | 'network'
 
-const KNOWN_CODES: ErrorCode[] = ['season_not_found', 'player_not_found', 'invalid_player_id', 'internal', 'network']
+const KNOWN_CODES: ErrorCode[] = [
+  'season_not_found',
+  'player_not_found',
+  'invalid_player_id',
+  'invalid_view',
+  'invalid_limit',
+  'internal',
+  'network',
+]
 
 class PlayersError extends Error {
   readonly code: ErrorCode
@@ -195,6 +327,17 @@ const isFresh = (entry: { at: number } | undefined) => entry !== undefined && Da
 // read the same list; a profile per player.
 const lists = store<undefined, PlayersList>(() => getJSON<PlayersList>('/api/players'))
 const profiles = store<number, Profile>((id) => getJSON<Profile>(`/api/players/${id}`))
+// The game list's length: the latest 10 (docs/players.md).
+const GAMES_SHOWN = 10
+// The details panel: one entry per player and view ("13:league").
+const details = store<string, Details>((key) => {
+  const [id, view] = key.split(':')
+  return getJSON<Details>(`/api/players/${id}/details?view=${view}`)
+})
+const games = store<string, GameRow[]>((key) => {
+  const [id, view] = key.split(':')
+  return getJSON<{ games: GameRow[] }>(`/api/players/${id}/games?view=${view}&limit=${GAMES_SHOWN}`).then((b) => b.games)
+})
 
 // Warms the profile of a player the visitor is likely to open next.
 export function prefetchProfile(id: number) {
@@ -236,4 +379,12 @@ export function usePlayers(): [Loadable<PlayersList>, () => void] {
 
 export function useProfile(id: number): [Loadable<Profile>, () => void] {
   return useLoadable(id, profiles)
+}
+
+export function useDetails(id: number, view: View): [Loadable<Details>, () => void] {
+  return useLoadable(`${id}:${view}`, details)
+}
+
+export function useGames(id: number, view: View): [Loadable<GameRow[]>, () => void] {
+  return useLoadable(`${id}:${view}`, games)
 }

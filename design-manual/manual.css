@@ -142,10 +142,26 @@ code {
   margin-top: var(--space-4);
 }
 
-/* Player cards side by side, tops aligned (heights differ by content). */
+/* Player cards side by side: one size, so they line up. */
 .manual-cards {
   align-items: flex-start;
   gap: var(--space-6);
+}
+
+.manual-cards .player-card {
+  flex: 0 1 var(--card-max);
+}
+
+/* The details panel shown in place; the app's is a dialog. */
+.details-panel-demo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: 720px;
+  padding: var(--space-5) var(--gutter) 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-1);
 }
 
 .manual-gap {

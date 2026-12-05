@@ -1,114 +1,10 @@
-import { type APIRequestContext, expect, type Page, type Route, test } from '@playwright/test'
+import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test'
+import { fakeCards, patch, STATS, v2List, v2Profile } from './harness/cards.ts'
 
-// The players page and the player page (docs/players.md), on every project.
-// The e2e server collects no Riot data, so every real card is empty: Pitbull
-// gets a full card and one free agent joins the board through faked API
-// responses. Data Dragon art is blocked; the cards fall back to their
-// placeholders.
-
-const RANK = { tier: 'MASTER', division: 'I', lp: 46, wins: 433, losses: 440 }
-const STATS = { kda: 2.08, csPerMin: 6.3, winRate: 49.6 }
-const VELKOZ = { id: 'Velkoz', name: "Vel'Koz" }
-const AXES = { fighting: 25, damage: 63, survival: 25, farming: 75, vision: 38, earlyGame: 54, precision: 50, evasion: 75 }
-const CHAMPIONS = [
-  { ...VELKOZ, games: 44, winRate: 45.5, kda: 2.22 },
-  { id: 'Shyvana', name: 'Shyvana', games: 35, winRate: 57.1, kda: 2.51 },
-  { id: 'Vayne', name: 'Vayne', games: 22, winRate: 45.5, kda: 1.66 },
-]
-const NO_STATS = { kda: null, csPerMin: null, winRate: null }
-const FREE_AGENT = {
-  id: 9001,
-  slug: 'free-kick',
-  nickname: 'Free Kick',
-  riotId: 'free#kick',
-  team: null,
-  president: false,
-  freeAgent: true,
-  substitute: false,
-  linked: true,
-  status: 'no_riot_account',
-  position: null,
-  queue: null,
-  rank: null,
-  stats: NO_STATS,
-  mainChampion: null,
-}
-
-// A page that moves on while its request is patched disposes the response:
-// nothing is left to answer then.
-const patch = (handler: (route: Route) => Promise<void>) => async (route: Route) => {
-  try {
-    await handler(route)
-  } catch (err) {
-    if (!String(err).includes('disposed')) throw err
-  }
-}
-
-async function fakeCards(page: Page) {
-  await page.route('https://ddragon.leagueoflegends.com/**', (route) => route.abort())
-  await page.route('**/api/players', patch(async (route) => {
-    const response = await route.fetch()
-    const body = await response.json()
-    for (const p of body.players) {
-      if (p.nickname === 'Pitbull')
-        Object.assign(p, { status: 'ok', position: 'jungle', queue: 'solo', rank: RANK, stats: STATS, mainChampion: VELKOZ })
-    }
-    body.players.push(FREE_AGENT)
-    await route.fulfill({ response, json: body })
-  }))
-  await page.route('**/api/players/*', patch(async (route) => {
-    if (route.request().url().endsWith(`/${FREE_AGENT.id}`)) {
-      const { id, nickname, riotId, team, position } = FREE_AGENT
-      await route.fulfill({
-        json: {
-          slug: FREE_AGENT.slug,
-          president: false,
-          freeAgent: true,
-          substitute: false,
-          card: {
-            status: 'no_riot_account',
-            player: { id, nickname, riotId, position, team },
-            queue: null,
-            games: 0,
-            rank: null,
-            stats: NO_STATS,
-            mainChampion: null,
-            axes: { ranked: Object.fromEntries(Object.keys(AXES).map((a) => [a, null])), league: null },
-            axesGames: 0,
-            axesPeers: 0,
-            topChampions: [],
-            highlights: [],
-          },
-          ranks: { solo: null, flex: null },
-          champions: [],
-          firstGame: null,
-          minGames: 15,
-        },
-      })
-      return
-    }
-    const response = await route.fetch()
-    const body = await response.json()
-    if (body.card?.player.nickname === 'Pitbull') {
-      Object.assign(body.card, {
-        status: 'ok',
-        queue: 'solo',
-        games: 559,
-        rank: RANK,
-        stats: STATS,
-        mainChampion: VELKOZ,
-        axes: { ranked: AXES, league: null },
-        axesGames: 200,
-        axesPeers: 4,
-        topChampions: CHAMPIONS,
-        highlights: [{ kind: 'pentakills', count: 3 }],
-      })
-      body.card.player.position = 'jungle'
-      Object.assign(body, { ranks: { solo: RANK, flex: null }, champions: CHAMPIONS, firstGame: '2026-02-22T12:00:00Z' })
-    }
-    await route.fulfill({ response, json: body })
-  }))
-}
+// The players page, the player page, card v2 and "Mais detalhes"
+// (docs/players.md), on every project. The e2e server collects no Riot
+// data and has no championship game: cards and details are faked
+// (harness/cards.ts).
 
 async function playerId(request: APIRequestContext, nickname: string): Promise<number> {
   const body = await (await request.get('/api/players')).json()
@@ -188,9 +84,11 @@ test('opens a player from the list and flips the card', async ({ page }) => {
   await expect(card).toHaveAttribute('data-flipped', 'true')
   const flipBack = card.getByRole('button', { name: 'Voltar à carta' })
   await expect(flipBack).toBeFocused()
-  await expect(card.getByRole('table')).toContainText('Farm75')
-  // Each axis is a focus stop that says its values.
-  await expect(card.getByRole('img', { name: 'Farm, Ranqueadas 75', exact: true })).toHaveAttribute('tabindex', '0')
+  await expect(card.getByRole('table')).toContainText('Farm7469')
+  // Each axis label is a button that says every series' value.
+  await expect(
+    card.getByRole('button', { name: 'Farm: Ranqueadas 74, 8,3 CS/min; Campeonato 69, 7,9 CS/min', exact: true }),
+  ).toBeVisible()
   await expect(card.getByText('3 pentakills')).toBeVisible()
   expect(await overflow(page)).toBe(0)
 
@@ -248,6 +146,7 @@ test('starts every player with the champion list folded', async ({ page, request
   await page.route('**/api/players/*', patch(async (route) => {
     const response = await route.fetch()
     const body = await response.json()
+    v2Profile(body)
     if (body.card) {
       Object.assign(body.card, { status: 'not_enough_data', queue: 'solo', games: 9, stats: STATS })
       Object.assign(body, { champions, firstGame: '2026-11-02T12:00:00Z' })
@@ -270,6 +169,7 @@ test('keeps a team with no approved player, and names substitutes', async ({ pag
   await page.route('**/api/players', patch(async (route) => {
     const response = await route.fetch()
     const body = await response.json()
+    v2List(body)
     body.teams.push({ id: 9002, tag: 'NEW', name: 'Novatos', color: '#2e6afe', textColor: '#ffffff' })
     for (const p of body.players) if (p.nickname === 'Koba') p.substitute = true
     await route.fulfill({ response, json: body })
@@ -295,6 +195,7 @@ test('asks the list again on a later visit, and drops the pager for a player it 
   await page.route('**/api/players', patch(async (route) => {
     const response = await route.fetch()
     const body = await response.json()
+    v2List(body)
     body.players = body.players.filter((p: { nickname: string }) => listed || p.nickname !== 'Koba')
     for (const p of body.players) if (p.nickname === 'Koba') p.linked = claimed
     await route.fulfill({ response, json: body })
@@ -384,4 +285,199 @@ test('links the home teaser to the players and their pages', async ({ page }) =>
   await page.goto('/#teams')
   await page.getByRole('link', { name: 'Ver jogadores e cartas' }).click()
   await expect(page).toHaveURL(/\/jogadores$/)
+})
+
+// The card's box: one fixed size whatever face shows.
+async function size(locator: Locator) {
+  const box = await locator.boundingBox()
+  return { width: Math.round(box?.width ?? 0), height: Math.round(box?.height ?? 0) }
+}
+
+// Whether two boxes overlap.
+async function overlaps(a: Locator, b: Locator) {
+  const [p, q] = [await a.boundingBox(), await b.boundingBox()]
+  if (!p || !q) return false
+  return p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height
+}
+
+test('shows card v2: the Nota Rakuzan, one size, both series on one scale', async ({ page, request }) => {
+  const id = await playerId(request, 'Pitbull')
+  await page.goto(`/jogadores/${id}-pitbull?de=gen`)
+  const card = page.getByRole('article', { name: 'Pitbull' })
+  const corner = card.locator('.overall')
+  await expect(corner).toContainText('68')
+  await expect(corner).toContainText('Nota Rakuzan')
+  await expect(corner).toContainText('Provisória')
+  const front = await size(card)
+  expect(front.height / front.width).toBeCloseTo(88 / 63, 1)
+
+  await card.getByRole('button', { name: 'Desempenho' }).click()
+  await expect(card).toHaveAttribute('data-flipped', 'true')
+  expect(await size(card)).toEqual(front)
+
+  // Ranked first: the label shows its score and, on a standard axis, the real value.
+  const farm = card.getByRole('button', { name: /^Farm:/ })
+  await expect(farm).toContainText('74')
+  await expect(farm).toContainText('8,3 CS/min')
+  await expect(card.getByRole('button', { name: /^Luta:/ })).not.toContainText('/min') // league-referenced: the score only
+  const views = card.getByRole('group', { name: 'Série' })
+  await expect(views.getByRole('button', { name: 'Ranqueadas' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(card).toContainText('Mediana dos seus 200 jogos ranqueados como Jungle')
+
+  // The championship series: typed games have no early game, precision or evasion.
+  await views.getByRole('button', { name: 'Campeonato' }).click()
+  await expect(farm).toContainText('69')
+  await expect(farm).toContainText('7,9 CS/min')
+  const precision = card.getByRole('button', { name: /^Precisão:/ })
+  await expect(precision).toContainText('—')
+  await expect(precision).toHaveAccessibleName(/Campeonato: sem dados/)
+  await expect(card).toContainText('Média dos seus 4 jogos do campeonato como Jungle')
+  await expect(card.getByText('Precisão em destaque · 81 (Ranqueadas)')).toBeVisible()
+  expect(await size(card)).toEqual(front)
+  expect(await overflow(page)).toBe(0)
+})
+
+test('hides the series switch without championship games', async ({ page, request }) => {
+  const id = await playerId(request, 'Bigode')
+  await page.goto(`/jogadores/${id}-bigode?de=gen`)
+  const card = page.getByRole('article', { name: 'Bigode' })
+  await expect(card.locator('.overall__value')).toHaveText('–')
+  await card.getByRole('button', { name: 'Desempenho' }).click()
+  await expect(card.getByRole('button', { name: /^Farm:/ })).toContainText('74')
+  await expect(card.getByRole('group', { name: 'Série' })).toHaveCount(0)
+  await expect(card.getByText('Nenhum jogo do campeonato ainda: só a série das ranqueadas.')).toBeVisible()
+  await expect(page.locator('.overall-line')).toContainText('A nota sai depois dos seus primeiros jogos do campeonato.')
+  expect(await overflow(page)).toBe(0)
+})
+
+test('explains every number in a tip, by keyboard and by tap', async ({ page, request, isMobile }) => {
+  const id = await playerId(request, 'Pitbull')
+  await page.goto(`/jogadores/${id}-pitbull?de=gen`)
+  const card = page.getByRole('article', { name: 'Pitbull' })
+  const kda = card.getByRole('button', { name: 'O que é KDA?' })
+  const tip = page.getByRole('tooltip')
+
+  // Keyboard: focus opens it, Esc closes it.
+  await page.keyboard.press('Tab')
+  await kda.focus()
+  await expect(tip).toBeVisible()
+  await expect(tip).toContainText('(Abates + assistências) ÷ mortes')
+  await expect(kda).toHaveAccessibleDescription(/Abates \+ assistências/)
+  // It never covers the number it explains.
+  expect(await overlaps(tip, card.locator('.player-card__stats dd').first())).toBe(false)
+  await page.keyboard.press('Escape')
+  await expect(tip).toHaveCount(0)
+
+  // Tap (or click): it opens; a tap elsewhere closes it.
+  const nota = card.getByRole('button', { name: 'O que é Nota Rakuzan?' })
+  if (isMobile) await nota.tap()
+  else await nota.click()
+  await expect(tip).toContainText('Calculada só com jogos da Rakuzan League. Não é ranking da Riot nem MMR.')
+  await expect(tip).toContainText('Provisória: 4 jogos como Jungle')
+  const name = page.getByRole('heading', { level: 1 })
+  if (isMobile) await name.tap()
+  else await name.click()
+  await expect(tip).toHaveCount(0)
+
+  // A radar axis's label is its trigger.
+  await card.getByRole('button', { name: 'Desempenho' }).click()
+  const farm = card.getByRole('button', { name: /^Farm:/ })
+  await expect(farm).toHaveAccessibleDescription(/99 só com 11 CS\/min/)
+  if (isMobile) await farm.tap()
+  else await farm.hover()
+  await expect(tip).toContainText('Eixo padrão')
+  await expect(tip).toContainText('Ranqueadas 74: 8,3 CS/min (74) · 452 ouro/min (71) · 200 jogos')
+  expect(await overflow(page)).toBe(0)
+})
+
+test('opens Mais detalhes, folds its groups on phones, and Back closes it', async ({ page, request, isMobile }) => {
+  const id = await playerId(request, 'Pitbull')
+  await page.goto(`/jogadores/${id}-pitbull?de=gen`)
+  await page.locator('.player-details').getByRole('button', { name: 'Mais detalhes' }).click()
+  await expect(page).toHaveURL(/[?&]detalhes=ranqueadas/)
+  const panel = page.getByRole('dialog', { name: 'Mais detalhes · Pitbull' })
+  await expect(panel).toBeVisible()
+  await expect(panel).toContainText('Mediana das suas 200 partidas Solo/Duo como Jungle')
+
+  // Groups: the first open; the rest folded on phones, open on wide screens.
+  await expect(panel.getByRole('button', { name: /^Combate/ })).toHaveAttribute('aria-expanded', 'true')
+  const damage = panel.getByRole('button', { name: /^Dano/ })
+  await expect(damage).toHaveAttribute('aria-expanded', isMobile ? 'false' : 'true')
+  if (isMobile) await damage.click()
+  await expect(panel.getByText('612/min', { exact: true })).toBeVisible()
+  const kp = panel.locator('.stat').filter({ hasText: 'Participação em abates' })
+  await expect(kp).toContainText('58,2%')
+  await expect(kp).toContainText('típico 51%')
+  await expect(panel.locator('.stat').filter({ hasText: 'Pentakills' })).toContainText('0,002/jogo')
+  await expect(panel.getByRole('button', { name: 'O que é Participação em abates?' })).toHaveAccessibleDescription(
+    /Entra no eixo Luta do radar/,
+  )
+
+  // The map's text alternative: counts by zone; each kind toggles.
+  const zones = panel.getByRole('table', { name: 'Por região do mapa' })
+  await expect(zones.getByRole('row', { name: /Rota do topo/ })).toContainText('1')
+  await expect(zones.getByRole('row', { name: /Rio/ })).toBeVisible()
+  const deaths = panel.getByRole('button', { name: '2 mortes' })
+  await deaths.click()
+  await expect(deaths).toHaveAttribute('aria-pressed', 'false')
+  await expect(panel.locator('.rift-map__death')).toHaveCount(0)
+
+  // The latest games.
+  const games = panel.getByRole('table', { name: 'Últimos jogos, do mais novo ao mais antigo' })
+  await expect(games.getByRole('row')).toHaveCount(4)
+  await expect(games).toContainText('5/2/9')
+  expect(await overflow(page)).toBe(0)
+  expect(await panel.locator('.details-panel__body').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+
+  // The championship view replaces the URL's view; Back closes the panel.
+  await panel.getByRole('button', { name: 'Campeonato', exact: true }).click()
+  await expect(page).toHaveURL(/[?&]detalhes=campeonato/)
+  await expect(panel).toContainText('Média dos seus 4 jogos do campeonato como Jungle')
+  await expect(panel.locator('.stat').filter({ hasText: 'Participação em abates' })).toContainText('liga 51%')
+  await expect(panel).toContainText('contra Já Deu Gala · jogo 1')
+  await page.goBack()
+  await expect(panel).toBeHidden()
+  await expect(page).not.toHaveURL(/detalhes=/)
+  await expect(heading(page, 'Pitbull')).toBeVisible()
+})
+
+test('opens Mais detalhes from a link, and closes it in place', async ({ page, request }) => {
+  const id = await playerId(request, 'Pitbull')
+  await page.goto(`/jogadores/${id}-pitbull?de=gen&detalhes=campeonato`)
+  const panel = page.getByRole('dialog', { name: 'Mais detalhes · Pitbull' })
+  await expect(panel.getByRole('button', { name: 'Campeonato', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel).toContainText('Sem linha do tempo')
+  await panel.getByRole('button', { name: 'Fechar' }).click()
+  await expect(panel).toBeHidden()
+  await expect(page).toHaveURL(/\?de=gen$/)
+})
+
+test('turns a card with no Riot account to its championship series', async ({ page, request }) => {
+  await page.unrouteAll()
+  await fakeCards(page, { kobaLeague: true })
+  const id = await playerId(request, 'Koba')
+  await page.goto(`/jogadores/${id}-koba`)
+  const card = page.getByRole('article', { name: 'Koba' })
+  await expect(card).toContainText('Nenhuma conta Riot vinculada')
+  await expect(card.locator('.overall__value')).toHaveText('61')
+  await card.getByRole('button', { name: 'Desempenho' }).click()
+  await expect(card.locator('.legend')).toContainText('Campeonato')
+  await expect(card.locator('.legend')).not.toContainText('Ranqueadas')
+  await expect(card.getByRole('group', { name: 'Série' })).toHaveCount(0)
+  await expect(card.getByRole('button', { name: /^Luta:/ })).toContainText('70')
+  await expect(card).toContainText('Média dos seus 7 jogos do campeonato como Mid')
+  expect(await overflow(page)).toBe(0)
+})
+
+test('gives every mini card one size, the Nota in its corner', async ({ page }) => {
+  await page.goto('/jogadores')
+  const group = page.locator('#gen')
+  const cards = group.locator('.mini-card')
+  await expect(cards).toHaveCount(6)
+  await expect(group.getByRole('link', { name: /Pitbull Nota Rakuzan 68/ })).toBeVisible()
+  await expect(group.getByRole('link', { name: /Bigode Nota Rakuzan ainda sem valor/ })).toContainText('–')
+  const sizes = await cards.evaluateAll((els) =>
+    els.map((el) => `${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`),
+  )
+  expect(new Set(sizes).size).toBe(1)
 })
