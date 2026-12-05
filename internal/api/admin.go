@@ -1,6 +1,397 @@
 package api
 
-import "net/http"
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"time"
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/accounts"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/auth"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/ingest"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/mvp"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
+)
+
+// The admin panel's API (docs/league_rules.md, Roles): the approvals queue,
+// series results and agreed times, rosters, and a Riot refresh of one
+// player. Every write lands in the audit log.
+
+const (
+	codeInvalidSeriesID      = "invalid_series_id"
+	codeInvalidTeamID        = "invalid_team_id"
+	codeInvalidSigningID     = "invalid_signing_id"
+	codeInvalidRequestID     = "invalid_request_id"
+	codeInvalidApplicationID = "invalid_application_id"
+)
+
+// refreshTime bounds an admin's Riot refresh of a player, under the HTTP
+// server's 15 s write timeout; the next collection run finishes the rest.
+const refreshTime = 12 * time.Second
+
+// auditPage is how many audit entries GET /api/admin/audit returns.
+const auditPage = 200
+
+// panelErrors maps the panels' refusals to a status and a stable code; the
+// account flows' own refusals follow (accountErrors).
+var panelErrors = []struct {
+	err    error
+	status int
+	code   string
+}{
+	{league.ErrSeriesNotFound, http.StatusNotFound, "series_not_found"},
+	{league.ErrOutsideWeek, http.StatusBadRequest, "outside_week"},
+	{league.ErrInvalidScore, http.StatusBadRequest, "invalid_score"},
+	{league.ErrSidesUndecided, http.StatusConflict, "sides_undecided"},
+	{league.ErrNotInSeries, http.StatusBadRequest, "not_in_series"},
+	{league.ErrResultRecorded, http.StatusConflict, "result_recorded"},
+	{league.ErrNotPresident, http.StatusForbidden, "not_president"},
+	{accounts.ErrTeamNotFound, http.StatusNotFound, "team_not_found"},
+	{accounts.ErrNotOnRoster, http.StatusNotFound, "not_on_roster"},
+	{accounts.ErrEntryPending, http.StatusConflict, "entry_pending"},
+	{accounts.ErrRequestNotFound, http.StatusNotFound, "request_not_found"},
+	{accounts.ErrSigningNotFound, http.StatusNotFound, "signing_not_found"},
+	{accounts.ErrNotFreeAgent, http.StatusConflict, "not_free_agent"},
+	{accounts.ErrSigningPending, http.StatusConflict, "signing_pending"},
+	{ingest.ErrNotCollected, http.StatusConflict, "not_collected"},
+	{riot.ErrRateLimited, http.StatusTooManyRequests, "slow_down"},
+	{riot.ErrKeyRejected, http.StatusServiceUnavailable, "riot_unavailable"},
+}
+
+// writePanel answers a panel request like writeAccounts, with the panels'
+// own refusals first.
+func (s *server) writePanel(w http.ResponseWriter, status int, body any, err error) {
+	for _, e := range panelErrors {
+		if errors.Is(err, e.err) {
+			writeError(w, e.status, e.code)
+			return
+		}
+	}
+	s.writeAccounts(w, status, body, err)
+}
+
+// audit records a successful panel write by the request's user. A failure
+// is logged: the write itself already happened.
+func (s *server) audit(r *http.Request, action, subject string, detail any) {
+	u, _ := auth.UserFrom(r.Context())
+	if err := league.Audit(r.Context(), s.db, u.ID, action, subject, detail, s.now()); err != nil {
+		s.log.Error("audit", "action", action, "subject", subject, "err", err)
+	}
+}
+
+// resultsChanged brings the MVP polls up to date after a result or a
+// series' sides changed, so polls open as the result lands.
+func (s *server) resultsChanged(ctx context.Context) {
+	if err := mvp.Sync(ctx, s.db, s.now()); err != nil {
+		s.log.Error("mvp sync after a result", "err", err)
+	}
+}
 
 // adminRoutes registers the routes for the admin panel.
-func (s *server) adminRoutes(mux *http.ServeMux) {}
+func (s *server) adminRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/admin/queue", s.requireAdmin(s.adminQueue))
+	mux.HandleFunc("GET /api/admin/rosters", s.requireAdmin(s.adminRosters))
+	mux.HandleFunc("GET /api/admin/audit", s.requireAdmin(s.adminAudit))
+
+	// Decisions on the queue, by method expression: s.accounts is read per
+	// request.
+	type decision = func(a *accounts.Service, ctx context.Context, adminID, id int64) error
+	for _, d := range []struct {
+		path, subject, code string
+		approve, reject     decision
+	}{
+		{"claims", "claim", codeInvalidClaimID, (*accounts.Service).ApproveClaim, (*accounts.Service).RejectClaim},
+		{"free-agents", "player", codeInvalidPlayerID,
+			func(a *accounts.Service, ctx context.Context, _, id int64) error { return a.ApproveFreeAgent(ctx, id) },
+			func(a *accounts.Service, ctx context.Context, _, id int64) error { return a.RejectFreeAgent(ctx, id) }},
+		{"team-applications", "team_application", codeInvalidApplicationID,
+			(*accounts.Service).ApproveTeamApplication, (*accounts.Service).RejectTeamApplication},
+		{"signings", "signing", codeInvalidSigningID, (*accounts.Service).ApproveSigning, (*accounts.Service).RejectSigning},
+		{"riot-ids", "riot_id", codeInvalidRequestID, (*accounts.Service).ApproveRiotID, (*accounts.Service).RejectRiotID},
+	} {
+		for verb, decide := range map[string]decision{"approve": d.approve, "reject": d.reject} {
+			action := d.subject + "." + verb
+			mux.HandleFunc("POST /api/admin/"+d.path+"/{id}/"+verb, s.requireAdmin(func(w http.ResponseWriter, r *http.Request) {
+				id, ok := pathID(w, r, "id", d.code)
+				if !ok {
+					return
+				}
+				u, _ := auth.UserFrom(r.Context())
+				err := decide(s.accounts, r.Context(), u.ID, id)
+				if err == nil {
+					s.audit(r, action, fmt.Sprintf("%s:%d", d.subject, id), nil)
+				}
+				s.writePanel(w, http.StatusNoContent, nil, err)
+			}))
+		}
+	}
+
+	mux.HandleFunc("PUT /api/admin/series/{id}/schedule", s.requireAdmin(s.adminSchedule))
+	mux.HandleFunc("PUT /api/admin/series/{id}/result", s.requireAdmin(s.adminResult))
+	mux.HandleFunc("DELETE /api/admin/series/{id}/result", s.requireAdmin(s.adminClearResult))
+
+	mux.HandleFunc("POST /api/admin/teams/{id}/players", s.requireAdmin(s.adminAddPlayer))
+	mux.HandleFunc("DELETE /api/admin/teams/{id}/players/{player}",
+		s.requireAdmin(s.adminTeamPlayer("roster.remove", (*accounts.Service).RemovePlayer)))
+	mux.HandleFunc("POST /api/admin/teams/{id}/players/{player}/approve",
+		s.requireAdmin(s.adminTeamPlayer("proposal.approve", (*accounts.Service).ApproveProposal)))
+	mux.HandleFunc("POST /api/admin/teams/{id}/players/{player}/reject",
+		s.requireAdmin(s.adminTeamPlayer("proposal.reject", (*accounts.Service).RejectProposal)))
+	mux.HandleFunc("PUT /api/admin/teams/{id}/positions", s.requireAdmin(s.adminPositions))
+	mux.HandleFunc("PUT /api/admin/teams/{id}/president", s.requireAdmin(s.adminPresident))
+	mux.HandleFunc("PATCH /api/admin/players/{id}", s.requireAdmin(s.adminEditPlayer))
+	mux.HandleFunc("POST /api/admin/players/{id}/refresh", s.requireAdmin(s.adminRefresh))
+}
+
+// adminQueueView is GET /api/admin/queue: everything waiting for an admin.
+type adminQueueView struct {
+	Claims           []accounts.Claim           `json:"claims"`
+	FreeAgents       []accounts.FreeAgent       `json:"freeAgents"`
+	TeamApplications []accounts.TeamApplication `json:"teamApplications"`
+	Signings         []accounts.Signing         `json:"signings"`
+	Proposals        []accounts.Proposal        `json:"proposals"`
+	RiotIDs          []accounts.RiotIDRequest   `json:"riotIds"`
+	// The presidents' confirmations still open: one president's waits for
+	// the other's; two that differ wait for an admin.
+	Confirmations []league.Confirmation `json:"confirmations"`
+}
+
+func (s *server) adminQueue(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	var (
+		q   adminQueueView
+		err error
+	)
+	for _, load := range []func() error{
+		func() (err error) { q.Claims, err = s.accounts.PendingClaims(ctx); return },
+		func() (err error) { q.FreeAgents, err = s.accounts.PendingFreeAgents(ctx); return },
+		func() (err error) { q.TeamApplications, err = s.accounts.PendingTeamApplications(ctx); return },
+		func() (err error) { q.Signings, err = s.accounts.PendingSignings(ctx); return },
+		func() (err error) { q.Proposals, err = s.accounts.PendingProposals(ctx); return },
+		func() (err error) { q.RiotIDs, err = s.accounts.PendingRiotIDs(ctx); return },
+		func() (err error) { q.Confirmations, err = league.Confirmations(ctx, s.db); return },
+	} {
+		if err = load(); err != nil {
+			break
+		}
+	}
+	s.writePanel(w, http.StatusOK, q, err)
+}
+
+// adminRosters returns {"rosters": [...]}: every team with every entry.
+func (s *server) adminRosters(w http.ResponseWriter, r *http.Request) {
+	rosters, err := s.accounts.Rosters(r.Context())
+	s.writePanel(w, http.StatusOK, map[string][]accounts.Roster{"rosters": rosters}, err)
+}
+
+// adminAudit returns {"entries": [...]}: the latest panel writes, newest
+// first.
+func (s *server) adminAudit(w http.ResponseWriter, r *http.Request) {
+	entries, err := league.AuditLog(r.Context(), s.db, auditPage)
+	s.writePanel(w, http.StatusOK, map[string][]league.AuditEntry{"entries": entries}, err)
+}
+
+// adminSchedule sets a series' agreed time, {"scheduledAt": "2026-12-09T23:00:00Z"},
+// or clears it with null.
+func (s *server) adminSchedule(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id", codeInvalidSeriesID)
+	if !ok {
+		return
+	}
+	var body struct {
+		ScheduledAt *time.Time `json:"scheduledAt"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	var at time.Time
+	if body.ScheduledAt != nil {
+		at = *body.ScheduledAt
+	}
+	err := league.SetSchedule(r.Context(), s.db, id, at)
+	if err == nil {
+		s.audit(r, "series.schedule", fmt.Sprintf("series:%d", id), body)
+	}
+	s.writePanel(w, http.StatusNoContent, nil, err)
+}
+
+// resultBody is a series result: a played score {"scoreA": 2, "scoreB": 1},
+// or a walkover {"forfeit": <the team that did not show up>}.
+type resultBody struct {
+	ScoreA  *int  `json:"scoreA,omitempty"`
+	ScoreB  *int  `json:"scoreB,omitempty"`
+	Forfeit int64 `json:"forfeit,omitempty"`
+}
+
+// adminResult records or corrects a series' result.
+func (s *server) adminResult(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id", codeInvalidSeriesID)
+	if !ok {
+		return
+	}
+	var body resultBody
+	if !readJSON(w, r, &body) {
+		return
+	}
+	var err error
+	switch {
+	case body.Forfeit != 0:
+		err = league.RecordWalkover(r.Context(), s.db, id, body.Forfeit)
+	case body.ScoreA == nil || body.ScoreB == nil:
+		err = league.ErrInvalidScore
+	default:
+		err = league.RecordResult(r.Context(), s.db, id, *body.ScoreA, *body.ScoreB)
+	}
+	if err == nil {
+		s.audit(r, "series.result", fmt.Sprintf("series:%d", id), body)
+		s.resultsChanged(r.Context())
+	}
+	s.writePanel(w, http.StatusNoContent, nil, err)
+}
+
+// adminClearResult removes a series' result.
+func (s *server) adminClearResult(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id", codeInvalidSeriesID)
+	if !ok {
+		return
+	}
+	err := league.ClearResult(r.Context(), s.db, id)
+	if err == nil {
+		s.audit(r, "series.clear", fmt.Sprintf("series:%d", id), nil)
+		s.resultsChanged(r.Context())
+	}
+	s.writePanel(w, http.StatusNoContent, nil, err)
+}
+
+// playerBody is a player to put on a roster.
+type playerBody struct {
+	Nickname string          `json:"nickname"`
+	RiotID   string          `json:"riotId"`
+	Position league.Position `json:"position"` // empty: not set yet
+}
+
+// adminAddPlayer puts a player on a team, approved,
+// {"nickname", "riotId", "position"}, and returns the roster entry.
+func (s *server) adminAddPlayer(w http.ResponseWriter, r *http.Request) {
+	teamID, ok := pathID(w, r, "id", codeInvalidTeamID)
+	if !ok {
+		return
+	}
+	var body playerBody
+	if !readJSON(w, r, &body) {
+		return
+	}
+	u, _ := auth.UserFrom(r.Context())
+	p, err := s.accounts.AddPlayer(r.Context(), u.ID, teamID, body.Nickname, body.RiotID, body.Position)
+	if err == nil {
+		s.audit(r, "roster.add", fmt.Sprintf("team:%d", teamID), map[string]any{"player": p.ID, "nickname": p.Nickname, "riotId": p.RiotID})
+	}
+	s.writePanel(w, http.StatusCreated, p, err)
+}
+
+// adminTeamPlayer answers a write on one player of a team, audited as
+// action: removing them, or deciding a president's proposal.
+func (s *server) adminTeamPlayer(action string, write func(a *accounts.Service, ctx context.Context, teamID, playerID int64) error) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		teamID, ok := pathID(w, r, "id", codeInvalidTeamID)
+		if !ok {
+			return
+		}
+		playerID, ok := pathID(w, r, "player", codeInvalidPlayerID)
+		if !ok {
+			return
+		}
+		err := write(s.accounts, r.Context(), teamID, playerID)
+		if err == nil {
+			s.audit(r, action, fmt.Sprintf("team:%d", teamID), map[string]int64{"player": playerID})
+		}
+		s.writePanel(w, http.StatusNoContent, nil, err)
+	}
+}
+
+// positionsBody sets positions by player id, {"positions": {"7": "top"}};
+// "" unsets one.
+type positionsBody struct {
+	Positions map[int64]league.Position `json:"positions"`
+}
+
+// adminPositions sets positions on a team's roster.
+func (s *server) adminPositions(w http.ResponseWriter, r *http.Request) {
+	teamID, ok := pathID(w, r, "id", codeInvalidTeamID)
+	if !ok {
+		return
+	}
+	var body positionsBody
+	if !readJSON(w, r, &body) {
+		return
+	}
+	err := s.accounts.SetPositions(r.Context(), teamID, body.Positions)
+	if err == nil {
+		s.audit(r, "roster.positions", fmt.Sprintf("team:%d", teamID), body.Positions)
+	}
+	s.writePanel(w, http.StatusNoContent, nil, err)
+}
+
+// adminPresident makes a player the team's president, {"playerId": 7}; 0
+// leaves the team without one.
+func (s *server) adminPresident(w http.ResponseWriter, r *http.Request) {
+	teamID, ok := pathID(w, r, "id", codeInvalidTeamID)
+	if !ok {
+		return
+	}
+	var body struct {
+		PlayerID int64 `json:"playerId"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	err := s.accounts.SetPresident(r.Context(), teamID, body.PlayerID)
+	if err == nil {
+		s.audit(r, "roster.president", fmt.Sprintf("team:%d", teamID), body)
+	}
+	s.writePanel(w, http.StatusNoContent, nil, err)
+}
+
+// adminEditPlayer renames a player and sets their Riot ID,
+// {"nickname", "riotId"}; an empty riotId removes it.
+func (s *server) adminEditPlayer(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id", codeInvalidPlayerID)
+	if !ok {
+		return
+	}
+	var body struct {
+		Nickname string `json:"nickname"`
+		RiotID   string `json:"riotId"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	u, _ := auth.UserFrom(r.Context())
+	err := s.accounts.EditPlayer(r.Context(), u.ID, id, body.Nickname, body.RiotID)
+	if err == nil {
+		s.audit(r, "player.edit", fmt.Sprintf("player:%d", id), body)
+	}
+	s.writePanel(w, http.StatusNoContent, nil, err)
+}
+
+// adminRefresh collects one player's Riot data now: account link, rank and
+// new matches, within refreshTime (ingest.Refreshed).
+func (s *server) adminRefresh(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id", codeInvalidPlayerID)
+	if !ok {
+		return
+	}
+	if s.ingest == nil {
+		s.writePanel(w, 0, nil, accounts.ErrRiotUnavailable)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), refreshTime)
+	defer cancel()
+	done, err := s.ingest.Refresh(ctx, id)
+	if err == nil {
+		s.audit(r, "player.refresh", fmt.Sprintf("player:%d", id), done)
+	}
+	s.writePanel(w, http.StatusOK, done, err)
+}

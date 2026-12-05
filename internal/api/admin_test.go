@@ -1,0 +1,343 @@
+package api
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+// The seeded season's ids: teams in seed order, series in calendar order.
+const (
+	jdgID, genID, mdpID   = "1", "3", "6"
+	jdgVsMDP, mkoiVsKONO  = "/api/admin/series/1", "/api/admin/series/2"
+	semifinalSeries       = "/api/admin/series/16"
+	presidentJDGvsMDP     = "/api/president/series/1"
+	presidentMKOIvsKONO   = "/api/president/series/2"
+	weeknight, nextMonday = `"2026-12-09T23:00:00Z"`, `"2026-12-14T03:00:00Z"`
+)
+
+// newAdminHarness is the accounts harness with nelly as the admin.
+func newAdminHarness(t *testing.T) *accountsHarness {
+	return newAccountsHarness(t, false, nellyID)
+}
+
+// count returns a single COUNT(*) query's result.
+func (h *accountsHarness) count(query string, args ...any) int {
+	h.t.Helper()
+	var n int
+	if err := h.db.QueryRow(query, args...).Scan(&n); err != nil {
+		h.t.Fatal(err)
+	}
+	return n
+}
+
+// firstSeries returns round 1's first series as GET /api/season shows it.
+func (h *accountsHarness) firstSeries() map[string]any {
+	h.t.Helper()
+	_, season := h.send(http.MethodGet, "/api/season", "", nil)
+	stages := season["stages"].([]any)
+	return stages[0].(map[string]any)["series"].([]any)[0].(map[string]any)
+}
+
+func TestAdminAccess(t *testing.T) {
+	h := newAdminHarness(t)
+	for _, tt := range []struct {
+		name    string
+		session *http.Cookie
+		status  int
+		code    string
+	}{
+		{"signed out", nil, http.StatusUnauthorized, codeUnauthorized},
+		{"not an admin", h.other, http.StatusForbidden, codeForbidden},
+		{"admin", h.nelly, http.StatusOK, ""},
+	} {
+		status, body := h.send(http.MethodGet, "/api/admin/queue", "", tt.session)
+		if status != tt.status || tt.code != "" && body["error"] != tt.code {
+			t.Errorf("%s: GET /api/admin/queue = %d %v, want %d %s", tt.name, status, body, tt.status, tt.code)
+		}
+	}
+	// A write from another site is refused before anything else.
+	req := httptest.NewRequest(http.MethodPut, jdgVsMDP+"/result", strings.NewReader(`{"scoreA": 2, "scoreB": 0}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Sec-Fetch-Site", "cross-site")
+	if resp := h.do(req, h.nelly); resp.StatusCode != http.StatusForbidden {
+		t.Errorf("cross-site write = %d, want 403", resp.StatusCode)
+	}
+	if n := h.count(`SELECT COUNT(*) FROM series WHERE score_a IS NOT NULL`); n != 0 {
+		t.Errorf("%d results recorded by refused requests", n)
+	}
+}
+
+func TestAdminSeries(t *testing.T) {
+	h := newAdminHarness(t)
+	tests := []struct {
+		name   string
+		method string
+		path   string
+		body   string
+		status int
+		code   string
+	}{
+		{"agreed time", http.MethodPut, jdgVsMDP + "/schedule", `{"scheduledAt": ` + weeknight + `}`, http.StatusNoContent, ""},
+		{"time outside the week", http.MethodPut, jdgVsMDP + "/schedule", `{"scheduledAt": ` + nextMonday + `}`, http.StatusBadRequest, "outside_week"},
+		{"bad series id", http.MethodPut, "/api/admin/series/x/schedule", `{"scheduledAt": null}`, http.StatusBadRequest, codeInvalidSeriesID},
+		{"unknown series", http.MethodPut, "/api/admin/series/99/schedule", `{"scheduledAt": null}`, http.StatusNotFound, "series_not_found"},
+		{"malformed body", http.MethodPut, jdgVsMDP + "/result", `{"scoreA": "two"}`, http.StatusBadRequest, codeInvalidBody},
+		{"draw", http.MethodPut, jdgVsMDP + "/result", `{"scoreA": 1, "scoreB": 1}`, http.StatusBadRequest, "invalid_score"},
+		{"score missing", http.MethodPut, jdgVsMDP + "/result", `{"scoreA": 2}`, http.StatusBadRequest, "invalid_score"},
+		{"forfeit by a team not playing", http.MethodPut, jdgVsMDP + "/result", `{"forfeit": ` + genID + `}`, http.StatusBadRequest, "not_in_series"},
+		{"playoff sides undecided", http.MethodPut, semifinalSeries + "/result", `{"scoreA": 3, "scoreB": 0}`, http.StatusConflict, "sides_undecided"},
+		{"result", http.MethodPut, jdgVsMDP + "/result", `{"scoreA": 2, "scoreB": 1}`, http.StatusNoContent, ""},
+		{"walkover", http.MethodPut, mkoiVsKONO + "/result", `{"forfeit": 5}`, http.StatusNoContent, ""},
+	}
+	for _, tt := range tests {
+		status, body := h.send(tt.method, tt.path, tt.body, h.nelly)
+		if status != tt.status || tt.code != "" && body["error"] != tt.code {
+			t.Errorf("%s: %s %s = %d %v, want %d %s", tt.name, tt.method, tt.path, status, body, tt.status, tt.code)
+		}
+	}
+
+	s := h.firstSeries()
+	if s["status"] != "finished" || s["scoreA"] != 2.0 || s["scheduledAt"] != "2026-12-09T23:00:00Z" {
+		t.Errorf("series after the admin's writes = %v", s)
+	}
+	if n := h.count(`SELECT COUNT(*) FROM series WHERE id = 2 AND walkover = 1 AND score_a = 2 AND score_b = 0`); n != 1 {
+		t.Error("KONO's walkover is not 2-0 for MKOI")
+	}
+	// The result opened its MVP poll at once; the walkover opened none.
+	if n := h.count(`SELECT COUNT(*) FROM mvp_polls WHERE voided_at IS NULL`); n != 1 {
+		t.Errorf("%d MVP polls open, want the result's", n)
+	}
+
+	if status, _ := h.send(http.MethodDelete, jdgVsMDP+"/result", "", h.nelly); status != http.StatusNoContent {
+		t.Fatalf("DELETE result = %d", status)
+	}
+	if s := h.firstSeries(); s["scoreA"] != nil {
+		t.Errorf("series after clearing = %v", s)
+	}
+	if status, _ := h.send(http.MethodPut, jdgVsMDP+"/schedule", `{"scheduledAt": null}`, h.nelly); status != http.StatusNoContent {
+		t.Fatalf("clearing the time = %d", status)
+	}
+
+	// Every accepted write is in the audit log, newest first.
+	_, audit := h.send(http.MethodGet, "/api/admin/audit", "", h.nelly)
+	entries := audit["entries"].([]any)
+	var actions []string
+	for _, e := range entries {
+		actions = append(actions, e.(map[string]any)["action"].(string))
+	}
+	want := []string{"series.schedule", "series.clear", "series.result", "series.result", "series.schedule"}
+	if strings.Join(actions, " ") != strings.Join(want, " ") {
+		t.Errorf("audit actions = %v, want %v", actions, want)
+	}
+	first := entries[len(entries)-1].(map[string]any)
+	if first["subject"] != "series:1" || first["user"].(map[string]any)["name"] != "Nelly" {
+		t.Errorf("first audit entry = %v", first)
+	}
+}
+
+func TestAdminRosters(t *testing.T) {
+	h := newAdminHarness(t)
+	status, p := h.send(http.MethodPost, "/api/admin/teams/"+genID+"/players",
+		`{"nickname": "Newcomer", "riotId": "Newcomer#NEW", "position": "substitute"}`, h.nelly)
+	if status != http.StatusCreated || p["status"] != "approved" || p["slug"] != "newcomer" || p["position"] != "substitute" {
+		t.Fatalf("POST players = %d %v", status, p)
+	}
+	newcomer := itoa(int64(p["id"].(float64)))
+	koba, pitbull := itoa(h.playerID("Koba")), itoa(h.playerID("Pitbull"))
+
+	tests := []struct {
+		name   string
+		method string
+		path   string
+		body   string
+		status int
+		code   string
+	}{
+		{"same player twice", http.MethodPost, "/api/admin/teams/" + jdgID + "/players",
+			`{"nickname": "x", "riotId": "Newcomer#NEW"}`, http.StatusConflict, "player_rostered"},
+		{"unknown team", http.MethodPost, "/api/admin/teams/99/players",
+			`{"nickname": "Other", "riotId": "Other#NEW"}`, http.StatusNotFound, "team_not_found"},
+		{"positions", http.MethodPut, "/api/admin/teams/" + genID + "/positions",
+			`{"positions": {"` + koba + `": "mid", "` + pitbull + `": "jungle"}}`, http.StatusNoContent, ""},
+		{"a starter twice", http.MethodPut, "/api/admin/teams/" + genID + "/positions",
+			`{"positions": {"` + newcomer + `": "mid"}}`, http.StatusBadRequest, "duplicate_position"},
+		{"president", http.MethodPut, "/api/admin/teams/" + genID + "/president", `{"playerId": ` + koba + `}`, http.StatusNoContent, ""},
+		{"rename", http.MethodPatch, "/api/admin/players/" + newcomer, `{"nickname": "Novato", "riotId": "Newcomer#NEW"}`, http.StatusNoContent, ""},
+		{"nickname taken", http.MethodPatch, "/api/admin/players/" + newcomer, `{"nickname": "koba", "riotId": ""}`, http.StatusConflict, "nickname_taken"},
+		{"remove", http.MethodDelete, "/api/admin/teams/" + genID + "/players/" + newcomer, "", http.StatusNoContent, ""},
+		{"remove again", http.MethodDelete, "/api/admin/teams/" + genID + "/players/" + newcomer, "", http.StatusNotFound, "not_on_roster"},
+		{"bad player id", http.MethodDelete, "/api/admin/teams/" + genID + "/players/x", "", http.StatusBadRequest, codeInvalidPlayerID},
+		{"refresh without Riot", http.MethodPost, "/api/admin/players/" + pitbull + "/refresh", "", http.StatusServiceUnavailable, "riot_unavailable"},
+		{"approve an unknown claim", http.MethodPost, "/api/admin/claims/99/approve", "", http.StatusNotFound, "claim_not_found"},
+		{"reject an unknown signing", http.MethodPost, "/api/admin/signings/99/reject", "", http.StatusNotFound, "signing_not_found"},
+	}
+	for _, tt := range tests {
+		status, body := h.send(tt.method, tt.path, tt.body, h.nelly)
+		if status != tt.status || tt.code != "" && body["error"] != tt.code {
+			t.Errorf("%s: %s %s = %d %v, want %d %s", tt.name, tt.method, tt.path, status, body, tt.status, tt.code)
+		}
+	}
+
+	_, rosters := h.send(http.MethodGet, "/api/admin/rosters", "", h.nelly)
+	gen := rosters["rosters"].([]any)[2].(map[string]any)
+	if gen["team"].(map[string]any)["tag"] != "GEN" {
+		t.Fatalf("third roster = %v, want GEN", gen["team"])
+	}
+	for _, p := range gen["players"].([]any) {
+		p := p.(map[string]any)
+		switch p["nickname"] {
+		case "Koba":
+			if p["president"] != true || p["position"] != "mid" {
+				t.Errorf("Koba = %v, want the president, mid", p)
+			}
+		case "Novato", "Newcomer":
+			t.Errorf("removed player still listed: %v", p)
+		}
+	}
+	if n := h.count(`SELECT COUNT(*) FROM players WHERE nickname = 'Novato'`); n != 1 {
+		t.Error("the rename did not stick, or removing deleted the player")
+	}
+}
+
+// presidents links nelly to Sato and other to Kyppe, and the admin, nelly,
+// makes them JDG's and MDP's presidents.
+func (h *accountsHarness) presidents() {
+	h.t.Helper()
+	for user, nickname := range map[int64]string{1: "Sato", 2: "Kyppe"} {
+		if _, err := h.db.Exec(`UPDATE players SET user_id = ? WHERE nickname = ?`, user, nickname); err != nil {
+			h.t.Fatal(err)
+		}
+	}
+	for team, nickname := range map[string]string{jdgID: "Sato", mdpID: "Kyppe"} {
+		body := `{"playerId": ` + itoa(h.playerID(nickname)) + `}`
+		if status, out := h.send(http.MethodPut, "/api/admin/teams/"+team+"/president", body, h.nelly); status != http.StatusNoContent {
+			h.t.Fatalf("PUT president = %d %v", status, out)
+		}
+	}
+}
+
+func TestPresidentPanel(t *testing.T) {
+	h := newAdminHarness(t)
+	if status, body := h.send(http.MethodGet, "/api/president", "", h.other); status != http.StatusForbidden || body["error"] != "not_president" {
+		t.Fatalf("GET /api/president before presiding = %d %v", status, body)
+	}
+	h.presidents()
+
+	status, panel := h.send(http.MethodGet, "/api/president", "", h.nelly)
+	if status != http.StatusOK || panel["team"].(map[string]any)["team"].(map[string]any)["tag"] != "JDG" {
+		t.Fatalf("GET /api/president = %d %v", status, panel)
+	}
+	if _, me := h.me(h.nelly); me["presides"] != 1.0 {
+		t.Errorf("GET /api/me presides = %v, want JDG's id", me["presides"])
+	}
+
+	confirm := func(session *http.Cookie, path, body string, wantOfficial bool) {
+		t.Helper()
+		status, out := h.send(http.MethodPut, path, body, session)
+		if status != http.StatusOK || out["official"] != wantOfficial {
+			t.Fatalf("PUT %s %s = %d %v, want official %v", path, body, status, out, wantOfficial)
+		}
+	}
+	confirm(h.nelly, presidentJDGvsMDP+"/schedule", `{"scheduledAt": `+weeknight+`}`, false)
+	confirm(h.other, presidentJDGvsMDP+"/schedule", `{"scheduledAt": `+weeknight+`}`, true)
+	if s := h.firstSeries(); s["scheduledAt"] != "2026-12-09T23:00:00Z" {
+		t.Errorf("agreed time = %v, want both presidents' time", s["scheduledAt"])
+	}
+	confirm(h.nelly, presidentJDGvsMDP+"/result", `{"scoreA": 2, "scoreB": 1}`, false)
+	confirm(h.other, presidentJDGvsMDP+"/result", `{"scoreA": 1, "scoreB": 2}`, false)
+	_, queue := h.send(http.MethodGet, "/api/admin/queue", "", h.nelly)
+	if c := queue["confirmations"].([]any); len(c) != 2 {
+		t.Errorf("queue confirmations = %v, want the two differing results", c)
+	}
+	_, panel = h.send(http.MethodGet, "/api/president", "", h.other)
+	if c := panel["confirmations"].([]any); len(c) != 2 {
+		t.Errorf("MDP's panel confirmations = %v, want both sides'", c)
+	}
+
+	for _, tt := range []struct {
+		name   string
+		method string
+		path   string
+		body   string
+		status int
+		code   string
+	}{
+		{"another team's series", http.MethodPut, presidentMKOIvsKONO + "/schedule", `{"scheduledAt": ` + weeknight + `}`,
+			http.StatusBadRequest, "not_in_series"},
+		{"outside the week", http.MethodPut, presidentJDGvsMDP + "/schedule", `{"scheduledAt": ` + nextMonday + `}`,
+			http.StatusBadRequest, "outside_week"},
+		{"another team's player", http.MethodPut, "/api/president/players/" + itoa(h.playerID("Koba")) + "/riot-id",
+			`{"riotId": "Koba#BR1"}`, http.StatusNotFound, "not_on_roster"},
+		{"signing a rostered player", http.MethodPost, "/api/president/signings", `{"playerId": ` + itoa(h.playerID("Koba")) + `}`,
+			http.StatusConflict, "player_rostered"},
+	} {
+		status, body := h.send(tt.method, tt.path, tt.body, h.nelly)
+		if status != tt.status || body["error"] != tt.code {
+			t.Errorf("%s: %s %s = %d %v, want %d %s", tt.name, tt.method, tt.path, status, body, tt.status, tt.code)
+		}
+	}
+
+	// A proposal waits in the admin's queue; the president can withdraw it.
+	status, p := h.send(http.MethodPost, "/api/president/players", `{"nickname": "Rookie", "riotId": "Rookie#BR1", "position": ""}`, h.nelly)
+	if status != http.StatusCreated || p["status"] != "pending" {
+		t.Fatalf("POST /api/president/players = %d %v", status, p)
+	}
+	_, queue = h.send(http.MethodGet, "/api/admin/queue", "", h.nelly)
+	if q := queue["proposals"].([]any); len(q) != 1 || q[0].(map[string]any)["team"].(map[string]any)["tag"] != "JDG" {
+		t.Errorf("queue proposals = %v", q)
+	}
+	if status, _ := h.send(http.MethodDelete, "/api/president/players/"+itoa(int64(p["id"].(float64))), "", h.nelly); status != http.StatusNoContent {
+		t.Errorf("withdraw = %d", status)
+	}
+
+	// A Riot ID waits for the admin too.
+	yato := itoa(h.playerID("Yato"))
+	status, req := h.send(http.MethodPut, "/api/president/players/"+yato+"/riot-id", `{"riotId": "Yato#BR1"}`, h.nelly)
+	if status != http.StatusCreated || req["status"] != "pending" {
+		t.Fatalf("PUT riot-id = %d %v", status, req)
+	}
+	if status, _ := h.send(http.MethodPost, "/api/admin/riot-ids/"+itoa(int64(req["id"].(float64)))+"/approve", "", h.nelly); status != http.StatusNoContent {
+		t.Fatalf("approve Riot ID = %d", status)
+	}
+	if n := h.count(`SELECT COUNT(*) FROM players WHERE nickname = 'Yato' AND riot_game_name = 'Yato'`); n != 1 {
+		t.Error("the approved Riot ID is not Yato's")
+	}
+
+	// During the competition a signing waits for the admin. The account
+	// flows read the real clock: the season moves to start this week.
+	monday := time.Now().UTC().Truncate(24 * time.Hour)
+	monday = monday.AddDate(0, 0, -(int(monday.Weekday())+6)%7-7)
+	shift := int(monday.Sub(time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)).Hours() / 24)
+	if _, err := h.db.Exec(`UPDATE stages SET starts_on = date(starts_on, ? || ' days')`, shift); err != nil {
+		t.Fatal(err)
+	}
+	var nova int64
+	if err := h.db.QueryRow(`INSERT INTO players (nickname, riot_game_name, riot_tag_line) VALUES ('Nova', 'Nova', 'BR1') RETURNING id`).Scan(&nova); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.db.Exec(`INSERT INTO free_agents (season_id, player_id, status, created_at) VALUES (1, ?, 'approved', '')`, nova); err != nil {
+		t.Fatal(err)
+	}
+	status, signing := h.send(http.MethodPost, "/api/president/signings", `{"playerId": `+itoa(nova)+`}`, h.other)
+	if status != http.StatusCreated || signing["status"] != "pending" {
+		t.Fatalf("POST signings = %d %v", status, signing)
+	}
+	id := itoa(int64(signing["id"].(float64)))
+	if status, body := h.send(http.MethodDelete, "/api/president/signings/"+id, "", h.nelly); status != http.StatusNotFound {
+		t.Errorf("another team cancelling = %d %v, want 404", status, body)
+	}
+	if status, _ := h.send(http.MethodPost, "/api/admin/signings/"+id+"/approve", "", h.nelly); status != http.StatusNoContent {
+		t.Fatalf("approve signing = %d", status)
+	}
+	_, panel = h.send(http.MethodGet, "/api/president", "", h.other)
+	var signed bool
+	for _, p := range panel["team"].(map[string]any)["players"].([]any) {
+		signed = signed || p.(map[string]any)["nickname"] == "Nova"
+	}
+	if !signed || panel["competitionRunning"] != true {
+		t.Errorf("MDP's panel = %v, want Nova on the roster, competition running", panel)
+	}
+}
