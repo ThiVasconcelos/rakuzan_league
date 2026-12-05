@@ -1,27 +1,43 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link, useLocation } from 'react-router'
 import { Account } from '../auth/Account'
 import { BRAND } from '../brand'
+import { PLAYERS_PATH } from '../routes'
 
-const SECTIONS = ['standings', 'schedule', 'playoffs', 'teams', 'rules'] as const
+// Home sections by their id, and the players page, in nav order.
+const LINKS = [
+  { key: 'standings', to: '/#standings' },
+  { key: 'schedule', to: '/#schedule' },
+  { key: 'calendar', to: '/#calendar' },
+  { key: 'playoffs', to: '/#playoffs' },
+  { key: 'players', to: PLAYERS_PATH },
+  { key: 'rules', to: '/#rules' },
+] as const
 
 export function Nav() {
   const { t, i18n } = useTranslation()
+  const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
   const other = i18n.language === 'en' ? 'pt-BR' : 'en'
 
   return (
     <nav className="nav" aria-label={t('nav.label')} data-open={open || undefined}>
       <div className="container nav__inner">
-        <a className="nav__brand" href="#top">
+        <Link className="nav__brand" to="/#top">
           {BRAND[0]} <span>{BRAND[1]}</span>
-        </a>
+        </Link>
         <ul className="nav__links" id="nav-links">
-          {SECTIONS.map((id) => (
-            <li key={id}>
-              <a className="nav__link" href={`#${id}`} onClick={() => setOpen(false)}>
-                {t(`nav.${id}`)}
-              </a>
+          {LINKS.map(({ key, to }) => (
+            <li key={key}>
+              <Link
+                className="nav__link"
+                to={to}
+                aria-current={to === PLAYERS_PATH && pathname.startsWith(PLAYERS_PATH) ? 'page' : undefined}
+                onClick={() => setOpen(false)}
+              >
+                {t(`nav.${key}`)}
+              </Link>
             </li>
           ))}
         </ul>

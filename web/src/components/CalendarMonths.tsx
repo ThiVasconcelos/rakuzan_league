@@ -10,14 +10,11 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Team } from '../api'
-import { formatDay } from '../format'
+import { DAY_MS, isoDay, weekdayNames, weeksOf } from '../dates'
+import { formatDay, formatMonth } from '../format'
 import { Basketball } from './Basketball'
 import type { CalendarModel, Entry } from './Calendar'
 import { Fixture } from './CalendarFixture'
-
-const DAY_MS = 86_400_000
-// Any Monday: weekday names are read from the week that starts on it.
-const A_MONDAY = Date.UTC(2024, 0, 1)
 
 type Phase = 'agree' | 'weekend' | 'break' | 'reserve'
 
@@ -25,8 +22,6 @@ interface Day {
   entry: Entry
   phase: Phase
 }
-
-const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 
 // What happens on every civil day the season covers.
 function classify(entries: Entry[]): Map<string, Day> {
@@ -52,20 +47,6 @@ function monthsOf(entries: Entry[]): string[] {
     months.push(isoDay(d.getTime()).slice(0, 7))
   }
   return months
-}
-
-// Weeks of a month, Monday first; null pads the days of other months.
-function weeksOf(month: string): (string | null)[][] {
-  const first = Date.parse(`${month}-01`)
-  const lead = (new Date(first).getUTCDay() + 6) % 7
-  const [year, monthNumber] = month.split('-').map(Number)
-  const length = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
-  const cells: (string | null)[] = [
-    ...Array<null>(lead).fill(null),
-    ...Array.from({ length }, (_, i) => isoDay(first + i * DAY_MS)),
-  ]
-  while (cells.length % 7) cells.push(null)
-  return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7))
 }
 
 // Tint class (design-manual → Month calendar): stage kind, plus weekend; or break / reserve.
@@ -97,15 +78,7 @@ export function CalendarMonths({ model, teams, timeZone }: Props) {
   // One tooltip for the whole calendar: another day, in any month, replaces it.
   const [tip, setTip] = useState<Tip | null>(null)
   const open = tip !== null
-  const weekdays = useMemo(
-    () =>
-      Array.from({ length: 7 }, (_, i) => {
-        const date = new Date(A_MONDAY + i * DAY_MS)
-        const name = (weekday: 'short' | 'long') => new Intl.DateTimeFormat(lng, { weekday, timeZone: 'UTC' }).format(date)
-        return { short: name('short'), long: name('long') }
-      }),
-    [lng],
-  )
+  const weekdays = useMemo(() => weekdayNames(lng), [lng])
 
   // Escape closes it from anywhere: after a hover, focus is not on the day.
   // Touch has no pointer leave: a tap anywhere but a day or the tooltip closes it.
@@ -159,10 +132,6 @@ function Month({ month, days, weekdays, model, teams, timeZone, tip, setTip }: M
   const tipRef = useRef<HTMLDivElement>(null)
   const { agreed, today } = model
 
-  const [year, monthNumber] = month.split('-').map(Number)
-  const monthName = new Intl.DateTimeFormat(i18n.language, { month: 'long', timeZone: 'UTC' }).format(
-    new Date(Date.UTC(year, monthNumber - 1, 1)),
-  )
   const phaseLabel: Record<Phase, string> = {
     agree: t('calendar.agree'),
     weekend: t('rules.weekend.title'),
@@ -200,7 +169,7 @@ function Month({ month, days, weekdays, model, teams, timeZone, tip, setTip }: M
     <div className="cal" ref={boxRef}>
       <table className="cal__grid">
         <caption className="cal__title">
-          {monthName} <span className="cal__year">{year}</span>
+          {formatMonth(month, i18n.language)} <span className="cal__year">{month.slice(0, 4)}</span>
         </caption>
         <thead>
           <tr>

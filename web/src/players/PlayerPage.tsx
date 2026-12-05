@@ -1,4 +1,379 @@
-// A player's page with the flip card (docs/players.md). Placeholder until its track lands.
+import { type TouchEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Footer } from '../components/Footer'
+import { Icon } from '../components/Icon'
+import { Nav } from '../components/Nav'
+import { TeamLink } from '../components/TeamTag'
+import { formatNumber } from '../format'
+import { flowLink } from '../join/paths'
+import { PLAYERS_PATH } from '../routes'
+import { type ErrorCode, type PlayerSummary, prefetchProfile, type Profile, type Rank, usePlayers, useProfile } from './api'
+import { FREE_AGENTS, type FrontData, frontOf, playerPath, positionKey, rankLabel, TAB_PARAM, teamKey } from './card'
+import { ErrorState } from './ErrorState'
+import { ChampionList, Highlights, PlayerCard } from './PlayerCard'
+import { arrived, morph } from './transition'
+import './players.css'
+
+// Champions shown before "show all".
+const CHAMPIONS_SHOWN = 6
+// A horizontal swipe longer than this, and mostly sideways, changes player.
+const SWIPE_PX = 60
+
+// Where the players page shows a list: a team's group, or the free agents tab.
+function listPath(from: string): string {
+  return from === FREE_AGENTS ? `${PLAYERS_PATH}?${TAB_PARAM}=${FREE_AGENTS}` : `${PLAYERS_PATH}#${from}`
+}
+
+// The list a player belongs to: their team, or the free agents.
+const homeList = (p: Pick<PlayerSummary, 'team'>) => (p.team ? teamKey(p.team) : FREE_AGENTS)
+
+const isTyping = (el: EventTarget | null) =>
+  el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))
+
+// The arrow keys belong to the page only: not while the visitor types, and
+// not behind a modal dialog (the account menu) or to a key already handled.
+const keysForPage = (event: KeyboardEvent) =>
+  !event.defaultPrevented &&
+  !event.altKey &&
+  !event.ctrlKey &&
+  !event.metaKey &&
+  !event.shiftKey &&
+  !isTyping(event.target) &&
+  document.querySelector('dialog:modal') === null
+
+// A player's page (docs/players.md): the big flip card, the details beside
+// it, and previous / next through the list the visitor came from.
 export default function PlayerPage() {
-  return <main className="container status-screen" />
+  const { t } = useTranslation('players')
+  const { idSlug = '' } = useParams()
+  const [params] = useSearchParams()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [listState] = usePlayers()
+
+  const idText = idSlug.split('-')[0]
+  const id = /^[1-9]\d{0,15}$/.test(idText) ? Number(idText) : 0
+  const [profileState, retry] = useProfile(id)
+
+  const players = listState.status === 'ready' ? listState.value.players : undefined
+  const summary = players?.find((p) => p.id === id)
+  const profile = profileState.status === 'ready' ? profileState.value : undefined
+  const front: FrontData | undefined = profile ? frontOf(profile) : summary
+  const slug = profile?.slug ?? summary?.slug
+
+  const fromList = (location.state as { fromList?: boolean } | null)?.fromList === true
+  const requested = params.get('de')
+  const context: string | undefined =
+    requested && players?.some((p) => p.id === id && homeList(p) === requested)
+      ? requested
+      : front && homeList(front)
+  const walk = context ? (players ?? []).filter((p) => homeList(p) === context) : []
+  const index = walk.findIndex((p) => p.id === id)
+  const prev = index > 0 ? walk[index - 1] : undefined
+  const next = index >= 0 ? walk[index + 1] : undefined
+
+  // A new player starts at the top; the morph waits for the card.
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [id])
+  useLayoutEffect(() => {
+    if (front) arrived()
+  }, [front])
+
+  // The neighbors' cards are one tap away.
+  useEffect(() => {
+    if (!profile) return
+    if (prev) prefetchProfile(prev.id)
+    if (next) prefetchProfile(next.id)
+  }, [profile, prev, next])
+
+  const go = (player: PlayerSummary | undefined) => {
+    if (player) navigate(playerPath(player, context), { replace: true, state: location.state })
+  }
+
+  // Keyboard ← / →.
+  const keys = useRef({ prev, next, go })
+  useLayoutEffect(() => {
+    keys.current = { prev, next, go }
+  })
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!keysForPage(event)) return
+      if (event.key === 'ArrowLeft') keys.current.go(keys.current.prev)
+      if (event.key === 'ArrowRight') keys.current.go(keys.current.next)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const touch = useRef<{ x: number; y: number } | null>(null)
+  const onTouchStart = (event: TouchEvent) => {
+    const p = event.touches[0]
+    touch.current = { x: p.clientX, y: p.clientY }
+  }
+  const onTouchEnd = (event: TouchEvent) => {
+    const start = touch.current
+    touch.current = null
+    const p = event.changedTouches[0]
+    if (!start || !p) return
+    const dx = p.clientX - start.x
+    const dy = p.clientY - start.y
+    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < 2 * Math.abs(dy)) return
+    go(dx < 0 ? next : prev)
+  }
+
+  if (!id) return <Navigate to={PLAYERS_PATH} replace />
+  // A wrong or missing slug becomes the right one; the list context stays.
+  if (slug && idSlug !== `${id}-${slug}`) {
+    return <Navigate to={{ pathname: `${PLAYERS_PATH}/${id}-${slug}`, search: location.search }} state={location.state} replace />
+  }
+
+  // Without a known list (the player is unknown or still loading), the
+  // players page itself.
+  const back = () => {
+    if (fromList) morph(() => navigate(-1))
+    else navigate(context ? listPath(context) : PLAYERS_PATH)
+  }
+  const listName = context === FREE_AGENTS ? t('tabs.freeAgents') : front?.team?.name
+  const backLabel = listName ? t('page.backTo', { list: listName }) : t('page.back')
+
+  let body
+  if (!front && profileState.status === 'error') {
+    body =
+      profileState.code === 'player_not_found' ? (
+        <div className="status-screen">
+          <p role="alert">{t('errors.player_not_found')}</p>
+          <Link className="btn btn--primary" to={PLAYERS_PATH}>
+            {t('page.allPlayers')}
+          </Link>
+        </div>
+      ) : (
+        <ErrorState code={profileState.code} retry={retry} />
+      )
+  } else if (!front) {
+    body = (
+      <div className="player-layout" aria-busy="true">
+        <div className="player-layout__stage">
+          <div className="player-card player-card--skeleton skeleton" aria-hidden="true" />
+        </div>
+        <p className="sr-only" role="status">
+          {t('state.loading', { ns: 'translation' })}
+        </p>
+      </div>
+    )
+  } else {
+    body = (
+      <div className="player-layout">
+        <div className="player-layout__stage" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+          <PlayerCard key={front.id} front={front} profile={profile} />
+          {walk.length > 1 && index >= 0 && (
+            <nav className="player-pager" aria-label={t('page.pager', { list: listName })}>
+              <button
+                type="button"
+                className="btn btn--ghost player-pager__prev"
+                disabled={!prev}
+                aria-label={prev ? t('page.prevLabel', { name: prev.nickname }) : t('page.prev')}
+                onClick={() => go(prev)}
+              >
+                <Icon name="chevron-left" />
+                <span className="player-pager__label">{prev?.nickname ?? t('page.prev')}</span>
+              </button>
+              <span className="player-pager__count">
+                {t('page.count', { index: index + 1, total: walk.length })}
+              </span>
+              <button
+                type="button"
+                className="btn btn--ghost player-pager__next"
+                disabled={!next}
+                aria-label={next ? t('page.nextLabel', { name: next.nickname }) : t('page.next')}
+                onClick={() => go(next)}
+              >
+                <span className="player-pager__label">{next?.nickname ?? t('page.next')}</span>
+                <Icon name="chevron-right" />
+              </button>
+            </nav>
+          )}
+        </div>
+        <Details
+          key={front.id}
+          front={front}
+          profile={profile}
+          claimable={summary !== undefined && summary.team !== null && !summary.linked}
+          error={profileState.status === 'error' ? profileState.code : undefined}
+          retry={retry}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <Nav />
+      <main className="container player-page">
+        <div className="player-page__bar">
+          <button type="button" className="btn btn--ghost btn--sm" aria-label={backLabel} onClick={back}>
+            <Icon name="chevron-left" />
+            <span className="hide-below-md">{backLabel}</span>
+            <span className="hide-md-up">{listName ?? t('page.back')}</span>
+          </button>
+          {front && <CopyLink path={`${PLAYERS_PATH}/${id}-${slug}`} />}
+        </div>
+        {body}
+      </main>
+      <Footer />
+    </>
+  )
+}
+
+type CopyState = 'idle' | 'copied' | 'failed'
+
+function CopyLink({ path }: { path: string }) {
+  const { t } = useTranslation('players')
+  const [state, setState] = useState<CopyState>('idle')
+  useEffect(() => {
+    if (state === 'idle') return
+    const timer = setTimeout(() => setState('idle'), 2500)
+    return () => clearTimeout(timer)
+  }, [state])
+
+  const copy = () => {
+    const url = new URL(path, window.location.origin).href
+    ;(navigator.clipboard?.writeText(url) ?? Promise.reject(new Error('no clipboard'))).then(
+      () => setState('copied'),
+      () => setState('failed'),
+    )
+  }
+  // The button says what happened; the status line reads it out.
+  const done = state === 'copied' ? t('page.copied') : state === 'failed' ? t('page.copyFailed') : ''
+  return (
+    <>
+      <button type="button" className="btn btn--ghost btn--sm player-page__copy" onClick={copy}>
+        {done || t('page.copy')}
+      </button>
+      <span className="sr-only" role="status">
+        {done}
+      </span>
+    </>
+  )
+}
+
+interface DetailsProps {
+  front: FrontData
+  profile?: Profile
+  claimable: boolean // on a team, and no Discord user has claimed them yet
+  error?: ErrorCode // the profile failed to load
+  retry: () => void
+}
+
+// Beside the card: team, ranks, every champion, highlights and the data note.
+function Details({ front, profile, claimable, error, retry }: DetailsProps) {
+  const { t, i18n } = useTranslation(['players', 'translation'])
+  const [allChampions, setAllChampions] = useState(false)
+  const positionName = positionKey(front)
+  const president = profile?.president
+  const card = profile?.card
+  const champions = profile?.champions ?? []
+  const shown = allChampions ? champions : champions.slice(0, CHAMPIONS_SHOWN)
+  const day = (iso: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(iso))
+
+  const record = (rank: Rank) =>
+    t('details.record', {
+      wins: formatNumber(rank.wins, i18n.language),
+      losses: formatNumber(rank.losses, i18n.language),
+      rate: formatNumber(rank.wins / Math.max(rank.wins + rank.losses, 1), i18n.language, {
+        style: 'percent',
+        maximumFractionDigits: 1,
+      }),
+    })
+
+  return (
+    <div className="player-details">
+      <header className="player-details__head">
+        <h1 className="player-details__name">{front.nickname}</h1>
+        {front.riotId && <p className="player-details__riot">{front.riotId}</p>}
+        <div className="player-details__team">
+          {front.team ? <TeamLink team={front.team} /> : <span className="chip chip--accent">{t('details.freeAgent')}</span>}
+          {positionName && <span className="chip">{t(positionName, { ns: 'translation' })}</span>}
+          {president && <span className="chip chip--gold">{t('details.president')}</span>}
+        </div>
+      </header>
+
+      {front.status === 'no_riot_account' ? (
+        <p className="player-details__note">{front.riotId ? t('details.notCollected') : t('details.noRiotId')}</p>
+      ) : error ? (
+        <ErrorState code={error} retry={retry} />
+      ) : !profile || !card ? (
+        <div className="player-details__loading skeleton" aria-hidden="true" />
+      ) : (
+        <>
+          <section className="player-details__block" aria-labelledby="details-ranked">
+            <h2 className="player-details__title" id="details-ranked">
+              {t('details.ranked')}
+            </h2>
+            <dl className="player-ranks">
+              {(['solo', 'flex'] as const).map((queue) => {
+                const rank = profile.ranks[queue]
+                return (
+                  <div key={queue} className="player-ranks__row">
+                    <dt>{t(`queue.${queue}`)}</dt>
+                    <dd>
+                      <span className="player-ranks__rank">{rank ? rankLabel(t, rank) : t('rank.unranked')}</span>
+                      {rank && <span className="player-ranks__record">{record(rank)}</span>}
+                    </dd>
+                  </div>
+                )
+              })}
+            </dl>
+          </section>
+
+          {champions.length > 0 && (
+            <section className="player-details__block" aria-labelledby="details-champions">
+              <h2 className="player-details__title" id="details-champions">
+                {t('details.champions', { total: champions.length })}
+              </h2>
+              <ChampionList champions={shown} />
+              {champions.length > CHAMPIONS_SHOWN && (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm player-details__more"
+                  aria-expanded={allChampions}
+                  onClick={() => setAllChampions(!allChampions)}
+                >
+                  {allChampions ? t('details.showFewer') : t('details.showAll', { total: champions.length })}
+                </button>
+              )}
+            </section>
+          )}
+
+          {card.highlights.length > 0 && (
+            <section className="player-details__block" aria-labelledby="details-highlights">
+              <h2 className="player-details__title" id="details-highlights">
+                {t('details.highlights')}
+              </h2>
+              <Highlights highlights={card.highlights} />
+            </section>
+          )}
+
+          <p className="player-details__note">
+            {card.queue && profile.firstGame
+              ? t('details.games', { count: card.games, queue: t(`queue.${card.queue}`), from: day(profile.firstGame) })
+              : t('details.noGames')}
+            {card.queue === 'flex' && card.status === 'ok' && <> {t('details.flexFallback', { min: profile.minGames })}</>}
+            {card.axesPeers > 0 && <> {t('details.peers', { count: card.axesPeers })}</>}
+            {card.status === 'not_enough_data' && <> {t('details.notEnough', { min: profile.minGames })}</>}
+          </p>
+        </>
+      )}
+
+      {claimable && (
+        <p className="player-details__claim">
+          {t('details.claimQuestion')}
+          <Link className="btn btn--ghost btn--sm" to={flowLink('claim', front.id)}>
+            {t('details.claim')}
+          </Link>
+        </p>
+      )}
+    </div>
+  )
 }

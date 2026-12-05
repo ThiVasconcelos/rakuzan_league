@@ -1,0 +1,63 @@
+/* Page layout for the players list and player pages. Components (mini card,
+   players grid, player card, player page): design-manual/components.css. */
+
+.players-page,
+.player-page {
+  padding-top: var(--space-10);
+}
+
+.players-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.players-toolbar__search {
+  flex: 1 1 240px;
+  max-width: 360px;
+}
+
+.players-empty {
+  padding-block: var(--space-8);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.players-empty:not(:first-child) {
+  padding-top: var(--space-4);
+  text-align: left;
+}
+
+.mini-card--skeleton {
+  height: auto;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--radius-md);
+}
+
+.player-card--skeleton {
+  height: auto;
+  aspect-ratio: 340 / 600;
+  border-radius: var(--radius-lg);
+}
+
+.player-card__loading {
+  flex: 1;
+  height: auto;
+  border-radius: var(--radius-md);
+}
+
+.player-details__loading {
+  height: auto;
+  aspect-ratio: 2 / 1;
+  border-radius: var(--radius-md);
+}
+
+@media (min-width: 768px) {
+  .players-page,
+  .player-page {
+    padding-top: var(--space-14);
+  }
+}

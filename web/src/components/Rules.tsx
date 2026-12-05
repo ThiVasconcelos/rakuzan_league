@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { Season } from '../api'
 import { ART, hideOnError } from '../art'
-import { SeasonCalendar } from './Calendar'
 
 type StageRule = 'format' | 'semifinal' | 'final'
 
@@ -44,8 +43,6 @@ export function Rules({ season }: { season: Season }) {
           </article>
         ))}
       </div>
-
-      <SeasonCalendar season={season} />
     </>
   )
 }

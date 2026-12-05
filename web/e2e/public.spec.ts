@@ -29,9 +29,9 @@ async function agreeAndShowMonths(page: Page, times: Record<number, string>) {
     await route.fulfill({ response, json: season })
   })
   await page.reload()
-  const rules = page.locator('#rules')
-  await rules.getByRole('group', { name: 'Mostrar calendário como' }).getByRole('button', { name: 'Calendário' }).click()
-  return rules
+  const calendar = page.locator('#calendar')
+  await calendar.getByRole('group', { name: 'Mostrar calendário como' }).getByRole('button', { name: 'Calendário' }).click()
+  return calendar
 }
 
 // Wed 09/12 and Thu 14/01, both at 21:00 in the season's timezone.
@@ -51,6 +51,15 @@ test('shows the standings, every series and the bracket', async ({ page }) => {
   await expect(page.locator('#schedule')).toContainText('Pausa de')
 })
 
+test('ends every page with the legal notice and the signature', async ({ page }) => {
+  for (const path of ['/', '/jogadores', '/participar', '/admin']) {
+    if (path !== '/') await page.goto(path)
+    const footer = page.getByRole('contentinfo')
+    await expect(footer).toContainText("isn't endorsed by Riot Games")
+    await expect(footer).toContainText('made by pitbull#cat 2026')
+  }
+})
+
 test('switches language and remembers it', async ({ page }) => {
   await page.getByRole('button', { name: 'Switch to English' }).click()
   await expect(page.getByRole('heading', { level: 2, name: 'Standings' })).toBeVisible()
@@ -60,47 +69,63 @@ test('switches language and remembers it', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 2, name: 'Standings' })).toBeVisible()
 })
 
-test('navigates to a section from the nav', async ({ page }) => {
+test('navigates to a section and to the players page from the nav', async ({ page }) => {
   const menu = page.getByRole('button', { name: 'Menu' })
-  if (await menu.isVisible()) {
-    await menu.click()
-    await expect(menu).toHaveAttribute('aria-expanded', 'true')
+  const openMenu = async () => {
+    if (await menu.isVisible()) {
+      await menu.click()
+      await expect(menu).toHaveAttribute('aria-expanded', 'true')
+    }
   }
-  await page.getByRole('navigation').getByRole('link', { name: 'Regras' }).click()
+  const nav = page.getByRole('navigation', { name: 'Principal' })
+  const link = (name: string) => nav.getByRole('link', { name, exact: true })
+  await expect(nav.locator('.nav__link')).toHaveText(['Tabela', 'Jogos', 'Calendário', 'Playoffs', 'Jogadores', 'Regras'])
+
+  await openMenu()
+  await link('Calendário').click()
+  await expect(page.getByRole('heading', { level: 2, name: 'Calendário' })).toBeInViewport()
+  await openMenu()
+  await link('Regras').click()
   await expect(page.getByRole('heading', { level: 2, name: 'Formato e regras' })).toBeInViewport()
+
+  await openMenu()
+  await link('Jogadores').click()
+  await expect(page).toHaveURL(/\/jogadores$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Jogadores' })).toBeVisible()
+  await expect(nav.locator('.nav__link[aria-current="page"]')).toHaveText('Jogadores')
 })
 
 test('shows the calendar as months with ball markers and remembers the view', async ({ page }) => {
-  const rules = page.locator('#rules')
-  const views = rules.getByRole('group', { name: 'Mostrar calendário como' })
+  const calendar = page.locator('#calendar')
+  const views = calendar.getByRole('group', { name: 'Mostrar calendário como' })
   const asList = views.getByRole('button', { name: 'Lista' })
   const asMonths = views.getByRole('button', { name: 'Calendário' })
   await expect(asList).toHaveAttribute('aria-pressed', 'true')
-  await expect(rules.locator('.timeline')).toBeVisible()
+  await expect(calendar.locator('.timeline')).toBeVisible()
 
   await asMonths.click()
   await expect(asMonths).toHaveAttribute('aria-pressed', 'true')
   await expect(asList).toHaveAttribute('aria-pressed', 'false')
   // One grid per month the season touches; weeks start on Monday.
-  await expect(rules.getByRole('table')).toHaveCount(3)
-  await expect(rules.locator('.cal__title')).toHaveText(['dezembro 2026', 'janeiro 2027', 'fevereiro 2027'])
-  await expect(rules.locator('.cal__weekday').first()).toContainText('segunda-feira')
+  await expect(calendar.getByRole('table')).toHaveCount(3)
+  await expect(calendar.locator('.cal__title')).toHaveText(['dezembro 2026', 'janeiro 2027', 'fevereiro 2027'])
+  await expect(calendar.locator('.cal__weekday').first()).toContainText('segunda-feira')
   // Every mandatory weekend day carries a ball, and the legend explains it.
-  const weekendDays = await rules.locator('.cal__day--weekend').count()
+  const weekendDays = await calendar.locator('.cal__day--weekend').count()
   expect(weekendDays).toBeGreaterThan(0)
-  await expect(rules.locator('.cal__day--weekend .ball')).toHaveCount(weekendDays)
-  await expect(rules.getByRole('list', { name: 'Legenda do calendário' })).toContainText('Fim de semana obrigatório')
+  await expect(calendar.locator('.cal__day--weekend .ball')).toHaveCount(weekendDays)
+  await expect(calendar.getByRole('list', { name: 'Legenda do calendário' })).toContainText('Fim de semana obrigatório')
   expect(await overflow(page)).toBe(0)
 
   await page.reload()
   await expect(asMonths).toHaveAttribute('aria-pressed', 'true')
-  await expect(rules.getByRole('table')).toHaveCount(3)
+  await expect(calendar.getByRole('table')).toHaveCount(3)
 })
 
 test('marks the past, this week and what comes next', async ({ page }) => {
   await page.clock.setFixedTime(ROUND_4_WEDNESDAY)
   await page.reload()
-  const timeline = page.locator('#rules .timeline')
+  const timeline = page.locator('#calendar .timeline')
   const item = (title: string) =>
     timeline.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
 
@@ -114,39 +139,39 @@ test('marks the past, this week and what comes next', async ({ page }) => {
 
 test('shows the teams of a day with an agreed time', async ({ page }) => {
   await page.clock.setFixedTime(ROUND_4_WEDNESDAY)
-  const rules = await agreeAndShowMonths(page, { 4: JANUARY_14 })
+  const calendar = await agreeAndShowMonths(page, { 4: JANUARY_14 })
 
   // A word between the teams: screen readers read "×" as "times".
-  const day = rules.getByRole('button', { name: /Série marcada:\s*Já Deu Gala contra Geralmente é Noob\s*21:00/ })
+  const day = calendar.getByRole('button', { name: /Série marcada:\s*Já Deu Gala contra Geralmente é Noob\s*21:00/ })
   await expect(day).toContainText('14')
-  await expect(rules.locator('[aria-current="date"]')).toContainText('13')
+  await expect(calendar.locator('[aria-current="date"]')).toContainText('13')
   await day.focus()
-  await expect(rules.locator('.cal__tooltip')).toContainText('21:00')
+  await expect(calendar.locator('.cal__tooltip')).toContainText('21:00')
   expect(await overflow(page)).toBe(0)
 })
 
 test('keeps one tooltip open across months on tap', async ({ page, hasTouch }) => {
   test.skip(!hasTouch, 'needs a touch screen')
-  const rules = await agreeAndShowMonths(page, { 1: DECEMBER_9, 4: JANUARY_14 })
-  const tooltip = rules.locator('.cal__tooltip')
+  const calendar = await agreeAndShowMonths(page, { 1: DECEMBER_9, 4: JANUARY_14 })
+  const tooltip = calendar.locator('.cal__tooltip')
 
   // WebKit does not focus a tapped button, so no blur closes the first one.
-  await rules.getByRole('button', { name: /Já Deu Gala contra Mandioquinha Palha/ }).tap()
+  await calendar.getByRole('button', { name: /Já Deu Gala contra Mandioquinha Palha/ }).tap()
   await expect(tooltip).toHaveCount(1)
   await expect(tooltip).toContainText('09/12')
-  await rules.getByRole('button', { name: /Já Deu Gala contra Geralmente é Noob/ }).tap()
+  await calendar.getByRole('button', { name: /Já Deu Gala contra Geralmente é Noob/ }).tap()
   await expect(tooltip).toHaveCount(1)
   await expect(tooltip).toContainText('14/01')
 
-  await rules.locator('.cal__title').first().tap()
+  await calendar.locator('.cal__title').first().tap()
   await expect(tooltip).toHaveCount(0)
 })
 
 test('lets the mouse reach the tooltip and Escape dismiss it', async ({ page, hasTouch }) => {
   test.skip(hasTouch, 'needs a mouse')
-  const rules = await agreeAndShowMonths(page, { 4: JANUARY_14 })
-  const day = rules.getByRole('button', { name: /Já Deu Gala contra Geralmente é Noob/ })
-  const tooltip = rules.locator('.cal__tooltip')
+  const calendar = await agreeAndShowMonths(page, { 4: JANUARY_14 })
+  const day = calendar.getByRole('button', { name: /Já Deu Gala contra Geralmente é Noob/ })
+  const tooltip = calendar.locator('.cal__tooltip')
 
   // Mid-screen, so the tooltip below the day is on screen too (instant: the page scrolls smoothly).
   await day.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))

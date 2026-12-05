@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import type { Stage, Team } from './api'
 
 // Team color comes from data; the API derives the readable text color.
-export function teamStyle(team: Team): CSSProperties {
+export function teamStyle(team: Pick<Team, 'color' | 'textColor'>): CSSProperties {
   return { '--team': team.color, '--team-fg': team.textColor } as CSSProperties
 }
 

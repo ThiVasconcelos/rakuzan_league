@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { Series, Slot, Team } from '../api'
 import { formatDateTime } from '../format'
 import { Basketball } from './Basketball'
-import { TeamTag } from './TeamTag'
+import { TeamLink, TeamTag } from './TeamTag'
 
 interface Props {
   series: Series
@@ -10,11 +10,13 @@ interface Props {
   timeZone: string
   // The day is already on screen (calendar tooltip): show the time only.
   timeOnly?: boolean
+  // Tags link to the players page. Off inside a day button or the tooltip.
+  linked?: boolean
 }
 
 // One series in a line (design-manual → Fixture): tags, then time or result.
 // Too narrow for one line, the time or result wraps below the teams.
-export function Fixture({ series, teams, timeZone, timeOnly }: Props) {
+export function Fixture({ series, teams, timeZone, timeOnly, linked }: Props) {
   const { t, i18n } = useTranslation()
   const teamA = series.teamA === null ? undefined : teams.get(series.teamA)
   const teamB = series.teamB === null ? undefined : teams.get(series.teamB)
@@ -23,12 +25,15 @@ export function Fixture({ series, teams, timeZone, timeOnly }: Props) {
   return (
     <span className="fixture">
       <span className="fixture__teams">
-        <Side team={teamA} slot={series.slotA} />
+        <Side team={teamA} slot={series.slotA} linked={linked} />
         <span className="fixture__vs" aria-hidden="true">
           ×
         </span>
-        <Side team={teamB} slot={series.slotB} />
-        <span className="sr-only">{t('calendar.versus', { a: name(teamA, series.slotA), b: name(teamB, series.slotB) })}</span>
+        {linked && <span className="sr-only"> {t('calendar.vs')} </span>}
+        <Side team={teamB} slot={series.slotB} linked={linked} />
+        {!linked && (
+          <span className="sr-only">{t('calendar.versus', { a: name(teamA, series.slotA), b: name(teamB, series.slotB) })}</span>
+        )}
       </span>
       <span className="fixture__meta">
         <Meta series={series} timeZone={timeZone} timeOnly={timeOnly} lng={i18n.language} />
@@ -37,11 +42,13 @@ export function Fixture({ series, teams, timeZone, timeOnly }: Props) {
   )
 }
 
-function Side({ team, slot }: { team?: Team; slot?: Slot }) {
+// Linked, each side names itself (the tag link, or the slot read aloud); else the
+// fixture's sentence names both.
+function Side({ team, slot, linked }: { team?: Team; slot?: Slot; linked?: boolean }) {
   const { t } = useTranslation()
-  if (team) return <TeamTag team={team} />
+  if (team) return linked ? <TeamLink team={team} className="fixture__team" nameClassName="sr-only" /> : <TeamTag team={team} />
   return (
-    <span className="fixture__slot" aria-hidden="true">
+    <span className="fixture__slot" aria-hidden={linked ? undefined : true}>
       {slot && t(`slot.${slot}`)}
     </span>
   )

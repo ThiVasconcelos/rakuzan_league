@@ -1,1 +1,134 @@
-{}
+{
+  "title": "Players",
+  "sub": "This season's rosters and free agents. Tap a card to see the player.",
+  "tabs": {
+    "label": "Show",
+    "teams": "Teams",
+    "freeAgents": "Free agents"
+  },
+  "search": {
+    "label": "Find a player",
+    "placeholder": "Nickname or Riot ID",
+    "empty": "No player matches “{{query}}”."
+  },
+  "jump": {
+    "label": "Go to team"
+  },
+  "group": {
+    "count_one": "{{count}} player",
+    "count_other": "{{count}} players",
+    "withPresident_one": "{{count}} player · President: {{president}}",
+    "withPresident_other": "{{count}} players · President: {{president}}",
+    "empty": "No approved players on this team yet.",
+    "none": "No teams this season yet."
+  },
+  "freeAgents": {
+    "empty": "No approved free agents yet."
+  },
+  "freeAgent": "Free agent",
+  "positionUnset": "Position to be set",
+  "card": {
+    "noAccount": "No Riot account linked",
+    "main": "Main · {{champion}}",
+    "flip": "Performance",
+    "flipBack": "Back to card",
+    "performance": "Performance",
+    "games_one": "{{queue}} · {{count}} game",
+    "games_other": "{{queue}} · {{count}} games"
+  },
+  "stat": {
+    "missing": "—",
+    "kda": "KDA",
+    "csPerMin": "CS/min",
+    "winRate": "Win rate"
+  },
+  "rank": {
+    "label": "{{tier}} · {{lp}} LP",
+    "unranked": "Unranked",
+    "flex": "{{rank}} · Flex"
+  },
+  "tier": {
+    "IRON": "Iron",
+    "BRONZE": "Bronze",
+    "SILVER": "Silver",
+    "GOLD": "Gold",
+    "PLATINUM": "Platinum",
+    "EMERALD": "Emerald",
+    "DIAMOND": "Diamond",
+    "MASTER": "Master",
+    "GRANDMASTER": "Grandmaster",
+    "CHALLENGER": "Challenger"
+  },
+  "queue": {
+    "solo": "Solo/Duo",
+    "flex": "Flex"
+  },
+  "axis": {
+    "fighting": "Fighting",
+    "damage": "Damage",
+    "survival": "Survival",
+    "farming": "Farming",
+    "vision": "Vision",
+    "earlyGame": "Early game",
+    "precision": "Precision",
+    "evasion": "Evasion"
+  },
+  "radar": {
+    "ranked": "Ranked",
+    "caption": "Attributes from 0 to 100, compared with the league's players at the same position",
+    "attribute": "Attribute",
+    "notEnough": "not enough data",
+    "notEnoughNote": "Not enough data: attributes show from {{min}} ranked games."
+  },
+  "champion": {
+    "games_one": "{{count}} game",
+    "games_other": "{{count}} games",
+    "winRate": "win rate"
+  },
+  "highlight": {
+    "axis": "Standout {{axis}} · {{value}}",
+    "champion_one": "{{winRate}} win rate on {{champion}} over {{count}} game",
+    "champion_other": "{{winRate}} win rate on {{champion}} over {{count}} games",
+    "pentakills_one": "{{count}} pentakill",
+    "pentakills_other": "{{count}} pentakills"
+  },
+  "errors": {
+    "player_not_found": "Player not found.",
+    "invalid_player_id": "That player address is not valid."
+  },
+  "page": {
+    "back": "Players",
+    "backTo": "Back to {{list}}",
+    "allPlayers": "See every player",
+    "pager": "Players of {{list}}",
+    "prev": "Previous",
+    "next": "Next",
+    "prevLabel": "Previous: {{name}}",
+    "nextLabel": "Next: {{name}}",
+    "count": "{{index}} of {{total}}",
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "copyFailed": "Could not copy the link"
+  },
+  "details": {
+    "freeAgent": "Free agent · available to sign",
+    "president": "President",
+    "noRiotId": "No Riot ID registered yet. The team’s president registers it, an admin approves it, and the card fills in from ranked games.",
+    "notCollected": "Riot ID registered: the card fills in once the Riot data collection finds the account.",
+    "ranked": "Ranked",
+    "record": "{{wins}}W {{losses}}L · {{rate}} win rate",
+    "champions": "Champions ({{total}})",
+    "showAll": "Show all ({{total}})",
+    "showFewer": "Show fewer",
+    "highlights": "Highlights",
+    "games_one": "Card built from {{count}} {{queue}} ranked game, from {{from}} to today — Riot's API does not reach older games.",
+    "games_other": "Card built from {{count}} {{queue}} ranked games, from {{from}} to today — Riot's API does not reach older games.",
+    "noGames": "No ranked games from this season found yet.",
+    "flexFallback": "With fewer than {{min}} Solo/Duo games, the card uses Flex.",
+    "peers_one": "Attributes compared with {{count}} league player at the same position.",
+    "peers_other": "Attributes compared with {{count}} league players at the same position.",
+    "notEnough": "Attributes show from {{min}} games.",
+    "claimQuestion": "Is this you?",
+    "claim": "Claim this player"
+  }
+}

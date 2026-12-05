@@ -1,13 +1,16 @@
-import { lazy, Suspense, useMemo } from 'react'
+import { lazy, Suspense, useLayoutEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, Route, Routes } from 'react-router'
+import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { type Season, useSeason } from './api'
+import { SeasonCalendar } from './components/Calendar'
+import { Footer } from './components/Footer'
 import { Hero } from './components/Hero'
 import { Nav } from './components/Nav'
 import { Playoffs } from './components/Playoffs'
 import { Rules } from './components/Rules'
 import { Schedule } from './components/Schedule'
 import { Section } from './components/Section'
+import { SeasonSkeleton } from './components/Skeleton'
 import { StandingsTable } from './components/StandingsTable'
 import { Teams } from './components/Teams'
 import { ADMIN_PATH, JOIN_PATH, PLAYERS_PATH, PRESIDENT_PATH, TAVERN_PATH } from './routes'
@@ -58,23 +61,17 @@ function Home() {
       <Nav />
       {state.status === 'ready' ? (
         <SeasonPage season={state.season} />
+      ) : state.status === 'loading' ? (
+        <SeasonSkeleton />
       ) : (
         <main className="container status-screen">
-          {state.status === 'loading' ? (
-            <p role="status">{t('state.loading')}</p>
-          ) : (
-            <>
-              <p role="alert">{t(`errors.${state.code}`)}</p>
-              <button className="btn btn--primary" type="button" onClick={retry}>
-                {t('state.retry')}
-              </button>
-            </>
-          )}
+          <p role="alert">{t(`errors.${state.code}`)}</p>
+          <button className="btn btn--primary" type="button" onClick={retry}>
+            {t('state.retry')}
+          </button>
         </main>
       )}
-      <footer className="footer container">
-        <p>{t('footer.legal')}</p>
-      </footer>
+      <Footer />
     </>
   )
 }
@@ -82,6 +79,13 @@ function Home() {
 function SeasonPage({ season }: { season: Season }) {
   const { t } = useTranslation()
   const teams = useMemo(() => new Map(season.teams.map((team) => [team.id, team])), [season.teams])
+  const location = useLocation()
+
+  // Nav links point at sections ("/#calendar"), also from other pages: once
+  // the sections exist, scroll to the one named.
+  useLayoutEffect(() => {
+    if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView()
+  }, [location.key, location.hash])
 
   return (
     <>
@@ -92,6 +96,9 @@ function SeasonPage({ season }: { season: Season }) {
         </Section>
         <Section id="schedule" title={t('schedule.title')} sub={t('schedule.sub')}>
           <Schedule season={season} teams={teams} />
+        </Section>
+        <Section id="calendar" title={t('calendar.title')} sub={t('calendar.sub')}>
+          <SeasonCalendar season={season} />
         </Section>
         <Section id="playoffs" title={t('playoffs.title')} sub={t('playoffs.sub')}>
           <Playoffs season={season} teams={teams} />

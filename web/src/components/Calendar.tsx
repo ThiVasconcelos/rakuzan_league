@@ -2,9 +2,11 @@ import type { TFunction } from 'i18next'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Season, Series, Stage } from '../api'
+import { zonedParts } from '../dates'
 import { stageTitle } from '../season'
 import { CalendarMonths } from './CalendarMonths'
 import { CalendarTimeline } from './CalendarTimeline'
+import { Icon } from './Icon'
 
 export type EntryState = 'done' | 'current' | 'next' | 'later'
 
@@ -46,14 +48,6 @@ function savedView(): View {
 function byTime(series: Series[]): Series[] {
   const at = (s: Series) => (s.scheduledAt ? Date.parse(s.scheduledAt) : Number.MAX_SAFE_INTEGER)
   return series.toSorted((a, b) => at(a) - at(b))
-}
-
-// An instant as a civil date (YYYY-MM-DD) in the given timezone.
-function civilDate(instant: Date, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
-    .formatToParts(instant)
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value
-  return `${part('year')}-${part('month')}-${part('day')}`
 }
 
 function buildModel(season: Season, today: string, t: TFunction): CalendarModel {
@@ -98,7 +92,7 @@ function buildModel(season: Season, today: string, t: TFunction): CalendarModel 
   const agreed = new Map<string, Series[]>()
   for (const series of byTime(season.stages.flatMap((s) => s.series))) {
     if (!series.scheduledAt) break // the rest have no time either
-    const day = civilDate(new Date(series.scheduledAt), season.timezone)
+    const day = zonedParts(new Date(series.scheduledAt), season.timezone).date
     agreed.set(day, [...(agreed.get(day) ?? []), series])
   }
 
@@ -109,7 +103,7 @@ export function SeasonCalendar({ season }: { season: Season }) {
   const { t } = useTranslation()
   const [view, setView] = useState(savedView)
   // Read once per visit: states are relative to the day the page opened.
-  const [today] = useState(() => civilDate(new Date(), season.timezone))
+  const [today] = useState(() => zonedParts(new Date(), season.timezone).date)
   const model = useMemo(() => buildModel(season, today, t), [season, today, t])
   const teams = useMemo(() => new Map(season.teams.map((team) => [team.id, team])), [season.teams])
 
@@ -123,9 +117,8 @@ export function SeasonCalendar({ season }: { season: Season }) {
   }
 
   return (
-    <div className="rules__calendar">
-      <div className="rules__calendar-head">
-        <h3 className="t-title">{t('calendar.title')}</h3>
+    <div className="season-calendar">
+      <div className="season-calendar__head">
         <div className="segmented" role="group" aria-label={t('calendar.view')}>
           <button
             type="button"
@@ -133,9 +126,7 @@ export function SeasonCalendar({ season }: { season: Season }) {
             aria-pressed={view === 'list'}
             onClick={() => choose('list')}
           >
-            <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
-            </svg>
+            <Icon name="list" />
             {t('calendar.list')}
           </button>
           <button
@@ -144,10 +135,7 @@ export function SeasonCalendar({ season }: { season: Season }) {
             aria-pressed={view === 'calendar'}
             onClick={() => choose('calendar')}
           >
-            <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="3" y="5" width="18" height="16" rx="2" />
-              <path d="M3 10h18M8 3v4M16 3v4" />
-            </svg>
+            <Icon name="calendar" />
             {t('calendar.month')}
           </button>
         </div>

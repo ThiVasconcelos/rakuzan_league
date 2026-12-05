@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
+import { refreshMe } from './auth/useMe'
 
 // Shape of GET /api/season — mirrors internal/api/season_view.go.
 
 export type StageKind = 'round' | 'semifinal' | 'final'
 export type Position = 'top' | 'jungle' | 'mid' | 'bot' | 'support' | 'substitute'
+// Positions in roster order (internal/league: Positions).
+export const POSITIONS = ['top', 'jungle', 'mid', 'bot', 'support', 'substitute'] as const satisfies readonly Position[]
 export type Qualification = 'final' | 'semifinal' | 'eliminated'
 export type Slot = 'rank_1' | 'rank_2' | 'rank_3' | 'semifinal_winner'
 export type SeriesStatus =
@@ -90,12 +93,53 @@ export type ErrorCode = 'season_not_found' | 'internal' | 'network'
 
 const KNOWN_CODES: ErrorCode[] = ['season_not_found', 'internal', 'network']
 
-class ApiError extends Error {
-  readonly code: ErrorCode
-  constructor(code: ErrorCode) {
+// An API refusal by its stable code (docs/auth.md), or 'network' when no
+// answer came. player: the team application's player it is about.
+export class ApiError<C extends string = string> extends Error {
+  readonly code: C
+  readonly player?: number
+  constructor(code: C, player?: number) {
     super(code)
     this.code = code
+    this.player = player
   }
+}
+
+// The server's clock minus this device's, from the last answer's Date
+// header: a deadline the server set counts down right on a skewed device.
+let clockSkew = 0
+export const serverNow = () => Date.now() + clockSkew
+
+// The calls of one area, which explains the codes it lists: any other
+// refusal is 'internal'. Every state-changing request is JSON (docs/auth.md);
+// a session that ended meanwhile signs the page out.
+export function apiClient<C extends string>(codes: readonly C[]) {
+  type Code = C | 'internal' | 'network'
+
+  async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
+    let res: Response
+    try {
+      res = await fetch(url, {
+        method,
+        headers: method === 'GET' ? undefined : { 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })
+    } catch {
+      throw new ApiError<Code>('network')
+    }
+    const date = Date.parse(res.headers.get('Date') ?? '')
+    if (!Number.isNaN(date)) clockSkew = date - Date.now()
+    if (res.status === 204) return undefined as T
+    if (res.ok) return res.json()
+    const answer: { error?: string; player?: number } = await res.json().catch(() => ({}))
+    if (answer.error === 'unauthorized') void refreshMe()
+    throw new ApiError<Code>(codes.find((c) => c === answer.error) ?? 'internal', answer.player)
+  }
+
+  // How a call failed; anything else thrown counts as 'network'.
+  const errorOf = (err: unknown): ApiError<Code> => (err instanceof ApiError ? err : new ApiError<Code>('network'))
+
+  return { call, errorOf }
 }
 
 async function fetchSeason(signal: AbortSignal): Promise<Season> {

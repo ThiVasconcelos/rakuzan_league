@@ -1,12 +1,12 @@
 import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Team } from '../api'
+import { DAY_MS } from '../dates'
 import { formatDay } from '../format'
 import { Basketball } from './Basketball'
 import type { CalendarModel, Entry, EntryState } from './Calendar'
 import { Fixture } from './CalendarFixture'
-
-const DAY_MS = 86_400_000
+import { Icon } from './Icon'
 
 // Chip mapping: design-manual/README.md → Chip. Later items carry no chip.
 const STATE_CHIP: Record<Exclude<EntryState, 'later'>, string> = {
@@ -87,10 +87,7 @@ function EntryItem({ entry, today, resume, teams, timeZone }: EntryProps) {
       <>
         <dl className="timeline__phases">
           <Phase label={t('calendar.agree')} from={stage.startsOn} to={stage.schedulingEnds} today={today}>
-            <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7v5l3 2" />
-            </svg>
+            <Icon name="clock" />
           </Phase>
           <Phase label={t('rules.weekend.title')} from={stage.weekendStarts} to={stage.weekendEnds} today={today}>
             <Basketball />
@@ -100,7 +97,7 @@ function EntryItem({ entry, today, resume, teams, timeZone }: EntryProps) {
           <ul className="timeline__fixtures">
             {entry.series.map((series) => (
               <li key={series.id}>
-                <Fixture series={series} teams={teams} timeZone={timeZone} />
+                <Fixture series={series} teams={teams} timeZone={timeZone} linked />
               </li>
             ))}
           </ul>
@@ -172,9 +169,7 @@ function Marker({ entry }: { entry: Entry }) {
   if (entry.state === 'done') {
     return (
       <span className="timeline__marker timeline__marker--done" aria-hidden="true">
-        <svg className="icon" viewBox="0 0 24 24">
-          <path d="m5 12 5 5 9-10" />
-        </svg>
+        <Icon name="check" />
       </span>
     )
   }

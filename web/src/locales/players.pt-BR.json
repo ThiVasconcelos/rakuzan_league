@@ -1,1 +1,134 @@
-{}
+{
+  "title": "Jogadores",
+  "sub": "Os elencos da temporada e os free agents. Toque numa carta para ver o jogador.",
+  "tabs": {
+    "label": "Mostrar",
+    "teams": "Times",
+    "freeAgents": "Free agents"
+  },
+  "search": {
+    "label": "Buscar jogador",
+    "placeholder": "Nick ou Riot ID",
+    "empty": "Nenhum jogador encontrado para “{{query}}”."
+  },
+  "jump": {
+    "label": "Ir para o time"
+  },
+  "group": {
+    "count_one": "{{count}} jogador",
+    "count_other": "{{count}} jogadores",
+    "withPresident_one": "{{count}} jogador · Presidente: {{president}}",
+    "withPresident_other": "{{count}} jogadores · Presidente: {{president}}",
+    "empty": "Nenhum jogador aprovado neste time ainda.",
+    "none": "Nenhum time na temporada ainda."
+  },
+  "freeAgents": {
+    "empty": "Nenhum free agent aprovado ainda."
+  },
+  "freeAgent": "Free agent",
+  "positionUnset": "Posição a definir",
+  "card": {
+    "noAccount": "Nenhuma conta Riot vinculada",
+    "main": "Main · {{champion}}",
+    "flip": "Desempenho",
+    "flipBack": "Voltar à carta",
+    "performance": "Desempenho",
+    "games_one": "{{queue}} · {{count}} partida",
+    "games_other": "{{queue}} · {{count}} partidas"
+  },
+  "stat": {
+    "missing": "—",
+    "kda": "KDA",
+    "csPerMin": "CS/min",
+    "winRate": "Vitórias"
+  },
+  "rank": {
+    "label": "{{tier}} · {{lp}} PDL",
+    "unranked": "Sem ranque",
+    "flex": "{{rank}} · Flex"
+  },
+  "tier": {
+    "IRON": "Ferro",
+    "BRONZE": "Bronze",
+    "SILVER": "Prata",
+    "GOLD": "Ouro",
+    "PLATINUM": "Platina",
+    "EMERALD": "Esmeralda",
+    "DIAMOND": "Diamante",
+    "MASTER": "Mestre",
+    "GRANDMASTER": "Grão-Mestre",
+    "CHALLENGER": "Desafiante"
+  },
+  "queue": {
+    "solo": "Solo/Duo",
+    "flex": "Flex"
+  },
+  "axis": {
+    "fighting": "Luta",
+    "damage": "Dano",
+    "survival": "Sobrevida",
+    "farming": "Farm",
+    "vision": "Visão",
+    "earlyGame": "Início de jogo",
+    "precision": "Precisão",
+    "evasion": "Esquiva"
+  },
+  "radar": {
+    "ranked": "Ranqueadas",
+    "caption": "Atributos de 0 a 100, comparados com os jogadores da liga na mesma posição",
+    "attribute": "Atributo",
+    "notEnough": "dados insuficientes",
+    "notEnoughNote": "Dados insuficientes: os atributos aparecem a partir de {{min}} partidas ranqueadas."
+  },
+  "champion": {
+    "games_one": "{{count}} partida",
+    "games_other": "{{count}} partidas",
+    "winRate": "vitórias"
+  },
+  "highlight": {
+    "axis": "{{axis}} em destaque · {{value}}",
+    "champion_one": "{{winRate}} de vitórias com {{champion}} em {{count}} partida",
+    "champion_other": "{{winRate}} de vitórias com {{champion}} em {{count}} partidas",
+    "pentakills_one": "{{count}} pentakill",
+    "pentakills_other": "{{count}} pentakills"
+  },
+  "errors": {
+    "player_not_found": "Jogador não encontrado.",
+    "invalid_player_id": "Endereço de jogador inválido."
+  },
+  "page": {
+    "back": "Jogadores",
+    "backTo": "Voltar para {{list}}",
+    "allPlayers": "Ver todos os jogadores",
+    "pager": "Jogadores de {{list}}",
+    "prev": "Anterior",
+    "next": "Próximo",
+    "prevLabel": "Anterior: {{name}}",
+    "nextLabel": "Próximo: {{name}}",
+    "count": "{{index}} de {{total}}",
+    "copy": "Copiar link",
+    "copied": "Link copiado",
+    "copyFailed": "Não deu para copiar o link"
+  },
+  "details": {
+    "freeAgent": "Free agent · disponível para contratação",
+    "president": "Presidente",
+    "noRiotId": "Ainda sem Riot ID registrado. O presidente do time registra, um admin aprova e a carta se completa com as ranqueadas.",
+    "notCollected": "Riot ID registrado: a carta se completa quando a coleta de dados da Riot encontrar a conta.",
+    "ranked": "Ranqueadas",
+    "record": "{{wins}}V {{losses}}D · {{rate}} de vitórias",
+    "champions": "Campeões ({{total}})",
+    "showAll": "Mostrar todos ({{total}})",
+    "showFewer": "Mostrar menos",
+    "highlights": "Destaques",
+    "games_one": "Carta feita com {{count}} partida ranqueada {{queue}}, de {{from}} até hoje — a API da Riot não alcança partidas mais antigas.",
+    "games_other": "Carta feita com {{count}} partidas ranqueadas {{queue}}, de {{from}} até hoje — a API da Riot não alcança partidas mais antigas.",
+    "noGames": "Nenhuma partida ranqueada desta temporada encontrada ainda.",
+    "flexFallback": "Com menos de {{min}} partidas Solo/Duo, a carta usa a Flex.",
+    "peers_one": "Atributos comparados com {{count}} jogador da liga na mesma posição.",
+    "peers_other": "Atributos comparados com {{count}} jogadores da liga na mesma posição.",
+    "notEnough": "Os atributos aparecem a partir de {{min}} partidas.",
+    "claimQuestion": "É você?",
+    "claim": "Reivindicar este jogador"
+  }
+}
