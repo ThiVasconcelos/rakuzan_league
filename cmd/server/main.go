@@ -32,7 +32,7 @@ import (
 	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
 )
 
-const usage = "usage: server [serve] | server seed [-replace] FILE | server ingest"
+const usage = "usage: server [serve] | server seed [-replace] FILE | server ingest | server backup FILE"
 
 func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
@@ -60,6 +60,10 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		if cfg.RiotAPIKey == "" {
 			return errors.New("ingest: RIOT_API is not set (see .env.example)")
 		}
+	case "backup":
+		if len(args) != 1 {
+			return errors.New(usage)
+		}
 	default:
 		return errors.New(usage)
 	}
@@ -76,7 +80,9 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	case "seed":
 		return seed(ctx, conn, args, logger)
 	case "ingest":
-		return collector(cfg, conn, logger)(ctx)
+		return collector(cfg, conn, riot.New(cfg.RiotAPIKey), logger)(ctx)
+	case "backup":
+		return db.Backup(ctx, conn, args[0])
 	}
 	return serve(ctx, cfg, conn, logger)
 }
@@ -87,8 +93,8 @@ const ingestLockSuffix = ".ingest-lock"
 // collector returns one Riot ingest run that holds the collector lock. The
 // app rate limits apply per key while each process counts only its own
 // requests, so serve's runs and server ingest must never overlap.
-func collector(cfg config.Config, conn *sql.DB, logger *slog.Logger) func(context.Context) error {
-	in := ingest.New(conn, riot.New(cfg.RiotAPIKey), logger, cfg.RankedSince)
+func collector(cfg config.Config, conn *sql.DB, client *riot.Client, logger *slog.Logger) func(context.Context) error {
+	in := ingest.New(conn, client, logger, cfg.RankedSince)
 	return func(ctx context.Context) error {
 		unlock, err := db.Lock(ctx, cfg.DatabasePath+ingestLockSuffix)
 		if errors.Is(err, db.ErrLocked) {
@@ -117,14 +123,20 @@ func serve(ctx context.Context, cfg config.Config, conn *sql.DB, logger *slog.Lo
 			logger.Error("card sync failed", "err", err)
 		}
 	})
+	// One client for collection and the API's Riot checks (claims, free
+	// agents), so both count against the same app rate limits. nil: no key.
+	var client *riot.Client
+	if cfg.RiotAPIKey != "" {
+		client = riot.New(cfg.RiotAPIKey)
+	}
 	switch {
-	case cfg.RiotAPIKey == "":
+	case client == nil:
 		logger.Info("riot collection off: RIOT_API is not set")
 	case cfg.IngestInterval == 0:
 		logger.Info("riot collection off: INGEST_INTERVAL is 0")
 	default:
 		logger.Info("riot collection on", "every", cfg.IngestInterval, "since", cfg.RankedSince.Format(time.DateOnly))
-		collect := collector(cfg, conn, logger)
+		collect := collector(cfg, conn, client, logger)
 		wg.Go(func() { ingestEvery(ctx, collect, cfg.IngestInterval, logger) })
 	}
 
@@ -136,7 +148,7 @@ func serve(ctx context.Context, cfg config.Config, conn *sql.DB, logger *slog.Lo
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           api.New(conn, logger, cfg.Auth),
+		Handler:           api.New(conn, logger, cfg.Auth, client, cfg.RankedSince),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

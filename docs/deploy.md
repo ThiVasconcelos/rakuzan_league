@@ -140,19 +140,31 @@ curl -sI https://rakuzanleague.site            # from anywhere: TLS, headers
   `sudo iptables -t nat -S DOCKER`. Starting that project's containers
   takes port 80 from Caddy.
 
-## Backups: not set up
+## Backups
 
-The database exists only on the VM's disk. Two options, both safe with the
-server running (WAL mode):
+Manual, from the dev machine, whenever wanted (decided 2026-12-05):
 
-- **Daily snapshot** (simplest): a systemd timer runs
-  `VACUUM INTO '/opt/rakuzan/backups/league-<date>.db'`, keeps the last
-  N files, and the snapshots are copied off the VM (OCI Object Storage, or
-  pulled to the dev machine). Needs the `sqlite3` package, or a small
-  `server backup` command over the same driver. Loses up to a day.
-- **Litestream**: streams the WAL continuously to S3-compatible storage
-  (OCI Object Storage offers it) and restores to any point in time. One
-  more daemon and a bucket credential on the VM.
+```
+deploy/backup.sh    # → backups/league-<UTC time>.db, ignored by git
+```
 
-Start with the daily snapshot; move to Litestream if a day of admin edits
-is too much to lose.
+On the VM it runs `server backup FILE` as the service user — `VACUUM INTO`,
+one consistent snapshot, safe while the site runs — streams the file back
+and deletes the VM copy. It needs a release with the `backup` command
+(deployed after 2026-12-05).
+
+Restore a snapshot (the site is down for a few seconds; everything after
+the snapshot is lost):
+
+```
+scp backups/league-<time>.db oci-1ocpu6gb:/tmp/league.db
+ssh oci-1ocpu6gb "sudo systemctl stop rakuzan &&
+  sudo rm -f /opt/rakuzan/data/league.db-wal /opt/rakuzan/data/league.db-shm &&
+  sudo install -o rakuzan -g rakuzan -m 0640 /tmp/league.db /opt/rakuzan/data/league.db &&
+  sudo rm /tmp/league.db && sudo systemctl start rakuzan"
+```
+
+Remove the old `-wal` and `-shm` before the new file goes in: a stale WAL
+would be replayed onto it. If losing the edits since the last snapshot
+ever matters, Litestream streams the WAL continuously to S3-compatible
+storage (OCI Object Storage offers it) and restores to any point in time.

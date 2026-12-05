@@ -38,7 +38,9 @@ cd web && npm run test:e2e                          # Playwright, starts its own
 Manual, over SSH (`ssh oci-1ocpu6gb`), with `deploy/deploy.sh`. No CI.
 It ships the committed HEAD only (a dirty tree is refused), runs the
 tests, cross-compiles to `linux/arm64`, and refuses a migration that
-changed since it shipped. Details: [docs/deploy.md](docs/deploy.md).
+changed since it shipped. Backups are manual: `deploy/backup.sh` pulls a
+snapshot of the production database into `backups/`. Details:
+[docs/deploy.md](docs/deploy.md).
 
 ## Environment
 

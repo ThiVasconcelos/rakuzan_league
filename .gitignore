@@ -10,11 +10,12 @@ secrets/
 id_rsa*
 id_ed25519*
 
-# SQLite databases (league data, Riot data)
+# SQLite databases (league data, Riot data); design-manual/data/ is committed
 *.db
 *.db-shm
 *.db-wal
-data/
+/data/
+/backups/
 
 # Build output and scratch
 bin/
