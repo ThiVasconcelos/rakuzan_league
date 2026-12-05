@@ -57,6 +57,11 @@ docs/league_rules.md (Player cards); its look: design-manual (Player card).
   account linked"; not enough games → the radar axes say "not enough
   data"; loading → a card skeleton.
 - A "copy link" button for sharing.
+- **Every number explains itself** (asked by the user, 2026-12-05): the
+  overall rating, each radar axis, the front's stats and every stat in
+  "Mais detalhes" carry an info tooltip (design-manual → Info tooltip)
+  saying what it measures and how it is computed, in words written from
+  docs/riot_data.md.
 
 ## Links into these pages
 

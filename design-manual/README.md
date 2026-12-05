@@ -385,6 +385,29 @@ front is laid out to fit without scrolling.
   The same file feeds the mini cards, players grid, team teaser and player
   page below. Regenerate it the same way when the card's shape changes.
 
+### Info tooltip
+
+Explains a number where it is shown (asked by the user, 2026-12-05). A
+small focusable "i" button beside the label (`aria-describedby` to the
+tip, its accessible name "What is {label}?"); the tip opens on hover and
+focus, toggles on tap, closes on Esc, a tap elsewhere or blur; one open
+at a time; it never covers the number it explains and never clips at the
+viewport (flips above/below, max width ~32ch). Text in `--font-small` on
+`--color-surface-2`, a line border, no shadow. The tip holds what the
+number measures and how it is computed, in plain words: the formula,
+which games (ranked solo/duo median, or championship mean), the scale
+(0–99 and what the 99 anchor is), the minimum games. The words come from
+locale keys written from docs/riot_data.md ("Card scoring v2") — one
+source: when a formula changes, its tip changes with it.
+
+- **Player card and page:** every number has one — the overall rating,
+  each radar axis (the radar's labels are the triggers), the front's
+  stats, and every stat in "Mais detalhes" (group headings carry one for
+  the group).
+- **Touch:** the trigger is at least 24px with a 44px hit area; the tip
+  is read by screen readers through `aria-describedby`, never only on
+  hover.
+
 ### Mini card
 
 The small front of a player card, for lists (docs/players.md): the main
