@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Stage, Team } from '../api'
 import { formatDay } from '../format'
@@ -13,9 +14,28 @@ interface Props {
 export function StageBlock({ stage, timeZone, teams }: Props) {
   const { t, i18n } = useTranslation()
   const day = (date: string) => formatDay(date, i18n.language)
+  const ref = useRef<HTMLDivElement>(null)
+  const [shown, setShown] = useState(false)
+
+  // Its series cards enter one after another the first time the stage is
+  // seen (design-manual → Motion); CSS skips it under reduced motion.
+  useEffect(() => {
+    const el = ref.current
+    if (!el || shown) return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return
+        setShown(true)
+        observer.disconnect()
+      },
+      { threshold: 0.15 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [shown])
 
   return (
-    <div className="stage">
+    <div className="stage" ref={ref} data-reveal={shown ? 'shown' : 'waiting'}>
       <h3 className="t-title">{stageTitle(t, stage)}</h3>
       <p className="stage__info">
         {t('stage.window', {
@@ -25,8 +45,8 @@ export function StageBlock({ stage, timeZone, teams }: Props) {
           sunday: day(stage.weekendEnds),
         })}
       </p>
-      {stage.series.map((series) => (
-        <SeriesCard key={series.id} series={series} bestOf={stage.bestOf} timeZone={timeZone} teams={teams} />
+      {stage.series.map((series, i) => (
+        <SeriesCard key={series.id} series={series} bestOf={stage.bestOf} timeZone={timeZone} teams={teams} order={i} />
       ))}
     </div>
   )

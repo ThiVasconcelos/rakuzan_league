@@ -1,18 +1,5 @@
-/* Account dialogs and nav fit. The control itself is .signin in
+/* Account dialogs. The control itself is .signin in
    design-manual/components.css. Tokens only: design-manual/tokens.css. */
-
-/* Brand, language, account and menu share the bar on one line from 360px;
-   narrower, the brand wraps its two words instead (it belongs in
-   components.css .nav__brand once the nav owner takes it). */
-.nav .nav__brand {
-  white-space: normal;
-}
-
-@media (min-width: 768px) {
-  .nav .nav__brand {
-    white-space: nowrap;
-  }
-}
 
 .account-avatar {
   flex: none;
@@ -35,4 +22,33 @@
 
 .account-error {
   margin-top: var(--space-3);
+}
+
+/* The linked player, or the way to join: a hairline under the user. */
+.account-player {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+
+.account-player__title {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.account-player__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  font: var(--font-title-sm);
+  overflow-wrap: anywhere;
+}
+
+.account-player__riot {
+  color: var(--color-text-muted);
+  font: var(--font-small);
 }
