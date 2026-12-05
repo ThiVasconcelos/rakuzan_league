@@ -1,9 +1,17 @@
 # The tavern — betting satire
 
 A joke betting game among league players, a satire of betting sites.
-**No money, ever:** the currency cannot be bought, sold, transferred or
-exchanged for anything, and there are no real prizes. That keeps it out of
-Brazil's betting law and within Riot's policies.
+**No money in the app, ever:** the currency is fictitious — it cannot be
+bought, sold, transferred or exchanged for anything — and the app neither
+mentions nor hands out any prize. That keeps it out of Brazil's betting
+law and within Riot's policies (no gambling functionality in a product
+built on the Riot API).
+
+**Lucky tickets (the user, 2026-12-05):** after the final, Krakens buy
+raffle tickets with a lucky number. Whatever the organizer does with the
+tickets — the user plans two RP draws among friends — happens off the
+app, on Discord: the app shows tickets and numbers only, never a prize,
+an amount or a brand, the same rule as the "favors".
 
 Decided on 2026-12-04. Items marked *(proposed)* still need a confirmation.
 
@@ -70,8 +78,18 @@ Movement is point to point (click or arrow keys), not free WASD.
 
 ## Currency
 
-- **Golden Krakens** — Bilgewater's coin *(proposed name)*.
-- Everyone starts the season with **300**.
+- **Golden Krakens** — Bilgewater's coin, fictitious.
+- Everyone starts the season with **1,000** (raised from 300 by the user,
+  2026-12-05; the number is adjustable; the engine still grants 300
+  until the tavern phase changes `bets.DefaultRules`).
+- **Lucky tickets, after the final:** every 100 Krakens buy one ticket
+  with a lucky number (the player chooses how many to buy; the window
+  opens when the final settles and closes before the draw). A player who
+  played the championship gets **one guaranteed ticket** even when broke.
+  The app lists every ticket and its number; the draws themselves happen
+  off the app.
+- **Games:** bets on series wins (below) and a slot machine (specified
+  with the tavern phase).
 
 ## Bets
 
