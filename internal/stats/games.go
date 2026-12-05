@@ -1,0 +1,368 @@
+package stats
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/cards"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
+)
+
+// Game list limits (GET /api/players/{id}/games).
+const (
+	DefaultGames = 10
+	MaxGames     = 20
+)
+
+// GameList is the JSON body of GET /api/players/{id}/games, mirrored by
+// web/src/players/api.ts.
+type GameList struct {
+	View  View      `json:"view"`
+	Games []GameRow `json:"games"`
+}
+
+// GameRow is one game of a player, in one shape for ranked and championship
+// games (docs/riot_data.md, Per-game rows). It never carries a Riot ID or
+// another participant's data. Percentages have one decimal; null is
+// unknown.
+type GameRow struct {
+	MatchID           *string        `json:"matchId"` // null: a typed scoreboard
+	Source            string         `json:"source"`  // "riot" | "manual"
+	Queue             string         `json:"queue"`   // "solo" | "flex" | "league"
+	Series            *GameSeries    `json:"series"`
+	PlayedAt          string         `json:"playedAt"` // RFC 3339 UTC
+	Duration          int            `json:"duration"` // seconds
+	Position          *string        `json:"position"`
+	Champion          cards.Champion `json:"champion"`
+	Win               bool           `json:"win"`
+	Kills             int            `json:"kills"`
+	Deaths            int            `json:"deaths"`
+	Assists           int            `json:"assists"`
+	CS                int            `json:"cs"`
+	Gold              *int           `json:"gold"`
+	Damage            *int           `json:"damage"`
+	VisionScore       *int           `json:"visionScore"`
+	KillParticipation *float64       `json:"killParticipation"`
+	DamageShare       *float64       `json:"damageShare"`
+	CSAt10            *float64       `json:"csAt10"`
+	Timeline          *GameLane      `json:"timeline"`
+}
+
+// GameSeries places a championship game: its series, number and opponent.
+type GameSeries struct {
+	ID       int64      `json:"id"`
+	Game     int        `json:"game"`
+	Opponent cards.Team `json:"opponent"`
+}
+
+// GameLane is a game's lane differences at 10 and 15 minutes, from its
+// timeline.
+type GameLane struct {
+	GoldDiff10 *int `json:"goldDiff10"`
+	CSDiff10   *int `json:"csDiff10"`
+	XPDiff10   *int `json:"xpDiff10"`
+	GoldDiff15 *int `json:"goldDiff15"`
+	CSDiff15   *int `json:"csDiff15"`
+	XPDiff15   *int `json:"xpDiff15"`
+}
+
+// lane returns a timeline's lane differences; nil without a timeline.
+func lane(t *Timeline) *GameLane {
+	if t == nil {
+		return nil
+	}
+	l := &GameLane{}
+	at := func(i int) *LaneDiff {
+		if i < len(t.Lane) {
+			return t.Lane[i]
+		}
+		return nil
+	}
+	if d := at(0); d != nil {
+		l.GoldDiff10, l.CSDiff10, l.XPDiff10 = &d.Gold, &d.CS, &d.XP
+	}
+	if d := at(1); d != nil {
+		l.GoldDiff15, l.CSDiff15, l.XPDiff15 = &d.Gold, &d.CS, &d.XP
+	}
+	return l
+}
+
+// ErrInvalidLimit means a game list limit outside 1 to MaxGames.
+var ErrInvalidLimit = errors.New("stats: invalid limit")
+
+// BuildGames returns a player's latest games in view, newest first: ranked,
+// their usable solo and flex games; league, this season's championship
+// games at any position. Like the details, it first derives the player's
+// games not derived yet, for at most detailsSyncTime.
+func BuildGames(ctx context.Context, db *sql.DB, playerID int64, view View, limit int) (GameList, error) {
+	if limit < 1 || limit > MaxGames {
+		return GameList{}, ErrInvalidLimit
+	}
+	out := GameList{View: view, Games: []GameRow{}}
+	puuid, err := playerPUUID(ctx, db, playerID)
+	if err != nil {
+		return GameList{}, err
+	}
+	if puuid != "" {
+		if _, err := Sync(ctx, db, []string{puuid}, time.Now().Add(detailsSyncTime)); err != nil {
+			return GameList{}, err
+		}
+	}
+	switch view {
+	case Ranked:
+		if puuid == "" {
+			return out, nil // no Riot account: no ranked game
+		}
+		out.Games, err = rankedRows(ctx, db, puuid, limit)
+	case League:
+		seasonID, seasonErr := league.CurrentSeasonID(ctx, db)
+		if errors.Is(seasonErr, league.ErrNoSeason) {
+			return out, nil
+		}
+		if seasonErr != nil {
+			return GameList{}, seasonErr
+		}
+		out.Games, err = leagueRows(ctx, db, seasonID, playerID, limit)
+	}
+	if err != nil {
+		return GameList{}, err
+	}
+	return out, nil
+}
+
+// rankedRows returns an account's latest usable solo and flex games.
+func rankedRows(ctx context.Context, db *sql.DB, puuid string, limit int) ([]GameRow, error) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT cg.match_id, cg.queue_id, rm.game_start, rm.game_duration, COALESCE(cg.position, ''),
+			cg.champion_id, cg.champion_name, cg.win, cg.kills, cg.deaths, cg.assists, cg.cs,
+			cg.kill_participation, cg.damage_share, cg.cs_at_10, d.stats, t.data
+		FROM card_games cg
+		JOIN riot_matches rm ON rm.match_id = cg.match_id`+gameJoins+`
+		WHERE cg.puuid = ? AND cg.usable = 1 AND cg.queue_id IN (?, ?)
+		ORDER BY rm.game_start DESC, cg.match_id DESC
+		LIMIT ?`, puuid, riot.QueueRankedSolo, riot.QueueRankedFlex, limit)
+	if err != nil {
+		return nil, fmt.Errorf("load ranked games: %w", err)
+	}
+	defer rows.Close()
+	out := []GameRow{}
+	for rows.Next() {
+		var (
+			r                     GameRow
+			matchID, position     string
+			queueID, championID   int
+			championName          string
+			kp, share, csAt10     sql.NullFloat64
+			details, timelineJSON sql.NullString
+		)
+		if err := rows.Scan(&matchID, &queueID, &r.PlayedAt, &r.Duration, &position, &championID, &championName,
+			&r.Win, &r.Kills, &r.Deaths, &r.Assists, &r.CS, &kp, &share, &csAt10, &details, &timelineJSON); err != nil {
+			return nil, err
+		}
+		r.MatchID, r.Source, r.Queue = &matchID, "riot", "solo"
+		if queueID == riot.QueueRankedFlex {
+			r.Queue = "flex"
+		}
+		if position != "" {
+			r.Position = &position
+		}
+		r.Champion = cards.ChampionOf(championID, championName)
+		r.KillParticipation, r.DamageShare = percentOf(kp), percentOf(share)
+		if csAt10.Valid { // Riot's jungle part is a float
+			r.CSAt10 = ptr(round(csAt10.Float64, 2))
+		}
+		values, t, err := decodeGame(details, timelineJSON)
+		if err != nil {
+			return nil, err
+		}
+		r.Gold, r.Damage, r.VisionScore = intOf(values, "gold"), intOf(values, "damage"), intOf(values, "visionScore")
+		r.Timeline = lane(t)
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// leagueRows returns a player's latest counting championship games this
+// season, at any position.
+func leagueRows(ctx context.Context, db *sql.DB, seasonID, playerID int64, limit int) ([]GameRow, error) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT g.match_id, se.id, g.number, g.played_at, g.duration, sgp.position, sgp.champion_id,
+			g.winner_team_id = sgp.team_id, sgp.kills, sgp.deaths, sgp.assists, sgp.cs, sgp.gold, sgp.damage,
+			sgp.vision_score, sgp.kill_participation, sgp.damage_share, cg.cs_at_10, COALESCE(cg.champion_name, ''),
+			t.data, o.id, o.tag, o.name, o.color
+		FROM series_game_players sgp`+leagueJoins+`
+		JOIN teams o ON o.id = CASE WHEN se.team_a_id = sgp.team_id THEN se.team_b_id ELSE se.team_a_id END
+		LEFT JOIN card_games cg ON cg.match_id = g.match_id AND cg.puuid = sgp.puuid AND cg.usable = 1
+		LEFT JOIN card_timelines t ON t.puuid = cg.puuid AND t.match_id = cg.match_id AND t.version = ?
+		WHERE st.season_id = ? AND sgp.player_id = ?`+leagueCounts+`
+		ORDER BY g.played_at DESC, g.id DESC
+		LIMIT ?`, timelineVersion, seasonID, playerID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("load championship games: %w", err)
+	}
+	defer rows.Close()
+	out := []GameRow{}
+	for rows.Next() {
+		var (
+			r                      GameRow
+			matchID                sql.NullString
+			series                 GameSeries
+			position, championName string
+			championID             int
+			gold, damage, vis      int
+			kp, share, csAt10      sql.NullFloat64
+			timelineJSON           sql.NullString
+		)
+		o := &series.Opponent
+		if err := rows.Scan(&matchID, &series.ID, &series.Game, &r.PlayedAt, &r.Duration, &position, &championID,
+			&r.Win, &r.Kills, &r.Deaths, &r.Assists, &r.CS, &gold, &damage, &vis, &kp, &share, &csAt10,
+			&championName, &timelineJSON, &o.ID, &o.Tag, &o.Name, &o.Color); err != nil {
+			return nil, err
+		}
+		if o.TextColor, err = league.TagTextColor(o.Color); err != nil {
+			return nil, err
+		}
+		r.Source, r.Queue, r.Series, r.Position = "manual", "league", &series, &position
+		if matchID.Valid {
+			r.MatchID, r.Source = &matchID.String, "riot"
+		}
+		// An attached game's match names a champion newer than the table.
+		r.Champion = cards.ChampionOf(championID, championName)
+		r.Gold, r.Damage, r.VisionScore = &gold, &damage, &vis
+		r.KillParticipation, r.DamageShare = percentOf(kp), percentOf(share)
+		if csAt10.Valid {
+			r.CSAt10 = ptr(round(csAt10.Float64, 2))
+		}
+		_, t, err := decodeGame(sql.NullString{}, timelineJSON)
+		if err != nil {
+			return nil, err
+		}
+		r.Timeline = lane(t)
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// leagueJoins joins a series_game_players sgp line to its game g, series se
+// and stage st.
+const leagueJoins = `
+		JOIN series_games g ON g.id = sgp.game_id
+		JOIN series se ON se.id = g.series_id
+		JOIN stages st ON st.id = se.stage_id`
+
+// leagueCounts keeps the lines that count: their series has a played
+// result, not a walkover, with at least that many games
+// (docs/riot_data.md, Championship view).
+const leagueCounts = `
+		  AND se.score_a IS NOT NULL AND se.walkover = 0 AND g.number <= se.score_a + se.score_b`
+
+// leagueGame is one counting championship line with its per-game values.
+type leagueGame struct {
+	game
+	timeline *Timeline // an attached Riot game's; nil for a typed one
+}
+
+// leagueGames returns every counting championship line of the season at a
+// position, every player's: an attached Riot game reads its card_games,
+// card_game_details and card_timelines rows once derived; a typed
+// scoreboard gives the scoreboard stats only.
+func leagueGames(ctx context.Context, db *sql.DB, seasonID int64, position league.Position) ([]leagueGame, error) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT sgp.player_id, g.duration, sgp.kills, sgp.deaths, sgp.assists, sgp.cs, sgp.gold, sgp.damage,
+			sgp.vision_score, sgp.kill_participation, sgp.damage_share, cg.match_id IS NOT NULL, `+gameColumns+`
+		FROM series_game_players sgp`+leagueJoins+`
+		LEFT JOIN card_games cg ON cg.match_id = g.match_id AND cg.puuid = sgp.puuid AND cg.usable = 1`+gameJoins+`
+		WHERE st.season_id = ? AND sgp.position = ?`+leagueCounts, seasonID, string(position))
+	if err != nil {
+		return nil, fmt.Errorf("load championship lines: %w", err)
+	}
+	defer rows.Close()
+	var out []leagueGame
+	for rows.Next() {
+		var (
+			l     scoreboard
+			riotG bool
+		)
+		g, t, err := scanGame(rows, &l.player, &l.duration, &l.kills, &l.deaths, &l.assists, &l.cs, &l.gold,
+			&l.damage, &l.vision, &l.killParticipation, &l.damageShare, &riotG)
+		if err != nil {
+			return nil, err
+		}
+		if !riotG {
+			g = l.game()
+		}
+		g.player = l.player
+		out = append(out, leagueGame{game: g, timeline: t})
+	}
+	return out, rows.Err()
+}
+
+// scoreboard is a series_game_players line as typed.
+type scoreboard struct {
+	player                                           int64
+	duration                                         int // seconds
+	kills, deaths, assists, cs, gold, damage, vision int
+	killParticipation, damageShare                   sql.NullFloat64
+}
+
+// game returns the scoreboard stats of a typed line, per minute over the
+// game's duration; everything else is unknown.
+func (l scoreboard) game() game {
+	minutes := float64(l.duration) / 60
+	g := game{minutes: minutes, values: map[string]float64{
+		"kills": float64(l.kills), "deaths": float64(l.deaths), "assists": float64(l.assists),
+		"damage": float64(l.damage), "gold": float64(l.gold), "visionScore": float64(l.vision),
+		"takedownsPerMin": float64(l.kills+l.assists) / minutes,
+		"damagePerMin":    float64(l.damage) / minutes,
+		"deathsPerMin":    float64(l.deaths) / minutes,
+		"csPerMin":        float64(l.cs) / minutes,
+		"goldPerMin":      float64(l.gold) / minutes,
+		"visionPerMin":    float64(l.vision) / minutes,
+	}}
+	if l.killParticipation.Valid {
+		g.values["killParticipation"] = l.killParticipation.Float64
+	}
+	if l.damageShare.Valid {
+		g.values["damageShare"] = l.damageShare.Float64
+	}
+	return g
+}
+
+// decodeGame decodes a game's details and timeline JSON, either NULL.
+func decodeGame(details, timeline sql.NullString) (map[string]float64, *Timeline, error) {
+	values := map[string]float64{}
+	if details.Valid {
+		if err := json.Unmarshal([]byte(details.String), &values); err != nil {
+			return nil, nil, fmt.Errorf("decode game details: %w", err)
+		}
+	}
+	if !timeline.Valid {
+		return values, nil, nil
+	}
+	var t Timeline
+	if err := json.Unmarshal([]byte(timeline.String), &t); err != nil {
+		return nil, nil, fmt.Errorf("decode timeline: %w", err)
+	}
+	return values, &t, nil
+}
+
+// percentOf turns a fraction into a percentage with one decimal.
+func percentOf(f sql.NullFloat64) *float64 {
+	if !f.Valid {
+		return nil
+	}
+	return ptr(round(100*f.Float64, 1))
+}
+
+func intOf(values map[string]float64, key string) *int {
+	v, ok := values[key]
+	if !ok {
+		return nil
+	}
+	return ptr(int(v))
+}

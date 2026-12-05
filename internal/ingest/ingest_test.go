@@ -37,14 +37,15 @@ var (
 // fakeRiot serves canned Riot data and records every call as
 // "Method args", in order.
 type fakeRiot struct {
-	accounts map[string]riot.Account       // by lower-case Riot ID
-	regions  map[string]string             // by PUUID; missing: riot.Platform
-	entries  map[string][]riot.LeagueEntry // by PUUID
-	ids      map[string][]string           // by "puuid/queue", newest first
-	matches  map[string]json.RawMessage
-	fail     map[string]error // by call
-	calls    []string
-	queries  []riot.MatchIDsQuery
+	accounts  map[string]riot.Account       // by lower-case Riot ID
+	regions   map[string]string             // by PUUID; missing: riot.Platform
+	entries   map[string][]riot.LeagueEntry // by PUUID
+	ids       map[string][]string           // by "puuid/queue", newest first
+	matches   map[string]json.RawMessage
+	timelines map[string]json.RawMessage
+	fail      map[string]error // by call
+	calls     []string
+	queries   []riot.MatchIDsQuery
 }
 
 func (f *fakeRiot) call(ctx context.Context, format string, args ...any) error {
@@ -99,6 +100,17 @@ func (f *fakeRiot) Match(ctx context.Context, matchID string) (json.RawMessage, 
 		return nil, err
 	}
 	raw, ok := f.matches[matchID]
+	if !ok {
+		return nil, riot.ErrNotFound
+	}
+	return raw, nil
+}
+
+func (f *fakeRiot) Timeline(ctx context.Context, matchID string) (json.RawMessage, error) {
+	if err := f.call(ctx, "Timeline %s", matchID); err != nil {
+		return nil, err
+	}
+	raw, ok := f.timelines[matchID]
 	if !ok {
 		return nil, riot.ErrNotFound
 	}
@@ -733,5 +745,95 @@ func TestCollectsApprovedFreeAgents(t *testing.T) {
 				t.Errorf("looked up %v, linked %v; want %v", looked, linked, tt.collected)
 			}
 		})
+	}
+}
+
+// playedMatchJSON builds a finished match-v5 detail in which every PUUID
+// played 30 minutes.
+func playedMatchJSON(t *testing.T, queue int, start time.Time, puuids ...string) json.RawMessage {
+	t.Helper()
+	participants := make([]map[string]any, len(puuids))
+	for i, p := range puuids {
+		participants[i] = map[string]any{"puuid": p, "participantId": i + 1, "teamId": 100 + 100*(i%2),
+			"teamPosition": "MIDDLE", "timePlayed": 1800}
+	}
+	raw, err := json.Marshal(map[string]any{"info": map[string]any{
+		"queueId": queue, "gameStartTimestamp": start.UnixMilli(), "gameDuration": 1800,
+		"endOfGameResult": "GameComplete", "participants": participants,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+func TestFetchTimelines(t *testing.T) {
+	start := time.Date(2026, 11, 30, 22, 0, 0, 0, time.UTC)
+	timeline := json.RawMessage(`{"info":{"frameInterval":60000,"frames":[]}}`)
+	f := &fakeRiot{
+		matches: map[string]json.RawMessage{
+			"BR1_3": playedMatchJSON(t, riot.QueueRankedSolo, start, "p-pitbull", "p-bigode"),
+			"BR1_2": playedMatchJSON(t, riot.QueueRankedFlex, start.Add(-time.Hour), "p-pitbull"),
+			"BR1_1": playedMatchJSON(t, riot.QueueRankedSolo, start.Add(-2*time.Hour), "p-pitbull"),
+			"BR1_9": playedMatchJSON(t, 0, start.Add(-48*time.Hour), "p-pitbull", "p-bigode"),
+		},
+		timelines: map[string]json.RawMessage{"BR1_3": timeline, "BR1_9": timeline, "BR1_1": timeline},
+		// BR1_2 has no timeline: Riot answers 404.
+		fail: map[string]error{"Timeline BR1_1": errServer},
+	}
+	in, conn := newIngester(t, f)
+	link(t, conn, "Pitbull", "p-pitbull")
+	link(t, conn, "Bigode", "p-bigode")
+	for _, pm := range []struct {
+		puuid, matchID string
+		queue          int
+	}{
+		{"p-pitbull", "BR1_3", 420}, {"p-bigode", "BR1_3", 420}, {"p-pitbull", "BR1_2", 440},
+		{"p-pitbull", "BR1_1", 420}, {"p-pitbull", "BR1_9", 0}, {"p-bigode", "BR1_9", 0},
+	} {
+		exec(t, conn, `INSERT INTO player_matches (puuid, match_id, queue_id) VALUES (?, ?, ?)`, pm.puuid, pm.matchID, pm.queue)
+	}
+	if _, err := in.FetchMatches(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	// A one-player refresh derives that player's detail rows only.
+	one := *in
+	if err := conn.QueryRow(`SELECT id FROM players WHERE nickname = 'Bigode'`).Scan(&one.only); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := one.DeriveGames(t.Context()); err != nil || n != 2 {
+		t.Fatalf("DeriveGames() for Bigode = %d, %v; want his 2 detail rows", n, err)
+	}
+	if n, err := in.DeriveGames(t.Context()); err != nil || n != 4 {
+		t.Fatalf("DeriveGames() = %d, %v; want the 4 detail rows left", n, err)
+	}
+
+	f.calls = nil
+	n, err := in.FetchTimelines(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 3 {
+		t.Errorf("FetchTimelines() = %d, want 3 (BR1_1 failed)", n)
+	}
+	// The championship game first, then ranked newest first; shared games once.
+	want := []string{"Timeline BR1_9", "Timeline BR1_3", "Timeline BR1_2", "Timeline BR1_1"}
+	if !slices.Equal(f.calls, want) {
+		t.Errorf("calls = %q, want %q", f.calls, want)
+	}
+	if got := count(t, conn, `SELECT COUNT(*) FROM card_timelines WHERE data IS NOT NULL`); got != 4 {
+		t.Errorf("%d timeline rows, want 4 (BR1_3 and BR1_9 for both players)", got)
+	}
+	if got := count(t, conn, `SELECT COUNT(*) FROM card_timelines WHERE match_id = 'BR1_2' AND data IS NULL`); got != 1 {
+		t.Errorf("BR1_2 has %d NULL rows, want 1: Riot has no timeline, never ask again", got)
+	}
+
+	// Only the failed one is asked again; a rejected key ends the run.
+	f.calls, f.fail = nil, map[string]error{"Timeline BR1_1": errRejected}
+	if _, err := in.FetchTimelines(t.Context()); !errors.Is(err, riot.ErrKeyRejected) {
+		t.Errorf("FetchTimelines() with a rejected key = %v, want %v", err, riot.ErrKeyRejected)
+	}
+	if want := []string{"Timeline BR1_1"}; !slices.Equal(f.calls, want) {
+		t.Errorf("second run calls = %q, want %q", f.calls, want)
 	}
 }

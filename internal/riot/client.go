@@ -126,6 +126,14 @@ func (c *Client) Match(ctx context.Context, matchID string) (json.RawMessage, er
 	return raw, err
 }
 
+// Timeline returns the raw match-v5 timeline: per-minute frames and events,
+// about 1 MB.
+func (c *Client) Timeline(ctx context.Context, matchID string) (json.RawMessage, error) {
+	var raw json.RawMessage
+	err := c.get(ctx, c.region, nil, &raw, "/lol/match/v5/matches/%s/timeline", matchID)
+	return raw, err
+}
+
 // get fills pattern's %s verbs with the path-escaped segments, GETs it from
 // base and decodes the JSON answer into v.
 func (c *Client) get(ctx context.Context, base string, query url.Values, v any, pattern string, segments ...string) error {

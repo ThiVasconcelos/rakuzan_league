@@ -93,6 +93,13 @@ func TestEndpoints(t *testing.T) {
 			want: request{"region", "/lol/match/v5/matches/BR1_1", testKey},
 			out:  json.RawMessage(`{"metadata":{"matchId":"BR1_1"}}`),
 		},
+		{
+			name: "timeline",
+			call: func() (any, error) { return c.Timeline(ctx, "BR1_1") },
+			body: `{"info":{"frameInterval":60000,"frames":[]}}`,
+			want: request{"region", "/lol/match/v5/matches/BR1_1/timeline", testKey},
+			out:  json.RawMessage(`{"info":{"frameInterval":60000,"frames":[]}}`),
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -186,6 +193,7 @@ func TestInvalidPathSegment(t *testing.T) {
 		{"dot-dot PUUID", func() error { _, err := c.Region(ctx, ".."); return err }},
 		{"empty summoner PUUID", func() error { _, err := c.Summoner(ctx, ""); return err }},
 		{"dot match ID", func() error { _, err := c.Match(ctx, "."); return err }},
+		{"empty timeline match ID", func() error { _, err := c.Timeline(ctx, ""); return err }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

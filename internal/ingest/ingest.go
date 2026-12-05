@@ -28,6 +28,7 @@ type Riot interface {
 	LeagueEntries(ctx context.Context, puuid string) ([]riot.LeagueEntry, error)
 	MatchIDs(ctx context.Context, puuid string, q riot.MatchIDsQuery) ([]string, error)
 	Match(ctx context.Context, matchID string) (json.RawMessage, error)
+	Timeline(ctx context.Context, matchID string) (json.RawMessage, error)
 }
 
 // Ranked queues collected: match-v5 queue IDs and league-v4 queue types.
@@ -51,8 +52,8 @@ func New(db *sql.DB, client Riot, logger *slog.Logger, since time.Time) *Ingeste
 	return &Ingester{db: db, riot: client, logger: logger, since: since, now: time.Now}
 }
 
-// Run links accounts, snapshots ranks, discovers match IDs and fetches
-// match details, in that order. A Riot error about one player or match is
+// Run links accounts, snapshots ranks, discovers match IDs, fetches match
+// details, derives the card rows and fetches timelines, in that order. A Riot error about one player or match is
 // logged and skipped, and the next run retries it. A rejected key, the rate
 // limit, an ended context or a database error stop the run; what was stored
 // until then is kept. Its Riot requests are background work: they leave
@@ -76,13 +77,16 @@ type pass struct {
 }
 
 // passes are the collection steps in order: link accounts, snapshot ranks,
-// discover match IDs, fetch match details.
+// discover match IDs, fetch match details, derive the card rows, fetch
+// timelines.
 func (in *Ingester) passes() []pass {
 	return []pass{
 		{"link accounts", in.LinkAccounts},
 		{"snapshot ranks", in.SnapshotRanks},
 		{"discover matches", in.DiscoverMatches},
 		{"fetch matches", in.FetchMatches},
+		{"derive games", in.DeriveGames},
+		{"fetch timelines", in.FetchTimelines},
 	}
 }
 

@@ -36,7 +36,7 @@ func (in *Ingester) Refresh(ctx context.Context, playerID int64) (Refreshed, err
 	}
 	var (
 		r      = Refreshed{Complete: true}
-		counts = []*int{nil, &r.Ranks, &r.MatchIDs, &r.Matches} // by pass, in passes' order
+		counts = []*int{nil, &r.Ranks, &r.MatchIDs, &r.Matches, nil, nil} // by pass, in passes' order
 	)
 	for i, p := range one.passes() {
 		n, err := p.run(ctx)
