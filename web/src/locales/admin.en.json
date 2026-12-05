@@ -1,1 +1,283 @@
-{}
+{
+  "cancel": "Cancel",
+  "stageDates": "{{from}} – {{to}} · BO{{bestOf}}",
+  "gate": {
+    "loading": "Loading…",
+    "signIn": "Sign in with Discord to open the panel.",
+    "signInButton": "Sign in with Discord",
+    "unavailable": "We couldn't check your account right now. Try again in a moment.",
+    "notAdmin": "This panel is for the league's organizers.",
+    "notPresident": "This panel is for team presidents. If you preside a team, link your account to your player under Join and ask an admin to make you president.",
+    "home": "Back to the home page"
+  },
+  "admin": {
+    "role": "Admin",
+    "title": "Admin panel",
+    "tabs": {
+      "label": "Panel section",
+      "queue": "Queue",
+      "series": "Series",
+      "rosters": "Rosters",
+      "activity": "Activity"
+    }
+  },
+  "president": {
+    "role": "President",
+    "title": "President panel",
+    "series": "Your team's series",
+    "seriesHint": "Confirm the agreed time and the result. Once both presidents confirm the same, it is official at once; if they differ, an admin decides."
+  },
+  "decide": {
+    "approve": "Approve",
+    "reject": "Reject"
+  },
+  "decided": {
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "approvedLine": "Approved: {{what}}",
+    "rejectedLine": "Rejected: {{what}}"
+  },
+  "queue": {
+    "empty": "Nothing is waiting for an admin.",
+    "sent": "sent {{date}}",
+    "by": "by {{name}}",
+    "noRiotId": "no Riot ID",
+    "claims": "Claims",
+    "claim": "{{user}} says they are {{nickname}}",
+    "freeAgents": "Free agents",
+    "freeAgent": "{{user}} wants to play as {{nickname}}",
+    "freeAgentNoUser": "{{nickname}} wants to play",
+    "teamApplications": "Team applications",
+    "teamApplication": "{{user}} applies with {{name}} ({{tag}})",
+    "players_one": "{{count}} player",
+    "players_other": "{{count}} players",
+    "seePlayers_one": "See the player",
+    "seePlayers_other": "See the {{count}} players",
+    "teamApplicationNote": "Approving only records the decision: the team joins the league once an admin creates it.",
+    "signings": "Signings",
+    "signing": "{{team}} signs {{nickname}}",
+    "proposals": "Proposed players",
+    "proposal": "{{team}} proposes {{nickname}}",
+    "riotIds": "Riot IDs",
+    "riotId": "{{nickname}}'s Riot ID: {{riotId}}",
+    "riotIdNow": "now {{riotId}}",
+    "disputes": "Presidents disagree",
+    "dispute": {
+      "schedule": "Time of {{a}} × {{b}}",
+      "result": "Result of {{a}} × {{b}}"
+    },
+    "settle": "Decide"
+  },
+  "series": {
+    "edit": "Edit",
+    "open": "Open",
+    "close": "Close",
+    "time": "Agreed time",
+    "saveTime": "Save time",
+    "confirmTime": "Confirm time",
+    "clearTime": "Clear",
+    "timeSaved": "Time saved",
+    "timeCleared": "Time removed",
+    "noTime": "Played without an agreed time.",
+    "playedAt": "Agreed for {{when}}.",
+    "result": "Result",
+    "saveResult": "Save result",
+    "confirmResult": "Confirm result",
+    "clearResult": "Remove result",
+    "resultSaved": "Result saved",
+    "resultCleared": "Result removed",
+    "recorded": "Result recorded: {{score}}. Only an admin corrects it.",
+    "sidesUndecided": "The teams come from the table once the regular season ends.",
+    "official": "Official: both presidents confirmed",
+    "waitingOther": "Confirmed — waiting for the other president"
+  },
+  "words": {
+    "schedule": "Presidents' times",
+    "result": "Presidents' results",
+    "said": "{{team}}: {{value}}",
+    "waiting": "{{team}}: waiting",
+    "use": "Use",
+    "confirmSame": "Confirm the same",
+    "differ": "The presidents disagree: an admin decides.",
+    "chip": {
+      "differ": "Presidents disagree",
+      "waiting": "Waiting for a president",
+      "yourTurn": "{{team}} confirmed: your turn",
+      "waitingFor": "Waiting for {{team}}"
+    }
+  },
+  "score": {
+    "option": "{{a}} {{scoreA}}, {{b}} {{scoreB}}",
+    "walkover": "Walkover",
+    "noShow": "{{team}} did not show up"
+  },
+  "roster": {
+    "jump": "Go to team",
+    "count_one": "{{count}} player",
+    "count_other": "{{count}} players",
+    "empty": "Nobody on the roster yet.",
+    "noRiotId": "no Riot ID",
+    "collected": "Account found",
+    "notCollected": "Account not found yet",
+    "proposedBy": "proposed by {{name}}",
+    "linkedTo": "{{name}}'s Discord",
+    "president": "President",
+    "pending": "Waiting for an admin",
+    "pendingRiotId": "Riot ID pending: {{riotId}}",
+    "positionOf": "{{nickname}}'s position",
+    "positionUnset": "Position to be set",
+    "makePresident": "Make president",
+    "makePresidentOf": "Make president: {{nickname}}",
+    "presidentSaved": "{{nickname}} is the president",
+    "withdraw": "Withdraw",
+    "withdrawn": "Proposal withdrawn",
+    "edit": "Edit",
+    "fixRiotId": "Correct Riot ID",
+    "sendRiotId": "Send Riot ID",
+    "remove": "Remove",
+    "removeConfirm": "Remove {{nickname}}",
+    "removed": "{{nickname}} left the roster",
+    "save": "Save",
+    "send": "Send for approval",
+    "saved": "Player saved",
+    "riotIdSent": "Riot ID sent: an admin approves it",
+    "refresh": {
+      "button": "Refresh Riot data",
+      "linked": "Account linked",
+      "notLinked": "Account not found: check the Riot ID",
+      "matches_one": "{{n}} new game",
+      "matches_other": "{{n}} new games",
+      "partial": "the rest comes with the next collection"
+    }
+  },
+  "form": {
+    "nickname": "Nickname",
+    "nicknameHint": "How the site shows the player. A known player with this account keeps their nickname.",
+    "riotId": "Riot ID",
+    "riotIdAdminHint": "Name#TAG, a BR account. Empty removes the Riot ID.",
+    "riotIdPresidentHint": "Name#TAG, a BR account. An admin approves it first.",
+    "position": "Position"
+  },
+  "add": {
+    "open": "Add player",
+    "openPropose": "Propose a player",
+    "title": "Add a player to {{team}}",
+    "titlePropose": "Propose a player for {{team}}",
+    "submit": "Add",
+    "submitPropose": "Propose",
+    "added": "{{nickname}} joined the roster",
+    "proposed": "{{nickname}} proposed: an admin approves"
+  },
+  "signings": {
+    "title": "Free agents",
+    "whileRunning": "While the league runs, every signing waits for an admin.",
+    "final": "Outside the season, a signing is final at once.",
+    "empty": "No free agents on the board right now.",
+    "sign": "Sign",
+    "waiting": "Waiting for an admin",
+    "mine": "Your signings",
+    "cancel": "Cancel",
+    "cancelled": "Signing cancelled",
+    "done": {
+      "pending": "{{nickname}}: waiting for an admin",
+      "final": "{{nickname}} joined the roster"
+    }
+  },
+  "audit": {
+    "empty": "No changes yet.",
+    "noTime": "no time",
+    "subject": {
+      "series": "series {{id}}",
+      "team": "team {{id}}",
+      "player": "player {{id}}",
+      "other": "no. {{id}}"
+    },
+    "action": {
+      "series": {
+        "schedule": "set the time",
+        "result": "recorded the result",
+        "clear": "removed the result",
+        "confirm_schedule": "confirmed the time",
+        "confirm_result": "confirmed the result"
+      },
+      "roster": {
+        "add": "added",
+        "remove": "removed a player",
+        "positions": "changed positions",
+        "president": "set the president"
+      },
+      "proposal": {
+        "create": "proposed",
+        "withdraw": "withdrew a proposal",
+        "approve": "approved a proposed player",
+        "reject": "rejected a proposed player"
+      },
+      "player": {
+        "edit": "edited the player",
+        "refresh": "refreshed the Riot data",
+        "approve": "approved the free agent",
+        "reject": "rejected the free agent"
+      },
+      "claim": {
+        "approve": "approved a claim",
+        "reject": "rejected a claim"
+      },
+      "team_application": {
+        "approve": "approved a team application",
+        "reject": "rejected a team application"
+      },
+      "signing": {
+        "create": "signed",
+        "cancel": "cancelled a signing",
+        "approve": "approved a signing",
+        "reject": "rejected a signing"
+      },
+      "riot_id": {
+        "request": "sent the Riot ID",
+        "approve": "approved a Riot ID",
+        "reject": "rejected a Riot ID"
+      }
+    }
+  },
+  "errors": {
+    "unauthorized": "Your session ended. Sign in again.",
+    "auth_disabled": "Sign-in is off on this server.",
+    "forbidden": "Only admins can do this.",
+    "not_president": "Only the team's president can do this.",
+    "season_not_found": "No season has been set up yet.",
+    "series_not_found": "That series is not in this season.",
+    "outside_week": "The time must fall within the stage's week.",
+    "invalid_score": "Not a valid score for this series.",
+    "sides_undecided": "This series' teams are not decided yet.",
+    "not_in_series": "That team does not play this series.",
+    "result_recorded": "The series already has a result: only an admin corrects it.",
+    "team_not_found": "That team is not in this season.",
+    "not_on_roster": "That player is not on the roster.",
+    "entry_pending": "The player is still waiting for approval.",
+    "request_not_found": "That Riot ID request does not exist.",
+    "signing_not_found": "That signing does not exist.",
+    "not_free_agent": "That player is not on the free agent board.",
+    "signing_pending": "That player already has a signing waiting for an admin.",
+    "not_collected": "Riot data is collected for approved players only.",
+    "claim_not_found": "That claim does not exist.",
+    "free_agent_not_found": "That free agent registration does not exist.",
+    "application_not_found": "That team application does not exist.",
+    "player_not_found": "That player does not exist.",
+    "not_pending": "That was already decided.",
+    "player_linked": "The player is already linked to another account.",
+    "user_linked": "That account is already linked to another player.",
+    "invalid_nickname": "Write a nickname of up to 24 characters.",
+    "nickname_taken": "Another player has that nickname.",
+    "invalid_riot_id": "Use the Name#TAG format (a name of 3 to 16 characters, a tag of 3 to 5).",
+    "riot_id_not_found": "That Riot ID does not exist.",
+    "riot_account_not_br": "That account does not play on the BR server.",
+    "riot_id_taken": "Another player has that Riot account.",
+    "player_rostered": "That player is already on a team this season.",
+    "invalid_position": "Pick a position.",
+    "duplicate_position": "That position already has a starter: use Substitute.",
+    "riot_unavailable": "The Riot API did not answer. Try again in a moment.",
+    "slow_down": "Too many Riot checks in a short time. Wait a minute.",
+    "internal": "Something went wrong on the server.",
+    "network": "No connection to the server."
+  }
+}

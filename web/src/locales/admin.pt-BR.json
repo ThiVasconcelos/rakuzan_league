@@ -1,1 +1,283 @@
-{}
+{
+  "cancel": "Cancelar",
+  "stageDates": "{{from}} – {{to}} · MD{{bestOf}}",
+  "gate": {
+    "loading": "Carregando…",
+    "signIn": "Entre com o Discord para abrir o painel.",
+    "signInButton": "Entrar com Discord",
+    "unavailable": "Não foi possível verificar sua conta agora. Tente de novo em instantes.",
+    "notAdmin": "Este painel é dos organizadores da liga.",
+    "notPresident": "Este painel é dos presidentes dos times. Se você preside um time, vincule sua conta ao seu jogador em Participar e peça a um admin para marcar você como presidente.",
+    "home": "Voltar ao início"
+  },
+  "admin": {
+    "role": "Admin",
+    "title": "Painel do admin",
+    "tabs": {
+      "label": "Seção do painel",
+      "queue": "Fila",
+      "series": "Jogos",
+      "rosters": "Elencos",
+      "activity": "Atividade"
+    }
+  },
+  "president": {
+    "role": "Presidente",
+    "title": "Painel do presidente",
+    "series": "Jogos do time",
+    "seriesHint": "Confirme o horário combinado e o resultado. Quando os dois presidentes confirmam o mesmo, vale na hora; se divergirem, um admin decide."
+  },
+  "decide": {
+    "approve": "Aprovar",
+    "reject": "Recusar"
+  },
+  "decided": {
+    "approved": "Aprovado",
+    "rejected": "Recusado",
+    "approvedLine": "Aprovado: {{what}}",
+    "rejectedLine": "Recusado: {{what}}"
+  },
+  "queue": {
+    "empty": "Nada esperando um admin.",
+    "sent": "enviado {{date}}",
+    "by": "por {{name}}",
+    "noRiotId": "sem Riot ID",
+    "claims": "Vínculos",
+    "claim": "{{user}} diz ser {{nickname}}",
+    "freeAgents": "Free agents",
+    "freeAgent": "{{user}} quer jogar como {{nickname}}",
+    "freeAgentNoUser": "{{nickname}} quer jogar",
+    "teamApplications": "Inscrições de times",
+    "teamApplication": "{{user}} inscreve {{name}} ({{tag}})",
+    "players_one": "{{count}} jogador",
+    "players_other": "{{count}} jogadores",
+    "seePlayers_one": "Ver o jogador",
+    "seePlayers_other": "Ver os {{count}} jogadores",
+    "teamApplicationNote": "Aprovar só registra a decisão: o time entra na liga quando um admin o cria.",
+    "signings": "Contratações",
+    "signing": "{{team}} contrata {{nickname}}",
+    "proposals": "Jogadores propostos",
+    "proposal": "{{team}} propõe {{nickname}}",
+    "riotIds": "Riot IDs",
+    "riotId": "Riot ID de {{nickname}}: {{riotId}}",
+    "riotIdNow": "hoje {{riotId}}",
+    "disputes": "Presidentes divergem",
+    "dispute": {
+      "schedule": "Horário de {{a}} × {{b}}",
+      "result": "Resultado de {{a}} × {{b}}"
+    },
+    "settle": "Decidir"
+  },
+  "series": {
+    "edit": "Editar",
+    "open": "Abrir",
+    "close": "Fechar",
+    "time": "Horário combinado",
+    "saveTime": "Salvar horário",
+    "confirmTime": "Confirmar horário",
+    "clearTime": "Limpar",
+    "timeSaved": "Horário salvo",
+    "timeCleared": "Horário removido",
+    "noTime": "Jogado sem horário combinado.",
+    "playedAt": "Combinado para {{when}}.",
+    "result": "Resultado",
+    "saveResult": "Salvar resultado",
+    "confirmResult": "Confirmar resultado",
+    "clearResult": "Remover resultado",
+    "resultSaved": "Resultado salvo",
+    "resultCleared": "Resultado removido",
+    "recorded": "Resultado registrado: {{score}}. Só um admin corrige.",
+    "sidesUndecided": "Os times saem da tabela quando a fase de pontos acabar.",
+    "official": "Oficial: os dois presidentes confirmaram",
+    "waitingOther": "Confirmado — aguardando o outro presidente"
+  },
+  "words": {
+    "schedule": "Horários dos presidentes",
+    "result": "Resultados dos presidentes",
+    "said": "{{team}}: {{value}}",
+    "waiting": "{{team}}: aguardando",
+    "use": "Usar",
+    "confirmSame": "Confirmar o mesmo",
+    "differ": "Os presidentes divergem: um admin decide.",
+    "chip": {
+      "differ": "Presidentes divergem",
+      "waiting": "Aguardando presidente",
+      "yourTurn": "{{team}} confirmou: falta você",
+      "waitingFor": "Aguardando {{team}}"
+    }
+  },
+  "score": {
+    "option": "{{a}} {{scoreA}}, {{b}} {{scoreB}}",
+    "walkover": "W.O.",
+    "noShow": "{{team}} não compareceu"
+  },
+  "roster": {
+    "jump": "Ir para o time",
+    "count_one": "{{count}} jogador",
+    "count_other": "{{count}} jogadores",
+    "empty": "Ninguém no elenco ainda.",
+    "noRiotId": "sem Riot ID",
+    "collected": "Conta encontrada",
+    "notCollected": "Conta ainda não encontrada",
+    "proposedBy": "proposto por {{name}}",
+    "linkedTo": "Discord de {{name}}",
+    "president": "Presidente",
+    "pending": "Aguardando admin",
+    "pendingRiotId": "Riot ID pendente: {{riotId}}",
+    "positionOf": "Posição de {{nickname}}",
+    "positionUnset": "Posição a definir",
+    "makePresident": "Tornar presidente",
+    "makePresidentOf": "Tornar presidente: {{nickname}}",
+    "presidentSaved": "{{nickname}} é o presidente",
+    "withdraw": "Retirar",
+    "withdrawn": "Proposta retirada",
+    "edit": "Editar",
+    "fixRiotId": "Corrigir Riot ID",
+    "sendRiotId": "Enviar Riot ID",
+    "remove": "Remover",
+    "removeConfirm": "Remover {{nickname}}",
+    "removed": "{{nickname}} saiu do elenco",
+    "save": "Salvar",
+    "send": "Enviar para aprovação",
+    "saved": "Jogador salvo",
+    "riotIdSent": "Riot ID enviado: um admin aprova",
+    "refresh": {
+      "button": "Atualizar dados da Riot",
+      "linked": "Conta vinculada",
+      "notLinked": "Conta não encontrada: confira o Riot ID",
+      "matches_one": "{{n}} partida nova",
+      "matches_other": "{{n}} partidas novas",
+      "partial": "o resto chega na próxima coleta"
+    }
+  },
+  "form": {
+    "nickname": "Nick",
+    "nicknameHint": "Como o site mostra o jogador. Um jogador que já existe com essa conta mantém o nick dele.",
+    "riotId": "Riot ID",
+    "riotIdAdminHint": "Nome#TAG, conta do BR. Vazio remove o Riot ID.",
+    "riotIdPresidentHint": "Nome#TAG, conta do BR. Um admin aprova antes de valer.",
+    "position": "Posição"
+  },
+  "add": {
+    "open": "Adicionar jogador",
+    "openPropose": "Propor jogador",
+    "title": "Adicionar jogador a {{team}}",
+    "titlePropose": "Propor jogador para {{team}}",
+    "submit": "Adicionar",
+    "submitPropose": "Propor",
+    "added": "{{nickname}} entrou no elenco",
+    "proposed": "{{nickname}} proposto: um admin aprova"
+  },
+  "signings": {
+    "title": "Free agents",
+    "whileRunning": "Com a liga em andamento, toda contratação espera um admin aprovar.",
+    "final": "Fora da temporada, a contratação vale na hora.",
+    "empty": "Nenhum free agent no quadro agora.",
+    "sign": "Contratar",
+    "waiting": "Aguardando admin",
+    "mine": "Suas contratações",
+    "cancel": "Cancelar",
+    "cancelled": "Contratação cancelada",
+    "done": {
+      "pending": "{{nickname}}: aguardando um admin",
+      "final": "{{nickname}} entrou no elenco"
+    }
+  },
+  "audit": {
+    "empty": "Nenhuma alteração ainda.",
+    "noTime": "sem horário",
+    "subject": {
+      "series": "série {{id}}",
+      "team": "time {{id}}",
+      "player": "jogador {{id}}",
+      "other": "nº {{id}}"
+    },
+    "action": {
+      "series": {
+        "schedule": "marcou o horário",
+        "result": "registrou o resultado",
+        "clear": "removeu o resultado",
+        "confirm_schedule": "confirmou o horário",
+        "confirm_result": "confirmou o resultado"
+      },
+      "roster": {
+        "add": "adicionou",
+        "remove": "removeu um jogador",
+        "positions": "mudou posições",
+        "president": "definiu o presidente"
+      },
+      "proposal": {
+        "create": "propôs",
+        "withdraw": "retirou uma proposta",
+        "approve": "aprovou um jogador proposto",
+        "reject": "recusou um jogador proposto"
+      },
+      "player": {
+        "edit": "editou o jogador",
+        "refresh": "atualizou os dados da Riot",
+        "approve": "aprovou o free agent",
+        "reject": "recusou o free agent"
+      },
+      "claim": {
+        "approve": "aprovou um vínculo",
+        "reject": "recusou um vínculo"
+      },
+      "team_application": {
+        "approve": "aprovou uma inscrição de time",
+        "reject": "recusou uma inscrição de time"
+      },
+      "signing": {
+        "create": "contratou",
+        "cancel": "cancelou uma contratação",
+        "approve": "aprovou uma contratação",
+        "reject": "recusou uma contratação"
+      },
+      "riot_id": {
+        "request": "enviou o Riot ID",
+        "approve": "aprovou um Riot ID",
+        "reject": "recusou um Riot ID"
+      }
+    }
+  },
+  "errors": {
+    "unauthorized": "Sua sessão acabou. Entre de novo.",
+    "auth_disabled": "O login está desligado neste servidor.",
+    "forbidden": "Só admins podem fazer isso.",
+    "not_president": "Só o presidente do time pode fazer isso.",
+    "season_not_found": "Nenhuma temporada cadastrada ainda.",
+    "series_not_found": "Essa série não existe nesta temporada.",
+    "outside_week": "O horário precisa cair na semana da fase.",
+    "invalid_score": "Placar inválido para essa série.",
+    "sides_undecided": "Os times dessa série ainda não estão definidos.",
+    "not_in_series": "Esse time não joga essa série.",
+    "result_recorded": "A série já tem resultado: só um admin corrige.",
+    "team_not_found": "Esse time não existe nesta temporada.",
+    "not_on_roster": "Esse jogador não está no elenco.",
+    "entry_pending": "O jogador ainda espera aprovação.",
+    "request_not_found": "Esse pedido de Riot ID não existe.",
+    "signing_not_found": "Essa contratação não existe.",
+    "not_free_agent": "Esse jogador não está no quadro de free agents.",
+    "signing_pending": "Esse jogador já tem uma contratação esperando um admin.",
+    "not_collected": "Os dados da Riot só são coletados de jogadores aprovados.",
+    "claim_not_found": "Esse vínculo não existe.",
+    "free_agent_not_found": "Essa inscrição de free agent não existe.",
+    "application_not_found": "Essa inscrição de time não existe.",
+    "player_not_found": "Esse jogador não existe.",
+    "not_pending": "Isso já foi decidido.",
+    "player_linked": "O jogador já está vinculado a outra conta.",
+    "user_linked": "Essa conta já está vinculada a outro jogador.",
+    "invalid_nickname": "Escreva um nick de até 24 caracteres.",
+    "nickname_taken": "Esse nick já é de outro jogador.",
+    "invalid_riot_id": "Use o formato Nome#TAG (nome de 3 a 16 caracteres, tag de 3 a 5).",
+    "riot_id_not_found": "Esse Riot ID não existe.",
+    "riot_account_not_br": "Essa conta não joga no servidor BR.",
+    "riot_id_taken": "Essa conta da Riot já é de outro jogador.",
+    "player_rostered": "Esse jogador já está num time nesta temporada.",
+    "invalid_position": "Escolha uma posição.",
+    "duplicate_position": "Essa posição já tem titular: use Reserva.",
+    "riot_unavailable": "A API da Riot não respondeu. Tente de novo em instantes.",
+    "slow_down": "Muitas consultas à Riot em pouco tempo. Espere um minuto.",
+    "internal": "Algo deu errado no servidor.",
+    "network": "Sem conexão com o servidor."
+  }
+}

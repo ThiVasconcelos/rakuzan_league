@@ -1,4 +1,227 @@
-// The admin panel. Placeholder until its track lands.
+import { useLayoutEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router'
+import type { Season, Team } from '../api'
+import { TeamTag } from '../components/TeamTag'
+import { zonedParts } from '../dates'
+import { formatDay } from '../format'
+import { ADMIN_PATH } from '../routes'
+import { stageTitle } from '../season'
+import { Activity } from './Activity'
+import { admin, type AuditEntry, type Confirmation, getSeason, type Loadable, type Queue as QueueData, type Roster, useLoad } from './api'
+import { LoadError, PanelHead, PanelPage, Refused } from './Panel'
+import { disputed, workOrder } from './model'
+import { Queue } from './Queue'
+import { RosterEditor } from './RosterEditor'
+import { SeriesEditor } from './SeriesEditor'
+
+// The tabs and their value in the URL (?aba=).
+const TABS = { queue: 'fila', series: 'jogos', rosters: 'elencos', activity: 'atividade' } as const
+type Tab = keyof typeof TABS
+const TAB_KEYS = Object.keys(TABS) as Tab[]
+
+// The admin panel (design-manual → Panels): the approvals queue, series,
+// rosters and the activity log. Admins only.
 export default function AdminPage() {
-  return <main className="container status-screen" />
+  const { t } = useTranslation('admin')
+  return (
+    <PanelPage>{(me) => (me.roles.includes('admin') ? <AdminPanel /> : <Refused message={t('gate.notAdmin')} />)}</PanelPage>
+  )
+}
+
+function AdminPanel() {
+  const { t } = useTranslation('admin')
+  const [params, setParams] = useSearchParams()
+  const tab = TAB_KEYS.find((k) => TABS[k] === params.get('aba')) ?? 'queue'
+  const [season, reloadSeason] = useLoad(getSeason)
+  const [queue, reloadQueue] = useLoad(admin.queue)
+  const [rosters, reloadRosters] = useLoad(admin.rosters, tab === 'rosters' || tab === 'activity')
+  const [audit, reloadAudit] = useLoad(admin.audit, tab === 'activity')
+
+  const pending =
+    queue.status === 'ready'
+      ? Object.values(queue.value).reduce((n, list) => n + list.length, 0) -
+        queue.value.confirmations.length +
+        disputed(queue.value.confirmations).length
+      : null
+
+  function select(next: Tab) {
+    setParams(next === 'queue' ? {} : { aba: TABS[next] })
+    if (next === 'queue') void reloadQueue()
+  }
+
+  return (
+    <>
+      <PanelHead role={t('admin.role')} title={t('admin.title')}>
+        <div className="segmented segmented--fill" role="group" aria-label={t('admin.tabs.label')}>
+          {TAB_KEYS.map((k) => (
+            <button key={k} type="button" className="segmented__option" aria-pressed={tab === k} onClick={() => select(k)}>
+              {t(`admin.tabs.${k}`)}
+              {k === 'queue' && pending !== null && <span className="segmented__count">{pending}</span>}
+            </button>
+          ))}
+        </div>
+      </PanelHead>
+      {season.status === 'error' ? (
+        <LoadError code={season.code} retry={reloadSeason} />
+      ) : season.status === 'loading' ? (
+        <p className="status-screen" role="status">
+          {t('gate.loading')}
+        </p>
+      ) : (
+        <AdminTab
+          tab={tab}
+          season={season.value}
+          load={{ queue, rosters, audit }}
+          reload={{ season: reloadSeason, queue: reloadQueue, rosters: reloadRosters, audit: reloadAudit }}
+          openSeries={Number(params.get('serie')) || undefined}
+        />
+      )}
+    </>
+  )
+}
+
+type Loads = {
+  queue: Loadable<QueueData>
+  rosters: Loadable<Roster[]>
+  audit: Loadable<AuditEntry[]>
+}
+
+interface TabProps {
+  tab: Tab
+  season: Season
+  load: Loads
+  reload: Record<'season' | 'queue' | 'rosters' | 'audit', () => Promise<void>>
+  openSeries?: number
+}
+
+function AdminTab({ tab, season, load, reload, openSeries }: TabProps) {
+  const { t } = useTranslation('admin')
+  const teams = useMemo(() => new Map(season.teams.map((team) => [team.id, team])), [season.teams])
+  const seriesLink = (id: number) => `${ADMIN_PATH}?aba=${TABS.series}&serie=${id}`
+
+  if (tab === 'queue') {
+    if (load.queue.status === 'error') return <LoadError code={load.queue.code} retry={reload.queue} />
+    if (load.queue.status === 'loading') return <Loading />
+    return <Queue queue={load.queue.value} season={season} teams={teams} seriesLink={seriesLink} reload={reload.queue} />
+  }
+
+  if (tab === 'series') {
+    const words = load.queue.status === 'ready' ? load.queue.value.confirmations : []
+    return (
+      <SeriesBoard
+        season={season}
+        teams={teams}
+        words={words}
+        openSeries={openSeries}
+        onSaved={async () => {
+          await Promise.all([reload.season(), reload.queue()])
+        }}
+      />
+    )
+  }
+
+  if (load.rosters.status === 'error') return <LoadError code={load.rosters.code} retry={reload.rosters} />
+  if (load.rosters.status === 'loading') return <Loading />
+  const rosters = load.rosters.value
+
+  if (tab === 'rosters')
+    return (
+      <div className="panel-stack">
+        <nav className="players-jump" aria-label={t('roster.jump')}>
+          {rosters.map((r) => {
+            const team = teams.get(r.team.id)
+            return (
+              team && (
+                <a key={team.id} href={`#team-${team.tag.toLowerCase()}`} className="team-link" aria-label={team.name}>
+                  <TeamTag team={team} />
+                </a>
+              )
+            )
+          })}
+        </nav>
+        {rosters.map((r) => {
+          const team = teams.get(r.team.id)
+          return (
+            team && (
+              <RosterEditor
+                key={r.team.id}
+                mode="admin"
+                roster={r}
+                team={team}
+                onSaved={async () => {
+                  await Promise.all([reload.rosters(), reload.season(), reload.queue()])
+                }}
+              />
+            )
+          )
+        })}
+      </div>
+    )
+
+  if (load.audit.status === 'error') return <LoadError code={load.audit.code} retry={reload.audit} />
+  if (load.audit.status === 'loading') return <Loading />
+  return <Activity entries={load.audit.value} season={season} teams={teams} rosters={rosters} />
+}
+
+function Loading() {
+  const { t } = useTranslation('admin')
+  return (
+    <p className="status-screen" role="status">
+      {t('gate.loading')}
+    </p>
+  )
+}
+
+interface BoardProps {
+  season: Season
+  teams: Map<number, Team>
+  words: Confirmation[]
+  openSeries?: number
+  onSaved: () => Promise<void>
+}
+
+// Every series by stage, in work order, each with its editor.
+function SeriesBoard({ season, teams, words, openSeries, onSaved }: BoardProps) {
+  const { t: tc, i18n } = useTranslation()
+  const { t } = useTranslation('admin')
+  const [today] = useState(() => zonedParts(new Date(), season.timezone).date)
+
+  // A link from the queue opens one series: bring it into view.
+  useLayoutEffect(() => {
+    if (openSeries) document.getElementById(`serie-${openSeries}`)?.scrollIntoView({ block: 'center' })
+  }, [openSeries])
+
+  return (
+    <div className="panel-stack">
+      {workOrder(season.stages, today).map((stage) => (
+        <section key={stage.id} className="panel-stage" aria-labelledby={`stage-${stage.id}`}>
+          <h2 className="panel-stage__title" id={`stage-${stage.id}`}>
+            {stageTitle(tc, stage)}
+            <span className="panel-stage__dates">
+              {t('stageDates', {
+                from: formatDay(stage.startsOn, i18n.language),
+                to: formatDay(stage.weekendEnds, i18n.language),
+                bestOf: stage.bestOf,
+              })}
+            </span>
+          </h2>
+          {stage.series.map((series) => (
+            <div key={series.id} id={`serie-${series.id}`}>
+              <SeriesEditor
+                mode="admin"
+                season={season}
+                stage={stage}
+                series={series}
+                teams={teams}
+                words={words.filter((w) => w.seriesId === series.id)}
+                initiallyOpen={series.id === openSeries}
+                onSaved={onSaved}
+              />
+            </div>
+          ))}
+        </section>
+      ))}
+    </div>
+  )
 }

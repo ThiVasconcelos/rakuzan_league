@@ -1,0 +1,59 @@
+/* Layout of the admin and president panels. Components: design-manual
+   (README → Panels). */
+
+.panel {
+  padding-bottom: var(--space-14);
+}
+
+.panel .panel-head {
+  margin-bottom: var(--space-2);
+}
+
+.panel-stack {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.panel-stage,
+.panel-team {
+  display: grid;
+  gap: var(--space-3);
+  scroll-margin-top: var(--space-14);
+}
+
+.panel-stage__title,
+.panel-team__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  font: var(--font-title);
+}
+
+.panel-stage__title,
+.panel-team__link {
+  text-transform: uppercase;
+}
+
+.panel-team__head {
+  align-items: center;
+}
+
+.panel-stage__dates {
+  color: var(--color-text-muted);
+  font: var(--font-small);
+  text-transform: none;
+}
+
+/* The last queue decision, once the item left the list. */
+.panel-notice {
+  justify-self: start;
+}
+
+.panel-team__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: inherit;
+  text-decoration: none;
+}
