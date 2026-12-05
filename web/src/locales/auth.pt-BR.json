@@ -6,12 +6,22 @@
   "signOut": "Sair",
   "signOutFailed": "Não foi possível sair. Tente de novo.",
   "close": "Fechar",
-  "retry": "Tentar de novo",
   "signInFailed": "Não foi possível entrar",
   "errors": {
     "access_denied": "O login foi cancelado no Discord.",
     "invalid_state": "O login expirou. Tente de novo.",
     "discord_failed": "O Discord não respondeu. Tente de novo em instantes.",
     "internal": "Algo deu errado no servidor. Tente de novo."
+  },
+  "player": {
+    "title": "Seu jogador",
+    "page": "Ver minha página",
+    "none": "Sua conta ainda não está ligada a um jogador da liga.",
+    "join": "Participar da liga"
+  },
+  "panels": {
+    "title": "Painéis",
+    "admin": "Painel do admin",
+    "president": "Painel do presidente"
   }
 }

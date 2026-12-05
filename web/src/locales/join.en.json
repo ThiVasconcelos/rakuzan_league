@@ -1,1 +1,198 @@
-{}
+{
+  "title": "Join",
+  "sub": "Three ways into the league, all with your Discord account.",
+  "paths": {
+    "label": "How do you want to join",
+    "claim": {
+      "title": "This is me",
+      "body": "I'm already on a team: link your account to your player and get your card."
+    },
+    "freeAgent": {
+      "title": "I want to play",
+      "body": "Join on your own as a free agent: any president can sign you."
+    },
+    "team": {
+      "title": "Sign up my team",
+      "body": "Come in as captain, with your players. An admin approves the application."
+    }
+  },
+  "gate": {
+    "title": "Sign in with Discord to continue",
+    "body": "That's how the league knows who you are. Discord only shares your name and avatar — nothing gets posted.",
+    "unavailable": "Sign-in is down right now. Try again later."
+  },
+  "choose": "Pick a way above to start.",
+  "requests": {
+    "title": "My requests",
+    "claim": "This is me · {{nickname}}",
+    "freeAgent": "Free agent · {{nickname}}",
+    "team": "Team · {{name}}",
+    "freeAgentTag": "FA",
+    "sent": "Sent {{date}}",
+    "decided": "Decided {{date}}",
+    "method": {
+      "icon": "proven by the icon",
+      "admin": "approved by an admin"
+    },
+    "page": "My page"
+  },
+  "status": {
+    "pending": "Awaiting admin",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "cancelled": "Cancelled",
+    "signed": "Signed"
+  },
+  "claim": {
+    "intro": "Find your nickname on your team's roster and confirm. Then prove the account is yours with your profile icon, right away — or wait for an admin to approve.",
+    "search": {
+      "label": "Find your player",
+      "placeholder": "Nickname or Riot ID",
+      "empty": "No free player found for “{{query}}”."
+    },
+    "allTaken": "Every team player is already linked to an account.",
+    "missing": "Can't find your nickname? If someone already claimed your player, talk to an admin. No team yet?",
+    "missingLink": "Join as a free agent",
+    "noRiotId": "No Riot ID yet",
+    "confirm": {
+      "title": "Are you {{nickname}}?",
+      "body": "Once you confirm, your request joins the admin's queue. With the Riot ID registered, you can prove it right away with your profile icon.",
+      "yes": "Yes, it's me",
+      "other": "Pick someone else"
+    },
+    "pending": {
+      "title": "Request: you are {{nickname}}",
+      "cancel": "Cancel request"
+    },
+    "ways": {
+      "icon": {
+        "title": "Prove it now with your icon",
+        "body": "We show you a free profile icon; you set it in the League client and confirm here. It takes a minute, no waiting on anyone.",
+        "start": "Show icon"
+      },
+      "admin": {
+        "title": "Or wait for an admin",
+        "body": "Your request is already in the queue. Nothing else to do: once an admin approves it, your account is linked to the player."
+      }
+    },
+    "icon": {
+      "alt": "Profile icon #{{id}}",
+      "step1": "In the League client, click your profile icon.",
+      "step2": "Pick this icon (#{{id}}) and save.",
+      "step3": "Come back here and tap Verify.",
+      "expiresIn": "Expires in {{time}}",
+      "expired": "This icon expired. Show another one to try again.",
+      "verify": "Verify",
+      "another": "Show another icon",
+      "retry": "Try again",
+      "unavailable": "We can't reach Riot right now. No problem: your request stays in the queue and an admin approves it."
+    },
+    "noIconCheck": {
+      "noRiotId": "{{nickname}} has no Riot ID registered yet, so the icon check isn't available. Ask {{team}}'s president to register it — meanwhile, an admin can approve your request.",
+      "notReady": "The icon check isn't available right now: Riot data collection hasn't found this account yet. An admin will approve your request."
+    },
+    "done": {
+      "title": "Done! You are {{nickname}}.",
+      "body": "Your Discord account is now linked to the player.",
+      "page": "See my page"
+    },
+    "linked": "Your account is already linked to {{nickname}}.",
+    "freeAgentPending": "Your free agent registration is waiting for an admin. While it's pending, you can't claim a player."
+  },
+  "freeAgent": {
+    "intro": "Enter the nickname the site will show and the Riot ID of your BR account. An admin reviews it; once approved, you get your card and join the free agent board, where presidents sign players.",
+    "nickname": {
+      "label": "Nickname",
+      "hint": "How you show up on the site."
+    },
+    "riotId": {
+      "label": "Riot ID",
+      "hint": "Name#TAG of your BR account, as the League client shows it.",
+      "placeholder": "Name#TAG"
+    },
+    "submit": "Send registration",
+    "again": "Your previous registration was rejected. You can send it again.",
+    "linked": "Your account is already linked to {{nickname}}: free agents are for people without a player yet.",
+    "claimPending": "You have a “This is me” request waiting. Cancel it if you'd rather join as a free agent.",
+    "toClaim": "See the request",
+    "status": {
+      "pending": "An admin will review your registration. Once approved, you get your card and join the free agent board.",
+      "approved": "You're on the free agent board: any president can sign you.",
+      "signed": "A team signed you. Have a good game!"
+    },
+    "board": "See the free agent board"
+  },
+  "team": {
+    "intro": "You become the team's captain and president. Bring one player per position and, if you like, substitutes. An admin approves the application; then each player links their own account with “This is me”.",
+    "tag": {
+      "label": "Tag",
+      "hint": "2 to 5 letters or digits, as on the scoreboard.",
+      "preview": "TAG"
+    },
+    "name": {
+      "label": "Team name",
+      "hint": "2 to 32 characters."
+    },
+    "color": {
+      "label": "Team color",
+      "pass": "Good: the tag reads well ({{tagText}}:1) and the color stands out from the page ({{page}}:1).",
+      "failTag": "The tag is hard to read on this color ({{ratio}}:1; the minimum is {{min}}:1). Pick a lighter or darker color.",
+      "failPage": "This color disappears on the site's dark background ({{ratio}}:1; the minimum is {{min}}:1). Pick a lighter color."
+    },
+    "players": {
+      "title": "Players",
+      "hint": "Starters: one per position. Substitutes: up to 5. The Riot ID is Name#TAG, on BR.",
+      "row": "Player {{number}}",
+      "position": "Position",
+      "nickname": "Nickname",
+      "riotId": "Riot ID",
+      "add": "Add a substitute",
+      "remove": "Remove player {{number}}"
+    },
+    "submit": "Send team application",
+    "again": "Your previous application was rejected. You can send it again.",
+    "status": {
+      "pending": "An admin will review the application.",
+      "approved": "Application approved! An admin will create the team; then each player links their own account with “This is me”."
+    }
+  },
+  "errors": {
+    "season_not_found": "No season is open yet.",
+    "player_not_found": "Player not found.",
+    "claim_not_found": "Request not found.",
+    "not_pending": "That request was already decided.",
+    "not_claimable": "That player isn't on a team this season.",
+    "player_linked": "That player is already linked to another account. If it's you, talk to an admin.",
+    "user_linked": "Your account is already linked to a player.",
+    "claim_pending": "You already have a “This is me” request waiting.",
+    "no_riot_account": "That player has no Riot account linked yet: the icon check isn't available.",
+    "no_icon_challenge": "Show an icon first.",
+    "icon_challenge_expired": "The icon expired. Show another one to try again.",
+    "icon_mismatch": "Your account still shows another icon. Check that you saved it in the client and try again — Riot can take a few seconds to update.",
+    "invalid_nickname": "Use a nickname of up to 24 characters.",
+    "nickname_taken": "That nickname belongs to another player.",
+    "invalid_riot_id": "Use the Name#TAG format: a name of 3 to 16 characters, a tag of 3 to 5.",
+    "riot_id_not_found": "Riot couldn't find that account. Check the name and the tag.",
+    "riot_account_not_br": "That account doesn't play on the BR server.",
+    "riot_id_taken": "That Riot ID belongs to another player.",
+    "player_rostered": "That player is already on a team this season.",
+    "already_registered": "You already have a free agent registration this season.",
+    "invalid_tag": "Use 2 to 5 letters or digits.",
+    "invalid_team_name": "Use 2 to 32 characters.",
+    "invalid_color": "That color fails the contrast check. Pick another one.",
+    "tag_taken": "That tag belongs to another team.",
+    "roster_size": "A team has 5 to 10 players.",
+    "invalid_position": "Pick a position.",
+    "duplicate_nickname": "That nickname is already on another row.",
+    "duplicate_riot_id": "That Riot ID is already on another row.",
+    "duplicate_position": "That position already has a starter: use Substitute.",
+    "missing_position": "A starter is missing: every position needs a player.",
+    "application_pending": "You already have a team application waiting.",
+    "riot_unavailable": "We can't reach Riot right now. Try again in a moment.",
+    "slow_down": "Too many checks in a short time. Wait a minute and try again.",
+    "unauthorized": "Your session ended. Sign in with Discord again.",
+    "auth_disabled": "Sign-in is down right now.",
+    "internal": "Something went wrong on the server. Try again.",
+    "network": "No answer from the server. Check your connection and try again."
+  }
+}

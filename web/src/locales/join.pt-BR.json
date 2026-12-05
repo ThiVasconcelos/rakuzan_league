@@ -1,1 +1,198 @@
-{}
+{
+  "title": "Participar",
+  "sub": "Três jeitos de entrar na liga, todos com a sua conta do Discord.",
+  "paths": {
+    "label": "Como você quer participar",
+    "claim": {
+      "title": "Sou eu",
+      "body": "Já estou num time: ligue sua conta ao seu jogador e ganhe sua carta."
+    },
+    "freeAgent": {
+      "title": "Quero jogar",
+      "body": "Entre sozinho como free agent: qualquer presidente pode te contratar."
+    },
+    "team": {
+      "title": "Inscrever meu time",
+      "body": "Chegue como capitão, com seus jogadores. Um admin aprova a inscrição."
+    }
+  },
+  "gate": {
+    "title": "Entre com o Discord para continuar",
+    "body": "É assim que a liga sabe quem é você. O Discord só nos passa seu nome e seu avatar — nada é postado.",
+    "unavailable": "O login está fora do ar agora. Tente de novo mais tarde."
+  },
+  "choose": "Escolha um caminho acima para começar.",
+  "requests": {
+    "title": "Meus pedidos",
+    "claim": "Sou eu · {{nickname}}",
+    "freeAgent": "Free agent · {{nickname}}",
+    "team": "Time · {{name}}",
+    "freeAgentTag": "FA",
+    "sent": "Enviado {{date}}",
+    "decided": "Decidido {{date}}",
+    "method": {
+      "icon": "provado pelo ícone",
+      "admin": "aprovado por um admin"
+    },
+    "page": "Minha página"
+  },
+  "status": {
+    "pending": "Aguardando admin",
+    "approved": "Aprovado",
+    "rejected": "Recusado",
+    "cancelled": "Cancelado",
+    "signed": "Contratado"
+  },
+  "claim": {
+    "intro": "Ache seu nick no elenco do seu time e confirme. Depois, prove que a conta é sua pelo ícone de perfil, na hora — ou espere um admin aprovar.",
+    "search": {
+      "label": "Ache seu jogador",
+      "placeholder": "Nick ou Riot ID",
+      "empty": "Nenhum jogador livre encontrado para “{{query}}”."
+    },
+    "allTaken": "Todos os jogadores dos times já estão ligados a uma conta.",
+    "missing": "Não achou seu nick? Se alguém já reivindicou seu jogador, fale com um admin. Ainda sem time?",
+    "missingLink": "Entre como free agent",
+    "noRiotId": "Sem Riot ID ainda",
+    "confirm": {
+      "title": "Você é {{nickname}}?",
+      "body": "Ao confirmar, seu pedido entra na fila do admin. Com o Riot ID registrado, dá para provar na hora pelo ícone de perfil.",
+      "yes": "Sim, sou eu",
+      "other": "Escolher outro"
+    },
+    "pending": {
+      "title": "Pedido: você é {{nickname}}",
+      "cancel": "Cancelar pedido"
+    },
+    "ways": {
+      "icon": {
+        "title": "Prove agora pelo ícone",
+        "body": "Mostramos um ícone de perfil grátis; você coloca no cliente do LoL e confirma aqui. Leva um minuto, sem esperar ninguém.",
+        "start": "Mostrar ícone"
+      },
+      "admin": {
+        "title": "Ou espere um admin",
+        "body": "Seu pedido já está na fila. Não precisa fazer nada: quando um admin aprovar, sua conta fica ligada ao jogador."
+      }
+    },
+    "icon": {
+      "alt": "Ícone de perfil nº {{id}}",
+      "step1": "No cliente do LoL, clique no seu ícone de perfil.",
+      "step2": "Escolha este ícone (nº {{id}}) e salve.",
+      "step3": "Volte aqui e toque em Verificar.",
+      "expiresIn": "Expira em {{time}}",
+      "expired": "Este ícone expirou. Mostre outro para tentar de novo.",
+      "verify": "Verificar",
+      "another": "Mostrar outro ícone",
+      "retry": "Tentar de novo",
+      "unavailable": "Não conseguimos falar com a Riot agora. Sem problema: seu pedido segue na fila e um admin aprova."
+    },
+    "noIconCheck": {
+      "noRiotId": "{{nickname}} ainda não tem Riot ID registrado, então a prova pelo ícone não está disponível. Peça ao presidente do {{team}} para registrar — enquanto isso, um admin pode aprovar seu pedido.",
+      "notReady": "A prova pelo ícone não está disponível agora: a coleta de dados da Riot ainda não encontrou essa conta. Um admin vai aprovar seu pedido."
+    },
+    "done": {
+      "title": "Pronto! Você é {{nickname}}.",
+      "body": "Sua conta do Discord agora está ligada ao jogador.",
+      "page": "Ver minha página"
+    },
+    "linked": "Sua conta já está ligada a {{nickname}}.",
+    "freeAgentPending": "Você tem uma inscrição de free agent aguardando o admin. Enquanto ela estiver pendente, não dá para reivindicar um jogador."
+  },
+  "freeAgent": {
+    "intro": "Informe o nick que o site vai mostrar e o Riot ID da sua conta do servidor BR. Um admin revisa; aprovado, você ganha sua carta e entra no quadro de free agents, onde os presidentes contratam.",
+    "nickname": {
+      "label": "Nick",
+      "hint": "Como você aparece no site."
+    },
+    "riotId": {
+      "label": "Riot ID",
+      "hint": "Nome#TAG da sua conta do servidor BR, como aparece no cliente do LoL.",
+      "placeholder": "Nome#TAG"
+    },
+    "submit": "Enviar inscrição",
+    "again": "Sua inscrição anterior foi recusada. Pode enviar de novo.",
+    "linked": "Sua conta já está ligada a {{nickname}}: free agent é para quem ainda não tem jogador.",
+    "claimPending": "Você tem um pedido “Sou eu” aguardando. Cancele-o se preferir entrar como free agent.",
+    "toClaim": "Ver o pedido",
+    "status": {
+      "pending": "Um admin vai revisar sua inscrição. Aprovada, você ganha sua carta e entra no quadro de free agents.",
+      "approved": "Você está no quadro de free agents: qualquer presidente pode te contratar.",
+      "signed": "Um time te contratou. Bom jogo!"
+    },
+    "board": "Ver o quadro de free agents"
+  },
+  "team": {
+    "intro": "Você vira o capitão e presidente do time. Traga um jogador para cada posição e, se quiser, reservas. Um admin aprova a inscrição; depois, cada jogador liga a própria conta pelo “Sou eu”.",
+    "tag": {
+      "label": "Sigla",
+      "hint": "De 2 a 5 letras ou números, como no placar.",
+      "preview": "TAG"
+    },
+    "name": {
+      "label": "Nome do time",
+      "hint": "De 2 a 32 caracteres."
+    },
+    "color": {
+      "label": "Cor do time",
+      "pass": "Boa: a sigla lê bem ({{tagText}}:1) e a cor se destaca do fundo ({{page}}:1).",
+      "failTag": "A sigla fica difícil de ler nessa cor ({{ratio}}:1; o mínimo é {{min}}:1). Escolha uma cor mais clara ou mais escura.",
+      "failPage": "Essa cor some no fundo escuro do site ({{ratio}}:1; o mínimo é {{min}}:1). Escolha uma cor mais clara."
+    },
+    "players": {
+      "title": "Jogadores",
+      "hint": "Titulares: um por posição. Reservas: até 5. O Riot ID é Nome#TAG, do servidor BR.",
+      "row": "Jogador {{number}}",
+      "position": "Posição",
+      "nickname": "Nick",
+      "riotId": "Riot ID",
+      "add": "Adicionar reserva",
+      "remove": "Remover jogador {{number}}"
+    },
+    "submit": "Enviar inscrição do time",
+    "again": "Sua inscrição anterior foi recusada. Pode enviar de novo.",
+    "status": {
+      "pending": "Um admin vai revisar a inscrição.",
+      "approved": "Inscrição aprovada! Um admin vai criar o time; depois, cada jogador liga a própria conta pelo “Sou eu”."
+    }
+  },
+  "errors": {
+    "season_not_found": "Ainda não há temporada aberta.",
+    "player_not_found": "Jogador não encontrado.",
+    "claim_not_found": "Pedido não encontrado.",
+    "not_pending": "Esse pedido já foi decidido.",
+    "not_claimable": "Esse jogador não está em nenhum time desta temporada.",
+    "player_linked": "Esse jogador já está ligado a outra conta. Se é você, fale com um admin.",
+    "user_linked": "Sua conta já está ligada a um jogador.",
+    "claim_pending": "Você já tem um pedido “Sou eu” aguardando.",
+    "no_riot_account": "Esse jogador ainda não tem conta da Riot ligada: a prova pelo ícone não está disponível.",
+    "no_icon_challenge": "Mostre um ícone primeiro.",
+    "icon_challenge_expired": "O ícone expirou. Mostre outro para tentar de novo.",
+    "icon_mismatch": "Ainda vemos outro ícone na sua conta. Confira se salvou no cliente e tente de novo — a Riot pode levar alguns segundos para atualizar.",
+    "invalid_nickname": "Use um nick de até 24 caracteres.",
+    "nickname_taken": "Esse nick já é de outro jogador.",
+    "invalid_riot_id": "Use o formato Nome#TAG: nome de 3 a 16 caracteres, tag de 3 a 5.",
+    "riot_id_not_found": "A Riot não achou essa conta. Confira o nome e a tag.",
+    "riot_account_not_br": "Essa conta não joga no servidor BR.",
+    "riot_id_taken": "Esse Riot ID já é de outro jogador.",
+    "player_rostered": "Esse jogador já está num time desta temporada.",
+    "already_registered": "Você já tem uma inscrição de free agent nesta temporada.",
+    "invalid_tag": "Use de 2 a 5 letras ou números.",
+    "invalid_team_name": "Use de 2 a 32 caracteres.",
+    "invalid_color": "Essa cor não passa no teste de contraste. Escolha outra.",
+    "tag_taken": "Essa sigla já é de outro time.",
+    "roster_size": "Um time tem de 5 a 10 jogadores.",
+    "invalid_position": "Escolha uma posição.",
+    "duplicate_nickname": "Esse nick já está em outra linha.",
+    "duplicate_riot_id": "Esse Riot ID já está em outra linha.",
+    "duplicate_position": "Essa posição já tem titular: use Reserva.",
+    "missing_position": "Falta titular: cada posição precisa de um jogador.",
+    "application_pending": "Você já tem uma inscrição de time aguardando.",
+    "riot_unavailable": "Não conseguimos falar com a Riot agora. Tente de novo em instantes.",
+    "slow_down": "Muitas verificações em pouco tempo. Espere um minuto e tente de novo.",
+    "unauthorized": "Sua sessão acabou. Entre de novo com o Discord.",
+    "auth_disabled": "O login está fora do ar agora.",
+    "internal": "Algo deu errado no servidor. Tente de novo.",
+    "network": "Sem resposta do servidor. Confira sua conexão e tente de novo."
+  }
+}

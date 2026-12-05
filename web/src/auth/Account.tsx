@@ -1,10 +1,11 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { ADMIN_PATH, JOIN_PATH, PLAYERS_PATH, PRESIDENT_PATH } from '../routes'
 import './auth.css'
 import { DiscordMark } from './DiscordMark'
-import { type Me, SIGN_IN_URL, useMe } from './useMe'
+import { type Me, rememberSignInPage, SIGN_IN_URL, takeSignInPage, useMe } from './useMe'
 
 // Sign-in failures the server sends back as ?authError= (internal/api/auth.go).
 const SIGN_IN_ERRORS = ['access_denied', 'invalid_state', 'discord_failed', 'internal'] as const
@@ -19,6 +20,18 @@ function signInError(value: string | null): SignInError | null {
 // their account dialog. Nothing while loading or when sign-in is off.
 export function Account() {
   const [state, signOut] = useMe()
+  const signedIn = state.status === 'signedIn'
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+
+  // Discord lands every sign-in on the home page: go on to the page the user
+  // signed in from.
+  useEffect(() => {
+    if (!signedIn || pathname !== '/') return
+    const page = takeSignInPage()
+    if (page && page !== '/') navigate(page, { replace: true })
+  }, [signedIn, pathname, navigate])
+
   return (
     <>
       {state.status === 'signedOut' && <SignInLink />}
@@ -31,12 +44,72 @@ export function Account() {
 function SignInLink() {
   const { t } = useTranslation('auth')
   return (
-    <a className="signin" href={SIGN_IN_URL}>
+    <a className="signin" href={SIGN_IN_URL} onClick={rememberSignInPage}>
       <span className="signin__item">
         <DiscordMark />
         <span className="sr-only-below-md">{t('signIn')}</span>
       </span>
     </a>
+  )
+}
+
+// The player the account is linked to, or the way to get one.
+function AccountPlayer({ player, close }: { player: Me['player']; close: () => void }) {
+  const { t } = useTranslation('auth')
+  const titleId = useId()
+  return (
+    <section className="account-player" aria-labelledby={titleId}>
+      <h3 className="account-player__title" id={titleId}>
+        {t('player.title')}
+      </h3>
+      {player ? (
+        <>
+          <p className="account-player__name">
+            {player.nickname}
+            {player.riotId && <span className="account-player__riot">{player.riotId}</span>}
+          </p>
+          {/* The player page puts the slug in the address itself. */}
+          <Link className="btn btn--ghost btn--sm" to={`${PLAYERS_PATH}/${player.id}`} onClick={close}>
+            {t('player.page')}
+          </Link>
+        </>
+      ) : (
+        <>
+          <p className="account-text">{t('player.none')}</p>
+          <Link className="btn btn--ghost btn--sm" to={JOIN_PATH} onClick={close}>
+            {t('player.join')}
+          </Link>
+        </>
+      )}
+    </section>
+  )
+}
+
+// The panels the user may open: the admin's, the president's.
+function AccountPanels({ me, close }: { me: Me; close: () => void }) {
+  const { t } = useTranslation('auth')
+  const titleId = useId()
+  const admin = me.roles.includes('admin')
+  const president = typeof me.presides === 'number'
+  if (!admin && !president) return null
+  return (
+    <section className="account-player" aria-labelledby={titleId}>
+      <h3 className="account-player__title" id={titleId}>
+        {t('panels.title')}
+      </h3>
+      <p className="panel-actions">
+        {admin && (
+          <Link className="btn btn--ghost btn--sm" to={ADMIN_PATH} onClick={close}>
+            {t('panels.admin')}
+          </Link>
+        )}
+        {president && (
+          <Link className="btn btn--ghost btn--sm" to={PRESIDENT_PATH} onClick={close}>
+            {t('panels.president')}
+          </Link>
+        )}
+      </p>
+    </section>
   )
 }
 
@@ -77,6 +150,8 @@ function AccountMenu({ me, signOut }: { me: Me; signOut: () => Promise<boolean> 
           <img className="account-avatar" src={avatarUrl} alt="" referrerPolicy="no-referrer" />
           {t('signedInAs', { name })}
         </p>
+        <AccountPlayer player={me.player} close={() => setOpen(false)} />
+        <AccountPanels me={me} close={() => setOpen(false)} />
         {failed && (
           <p className="field__error account-error" role="alert">
             {t('signOutFailed')}
@@ -119,7 +194,7 @@ function SignInFailed() {
       <p className="account-text">{t(`errors.${error}`)}</p>
       <div className="dialog__actions">
         <a className="btn btn--primary" href={SIGN_IN_URL}>
-          {t('retry')}
+          {t('state.retry', { ns: 'translation' })}
         </a>
         <button className="btn btn--ghost" type="button" onClick={() => setError(null)}>
           {t('close')}
