@@ -365,7 +365,7 @@ test('goes back to the same tab and scroll position', async ({ page }) => {
   const before = await page.evaluate(() => window.scrollY)
   expect(before).toBeGreaterThan(0)
   await last.click()
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page).toHaveURL(/\/jogadores\/\d+-[a-z0-9-]+\?de=[a-z0-9]+$/) // the list's own h1 would pass for the page's
   await page.getByRole('button', { name: /^Voltar para/ }).click()
   await expect(page).toHaveURL(/\/jogadores$/)
   await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThan(4)

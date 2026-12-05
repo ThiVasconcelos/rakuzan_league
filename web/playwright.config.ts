@@ -25,11 +25,15 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // A throwaway database, reseeded with the real season on every run.
-      // Set here, these win over .env: RIOT_API is blanked so the server
-      // never calls Riot, and a fake Discord client turns sign-in on (it
-      // only reaches Discord on a callback, which no test makes).
-      command: 'go run ./cmd/server seed -replace seed/season-2026-27.json && go run ./cmd/server serve',
+      // A throwaway database, created afresh on every run (so a schema from
+      // a migration edited before its commit never lingers) and seeded with
+      // the real season. Set here, these win over .env: RIOT_API is blanked
+      // so the server never calls Riot, and a fake Discord client turns
+      // sign-in on (it only reaches Discord on a callback, which no test
+      // makes).
+      command:
+        `node -e "for (const f of ['', '-wal', '-shm']) require('fs').rmSync(process.env.DATABASE_PATH + f, { force: true })"` +
+        ' && go run ./cmd/server seed seed/season-2026-27.json && go run ./cmd/server serve',
       cwd: '..',
       url: `http://127.0.0.1:${API_PORT}/api/health`,
       env: {

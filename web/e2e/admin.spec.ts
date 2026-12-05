@@ -10,7 +10,7 @@ const ADMIN = { user: { id: 1, discordId: '1', name: 'Admin', avatarUrl: AVATAR 
 const HUGO = {
   user: { id: 2, discordId: '2', name: 'Hugo', avatarUrl: AVATAR },
   roles: [],
-  player: { id: 21, nickname: 'Hugo', riotId: null },
+  player: { id: 21, slug: 'hugo', nickname: 'Hugo', riotId: null },
 }
 const AT = '2026-12-05T03:00:00Z'
 
