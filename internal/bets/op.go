@@ -38,10 +38,11 @@ type settlement struct {
 }
 
 // participant is a player with an approved roster entry in the season,
-// substitutes included.
+// substitutes included, or an approved free agent of the season. One
+// player, one wallet: a free agent a team signs keeps theirs.
 type participant struct {
 	id    int64
-	teams []int64
+	teams []int64 // empty for a free agent: no own team to back
 }
 
 // bet is a player's bet on a series as it stood before the window closed:
@@ -124,12 +125,17 @@ func (o *op) takesBets(st league.Stage, s league.Series) error {
 	return nil
 }
 
+// loadParticipants reads the season's participants: the players with an
+// approved roster entry, then the approved free agents, who have no team
+// (team 0 in the query). A free agent a team signed is on its roster.
 func (o *op) loadParticipants() error {
 	rows, err := o.tx.QueryContext(o.ctx, `
 		SELECT r.player_id, r.team_id
 		FROM roster_entries r JOIN teams t ON t.id = r.team_id
-		WHERE t.season_id = ? AND r.status = 'approved'
-		ORDER BY r.player_id, r.team_id`, o.season.ID)
+		WHERE t.season_id = ?1 AND r.status = 'approved'
+		UNION
+		SELECT player_id, 0 FROM free_agents WHERE season_id = ?1 AND status = 'approved'
+		ORDER BY 1, 2`, o.season.ID)
 	if err != nil {
 		return fmt.Errorf("load participants: %w", err)
 	}
@@ -139,11 +145,13 @@ func (o *op) loadParticipants() error {
 		if err := rows.Scan(&player, &team); err != nil {
 			return err
 		}
-		if n := len(o.players); n > 0 && o.players[n-1].id == player {
-			o.players[n-1].teams = append(o.players[n-1].teams, team)
-			continue
+		if n := len(o.players); n == 0 || o.players[n-1].id != player {
+			o.players = append(o.players, participant{id: player})
 		}
-		o.players = append(o.players, participant{id: player, teams: []int64{team}})
+		if team != 0 {
+			p := &o.players[len(o.players)-1]
+			p.teams = append(p.teams, team)
+		}
 	}
 	return rows.Err()
 }
@@ -272,9 +280,11 @@ func (o *op) close(st league.Stage, s league.Series) error {
 }
 
 // settlementOf is what s is to be settled for now; zero while it cannot be
-// settled. Walkovers count as normal results.
+// settled. Walkovers count as normal results. A double walkover has no
+// winner, so it is never settled: both teams lost, and so did every bet on
+// them.
 func settlementOf(st league.Stage, s league.Series) settlement {
-	if s.TeamA == 0 || s.TeamB == 0 || s.Result == nil {
+	if s.TeamA == 0 || s.TeamB == 0 || s.Winner() == 0 {
 		return settlement{}
 	}
 	_, closes := Window(st, s)

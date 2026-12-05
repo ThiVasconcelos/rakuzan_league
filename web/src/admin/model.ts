@@ -16,6 +16,7 @@ export function scoresOf(bestOf: number): { scoreA: number; scoreB: number }[] {
 export function sameResult(a: ResultInput | null, b: ResultInput | null): boolean {
   if (a === null || b === null) return false
   if ('forfeit' in a || 'forfeit' in b) return 'forfeit' in a && 'forfeit' in b && a.forfeit === b.forfeit
+  if ('doubleWalkover' in a || 'doubleWalkover' in b) return 'doubleWalkover' in a && 'doubleWalkover' in b
   return a.scoreA === b.scoreA && a.scoreB === b.scoreB
 }
 

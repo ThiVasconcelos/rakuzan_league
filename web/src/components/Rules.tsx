@@ -4,8 +4,9 @@ import { ART, hideOnError } from '../art'
 
 type StageRule = 'format' | 'semifinal' | 'final'
 
-// Rules about playing the week, after the stage cards.
-const PLAY_RULES = ['scheduling', 'weekend', 'walkover'] as const
+// Rules about playing the week and the series, after the stage cards
+// (docs/league_rules.md: Weekly cycle, Playing a series, Format).
+const PLAY_RULES = ['scheduling', 'weekend', 'walkover', 'draft', 'roster', 'tiebreak'] as const
 
 export function Rules({ season }: { season: Season }) {
   const { t } = useTranslation()

@@ -422,6 +422,12 @@ func TestSettle(t *testing.T) {
 			result: league.Result{ScoreA: 0, ScoreB: 2, Walkover: true},
 			want:   map[string]int64{"Brandao": 30 + 40},
 		},
+		{
+			name:   "double walkover: no winner, every bet lost, nothing paid",
+			bets:   []placed{{"Brandao", "MDP", 30}, {"Sato", "JDG", 40}},
+			result: league.Result{Walkover: true},
+			want:   map[string]int64{},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -438,6 +444,22 @@ func TestSettle(t *testing.T) {
 				t.Errorf("payouts = %v, want %v", got, tt.want)
 			}
 			f.checkConservation()
+			// Settled once: a second sync changes nothing.
+			rows := f.scalar(`SELECT COUNT(*) FROM ledger`)
+			f.sync(round1Sun.Add(time.Hour))
+			if n := f.scalar(`SELECT COUNT(*) FROM ledger`); n != rows {
+				t.Errorf("a second sync wrote %d ledger rows", n-rows)
+			}
+			for _, b := range tt.bets {
+				mine, err := f.e.Bets(t.Context(), f.player(b.nickname))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if want := tt.want[b.nickname] > 0; len(mine) != 1 || (mine[0].Outcome == bets.OutcomeWon) != want ||
+					mine[0].Outcome == bets.OutcomePending {
+					t.Errorf("%s's bets = %+v, want one settled, won %v", b.nickname, mine, want)
+				}
+			}
 		})
 	}
 }
@@ -1303,4 +1325,93 @@ func TestTable(t *testing.T) {
 	if _, err := f.e.Table(t.Context(), f.player("Fan"), round1Sun); !errors.Is(err, bets.ErrNotParticipant) {
 		t.Errorf("Table(Fan) = %v, want ErrNotParticipant", err)
 	}
+}
+
+// freeAgent registers a new player as a free agent of the season, with the
+// registration's status.
+func (f *fixture) freeAgent(nickname, status string) {
+	f.t.Helper()
+	f.exec(`INSERT INTO players (nickname) VALUES (?)`, nickname)
+	f.exec(`INSERT INTO free_agents (season_id, player_id, status, created_at) VALUES ((SELECT id FROM seasons), ?, ?, '')`,
+		f.player(nickname), status)
+}
+
+// TestParticipants: who sits at Garen's table. A participant is on a
+// roster (substitutes included) or an approved free agent; a free agent
+// has no own team, so backs either side; a signed one plays for the team.
+func TestParticipants(t *testing.T) {
+	signed := func(f *fixture) {
+		f.freeAgent("Mike", "signed")
+		f.join("Mike", "MDP", "approved")
+	}
+	tests := []struct {
+		name  string
+		setup func(*fixture)
+		team  string // the side Mike backs in JDG vs MDP
+		want  error
+	}{
+		{name: "rostered", setup: func(f *fixture) { f.join("Mike", "MDP", "approved") }, team: "MDP"},
+		{name: "rostered backs the opponent", setup: func(f *fixture) { f.join("Mike", "MDP", "approved") },
+			team: "JDG", want: bets.ErrOwnTeam},
+		{name: "substitute", setup: func(f *fixture) { f.join("Mike", "JDG", "approved") }, team: "JDG"},
+		{name: "proposed, still pending", setup: func(f *fixture) { f.join("Mike", "JDG", "pending") },
+			team: "JDG", want: bets.ErrNotParticipant},
+		{name: "approved free agent backs one side", setup: func(f *fixture) { f.freeAgent("Mike", "approved") }, team: "JDG"},
+		{name: "approved free agent backs the other", setup: func(f *fixture) { f.freeAgent("Mike", "approved") }, team: "MDP"},
+		{name: "free agent waiting for an admin", setup: func(f *fixture) { f.freeAgent("Mike", "pending") },
+			team: "JDG", want: bets.ErrNotParticipant},
+		{name: "rejected free agent", setup: func(f *fixture) { f.freeAgent("Mike", "rejected") },
+			team: "JDG", want: bets.ErrNotParticipant},
+		{name: "signed free agent backs the team", setup: signed, team: "MDP"},
+		{name: "signed free agent backs the opponent", setup: signed, team: "JDG", want: bets.ErrOwnTeam},
+		{name: "a player of no roster", setup: func(f *fixture) { f.exec(`INSERT INTO players (nickname) VALUES ('Mike')`) },
+			team: "JDG", want: bets.ErrNotParticipant},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			tt.setup(f)
+			mike := f.player("Mike")
+			outsider := errors.Is(tt.want, bets.ErrNotParticipant)
+			if _, err := f.e.Table(t.Context(), mike, round1Tue); outsider != errors.Is(err, bets.ErrNotParticipant) ||
+				!outsider && err != nil {
+				t.Fatalf("Table() = %v, want a participant: %v", err, !outsider)
+			}
+			err := f.e.PlaceBet(t.Context(), mike, f.series("JDG", "MDP"), f.team(tt.team), 30, round1Tue)
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("PlaceBet() = %v, want %v", err, tt.want)
+			}
+			want := int64(1) // the starting balance
+			if outsider {
+				want = 0
+			}
+			if n := f.scalar(`SELECT COUNT(*) FROM ledger WHERE player_id = ? AND kind = 'grant'`, mike); n != want {
+				t.Errorf("%d starting balances, want %d", n, want)
+			}
+		})
+	}
+}
+
+// TestFreeAgentSigned: a free agent bets from the board, then a team signs
+// them. Still one wallet: one starting balance, the bet stands, and from
+// then on they back their team.
+func TestFreeAgentSigned(t *testing.T) {
+	f := newFixture(t)
+	f.freeAgent("Mike", "approved")
+	f.bet("Mike", f.series("JDG", "MDP"), "JDG", 30, round1Tue)
+	f.exec(`UPDATE free_agents SET status = 'signed' WHERE player_id = ?`, f.player("Mike"))
+	f.join("Mike", "MDP", "approved")
+	f.sync(round1Tue)
+	if w := f.wallet("Mike"); w.Balance != 270 {
+		t.Errorf("balance after the signing = %d, want 270", w.Balance)
+	}
+	if n := f.scalar(`SELECT COUNT(*) FROM ledger WHERE player_id = ? AND kind = 'grant'`, f.player("Mike")); n != 1 {
+		t.Errorf("%d starting balances, want one", n)
+	}
+	err := f.e.PlaceBet(t.Context(), f.player("Mike"), f.series("JDG", "MDP"), f.team("JDG"), 30, round1Tue)
+	if !errors.Is(err, bets.ErrOwnTeam) {
+		t.Errorf("signed, keeping the bet on JDG = %v, want %v", err, bets.ErrOwnTeam)
+	}
+	f.bet("Mike", f.series("JDG", "MDP"), "MDP", 30, round1Tue)
+	f.checkConservation()
 }

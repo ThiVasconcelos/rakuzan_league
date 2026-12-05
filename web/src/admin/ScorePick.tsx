@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { Team } from '../api'
 import { TeamTag } from '../components/TeamTag'
 import { formatNumber } from '../format'
-import type { ResultInput } from './api'
+import { DOUBLE_WALKOVER, type ResultInput } from './api'
 import { sameResult, scoresOf } from './model'
 
 interface Props {
@@ -13,7 +13,7 @@ interface Props {
   teamB: Team
   value: ResultInput | null
   onChange: (value: ResultInput) => void
-  walkover?: boolean // offer a walkover per team (the admin's)
+  walkover?: boolean // offer a walkover per team, and a double one (the admin's)
 }
 
 // The result of a series as a choice among its valid scores, between the
@@ -63,6 +63,14 @@ export function ScorePick({ label, bestOf, teamA, teamB, value, onChange, walkov
                 {t('score.noShow', { team: team.tag })}
               </button>
             ))}
+            <button
+              type="button"
+              className="segmented__option"
+              aria-pressed={sameResult(value, DOUBLE_WALKOVER)}
+              onClick={() => onChange(DOUBLE_WALKOVER)}
+            >
+              {t('score.bothNoShow')}
+            </button>
           </div>
         </>
       )}

@@ -226,3 +226,57 @@ func TestTavernReadIsTheSitesOwn(t *testing.T) {
 		})
 	}
 }
+
+// TestTavernParticipants: who sits at Garen's table — a signed-in user
+// linked to a player on a roster (substitutes included) or to an approved
+// free agent. A free agent backs either side; a signed one, their team.
+func TestTavernParticipants(t *testing.T) {
+	tuesday := time.Date(2026, time.December, 8, 15, 0, 0, 0, time.UTC) // round 1 windows open
+	freeAgent := func(status string) string {
+		return `INSERT INTO players (nickname) VALUES ('Mike');
+			INSERT INTO free_agents (season_id, player_id, status, created_at)
+			SELECT 1, id, '` + status + `', '' FROM players WHERE nickname = 'Mike'`
+	}
+	const onMDP = `INSERT INTO roster_entries (team_id, player_id, position, status)
+		SELECT ` + mdpID + `, id, 'substitute', 'approved' FROM players WHERE nickname = 'Mike'`
+	tests := []struct {
+		name    string
+		setup   string // SQL; Mike is linked to nelly if he exists
+		status  int
+		ownTeam any // in JDG vs MDP, round 1's first series
+	}{
+		{"rostered", `UPDATE players SET nickname = 'Mike' WHERE nickname = 'Koba'`, http.StatusOK, nil},
+		{"substitute", `INSERT INTO players (nickname) VALUES ('Mike');` + onMDP, http.StatusOK, 6.0},
+		{"approved free agent", freeAgent("approved"), http.StatusOK, nil},
+		{"free agent waiting for an admin", freeAgent("pending"), http.StatusForbidden, nil},
+		{"signed free agent", freeAgent("signed") + ";" + onMDP, http.StatusOK, 6.0},
+		{"signed in, linked to no player", `SELECT 1`, http.StatusForbidden, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newAccountsHarness(t, false)
+			h.s.now = func() time.Time { return tuesday }
+			if _, err := h.db.Exec(tt.setup); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := h.db.Exec(`UPDATE players SET user_id = (SELECT id FROM users WHERE discord_id = ?) WHERE nickname = 'Mike'`,
+				nellyID); err != nil {
+				t.Fatal(err)
+			}
+			status, body := h.send(http.MethodGet, "/api/tavern", "", h.nelly)
+			if status != tt.status {
+				t.Fatalf("GET /api/tavern = %d %v, want %d", status, body, tt.status)
+			}
+			if status != http.StatusOK {
+				if body["error"] != codeNotParticipant {
+					t.Errorf("error = %v, want %s", body["error"], codeNotParticipant)
+				}
+				return
+			}
+			first := body["series"].([]any)[0].(map[string]any)
+			if first["ownTeam"] != tt.ownTeam || first["maxStake"] != 300.0 {
+				t.Errorf("JDG vs MDP = %v, want own team %v and the starting 300", first, tt.ownTeam)
+			}
+		})
+	}
+}

@@ -23,6 +23,7 @@ var (
 	ErrNotInSeries    = errors.New("league: team does not play the series")
 	ErrResultRecorded = errors.New("league: series already has a result")
 	ErrNotPresident   = errors.New("league: user presides no team this season")
+	ErrNeedsWinner    = errors.New("league: a playoff series needs a winner")
 )
 
 // ConfirmKind is what a president confirms about a series.
@@ -167,6 +168,20 @@ func RecordWalkover(ctx context.Context, db *sql.DB, seriesID, forfeit int64) er
 	return l.record(ctx, db, r)
 }
 
+// RecordDoubleWalkover records that neither team showed up: both lose,
+// each by the wins needed. A playoff series needs a winner, so it takes
+// none (ErrNeedsWinner).
+func RecordDoubleWalkover(ctx context.Context, db *sql.DB, seriesID int64) error {
+	l, err := locate(ctx, db, seriesID)
+	if err != nil {
+		return err
+	}
+	if _, _, playoff := PlayoffSlots(l.stage.Kind); playoff {
+		return ErrNeedsWinner
+	}
+	return l.record(ctx, db, Result{Walkover: true})
+}
+
 // record stores r with the series' sides as the bracket resolves them now:
 // a playoff result locks its sides, so a later correction elsewhere never
 // moves it to another team.
@@ -176,36 +191,72 @@ func (l located) record(ctx context.Context, db *sql.DB, r Result) error {
 		return err
 	}
 	return inTx(ctx, db, func(tx *sql.Tx) error {
-		return writeResult(ctx, tx, l.series.ID, a, b, r)
+		return l.writeResult(ctx, tx, a, b, r)
 	})
 }
 
 // writeResult stores the series' result. It settles every president's word
-// on the series, its time's too: none can change once a result is in.
-func writeResult(ctx context.Context, tx *sql.Tx, seriesID, a, b int64, r Result) error {
+// on the series, its time's too: none can change once a result is in. A
+// playoff result also locks the bracket's rank slots: every one it resolves
+// now is stored, so a late regular season correction moves the standings,
+// never the playoffs. The semifinal winner's slot is locked only by the
+// final's own result: l resolved it before this write, so a semifinal
+// correction would lock the old winner.
+func (l located) writeResult(ctx context.Context, tx *sql.Tx, a, b int64, r Result) error {
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE series SET team_a_id = ?, team_b_id = ?, score_a = ?, score_b = ?, walkover = ? WHERE id = ?`,
-		a, b, r.ScoreA, r.ScoreB, r.Walkover, seriesID); err != nil {
+		a, b, r.ScoreA, r.ScoreB, r.Walkover, l.series.ID); err != nil {
 		return err
 	}
-	return clearConfirmations(ctx, tx, seriesID, "")
+	if _, _, playoff := PlayoffSlots(l.stage.Kind); playoff {
+		for _, st := range l.season.Stages {
+			_, slotB, playoff := PlayoffSlots(st.Kind)
+			if !playoff {
+				continue
+			}
+			for _, s := range st.Series {
+				lockB := s.TeamB
+				if slotB == SlotSemifinalWinner {
+					lockB = 0
+				}
+				if _, err := tx.ExecContext(ctx, `
+					UPDATE series SET team_a_id = COALESCE(team_a_id, NULLIF(?, 0)),
+						team_b_id = COALESCE(team_b_id, NULLIF(?, 0))
+					WHERE id = ?`, s.TeamA, lockB, s.ID); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return clearConfirmations(ctx, tx, l.series.ID, "")
 }
 
-// ClearResult removes the series' result. A playoff series also releases
-// its sides, which the bracket resolves again.
+// ClearResult removes the series' result. The final also releases its
+// semifinal winner's side, which only its result locked; with no playoff
+// result left, every playoff series releases its sides too (writeResult
+// locked them), and the bracket resolves them again.
 func ClearResult(ctx context.Context, db *sql.DB, seriesID int64) error {
 	l, err := locate(ctx, db, seriesID)
 	if err != nil {
 		return err
 	}
-	_, _, playoff := PlayoffSlots(l.stage.Kind)
+	_, slotB, playoff := PlayoffSlots(l.stage.Kind)
 	return inTx(ctx, db, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE series SET score_a = NULL, score_b = NULL, walkover = 0,
-				team_a_id = CASE WHEN ? THEN NULL ELSE team_a_id END,
 				team_b_id = CASE WHEN ? THEN NULL ELSE team_b_id END
-			WHERE id = ?`, playoff, playoff, seriesID); err != nil {
+			WHERE id = ?`, slotB == SlotSemifinalWinner, seriesID); err != nil {
 			return err
+		}
+		if playoff {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE series SET team_a_id = NULL, team_b_id = NULL
+				WHERE stage_id IN (SELECT id FROM stages WHERE season_id = ?1 AND kind <> 'round')
+				  AND NOT EXISTS (SELECT 1 FROM series se JOIN stages st ON st.id = se.stage_id
+					WHERE st.season_id = ?1 AND st.kind <> 'round' AND se.score_a IS NOT NULL)`,
+				l.season.ID); err != nil {
+				return err
+			}
 		}
 		return clearConfirmations(ctx, tx, seriesID, "")
 	})
@@ -295,7 +346,7 @@ func Confirm(ctx context.Context, db *sql.DB, userID, teamID, seriesID int64, ki
 		if kind == ConfirmSchedule {
 			return writeSchedule(ctx, tx, seriesID, at)
 		}
-		return writeResult(ctx, tx, seriesID, a, b, r)
+		return l.writeResult(ctx, tx, a, b, r)
 	})
 	return official, err
 }

@@ -8,7 +8,18 @@ import { formatDay } from '../format'
 import { ADMIN_PATH } from '../routes'
 import { stageTitle } from '../season'
 import { Activity } from './Activity'
-import { admin, type AuditEntry, type Confirmation, getSeason, type Loadable, type Queue as QueueData, type Roster, useLoad } from './api'
+import { Admins } from './Admins'
+import {
+  admin,
+  type AuditEntry,
+  type Confirmation,
+  getSeason,
+  type Loadable,
+  type Member,
+  type Queue as QueueData,
+  type Roster,
+  useLoad,
+} from './api'
 import { LoadError, PanelHead, PanelPage, Refused } from './Panel'
 import { disputed, workOrder } from './model'
 import { Queue } from './Queue'
@@ -16,20 +27,22 @@ import { RosterEditor } from './RosterEditor'
 import { SeriesEditor } from './SeriesEditor'
 
 // The tabs and their value in the URL (?aba=).
-const TABS = { queue: 'fila', series: 'jogos', rosters: 'elencos', activity: 'atividade' } as const
+const TABS = { queue: 'fila', series: 'jogos', rosters: 'elencos', activity: 'atividade', admins: 'admins' } as const
 type Tab = keyof typeof TABS
 const TAB_KEYS = Object.keys(TABS) as Tab[]
 
 // The admin panel (design-manual → Panels): the approvals queue, series,
-// rosters and the activity log. Admins only.
+// rosters, the activity log and the admins. Admins only.
 export default function AdminPage() {
   const { t } = useTranslation('admin')
   return (
-    <PanelPage>{(me) => (me.roles.includes('admin') ? <AdminPanel /> : <Refused message={t('gate.notAdmin')} />)}</PanelPage>
+    <PanelPage>
+      {(me) => (me.roles.includes('admin') ? <AdminPanel me={me.user.id} /> : <Refused message={t('gate.notAdmin')} />)}
+    </PanelPage>
   )
 }
 
-function AdminPanel() {
+function AdminPanel({ me }: { me: number }) {
   const { t } = useTranslation('admin')
   const [params, setParams] = useSearchParams()
   const tab = TAB_KEYS.find((k) => TABS[k] === params.get('aba')) ?? 'queue'
@@ -37,6 +50,7 @@ function AdminPanel() {
   const [queue, reloadQueue] = useLoad(admin.queue)
   const [rosters, reloadRosters] = useLoad(admin.rosters, tab === 'rosters' || tab === 'activity')
   const [audit, reloadAudit] = useLoad(admin.audit, tab === 'activity')
+  const [members, reloadMembers] = useLoad(admin.members, tab === 'admins')
 
   const pending =
     queue.status === 'ready'
@@ -72,9 +86,10 @@ function AdminPanel() {
         <AdminTab
           tab={tab}
           season={season.value}
-          load={{ queue, rosters, audit }}
-          reload={{ season: reloadSeason, queue: reloadQueue, rosters: reloadRosters, audit: reloadAudit }}
+          load={{ queue, rosters, audit, members }}
+          reload={{ season: reloadSeason, queue: reloadQueue, rosters: reloadRosters, audit: reloadAudit, members: reloadMembers }}
           openSeries={Number(params.get('serie')) || undefined}
+          me={me}
         />
       )}
     </>
@@ -85,17 +100,19 @@ type Loads = {
   queue: Loadable<QueueData>
   rosters: Loadable<Roster[]>
   audit: Loadable<AuditEntry[]>
+  members: Loadable<Member[]>
 }
 
 interface TabProps {
   tab: Tab
   season: Season
   load: Loads
-  reload: Record<'season' | 'queue' | 'rosters' | 'audit', () => Promise<void>>
+  reload: Record<keyof Loads | 'season', () => Promise<void>>
   openSeries?: number
+  me: number // the viewer's user id
 }
 
-function AdminTab({ tab, season, load, reload, openSeries }: TabProps) {
+function AdminTab({ tab, season, load, reload, openSeries, me }: TabProps) {
   const { t } = useTranslation('admin')
   const teams = useMemo(() => new Map(season.teams.map((team) => [team.id, team])), [season.teams])
   const seriesLink = (id: number) => `${ADMIN_PATH}?aba=${TABS.series}&serie=${id}`
@@ -119,6 +136,12 @@ function AdminTab({ tab, season, load, reload, openSeries }: TabProps) {
         }}
       />
     )
+  }
+
+  if (tab === 'admins') {
+    if (load.members.status === 'error') return <LoadError code={load.members.code} retry={reload.members} />
+    if (load.members.status === 'loading') return <Loading />
+    return <Admins members={load.members.value} me={me} timeZone={season.timezone} reload={reload.members} />
   }
 
   if (load.rosters.status === 'error') return <LoadError code={load.rosters.code} retry={reload.rosters} />

@@ -57,10 +57,11 @@ func (s *Standing) record(won, lost int) {
 	}
 }
 
-// Standings ranks the teams on regular season results. Order: points →
-// head-to-head points among teams level on points → game difference →
-// games won → tag. The tag only keeps the order stable until the league
-// settles its final tiebreaker (docs/league_rules.md, open question 2).
+// Standings ranks the teams on regular season results (docs/league_rules.md,
+// Format). Order: points → a head-to-head mini-table among all the teams
+// level on points (its points, then its game difference) → overall game
+// difference → games won → tag. The tag only keeps the order stable where
+// the rules call for an admin decision, which the site does not record.
 // Head-to-head is a key, not a pairwise comparison, so a three-way cycle
 // (A beat B, B beat C, C beat A) still sorts consistently.
 func Standings(teams []Team, stages []Stage) []Standing {
@@ -71,7 +72,11 @@ func Standings(teams []Team, stages []Stage) []Standing {
 		tags[t.ID] = t.Tag
 	}
 
-	var closed []Series
+	type games struct {
+		s                        Series
+		wonA, lostA, wonB, lostB int
+	}
+	var closed []games
 	for _, st := range stages {
 		if st.Kind != StageRound {
 			continue
@@ -80,17 +85,27 @@ func Standings(teams []Team, stages []Stage) []Standing {
 			if s.Result == nil {
 				continue
 			}
-			closed = append(closed, s)
-			rows[s.TeamA].record(s.Result.ScoreA, s.Result.ScoreB)
-			rows[s.TeamB].record(s.Result.ScoreB, s.Result.ScoreA)
+			g := games{s, s.Result.ScoreA, s.Result.ScoreB, s.Result.ScoreB, s.Result.ScoreA}
+			if s.Result.DoubleWalkover() {
+				g.lostA, g.lostB = st.WinsNeeded(), st.WinsNeeded()
+			}
+			closed = append(closed, g)
+			rows[s.TeamA].record(g.wonA, g.lostA)
+			rows[s.TeamB].record(g.wonB, g.lostB)
 		}
 	}
 
-	headToHead := make(map[int64]int)
-	for _, s := range closed {
-		if rows[s.TeamA].Points() == rows[s.TeamB].Points() {
-			headToHead[s.Winner()] += pointsPerWin
+	// The mini-table: series between teams level on points.
+	h2hPoints, h2hGames := make(map[int64]int), make(map[int64]int)
+	for _, g := range closed {
+		if rows[g.s.TeamA].Points() != rows[g.s.TeamB].Points() {
+			continue
 		}
+		if w := g.s.Winner(); w != 0 {
+			h2hPoints[w] += pointsPerWin
+		}
+		h2hGames[g.s.TeamA] += g.wonA - g.lostA
+		h2hGames[g.s.TeamB] += g.wonB - g.lostB
 	}
 
 	out := make([]Standing, 0, len(rows))
@@ -100,7 +115,8 @@ func Standings(teams []Team, stages []Stage) []Standing {
 	slices.SortFunc(out, func(a, b Standing) int {
 		return cmp.Or(
 			cmp.Compare(b.Points(), a.Points()),
-			cmp.Compare(headToHead[b.TeamID], headToHead[a.TeamID]),
+			cmp.Compare(h2hPoints[b.TeamID], h2hPoints[a.TeamID]),
+			cmp.Compare(h2hGames[b.TeamID], h2hGames[a.TeamID]),
 			cmp.Compare(b.GameDiff(), a.GameDiff()),
 			cmp.Compare(b.GamesWon, a.GamesWon),
 			cmp.Compare(tags[a.TeamID], tags[b.TeamID]),

@@ -59,7 +59,8 @@
   "series": {
     "bestOf": "BO{{count}}",
     "won": "{{team}} won",
-    "wonByWalkover": "{{team}} won by walkover"
+    "wonByWalkover": "{{team}} won by walkover",
+    "doubleWalkover": "Both lost by walkover"
   },
   "status": {
     "awaiting_schedule": "Mandatory on the weekend",
@@ -110,15 +111,27 @@
     },
     "scheduling": {
       "title": "Agreed time",
-      "body": "Each round lasts one week. Monday to Friday, the presidents agree on a time for the series."
+      "body": "Each round lasts one week. Monday to Friday, the presidents agree on a time for the series: any day of the round's week works, but games are ideally played on the weekend."
     },
     "weekend": {
       "title": "Mandatory weekend",
-      "body": "Without an agreed time, the series is mandatory on Saturday or Sunday."
+      "body": "Without an agreed time, the series is mandatory on Saturday or Sunday. Only an admin postpones a series, at most into the next week: the playoffs wait for every regular season result, and only the final can go to the reserve day."
     },
     "walkover": {
       "title": "Walkover",
-      "body": "A team that misses the mandatory weekend loses by walkover: 2–0 in a BO3, 3–0 in a BO5."
+      "body": "A team that misses the mandatory weekend loses by walkover: 2–0 in a BO3, 3–0 in a BO5. If neither team shows up, both lose."
+    },
+    "draft": {
+      "title": "Draft and sides",
+      "body": "Standard tournament draft, not fearless. A coin flip picks the side of game 1; after that, the loser of the previous game picks. A remake doesn't count: the game is played again."
+    },
+    "roster": {
+      "title": "Substitutes",
+      "body": "Up to 5 substitutes per team, 10 players in all. Only players approved on the roster before the series can play."
+    },
+    "tiebreak": {
+      "title": "Tiebreakers",
+      "body": "Level on points: head-to-head among all the tied teams decides (wins, then game difference between them), then overall game difference, games won and, last, the admins."
     }
   },
   "calendar": {
@@ -159,7 +172,9 @@
     "timePlaceholder": "hh:mm",
     "invalidTime": "Use hh:mm, for example 21:30.",
     "timeZone": "Time zone: {{zone}}",
-    "done": "Done"
+    "done": "Done",
+    "weekend": "Weekend: the preferred time to play",
+    "weekendDay": "weekend, preferred"
   },
   "footer": {
     "legal": "Rakuzan League isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.",

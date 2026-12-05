@@ -20,6 +20,7 @@ const (
 	jdg, gen, mdp int64 = 1, 3, 6
 	jdgMDP        int64 = 1  // round 1's first series
 	semifinal     int64 = 16 // after the 15 round series
+	final         int64 = 17
 )
 
 var brt = func() *time.Location {
@@ -170,6 +171,36 @@ func TestSetSchedule(t *testing.T) {
 	}
 }
 
+func TestRecordDoubleWalkover(t *testing.T) {
+	tests := []struct {
+		name    string
+		series  int64
+		closed  bool // the regular season, so the semifinal has sides
+		wantErr error
+	}{
+		{"round series", jdgMDP, false, nil},
+		{"semifinal: a playoff needs a winner", semifinal, true, league.ErrNeedsWinner},
+		{"unknown series", 999, false, league.ErrSeriesNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			conn := seeded(t)
+			if tt.closed {
+				closeRegularSeason(t, conn)
+			}
+			if err := league.RecordDoubleWalkover(t.Context(), conn, tt.series); !errors.Is(err, tt.wantErr) {
+				t.Fatalf("RecordDoubleWalkover() = %v, want %v", err, tt.wantErr)
+			}
+			if tt.wantErr != nil {
+				return
+			}
+			if _, _, a, b, walkover, _ := series(t, conn, tt.series); a != 0 || b != 0 || !walkover {
+				t.Errorf("stored %d-%d walkover %v, want a 0-0 walkover", a, b, walkover)
+			}
+		})
+	}
+}
+
 // closeRegularSeason gives every round series a 2-0 for team A, so the
 // bracket resolves.
 func closeRegularSeason(t *testing.T, conn *sql.DB) {
@@ -189,7 +220,7 @@ func TestPlayoffResultLocksSides(t *testing.T) {
 		}
 		return league.Standings(s.Teams, s.Stages)
 	}
-	second, third := standings()[1].TeamID, standings()[2].TeamID
+	first, second, third := standings()[0].TeamID, standings()[1].TeamID, standings()[2].TeamID
 	if err := league.RecordResult(ctx, conn, semifinal, 3, 1); err != nil {
 		t.Fatal(err)
 	}
@@ -199,8 +230,8 @@ func TestPlayoffResultLocksSides(t *testing.T) {
 
 	// A late correction reorders the table: the semifinal keeps its teams.
 	run(t, conn, `UPDATE series SET score_a = 0, score_b = 2 WHERE stage_id IN (SELECT id FROM stages WHERE kind = 'round')`)
-	if s := standings(); s[1].TeamID == second && s[2].TeamID == third {
-		t.Fatal("the correction did not move the 2nd and 3rd")
+	if s := standings(); s[0].TeamID == first || s[1].TeamID == second && s[2].TeamID == third {
+		t.Fatal("the correction did not move the 1st, 2nd and 3rd")
 	}
 	s, err := league.LoadCurrentSeason(ctx, conn)
 	if err != nil {
@@ -211,12 +242,21 @@ func TestPlayoffResultLocksSides(t *testing.T) {
 		t.Errorf("semifinal after the correction = %+v, want %d beating %d", got, second, third)
 	}
 
-	// Clearing the result releases the sides to the bracket again.
+	// The bracket stands: the final keeps the 1st it had, not the new one.
+	if a, b, _, _, _, _ := series(t, conn, final); a != first || b != -1 {
+		t.Errorf("final sides = %d, %d; want the 1st when the semifinal was played, %d, and the semifinal's winner to come", a, b, first)
+	}
+
+	// Clearing the result releases the sides to the bracket again, the
+	// final's too: no playoff result is left.
 	if err := league.ClearResult(ctx, conn, semifinal); err != nil {
 		t.Fatal(err)
 	}
 	if a, b, scoreA, _, _, _ := series(t, conn, semifinal); a != -1 || b != -1 || scoreA != -1 {
 		t.Errorf("semifinal after clearing = %d, %d, score %d; want no sides, no result", a, b, scoreA)
+	}
+	if a, _, _, _, _, _ := series(t, conn, final); a != -1 {
+		t.Errorf("final side A after clearing the semifinal = %d, want none", a)
 	}
 	// A round series keeps its teams when cleared.
 	if err := league.ClearResult(ctx, conn, jdgMDP); err != nil {
@@ -224,6 +264,85 @@ func TestPlayoffResultLocksSides(t *testing.T) {
 	}
 	if a, b, scoreA, _, _, _ := series(t, conn, jdgMDP); a != jdg || b != mdp || scoreA != -1 {
 		t.Errorf("round series after clearing = %d, %d, score %d; want JDG, MDP, no result", a, b, scoreA)
+	}
+}
+
+// TestPlayoffCorrections corrects and removes playoff results: the final's
+// 1st stays the one locked by the first playoff result, and its other side
+// is the semifinal's current winner until the final has its own result.
+func TestPlayoffCorrections(t *testing.T) {
+	type ranks struct{ first, second, third int64 }
+	type step func(ctx context.Context, conn *sql.DB, r ranks) error
+	result := func(id int64, scoreA, scoreB int) step {
+		return func(ctx context.Context, conn *sql.DB, _ ranks) error {
+			return league.RecordResult(ctx, conn, id, scoreA, scoreB)
+		}
+	}
+	clearResult := func(id int64) step {
+		return func(ctx context.Context, conn *sql.DB, _ ranks) error { return league.ClearResult(ctx, conn, id) }
+	}
+	// secondForfeits gives the semifinal to the 3rd by walkover.
+	secondForfeits := func(ctx context.Context, conn *sql.DB, r ranks) error {
+		return league.RecordWalkover(ctx, conn, semifinal, r.second)
+	}
+	// secondTopsTable is a late regular season correction: the 2nd wins
+	// every series and is the new 1st.
+	secondTopsTable := func(ctx context.Context, conn *sql.DB, r ranks) error {
+		_, err := conn.ExecContext(ctx, `
+			UPDATE series SET score_a = CASE WHEN team_a_id = ?1 THEN 2 ELSE 0 END,
+				score_b = CASE WHEN team_a_id = ?1 THEN 0 ELSE 2 END
+			WHERE ?1 IN (team_a_id, team_b_id) AND stage_id IN (SELECT id FROM stages WHERE kind = 'round')`, r.second)
+		return err
+	}
+	tests := []struct {
+		name               string
+		steps              []step
+		storedB, resolvedB string // the final's side B: "2nd", "3rd", or "" for none stored
+	}{
+		{"semifinal corrected to the other team", []step{result(semifinal, 3, 0), result(semifinal, 1, 3)}, "", "3rd"},
+		{"semifinal corrected to a walkover", []step{result(semifinal, 3, 0), secondForfeits}, "", "3rd"},
+		{
+			"semifinal corrected after the final: the final keeps its teams",
+			[]step{result(semifinal, 3, 0), result(final, 3, 0), result(semifinal, 1, 3)}, "2nd", "2nd",
+		},
+		{
+			"final cleared, then the semifinal corrected",
+			[]step{result(semifinal, 3, 0), result(final, 3, 0), clearResult(final), result(semifinal, 1, 3)}, "", "3rd",
+		},
+		{
+			"final cleared after a late correction, then recorded again",
+			[]step{result(semifinal, 3, 1), result(final, 3, 0), secondTopsTable, clearResult(final), result(final, 3, 2)},
+			"2nd", "2nd",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			conn := seeded(t)
+			ctx := t.Context()
+			closeRegularSeason(t, conn)
+			s, err := league.LoadCurrentSeason(ctx, conn)
+			if err != nil {
+				t.Fatal(err)
+			}
+			table := league.Standings(s.Teams, s.Stages)
+			r := ranks{table[0].TeamID, table[1].TeamID, table[2].TeamID}
+			for i, step := range tt.steps {
+				if err := step(ctx, conn, r); err != nil {
+					t.Fatalf("step %d: %v", i+1, err)
+				}
+			}
+			team := map[string]int64{"": -1, "2nd": r.second, "3rd": r.third}
+			if a, b, _, _, _, _ := series(t, conn, final); a != r.first || b != team[tt.storedB] {
+				t.Errorf("final stored sides = %d, %d; want %d, %d", a, b, r.first, team[tt.storedB])
+			}
+			if s, err = league.LoadCurrentSeason(ctx, conn); err != nil {
+				t.Fatal(err)
+			}
+			league.ResolveBracket(s.Stages, league.Standings(s.Teams, s.Stages))
+			if got := s.Stages[len(s.Stages)-1].Series[0]; got.TeamA != r.first || got.TeamB != team[tt.resolvedB] {
+				t.Errorf("final resolved sides = %d, %d; want %d, %d", got.TeamA, got.TeamB, r.first, team[tt.resolvedB])
+			}
+		})
 	}
 }
 

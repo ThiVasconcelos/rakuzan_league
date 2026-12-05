@@ -232,8 +232,8 @@ type Outcome string
 const (
 	OutcomePending Outcome = "pending" // not settled
 	OutcomeWon     Outcome = "won"     // it backed the winner
-	// OutcomeLost: it backed the loser; what it was raised by after the
-	// close came back.
+	// OutcomeLost: it backed the loser, and what it was raised by after the
+	// close came back; or both teams lost (a double walkover, never settled).
 	OutcomeLost Outcome = "lost"
 	// OutcomeRefunded: all of it came back — placed only after the close, or
 	// on a team that no longer plays the series.
@@ -297,6 +297,7 @@ func (r Rules) wallet(ctx context.Context, q querier, player, season int64) (Wal
 func playerBets(ctx context.Context, q querier, player, season int64) ([]Bet, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT b.series_id, b.team_id, b.stake, COALESCE(bs.settled_at IS NOT NULL, 0),
+			COALESCE(se.walkover AND se.score_a = se.score_b, 0), -- a double walkover: never settled, lost
 			(SELECT COALESCE(SUM(amount), 0) FROM ledger
 			 WHERE player_id = ?1 AND series_id = b.series_id AND kind IN (?3, ?5)),
 			(SELECT COALESCE(SUM(amount), 0) FROM ledger
@@ -313,11 +314,11 @@ func playerBets(ctx context.Context, q querier, player, season int64) ([]Bet, er
 	out := []Bet{}
 	for rows.Next() {
 		var (
-			b             Bet
-			settled       bool
-			won, refunded int64
+			b                       Bet
+			settled, doubleWalkover bool
+			won, refunded           int64
 		)
-		if err := rows.Scan(&b.SeriesID, &b.TeamID, &b.Stake, &settled, &won, &refunded); err != nil {
+		if err := rows.Scan(&b.SeriesID, &b.TeamID, &b.Stake, &settled, &doubleWalkover, &won, &refunded); err != nil {
 			return nil, err
 		}
 		b.Returned = won + refunded
@@ -326,6 +327,8 @@ func playerBets(ctx context.Context, q querier, player, season int64) ([]Bet, er
 		// that left the series: they reach the stake only when none of it
 		// counted.
 		switch {
+		case doubleWalkover:
+			b.Outcome = OutcomeLost
 		case !settled:
 			b.Outcome = OutcomePending
 		case won > 0:

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -91,6 +92,8 @@ func TestAdminSeries(t *testing.T) {
 		{"playoff sides undecided", http.MethodPut, semifinalSeries + "/result", `{"scoreA": 3, "scoreB": 0}`, http.StatusConflict, "sides_undecided"},
 		{"result", http.MethodPut, jdgVsMDP + "/result", `{"scoreA": 2, "scoreB": 1}`, http.StatusNoContent, ""},
 		{"walkover", http.MethodPut, mkoiVsKONO + "/result", `{"forfeit": 5}`, http.StatusNoContent, ""},
+		{"double walkover in the playoffs", http.MethodPut, semifinalSeries + "/result", `{"doubleWalkover": true}`, http.StatusConflict, "needs_winner"},
+		{"double walkover", http.MethodPut, "/api/admin/series/4/result", `{"doubleWalkover": true}`, http.StatusNoContent, ""},
 	}
 	for _, tt := range tests {
 		status, body := h.send(tt.method, tt.path, tt.body, h.nelly)
@@ -105,6 +108,9 @@ func TestAdminSeries(t *testing.T) {
 	}
 	if n := h.count(`SELECT COUNT(*) FROM series WHERE id = 2 AND walkover = 1 AND score_a = 2 AND score_b = 0`); n != 1 {
 		t.Error("KONO's walkover is not 2-0 for MKOI")
+	}
+	if n := h.count(`SELECT COUNT(*) FROM series WHERE id = 4 AND walkover = 1 AND score_a = 0 AND score_b = 0`); n != 1 {
+		t.Error("round 2's first series is not a double walkover")
 	}
 	// The result opened its MVP poll at once; the walkover opened none.
 	if n := h.count(`SELECT COUNT(*) FROM mvp_polls WHERE voided_at IS NULL`); n != 1 {
@@ -128,7 +134,7 @@ func TestAdminSeries(t *testing.T) {
 	for _, e := range entries {
 		actions = append(actions, e.(map[string]any)["action"].(string))
 	}
-	want := []string{"series.schedule", "series.clear", "series.result", "series.result", "series.schedule"}
+	want := []string{"series.schedule", "series.clear", "series.result", "series.result", "series.result", "series.schedule"}
 	if strings.Join(actions, " ") != strings.Join(want, " ") {
 		t.Errorf("audit actions = %v, want %v", actions, want)
 	}
@@ -339,5 +345,107 @@ func TestPresidentPanel(t *testing.T) {
 	}
 	if !signed || panel["competitionRunning"] != true {
 		t.Errorf("MDP's panel = %v, want Nova on the roster, competition running", panel)
+	}
+}
+
+// TestAdminGrants: nelly is a root admin (ADMIN_DISCORD_IDS); she makes
+// other an admin, who makes gala one, then gala takes other's back. Roles
+// are read on every request, so each change shows on the next one.
+func TestAdminGrants(t *testing.T) {
+	h := newAdminHarness(t)
+	h.discord.user = map[string]any{"id": "80351110224678914", "username": "gala", "global_name": "Gala", "avatar": nil}
+	gala := h.signIn()
+	// Users in sign-in order.
+	const nelly, other, galaPath = "/api/admin/admins/1", "/api/admin/admins/2", "/api/admin/admins/3"
+
+	isAdmin := func(session *http.Cookie) bool {
+		_, me := h.me(session)
+		roles, _ := me["roles"].([]any)
+		return len(roles) == 1 && roles[0] == "admin"
+	}
+	tests := []struct {
+		name    string
+		method  string
+		path    string
+		session *http.Cookie
+		status  int
+		code    string
+		admins  [3]bool // nelly, other, gala afterwards
+	}{
+		{"not an admin lists", http.MethodGet, "/api/admin/admins", h.other, http.StatusForbidden, codeForbidden, [3]bool{true, false, false}},
+		{"not an admin grants", http.MethodPut, galaPath, h.other, http.StatusForbidden, codeForbidden, [3]bool{true, false, false}},
+		{"bad user id", http.MethodPut, "/api/admin/admins/x", h.nelly, http.StatusBadRequest, codeInvalidUserID, [3]bool{true, false, false}},
+		{"never signed in", http.MethodPut, "/api/admin/admins/99", h.nelly, http.StatusNotFound, "user_not_found", [3]bool{true, false, false}},
+		{"root grants", http.MethodPut, other, h.nelly, http.StatusNoContent, "", [3]bool{true, true, false}},
+		{"granted twice", http.MethodPut, other, h.nelly, http.StatusConflict, "already_admin", [3]bool{true, true, false}},
+		{"granted admin grants", http.MethodPut, galaPath, h.other, http.StatusNoContent, "", [3]bool{true, true, true}},
+		{"root is not granted", http.MethodPut, nelly, h.other, http.StatusConflict, "root_admin", [3]bool{true, true, true}},
+		{"root is not revoked", http.MethodDelete, nelly, gala, http.StatusConflict, "root_admin", [3]bool{true, true, true}},
+		{"own grant", http.MethodDelete, other, h.other, http.StatusConflict, "own_grant", [3]bool{true, true, true}},
+		{"revoked", http.MethodDelete, other, gala, http.StatusNoContent, "", [3]bool{true, false, true}},
+		{"revoked admin acts", http.MethodDelete, galaPath, h.other, http.StatusForbidden, codeForbidden, [3]bool{true, false, true}},
+		{"revoked twice", http.MethodDelete, other, h.nelly, http.StatusConflict, "not_granted", [3]bool{true, false, true}},
+	}
+	for _, tt := range tests {
+		status, body := h.send(tt.method, tt.path, "", tt.session)
+		if status != tt.status || tt.code != "" && body["error"] != tt.code {
+			t.Errorf("%s: %s %s = %d %v, want %d %s", tt.name, tt.method, tt.path, status, body, tt.status, tt.code)
+		}
+		if got := [3]bool{isAdmin(h.nelly), isAdmin(h.other), isAdmin(gala)}; got != tt.admins {
+			t.Errorf("%s: admins = %v, want %v", tt.name, got, tt.admins)
+		}
+	}
+
+	_, body := h.send(http.MethodGet, "/api/admin/admins", "", h.nelly)
+	users, _ := body["users"].([]any)
+	if len(users) != 3 {
+		t.Fatalf("GET /api/admin/admins = %v, want the three users", body)
+	}
+	byName := map[string]map[string]any{}
+	for _, u := range users {
+		byName[u.(map[string]any)["name"].(string)] = u.(map[string]any)
+	}
+	if byName["Nelly"]["admin"] != "root" || byName["Nelly"]["grant"] != nil || byName["Other"]["admin"] != nil {
+		t.Errorf("nelly %v, other %v: want root, not an admin", byName["Nelly"], byName["Other"])
+	}
+	if g, _ := byName["Gala"]["grant"].(map[string]any); byName["Gala"]["admin"] != "granted" ||
+		g["by"].(map[string]any)["name"] != "Other" || g["at"] == "" {
+		t.Errorf("gala = %v, want granted by Other", byName["Gala"])
+	}
+	if n := h.count(`SELECT COUNT(*) FROM audit_log WHERE action IN ('admin.grant', 'admin.revoke')`); n != 3 {
+		t.Errorf("%d grants and revokes audited, want 3", n)
+	}
+}
+
+// TestAdminGrantsSameOrigin: a grant or revoke from another site, or
+// without a JSON body, is refused before anything is written.
+func TestAdminGrantsSameOrigin(t *testing.T) {
+	h := newAdminHarness(t)
+	for _, tt := range []struct {
+		name              string
+		method            string
+		site, contentType string
+		status            int
+		code              string
+	}{
+		{"grant from another site", http.MethodPut, "cross-site", "application/json", http.StatusForbidden, codeCrossOrigin},
+		{"grant as a form", http.MethodPut, "same-origin", "application/x-www-form-urlencoded", http.StatusUnsupportedMediaType, codeJSONRequired},
+		{"revoke from another site", http.MethodDelete, "cross-site", "application/json", http.StatusForbidden, codeCrossOrigin},
+		{"revoke without a body type", http.MethodDelete, "same-origin", "", http.StatusUnsupportedMediaType, codeJSONRequired},
+	} {
+		req := httptest.NewRequest(tt.method, "/api/admin/admins/2", nil)
+		req.Header.Set("Sec-Fetch-Site", tt.site)
+		if tt.contentType != "" {
+			req.Header.Set("Content-Type", tt.contentType)
+		}
+		resp := h.do(req, h.nelly)
+		var body map[string]any
+		json.NewDecoder(resp.Body).Decode(&body)
+		if resp.StatusCode != tt.status || body["error"] != tt.code {
+			t.Errorf("%s = %d %v, want %d %s", tt.name, resp.StatusCode, body, tt.status, tt.code)
+		}
+	}
+	if n := h.count(`SELECT COUNT(*) FROM admin_grants`); n != 0 {
+		t.Errorf("%d grants written by refused requests", n)
 	}
 }

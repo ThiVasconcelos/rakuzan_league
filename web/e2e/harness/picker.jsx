@@ -26,14 +26,14 @@ export function Harness() {
       >
         {t('nav.otherLanguage')}
       </button>
-      {/* Round 4's agreeing days, Mon 11 – Fri 15/01/2027. */}
+      {/* Round 4's week, Mon 11 – Sun 17/01/2027, as the series editor gives it. */}
       <DateTimePicker
         label={t('rules.scheduling.title')}
         value={value}
         onChange={setValue}
         timeZone="America/Sao_Paulo"
         min="2027-01-11"
-        max="2027-01-15"
+        max="2027-01-17"
       />
       <output data-testid="value">{value ?? ''}</output>
       <ul data-testid="numbers">

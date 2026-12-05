@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"errors"
-	"slices"
 	"time"
 )
 
@@ -49,17 +48,20 @@ func (s *Service) SignIn(ctx context.Context, code, verifier string, now time.Ti
 	return token, tx.Commit()
 }
 
-// User returns the owner of the session token.
+// User returns the owner of the session token. Its roles are read on every
+// call, so a revoked admin grant takes effect on the next request.
 func (s *Service) User(ctx context.Context, token string, now time.Time) (User, error) {
 	var (
-		u      User
-		avatar sql.NullString
+		u       User
+		avatar  sql.NullString
+		granted bool
 	)
 	err := s.db.QueryRowContext(ctx, `
-		SELECT u.id, u.discord_id, u.name, u.avatar
+		SELECT u.id, u.discord_id, u.name, u.avatar,
+			EXISTS (SELECT 1 FROM admin_grants g WHERE g.user_id = u.id)
 		FROM sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = ? AND s.expires_at > ?`, hashToken(token), instant(now)).
-		Scan(&u.ID, &u.DiscordID, &u.Name, &avatar)
+		Scan(&u.ID, &u.DiscordID, &u.Name, &avatar, &granted)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNoSession
 	}
@@ -68,7 +70,7 @@ func (s *Service) User(ctx context.Context, token string, now time.Time) (User, 
 	}
 	u.AvatarURL = avatarURL(u.DiscordID, avatar.String)
 	u.Roles = []Role{}
-	if slices.Contains(s.cfg.Admins, u.DiscordID) {
+	if granted || s.root(u.DiscordID) {
 		u.Roles = append(u.Roles, RoleAdmin)
 	}
 	return u, nil

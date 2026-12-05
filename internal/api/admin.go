@@ -16,8 +16,9 @@ import (
 )
 
 // The admin panel's API (docs/league_rules.md, Roles): the approvals queue,
-// series results and agreed times, rosters, and a Riot refresh of one
-// player. Every write lands in the audit log.
+// series results and agreed times, rosters, a Riot refresh of one player,
+// and the admins granted in the app (docs/auth.md, Roles). Every write
+// lands in the audit log.
 
 const (
 	codeInvalidSeriesID      = "invalid_series_id"
@@ -25,6 +26,7 @@ const (
 	codeInvalidSigningID     = "invalid_signing_id"
 	codeInvalidRequestID     = "invalid_request_id"
 	codeInvalidApplicationID = "invalid_application_id"
+	codeInvalidUserID        = "invalid_user_id"
 )
 
 // refreshTime bounds an admin's Riot refresh of a player, under the HTTP
@@ -48,6 +50,7 @@ var panelErrors = []struct {
 	{league.ErrNotInSeries, http.StatusBadRequest, "not_in_series"},
 	{league.ErrResultRecorded, http.StatusConflict, "result_recorded"},
 	{league.ErrNotPresident, http.StatusForbidden, "not_president"},
+	{league.ErrNeedsWinner, http.StatusConflict, "needs_winner"},
 	{accounts.ErrTeamNotFound, http.StatusNotFound, "team_not_found"},
 	{accounts.ErrNotOnRoster, http.StatusNotFound, "not_on_roster"},
 	{accounts.ErrEntryPending, http.StatusConflict, "entry_pending"},
@@ -58,6 +61,11 @@ var panelErrors = []struct {
 	{ingest.ErrNotCollected, http.StatusConflict, "not_collected"},
 	{riot.ErrRateLimited, http.StatusTooManyRequests, "slow_down"},
 	{riot.ErrKeyRejected, http.StatusServiceUnavailable, "riot_unavailable"},
+	{auth.ErrUserNotFound, http.StatusNotFound, "user_not_found"},
+	{auth.ErrRootAdmin, http.StatusConflict, "root_admin"},
+	{auth.ErrAlreadyAdmin, http.StatusConflict, "already_admin"},
+	{auth.ErrNotGranted, http.StatusConflict, "not_granted"},
+	{auth.ErrOwnGrant, http.StatusConflict, "own_grant"},
 }
 
 // writePanel answers a panel request like writeAccounts, with the panels'
@@ -143,6 +151,13 @@ func (s *server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/admin/teams/{id}/president", s.requireAdmin(s.adminPresident))
 	mux.HandleFunc("PATCH /api/admin/players/{id}", s.requireAdmin(s.adminEditPlayer))
 	mux.HandleFunc("POST /api/admin/players/{id}/refresh", s.requireAdmin(s.adminRefresh))
+
+	mux.HandleFunc("GET /api/admin/admins", s.requireAdmin(s.adminMembers))
+	mux.HandleFunc("PUT /api/admin/admins/{id}", s.requireAdmin(s.adminGrant("admin.grant", (*auth.Service).GrantAdmin)))
+	mux.HandleFunc("DELETE /api/admin/admins/{id}", s.requireAdmin(s.adminGrant("admin.revoke",
+		func(a *auth.Service, ctx context.Context, adminID, userID int64, _ time.Time) (string, error) {
+			return a.RevokeAdmin(ctx, adminID, userID)
+		})))
 }
 
 // adminQueueView is GET /api/admin/queue: everything waiting for an admin.
@@ -218,11 +233,13 @@ func (s *server) adminSchedule(w http.ResponseWriter, r *http.Request) {
 }
 
 // resultBody is a series result: a played score {"scoreA": 2, "scoreB": 1},
-// or a walkover {"forfeit": <the team that did not show up>}.
+// a walkover {"forfeit": <the team that did not show up>}, or a double
+// walkover {"doubleWalkover": true}, neither team there.
 type resultBody struct {
-	ScoreA  *int  `json:"scoreA,omitempty"`
-	ScoreB  *int  `json:"scoreB,omitempty"`
-	Forfeit int64 `json:"forfeit,omitempty"`
+	ScoreA         *int  `json:"scoreA,omitempty"`
+	ScoreB         *int  `json:"scoreB,omitempty"`
+	Forfeit        int64 `json:"forfeit,omitempty"`
+	DoubleWalkover bool  `json:"doubleWalkover,omitempty"`
 }
 
 // adminResult records or corrects a series' result.
@@ -237,6 +254,8 @@ func (s *server) adminResult(w http.ResponseWriter, r *http.Request) {
 	}
 	var err error
 	switch {
+	case body.DoubleWalkover:
+		err = league.RecordDoubleWalkover(r.Context(), s.db, id)
 	case body.Forfeit != 0:
 		err = league.RecordWalkover(r.Context(), s.db, id, body.Forfeit)
 	case body.ScoreA == nil || body.ScoreB == nil:
@@ -394,4 +413,34 @@ func (s *server) adminRefresh(w http.ResponseWriter, r *http.Request) {
 		s.audit(r, "player.refresh", fmt.Sprintf("player:%d", id), done)
 	}
 	s.writePanel(w, http.StatusOK, done, err)
+}
+
+// adminMembers returns {"users": [...]}: everyone who ever signed in, by
+// name, each with where their admin role comes from, if anywhere.
+func (s *server) adminMembers(w http.ResponseWriter, r *http.Request) {
+	members, err := s.auth.Members(r.Context())
+	for _, m := range members {
+		if m.Player != nil {
+			m.Player.Slug = league.Slug(m.Player.Nickname)
+		}
+	}
+	s.writePanel(w, http.StatusOK, map[string][]auth.Member{"users": members}, err)
+}
+
+// adminGrant answers a grant or a revoke of the admin role on the user in
+// the path, audited as action with the user's name.
+func (s *server) adminGrant(action string,
+	write func(a *auth.Service, ctx context.Context, adminID, userID int64, now time.Time) (string, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, ok := pathID(w, r, "id", codeInvalidUserID)
+		if !ok {
+			return
+		}
+		u, _ := auth.UserFrom(r.Context())
+		name, err := write(s.auth, r.Context(), u.ID, userID, s.now())
+		if err == nil {
+			s.audit(r, action, fmt.Sprintf("user:%d", userID), map[string]string{"name": name})
+		}
+		s.writePanel(w, http.StatusNoContent, nil, err)
+	}
 }

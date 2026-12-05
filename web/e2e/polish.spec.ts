@@ -115,7 +115,7 @@ test('formats numbers in the active language', async ({ page }) => {
 })
 
 test.describe('date-time picker', () => {
-  // Wednesday of round 4, in the season's timezone; the harness allows Mon 11 – Fri 15/01.
+  // Wednesday of round 4, in the season's timezone; the harness allows its week, Mon 11 – Sun 17/01.
   test.beforeEach(async ({ page }) => {
     await page.clock.setFixedTime(new Date('2027-01-13T12:00:00-03:00'))
     await page.goto('/e2e/harness/picker.html')
@@ -130,21 +130,28 @@ test.describe('date-time picker', () => {
     await page.keyboard.press('Enter')
     await expect(field).toHaveAttribute('aria-expanded', 'true')
     const grid = page.getByRole('grid', { name: /janeiro/ })
-    // Opens on today, marked as such.
-    await expect(grid.getByRole('gridcell', { name: /13 de janeiro de 2027, Hoje/ })).toBeFocused()
-    await expect(grid.locator('[aria-current="date"]')).toContainText('13')
+    // Opens on the week's Saturday: games are ideally played on the
+    // weekend, which every Saturday and Sunday marks. Today is marked too.
+    await expect(grid.getByRole('gridcell', { name: /16 de janeiro de 2027, fim de semana/ })).toBeFocused()
+    await expect(grid.locator('.cal__day--weekend')).toHaveCount(10)
+    await expect(grid.getByRole('gridcell', { name: /17 de janeiro de 2027, fim de semana/ })).toBeVisible()
+    await expect(page.getByText('Fim de semana: o horário preferido para jogar')).toBeVisible()
+    await expect(grid.getByRole('gridcell', { name: /13 de janeiro de 2027, Hoje/ })).toHaveAttribute('aria-current', 'date')
 
     // Arrows move a day; focus never leaves the allowed days.
     await page.keyboard.press('ArrowRight')
-    await expect(grid.getByRole('gridcell', { name: /14 de janeiro/ })).toBeFocused()
+    await expect(grid.getByRole('gridcell', { name: /17 de janeiro/ })).toBeFocused()
     await page.keyboard.press('ArrowDown')
-    await expect(grid.getByRole('gridcell', { name: /15 de janeiro/ })).toBeFocused()
+    await expect(grid.getByRole('gridcell', { name: /17 de janeiro/ })).toBeFocused()
     await page.keyboard.press('Home')
     await expect(grid.getByRole('gridcell', { name: /11 de janeiro/ })).toBeFocused()
     await page.keyboard.press('ArrowLeft')
     await expect(grid.getByRole('gridcell', { name: /11 de janeiro/ })).toBeFocused()
     await expect(grid.getByRole('gridcell', { name: /10 de janeiro/ })).toHaveAttribute('aria-disabled', 'true')
     await page.keyboard.press('End')
+    await expect(grid.getByRole('gridcell', { name: /17 de janeiro/ })).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
     await page.keyboard.press('Enter')
     await expect(grid.getByRole('gridcell', { name: /15 de janeiro/ })).toHaveAttribute('aria-selected', 'true')
     await expect(field).toContainText('falta o horário')
@@ -188,10 +195,11 @@ test.describe('date-time picker', () => {
     const grid = page.getByRole('grid', { name: /January/ })
     await expect(grid.getByRole('columnheader').first()).toContainText('Monday')
     // Out of range: not pickable (force: Playwright never clicks a disabled cell itself).
-    await grid.getByRole('gridcell', { name: /16 January/ }).click({ force: true })
+    await grid.getByRole('gridcell', { name: /18 January/ }).click({ force: true })
     await expect(grid.locator('[aria-selected="true"]')).toHaveCount(0)
     // Nor focusable: the keys then act on the day that shows focus.
-    await expect(grid.getByRole('gridcell', { name: /16 January/ })).not.toBeFocused()
+    await expect(grid.getByRole('gridcell', { name: /18 January/ })).not.toBeFocused()
+    await expect(grid.getByRole('gridcell', { name: /16 January 2027, weekend, preferred/ })).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(grid.locator('[aria-selected="true"]')).toBeFocused()
     await grid.getByRole('gridcell', { name: /12 January/ }).click()

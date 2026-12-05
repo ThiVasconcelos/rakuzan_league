@@ -12,6 +12,7 @@ import {
   zonedParts,
 } from '../dates'
 import { formatDateTime, formatDay, formatFullDay, formatMonth, formatTimeZone } from '../format'
+import { Basketball } from './Basketball'
 import { Icon } from './Icon'
 
 /*
@@ -27,13 +28,18 @@ import { Icon } from './Icon'
  * - timeZone    IANA zone the day and time are read in (season.timezone);
  *               its name shows under the field.
  * - min, max    First and last day that can be picked, "YYYY-MM-DD" in
- *               timeZone (e.g. a stage's startsOn and schedulingEnds).
+ *               timeZone (e.g. a stage's startsOn and weekendEnds).
  *               Days outside are disabled and the keyboard stays inside.
  * - error       Message under the field; marks the field invalid.
  * - quickTimes  Shortcut times, "HH:MM"; defaults to 19:00–22:00 on the hour.
  *
+ * Saturdays and Sundays are marked: games are ideally played on the weekend
+ * (docs/league_rules.md, Weekly cycle). Without a pick, the panel opens on
+ * the range's first Saturday — a stage week's weekend — else on today,
+ * clamped to min/max.
+ *
  * Keyboard: Enter or Space on the field opens it and focuses the picked
- * day (else today, clamped to min/max). Arrows move a day or a week,
+ * day (else the day above). Arrows move a day or a week,
  * Home/End to the week's ends, Page Up/Down a month; Enter or Space picks
  * the day; Esc closes and returns focus to the field.
  */
@@ -55,6 +61,9 @@ interface Draft {
 }
 
 const QUICK_TIMES = ['19:00', '20:00', '21:00', '22:00']
+
+const SATURDAY = 5 // weekdayIndex counts from Monday
+const isWeekend = (date: string) => weekdayIndex(date) >= SATURDAY
 
 const STEPS: Record<string, (date: string) => string> = {
   ArrowLeft: (d) => addDays(d, -1),
@@ -90,6 +99,13 @@ export function DateTimePicker({ label, value, onChange, timeZone, min, max, err
   const clamp = (date: string) => (min && date < min ? min : max && date > max ? max : date)
 
   const [today] = useState(() => zonedParts(new Date(), timeZone).date)
+  // The day the panel opens on: the pick, else the range's first Saturday,
+  // else today.
+  const opening = (picked: string | null) => {
+    if (picked) return clamp(picked)
+    const saturday = min && addDays(min, (SATURDAY - weekdayIndex(min) + 7) % 7)
+    return saturday && inRange(saturday) ? saturday : clamp(today)
+  }
   const [draft, setDraft] = useState(() => draftOf(value, timeZone))
   // A new value from the parent replaces the draft.
   const [synced, setSynced] = useState(value)
@@ -98,7 +114,7 @@ export function DateTimePicker({ label, value, onChange, timeZone, min, max, err
     setDraft(draftOf(value, timeZone))
   }
   const [open, setOpen] = useState(false)
-  const [focusDay, setFocusDay] = useState(() => clamp(draft.date ?? today))
+  const [focusDay, setFocusDay] = useState(() => opening(draft.date))
   const [typed, setTyped] = useState<string | null>(null) // the free time field while edited
   const [badTime, setBadTime] = useState(false)
   const weekdays = useMemo(() => weekdayNames(lng), [lng])
@@ -120,7 +136,7 @@ export function DateTimePicker({ label, value, onChange, timeZone, min, max, err
     onChange(iso)
   }
   const openPanel = () => {
-    setFocusDay(clamp(draft.date ?? today))
+    setFocusDay(opening(draft.date))
     focusGrid.current = true
     setOpen(true)
   }
@@ -245,7 +261,9 @@ export function DateTimePicker({ label, value, onChange, timeZone, min, max, err
                     date ? (
                       <td
                         key={date}
-                        className={date === today ? 'cal__day cal__day--today' : 'cal__day'}
+                        className={['cal__day', date === today && 'cal__day--today', isWeekend(date) && 'cal__day--weekend']
+                          .filter(Boolean)
+                          .join(' ')}
                         tabIndex={date === focusDay ? 0 : -1}
                         aria-selected={date === draft.date}
                         aria-disabled={inRange(date) ? undefined : true}
@@ -258,9 +276,11 @@ export function DateTimePicker({ label, value, onChange, timeZone, min, max, err
                           <span className="cal__num" aria-hidden="true">
                             {Number(date.slice(8))}
                           </span>
+                          {isWeekend(date) && <Basketball size="sm" />}
                           <span className="sr-only">
                             {formatFullDay(date, lng)}
                             {date === today && `, ${t('calendar.today')}`}
+                            {isWeekend(date) && `, ${t('picker.weekendDay')}`}
                           </span>
                         </div>
                       </td>
@@ -272,6 +292,10 @@ export function DateTimePicker({ label, value, onChange, timeZone, min, max, err
               ))}
             </tbody>
           </table>
+          <p className="dtp__legend">
+            <Basketball size="sm" />
+            {t('picker.weekend')}
+          </p>
           <div className="dtp__times">
             <span className="field__label" id={ids.times}>
               {t('picker.time')}

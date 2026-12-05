@@ -12,7 +12,24 @@ Decided on 2026-12-04. Items marked *(proposed)* still need a confirmation.
 - Hidden route, not in the nav — something like
   `/beco-escuro-do-perigo/taverna-do-kraken/nada-ilegal` *(wording
   proposed)*.
-- Players on a roster, substitutes included, signed in with Discord.
+- **Who sits at the table** (decided 2026-12-05): a user signed in with
+  Discord and linked to a player (docs/league_rules.md, Linking a Discord
+  account to a player) who either
+  - is on a team's approved roster this season, substitutes included — a
+    team whose application an admin approved before the championship
+    started is rostered, so its players are in; or
+  - is an approved free agent of the season (docs/league_rules.md, Player
+    registration).
+
+  Everyone else — signed out, signed in but linked to no player, a free
+  agent or a proposed player still waiting for an admin, a rejected one —
+  gets `not_participant`.
+- Free agents play by the same rules: the starting balance, a bet on every
+  series, Sivir's fines. With no team of their own, the own-team rule
+  never binds them: they back either side.
+- A free agent a team signs becomes a roster player and keeps their one
+  wallet: one starting balance per player and season, never two. From
+  then on they back their team in its series.
 - Desktop first. The bet screen itself must still work on a phone.
 - No E2E tests (CLAUDE.md); the betting rules get Go unit tests.
 
@@ -91,8 +108,10 @@ Movement is point to point (click or arrow keys), not free WASD.
 
 ## Open questions
 
-1. Can signed-in non-players walk in and watch?
-2. The proposed values above.
+1. The proposed values above.
+
+Answered: signed-in users who are not participants do not walk in to
+watch either — the tavern is for participants only (Access, 2026-12-05).
 
 ## Engine
 
@@ -107,13 +126,12 @@ does; deleting the season removes everything.
   player are the alley pot, which spans seasons.
 - **Sync.** Every write first brings the current season up to the given
   instant, in the same transaction: grant the starting balance to each
-  participant (approved roster entry, substitutes included) that has none
-  this season, mark the series taking bets as open, close the windows that
-  are over, settle the closed series. A refused operation rolls back
-  whole. A scheduler runs Sync so windows open and close on time. The
-  league loader cannot run inside the transaction, so the season is read
-  just before it; if the league changed in between, the operation reads
-  it again.
+  participant (Access) that has none this season, mark the series taking
+  bets as open, close the windows that are over, settle the closed
+  series. A refused operation rolls back whole. A scheduler runs Sync so
+  windows open and close on time. The league loader cannot run inside
+  the transaction, so the season is read just before it; if the league
+  changed in between, the operation reads it again.
 - **Window.** From the stage's Monday 00:00 until the agreed time, or
   Saturday 00:00 without one; shut early once a result is in. Playoff
   series with undecided sides take no bets. An agreed time recorded late
@@ -137,7 +155,10 @@ does; deleting the season removes everything.
   the pot; so does the whole losing pool when nobody backed the winner.
   With nobody on the losing side, stakes come back. A bet on a team that
   no longer plays the series (the bracket moved) is refunded. Walkovers
-  are normal results.
+  are normal results. A double walkover (neither team showed up, both
+  lose: docs/league_rules.md, Weekly cycle) has no winner, so it is never
+  settled: every bet on it is lost (outcome `lost`) and its stakes stay
+  out, counted as stakes on an unsettled series.
 - **The pot** is paid when the final settles, after the final's own
   leftover went in: each winning bet of the final gets ⌊pot × stake ÷
   winning pool⌋; the leftover stays. Without winners, the pot carries over
@@ -169,8 +190,8 @@ does; deleting the season removes everything.
 ## API
 
 `internal/api/tavern.go`. Every route needs a signed-in user linked to a
-player (`players.user_id`) who is a participant this season; anyone else
-gets 403 `not_participant`. Every call brings the bets up to now first
+player (`players.user_id`) who is a participant this season (Access);
+anyone else gets 403 `not_participant`. Every call brings the bets up to now first
 (Sync, in the same transaction), and serve also runs Sync every minute, so
 windows close and fines land on time without visitors.
 

@@ -40,7 +40,7 @@
   },
   "gate": {
     "signedOut": "Só jogador da liga senta na mesa do Garen. Entre com o Discord para pegar seu lugar.",
-    "notParticipant": "Sua conta do Discord não está ligada a um jogador de algum elenco desta temporada, e o Garen só joga com quem é da liga.",
+    "notParticipant": "O Garen só joga com quem é da liga: sua conta do Discord precisa estar ligada a um jogador do elenco de um time nesta temporada, ou a um free agent aprovado por um admin. Reivindique seu jogador, ou se inscreva como free agent e espere a aprovação.",
     "notYet": "Ainda não está na liga?",
     "join": "Entrar na liga"
   },
@@ -139,7 +139,7 @@
   "errors": {
     "unauthorized": "Sua sessão acabou. Entre de novo.",
     "auth_disabled": "O login está desligado agora, e o Garen não joga com estranhos. Volte mais tarde.",
-    "not_participant": "Só jogador da liga aposta na mesa do Garen.",
+    "not_participant": "Só jogador de elenco e free agent aprovado apostam na mesa do Garen.",
     "season_not_found": "Ainda não há temporada: nada para apostar.",
     "series_not_found": "Essa série não existe.",
     "window_closed": "As apostas desta série fecharam.",

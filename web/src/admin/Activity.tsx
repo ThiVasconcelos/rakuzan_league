@@ -12,6 +12,9 @@ const ACTIONS = [
   'series.clear',
   'series.confirm_schedule',
   'series.confirm_result',
+  'series.game.scoreboard', // leaguegames.go
+  'series.game.match',
+  'series.game.delete',
   'roster.add',
   'roster.remove',
   'roster.positions',
@@ -22,6 +25,7 @@ const ACTIONS = [
   'proposal.reject',
   'player.edit',
   'player.refresh',
+  'player.unlink', // accounts.go
   'player.approve',
   'player.reject',
   'claim.approve',
@@ -35,6 +39,8 @@ const ACTIONS = [
   'riot_id.request',
   'riot_id.approve',
   'riot_id.reject',
+  'admin.grant',
+  'admin.revoke',
 ] as const
 
 const isAction = (action: string): action is (typeof ACTIONS)[number] => ACTIONS.some((a) => a === action)
@@ -67,6 +73,7 @@ export function Activity({ entries, season, teams, rosters }: Props) {
     }
     if (kind === 'team') return teams.get(id)?.name ?? t('audit.subject.team', { id })
     if (kind === 'player') return nicknames.get(id) ?? t('audit.subject.player', { id })
+    if (kind === 'user') return typeof entry.detail?.name === 'string' ? entry.detail.name : t('audit.subject.user', { id })
     return t('audit.subject.other', { id })
   }
 
@@ -75,6 +82,7 @@ export function Activity({ entries, season, teams, rosters }: Props) {
     const d = entry.detail ?? {}
     const n = (x: unknown) => formatNumber(Number(x), lng)
     if (typeof d.forfeit === 'number') return t('score.noShow', { team: teams.get(d.forfeit)?.tag ?? '?' })
+    if (d.doubleWalkover === true) return t('score.bothNoShow')
     if (d.scoreA !== undefined && d.scoreB !== undefined) return `${n(d.scoreA)}–${n(d.scoreB)}`
     if ('scheduledAt' in d) return typeof d.scheduledAt === 'string' ? when(d.scheduledAt) : t('audit.noTime')
     if (typeof d.nickname === 'string') return d.nickname

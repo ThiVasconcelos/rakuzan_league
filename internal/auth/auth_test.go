@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -105,10 +106,12 @@ func TestSessions(t *testing.T) {
 	// Sessions as SignIn stores them; the Discord side is covered in internal/api.
 	if _, err := conn.Exec(`INSERT INTO users (id, discord_id, name, avatar, created_at, last_login_at) VALUES
 		(1, '1', 'Player', NULL, 'x', 'x'),
-		(2, '2', 'Organizer', '8342729096ea3675442027381ff50dfe', 'x', 'x')`); err != nil {
+		(2, '2', 'Organizer', '8342729096ea3675442027381ff50dfe', 'x', 'x'),
+		(3, '3', 'Helper', NULL, 'x', 'x');
+		INSERT INTO admin_grants (user_id, granted_by, granted_at) VALUES (3, 2, 'x')`); err != nil {
 		t.Fatal(err)
 	}
-	for token, userID := range map[string]int64{"player": 1, "admin": 2} {
+	for token, userID := range map[string]int64{"player": 1, "admin": 2, "granted": 3} {
 		if _, err := conn.Exec(`INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)`,
 			hashToken(token), userID, instant(now), instant(now.Add(SessionTTL))); err != nil {
 			t.Fatal(err)
@@ -124,6 +127,7 @@ func TestSessions(t *testing.T) {
 	}{
 		{name: "player", token: "player", at: now, wantID: 1, wantRoles: []Role{}},
 		{name: "admin from the allowlist", token: "admin", at: now, wantID: 2, wantRoles: []Role{RoleAdmin}},
+		{name: "admin granted in the app", token: "granted", at: now, wantID: 3, wantRoles: []Role{RoleAdmin}},
 		{name: "last second", token: "player", at: now.Add(SessionTTL - time.Second), wantID: 1, wantRoles: []Role{}},
 		{name: "expired", token: "player", at: now.Add(SessionTTL), wantErr: ErrNoSession},
 		{name: "unknown token", token: "nobody", at: now, wantErr: ErrNoSession},
@@ -188,4 +192,81 @@ func TestExchangeTimeout(t *testing.T) {
 			t.Errorf("fetchProfile() took %v, want %v", took, exchangeTimeout)
 		}
 	})
+}
+
+// TestAdminGrants: root admins come from the config and stay; any admin
+// grants and revokes the others, and a session sees the change at once.
+func TestAdminGrants(t *testing.T) {
+	conn, err := db.Open(t.Context(), filepath.Join(t.TempDir(), "league.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	s := New(conn, Config{ClientID: "123", Admins: []string{"1"}})
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	if _, err := conn.Exec(`INSERT INTO users (id, discord_id, name, avatar, created_at, last_login_at) VALUES
+		(1, '1', 'Pitbull', NULL, 'x', 'x'), (2, '2', 'Gala', NULL, 'x', 'x'), (3, '3', 'Koba', NULL, 'x', 'x');
+		INSERT INTO players (nickname, user_id) VALUES ('Mike Gala', 2)`); err != nil {
+		t.Fatal(err)
+	}
+	for id := range 3 {
+		if _, err := conn.Exec(`INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)`,
+			hashToken(fmt.Sprint(id+1)), id+1, instant(now), instant(now.Add(SessionTTL))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	grant := func(admin, user int64) error { _, err := s.GrantAdmin(t.Context(), admin, user, now); return err }
+	revoke := func(admin, user int64) error { _, err := s.RevokeAdmin(t.Context(), admin, user); return err }
+
+	for _, tc := range []struct {
+		name    string
+		write   func(admin, user int64) error
+		by, on  int64
+		wantErr error
+		admins  [3]bool // users 1, 2, 3 afterwards
+	}{
+		{"root grants", grant, 1, 2, nil, [3]bool{true, true, false}},
+		{"twice", grant, 1, 2, ErrAlreadyAdmin, [3]bool{true, true, false}},
+		{"granted admin grants", grant, 2, 3, nil, [3]bool{true, true, true}},
+		{"root is not granted", grant, 2, 1, ErrRootAdmin, [3]bool{true, true, true}},
+		{"root is not revoked", revoke, 2, 1, ErrRootAdmin, [3]bool{true, true, true}},
+		{"own grant", revoke, 3, 3, ErrOwnGrant, [3]bool{true, true, true}},
+		{"revoked", revoke, 3, 2, nil, [3]bool{true, false, true}},
+		{"revoked twice", revoke, 1, 2, ErrNotGranted, [3]bool{true, false, true}},
+		{"never signed in", grant, 1, 9, ErrUserNotFound, [3]bool{true, false, true}},
+		{"never signed in, revoke", revoke, 1, 9, ErrUserNotFound, [3]bool{true, false, true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.write(tc.by, tc.on); !errors.Is(err, tc.wantErr) {
+				t.Errorf("error = %v, want %v", err, tc.wantErr)
+			}
+			for i, want := range tc.admins {
+				u, err := s.User(t.Context(), fmt.Sprint(i+1), now)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if u.Has(RoleAdmin) != want {
+					t.Errorf("user %d admin = %v, want %v", i+1, !want, want)
+				}
+			}
+		})
+	}
+
+	members, err := s.Members(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]string, len(members))
+	for i, m := range members {
+		got[i] = fmt.Sprintf("%s %s", m.Name, m.Admin)
+		if m.Grant != nil {
+			got[i] += " by " + m.Grant.By.Name
+		}
+		if m.Player != nil {
+			got[i] += " as " + m.Player.Nickname
+		}
+	}
+	if want := []string{"Gala  as Mike Gala", "Koba granted by Gala", "Pitbull root"}; !slices.Equal(got, want) {
+		t.Errorf("Members() = %q, want %q", got, want)
+	}
 }

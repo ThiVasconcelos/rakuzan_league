@@ -79,17 +79,23 @@ type Series struct {
 }
 
 // Result is a closed series. A walkover is recorded with the forfeiting
-// team on zero and the other on the wins needed.
+// team on zero and the other on the wins needed; a double walkover (both
+// teams did not show up, both lose) with both on zero.
 type Result struct {
 	ScoreA   int
 	ScoreB   int
 	Walkover bool
 }
 
-// Winner is the winning team's ID, or 0 while there is no result.
+// DoubleWalkover reports whether neither team showed up: no winner, and
+// each team loses by the wins needed.
+func (r Result) DoubleWalkover() bool { return r.Walkover && r.ScoreA == r.ScoreB }
+
+// Winner is the winning team's ID, or 0 while there is no result and after
+// a double walkover.
 func (s Series) Winner() int64 {
 	switch {
-	case s.Result == nil:
+	case s.Result == nil, s.Result.DoubleWalkover():
 		return 0
 	case s.Result.ScoreA > s.Result.ScoreB:
 		return s.TeamA

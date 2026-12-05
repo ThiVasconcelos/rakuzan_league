@@ -9,6 +9,10 @@ func played(a, b int64, scoreA, scoreB int) Series {
 	return Series{TeamA: a, TeamB: b, Result: &Result{ScoreA: scoreA, ScoreB: scoreB}}
 }
 
+func doubleWalkover(a, b int64) Series {
+	return Series{TeamA: a, TeamB: b, Result: &Result{Walkover: true}}
+}
+
 func round(series ...Series) Stage {
 	return Stage{Kind: StageRound, BestOf: 3, Series: series}
 }
@@ -38,10 +42,35 @@ func TestStandingsOrder(t *testing.T) {
 			want:   []int64{1, 2, 4, 3},
 		},
 		{
-			// AAA > BBB > CCC > AAA: head-to-head is level, game difference decides.
-			name:   "three-way cycle falls back to game difference",
+			// AAA > BBB > CCC > AAA: head-to-head points are level, its game
+			// difference decides: AAA +1, CCC 0, BBB -1.
+			name:   "three-way cycle: head-to-head game difference",
 			stages: []Stage{round(played(1, 2, 2, 0)), round(played(2, 3, 2, 1)), round(played(3, 1, 2, 1))},
 			want:   []int64{1, 3, 2, 4},
+		},
+		{
+			// Three teams on 2 points, each beat DDD. Among them CCC is +1,
+			// BBB 0, AAA -1; overall BBB and CCC are both +2 and AAA 0, and
+			// BBB would win on tag.
+			name: "three-way tie: head-to-head game difference before the overall one",
+			stages: []Stage{
+				round(played(1, 2, 2, 1), played(3, 4, 2, 1)),
+				round(played(2, 3, 2, 1), played(1, 4, 2, 1)),
+				round(played(3, 1, 2, 0), played(2, 4, 2, 0)),
+			},
+			want: []int64{3, 2, 1, 4},
+		},
+		{
+			// BBB and CCC are level on points but have not met yet: overall
+			// game difference decides.
+			name:   "teams that never met: overall game difference",
+			stages: []Stage{round(played(2, 1, 2, 1), played(3, 4, 2, 0))},
+			want:   []int64{3, 2, 1, 4},
+		},
+		{
+			name:   "double walkover: both lose by the wins needed",
+			stages: []Stage{round(doubleWalkover(1, 2), played(3, 4, 2, 1))},
+			want:   []int64{3, 4, 1, 2},
 		},
 		{
 			name: "playoff results don't count",
@@ -89,6 +118,18 @@ func TestStandingsRecord(t *testing.T) {
 	}
 	if got[0].Points() != 2 || got[0].GameDiff() != 3 {
 		t.Errorf("points %d, game diff %d; want 2, 3", got[0].Points(), got[0].GameDiff())
+	}
+}
+
+func TestDoubleWalkoverRecord(t *testing.T) {
+	got := Standings(fourTeams, []Stage{round(doubleWalkover(1, 2))})
+	for _, s := range got[2:] {
+		if want := (Standing{TeamID: s.TeamID, Rank: s.Rank, Played: 1, Lost: 1, GamesLost: 2}); s != want {
+			t.Errorf("after a double walkover = %+v, want %+v", s, want)
+		}
+	}
+	if w := doubleWalkover(1, 2).Winner(); w != 0 {
+		t.Errorf("double walkover winner = %d, want none", w)
 	}
 }
 

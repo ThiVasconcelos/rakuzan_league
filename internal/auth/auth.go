@@ -53,7 +53,7 @@ type Config struct {
 	ClientID     string    // empty: sign-in off
 	ClientSecret string    // never log it
 	PublicURL    string    // site origin, lowercase, no trailing slash: http://localhost:5173
-	Admins       []string  // Discord user IDs with the admin role
+	Admins       []string  // root admins, by Discord user ID: ADMIN_DISCORD_IDS; never changed in the app
 	Endpoints    Endpoints // zero: Discord's; tests point them at a fake
 }
 

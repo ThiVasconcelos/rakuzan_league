@@ -13,22 +13,72 @@ All times are `America/Sao_Paulo`.
   one round per week.
 - Regular season series are best of 3 (BO3).
 - Points: 1 per series won, 0 per series lost.
-- Ranking: points → head-to-head → game difference.
+- Ranking (head-to-head ties decided 2026-12-05, default, adjustable):
+  1. points;
+  2. a head-to-head mini-table among all the teams level on points: its
+     points, then its game difference;
+  3. overall game difference;
+  4. games won;
+  5. an admin decision (a tiebreaker game if the calendar allows, else a
+     coin flip). The site cannot record it: it orders such teams by tag
+     meanwhile, and an override is built if it ever matters.
 - Playoffs: 1st goes straight to the final; 2nd vs 3rd in the semifinal;
   4th–6th are eliminated. Semifinal and final are best of 5 (BO5).
 - Playoff slots fill once all 15 regular season series are closed.
 
 ## Weekly cycle
 
-Each round, and each playoff stage, is one week, Monday to Sunday.
+Each round, and each playoff stage, is one week, Monday to Sunday. Games
+are ideally played on the weekend (decided 2026-12-05).
 
 1. Monday to Friday: the team presidents agree on a time for the series.
-2. If they agreed on a time, the series is played then — not on the
-   weekend.
-3. If they did not, the series is mandatory on Saturday or Sunday.
+2. The agreed time may fall on any day of the stage week, Monday to
+   Sunday; Saturday or Sunday is preferred. The series is played then.
+3. Without an agreed time, the series is mandatory on Saturday or Sunday.
 4. A team that does not show up on the mandatory weekend loses by
    walkover: 2–0 in a BO3, 3–0 in a BO5. A walkover counts in the game
    difference like any other result.
+5. **Double no-show** (decided 2026-12-05, default, adjustable): when
+   neither team shows up, both lose by walkover — no point for either,
+   0–2 in a BO3 (0–3 in a BO5) in each team's game difference, and no
+   head-to-head point. The site stores it as a 0–0 walkover. Regular
+   season only: a playoff series needs a winner, so the admin postpones
+   it (below); if both miss that date too, the better seed advances by a
+   walkover against the other.
+6. **Postponement** (decided 2026-12-05, default, adjustable): only an
+   admin postpones a series, never past the stage that needs its result.
+   A regular season series moves into the next stage week only, and a
+   round 5 series is played before the semifinal: the playoff sides wait
+   for every regular season result (Format). A semifinal moves into the
+   final's week, ahead of the final; the final moves to the reserve day
+   (08/02), which holds the postponed final and nothing else.
+   The site keeps agreed times inside the stage week, so a postponed
+   series has none: the admin announces the new date on Discord, the
+   series shows as overdue (`walkover_overdue`) until then, and the admin
+   records its result — or the walkover — when it is due.
+
+## Playing a series
+
+Decided 2026-12-05, defaults the league can adjust. The site records
+none of this: the presidents and players keep to it, and an admin rules
+on disputes.
+
+- **Draft:** standard tournament draft (bans and picks), not fearless:
+  a champion may be picked again in the series' next games.
+- **Sides:** a coin flip picks the side of game 1; from game 2 on, the
+  loser of the previous game picks.
+- **Remakes:** a remade game does not count and is replayed, sides and
+  draft from scratch. Data collection drops remakes the same way
+  ([riot_data.md](riot_data.md), Remakes). Whether a replay reuses the
+  series' tournament code is settled once the Tournament API is approved.
+- **Substitutes:** up to 5 per roster, 10 players in all — the team
+  application's limit (Player registration). A player plays only once
+  they are on the team's approved roster before the series starts
+  (Tournament codes accept registered accounts only); a pending proposal
+  or signing does not count. A team that fields anyone else loses the
+  series by walkover, which the admin records. The site caps team
+  applications at 10 players but not an admin's or a president's
+  additions: the admin keeps rosters within it.
 
 ## Series lifecycle
 
@@ -43,7 +93,7 @@ awaiting_schedule ──► scheduled ──► awaiting_result ──► finish
 - `awaiting_result`: the time (or weekend) has passed and there is no
   result yet. New — the prototype stayed on "scheduled" forever.
 - `walkover_overdue`: the week is over and there is still no result.
-- `finished` / `walkover`: closed.
+- `finished` / `walkover`: closed; `walkover` includes a double one.
 
 ## Season 2026/27 calendar (seed)
 
@@ -64,12 +114,14 @@ data for this season.
 
 ## Roles
 
-Everyone signs in with Discord. Admins are an allowlist of Discord
-accounts.
+Everyone signs in with Discord. Admins are the root allowlist
+(`ADMIN_DISCORD_IDS`) plus admins granted in the app: any admin grants
+admin to a user who signed in at least once, and revokes a grant; the
+root list changes only on the server (docs/auth.md, Roles).
 
 | Role | Who | Can |
 |---|---|---|
-| Admin | Organizers | Everything: seasons, teams, rosters, calendar, results, walkovers, corrections, MVP polls |
+| Admin | Organizers: the root allowlist and the admins it grants | Everything: seasons, teams, rosters, calendar, results, walkovers, corrections, MVP polls; grant and revoke admin |
 | President | One per team | Confirm their series' agreed time and results; set each player's position; register their players' Riot IDs; propose new players |
 | Player | Rostered, Riot account linked | Has a profile and a stat card |
 | Free agent | Any signed-in user who registers a Riot ID | Once approved: has a player card and is listed on the free-agent board for presidents to sign |
@@ -141,8 +193,9 @@ Positions: Top, Jungle, Mid, Bot, Support, Substitute.
 
 ## Linking a Discord account to a player
 
-A rostered player signs in with Discord and claims their player ("this is
-me"). Two ways to complete the claim:
+A player of the season — rostered, or a free agent on the board — signs
+in with Discord and claims their player ("this is me"). Two ways to
+complete the claim:
 
 1. **Admin approval** — the claim stays pending until an admin approves it.
 2. **Profile icon check** — no admin needed. The site picks one of the
@@ -151,12 +204,12 @@ me"). Two ways to complete the claim:
    icon from Riot (summoner-v4) and links on a match. The challenge expires
    after a while and a new one can be requested.
 
-- Claimable: a player with an approved roster entry this season and no
-  linked Discord account. A user has one pending claim at a time, none
-  once linked to a player, and none while their free agent registration
-  is pending. Several users may claim the same player; approving one
-  claim, either way, rejects the others. The claimant can cancel a
-  pending claim.
+- Claimable: a player on this season's players list — an approved roster
+  entry or an approved free agent on the board — with no linked Discord
+  account. A user has one pending claim at a time, none once linked to a
+  player, and none while their free agent registration is pending.
+  Several users may claim the same player; approving one claim, either
+  way, rejects the others. The claimant can cancel a pending claim.
 - The icon check draws one of the starter icons (IDs 0–28) other than the
   account's current one and the live challenges of rival claims on the
   same player — a shared icon would go to whoever verifies first; the
@@ -167,6 +220,39 @@ me"). Two ways to complete the claim:
 - A player whose Riot ID is missing or still pending cannot use the icon
   check: the claim page says so and points to the team's president (who
   registers it), and the claim can still wait for an admin.
+
+**Unlinking** (decided 2026-12-05). One user per player and one player per
+user: once linked, a user cannot claim another player. **Only an admin
+unlinks**, after a confirm step that says what follows — in the admin
+panel, from either list that shows the link: Rosters, "Unlink" on the row
+that shows the user's Discord; or Admins, "Unlink" on the person's row.
+Admins lists everyone who signed in with their player, so it reaches the
+links no roster shows: an approved free agent on the board, or a player
+an admin removed from a team (Remove drops the roster entry, never the
+link). There is no self-service unlink: a user linked to the wrong
+player, or who now plays on another account, asks an admin (the join
+page says so), then claims the other player as usual — icon check or
+admin approval.
+
+- Only the link goes. The player keeps their roster entry and position,
+  president role, free agent registration, tavern wallet, card and stats;
+  the user keeps their requests and their MVP votes.
+- A president's own player stays president: the role is the player's, so
+  the unlinked user loses the president panel at once, and whoever links
+  to the player next presides.
+- A free agent's own registration stays approved: the player stays on the
+  board, unlinked, and is claimable like any player of the season — the
+  same user claims it back through the claim flow. Registering the same
+  Riot ID again is refused (`riot_id_taken`, the player exists); the user
+  may register another account as a new free agent.
+- Unlink then claim the same player again: allowed, through the claim
+  flow. Unlinking a player linked to no one is refused (`not_linked`).
+- A Riot ID change (a new name or tag in Riot) never needs an unlink: the
+  player's Riot account is its PUUID, which stays, and the Discord link is
+  to the player, so it holds. An admin's Edit (or a president's Riot ID
+  request) updates the name shown; the link stays.
+- Every unlink lands in the audit log (admin panel, Activity): which admin
+  unlinked which user from which player.
 
 ## Results
 
@@ -180,13 +266,23 @@ steps in when they disagree, or to correct it later.
 
 - **Scores:** a played result has the winner on the wins needed (2 in a
   BO3, 3 in a BO5) and the loser below. A walkover puts the team that did
-  not show up on 0 and the other on the wins needed.
+  not show up on 0 and the other on the wins needed; a double walkover
+  puts both on 0 (Weekly cycle), regular season only.
 - **Agreed times** fall within the stage week, Monday 00:00 to Sunday
-  24:00 in the season's timezone (open question 1 keeps weekends allowed).
+  24:00 in the season's timezone, the weekend preferred (Weekly cycle).
 - **Corrections:** recording a result again replaces it; an admin can also
-  remove it. A playoff result locks the sides the bracket gave it, so a
-  later regular season correction never moves it to another team; removing
-  it releases them.
+  remove it. A playoff result keeps the teams that played it: a later
+  correction elsewhere never moves it to another team.
+- **Late corrections** (decided 2026-12-05, default, adjustable): once a
+  playoff series has a result, the bracket stands. The first playoff
+  result stores the sides the standings give at that moment — the
+  semifinal's 2nd and 3rd and the final's 1st; a later regular season
+  correction changes the standings, never these sides, and played playoff
+  results stay. The final's other side is the semifinal's winner: it
+  follows a semifinal correction until the final has a result, which
+  stores it, and removing the final's result releases it again. Before
+  the first playoff result the sides follow the corrected standings.
+  Removing the last playoff result releases the whole bracket.
 - **Presidents' words:** a president confirms a time or a played score
   for their own series — never a walkover, never a series that already has
   a result. A new word replaces their earlier one. The other president's
@@ -226,6 +322,8 @@ The admin panel (`/admin`) and the president panel (`/painel`). Code:
   account link, rank, new matches — for up to 12 s; the next collection
   run finishes what is left. It shares the collector's Riot client and
   rate limits.
+- **Admins:** the admin panel's Admins tab lists the root and granted
+  admins and grants or revokes admin (Roles; API in docs/auth.md, Roles).
 - **Audit:** every write from either panel is logged with who, what, when
   and the values written; the admin panel shows the latest 200.
 - A result written from a panel brings the MVP polls up to date at once.
@@ -241,7 +339,7 @@ president routes 403 `not_president`. Writes answer 204 unless noted.
 | `GET /api/admin/audit` | `{entries}`, newest first |
 | `POST /api/admin/{claims,free-agents,team-applications,signings,riot-ids}/{id}/{approve,reject}` | decides one (a free agent by player id) |
 | `PUT /api/admin/series/{id}/schedule` `{scheduledAt}` | sets the agreed time; `null` clears it |
-| `PUT /api/admin/series/{id}/result` `{scoreA, scoreB}` or `{forfeit}` | records or corrects the result; `DELETE` removes it |
+| `PUT /api/admin/series/{id}/result` `{scoreA, scoreB}`, `{forfeit}` or `{doubleWalkover: true}` | records or corrects the result; `DELETE` removes it |
 | `POST /api/admin/teams/{id}/players` `{nickname, riotId, position}` | 201 the roster entry |
 | `DELETE /api/admin/teams/{id}/players/{player}` | removes the player from the team |
 | `POST /api/admin/teams/{id}/players/{player}/{approve,reject}` | decides a president's proposal |
@@ -249,6 +347,7 @@ president routes 403 `not_president`. Writes answer 204 unless noted.
 | `PUT /api/admin/teams/{id}/president` `{playerId}` | `0` leaves the team without one |
 | `PATCH /api/admin/players/{id}` `{nickname, riotId}` | `""` removes the Riot ID |
 | `POST /api/admin/players/{id}/refresh` | 200 `{linked, ranks, matchIds, matches, complete}` |
+| `GET /api/admin/series/{id}/games`, `PUT …/games/{n}/scoreboard`, `PUT …/games/{n}/match`, `DELETE …/games/{n}`, `GET /api/admin/champions` | a series' championship games: [Championship games](#championship-games) |
 | `GET /api/president` | `{team: {team, players}, confirmations, signings, competitionRunning}` |
 | `PUT /api/president/series/{id}/schedule` `{scheduledAt}` | 200 `{official}` |
 | `PUT /api/president/series/{id}/result` `{scoreA, scoreB}` | 200 `{official}` |
@@ -263,7 +362,8 @@ Errors, on top of the auth and accounts ones (docs/auth.md): 400
 `outside_week`, `invalid_score`, `not_in_series`; 403 `not_president`;
 404 `series_not_found`, `team_not_found`, `not_on_roster`,
 `request_not_found`, `signing_not_found`; 409 `sides_undecided`,
-`result_recorded`, `entry_pending` (a pending player can't preside),
+`result_recorded`, `needs_winner` (a double walkover on a playoff
+series), `entry_pending` (a pending player can't preside),
 `not_free_agent`, `signing_pending`, `not_collected` (refresh of a player
 whose data is not collected); 429 `slow_down`; 503 `riot_unavailable`
 (refresh without the Riot API, or the key rejected).
@@ -323,49 +423,210 @@ API (JSON shapes: `mvp.Poll`, `mvp.PollDetail`):
 
 ## Player cards
 
-Decided on 2026-12-04. Data and formulas: docs/riot_data.md.
+Decided on 2026-12-04; scoring v2 on 2026-12-05. Data and formulas:
+docs/riot_data.md ("Card formulas", and "Card scoring v2", the spec of
+every number below).
 
-- **Front:** position, team, main champion art, nickname, Riot ID, official
-  solo/duo rank, KDA, CS/min, win rate.
-- **Back:** radar of attributes, top champions, positive highlights.
+- **Front:** position, team, main champion art with the **Nota Rakuzan**
+  in its corner (below), nickname, Riot ID, official solo/duo rank, KDA,
+  CS/min, win rate.
+- **Back:** the radar with two series on one scale — ranked ("Solo/duo")
+  and championship ("Campeonato") —, top champions, positive highlights,
+  and a "Mais detalhes" button to the details panel (below).
 - **Games used:** ranked solo/duo in the 2026 season. The match list only
   reaches back to 2026-02-22 (and the horizon moves), so ingestion runs
   continuously and keeps everything; season wins and losses come from the
   rank endpoint, which covers the whole season.
 - **Flex fallback:** below the minimum solo/duo games, the card uses ranked
   flex instead and says so.
-- **League games:** if the Tournament API is approved, championship games
-  blend into the attributes. Otherwise the card is ranked only.
-- **Radar axes:** Fighting, Damage, Survival, Farming, Vision, Early game,
-  Precision (skillshots hit) and Evasion (skillshots dodged). A true
+- **League games** (revised 2026-12-05): championship games never blend
+  into the ranked series. They feed their own radar series and the Nota
+  Rakuzan, and enter as described in
+  [Championship games](#championship-games) — a scoreboard an admin types
+  now, a Riot match once tournament codes exist.
+- **Radar axes (nine):** Fighting, Damage, Survival, Farming (CS per
+  minute; does not apply to support), Gold (gold per minute — its own
+  axis, the user 2026-12-05: "vamos adicionar um eixo de ouro e deixar
+  ouro separado"), Vision, Early game, Precision (skillshots hit) and
+  Evasion (skillshots dodged). A true
   skillshot hit rate is not possible: the API counts hits, not
-  skillshots thrown.
-- **Scale:** each axis is 0–100, the player's percentile among league
-  players at the same position. With ~6 players per position the scale is
-  coarse by design.
-- **No overall rating.** Riot forbids alternatives to its ranked system;
-  the only rank shown is the official one.
-- **Minimum:** an axis with fewer than 15 games shows "not enough data".
+  skillshots thrown. In v2 Precision is skillshots hit on champions per
+  minute only; Early game, Precision and Evasion need Riot game data, so
+  the championship series leaves them empty while its games are typed.
+- **Scales in v2 — decided by the user on 2026-12-05, binding for the
+  card scoring v2 spec:** every axis is 1–99 (ranked: the median of the
+  player's games; championship: the mean), and each axis takes its 99
+  from one of two kinds of reference, chosen per axis and written in the
+  spec:
+  - **Standard axes** — metrics that mean the same for everyone (farming:
+    CS per minute; gold, damage and vision per minute; deaths): fixed
+    anchors, 99 at the excellence reference (e.g. pro-level CS per
+    minute for the position). These axes are not relative to the league's
+    players, in either view.
+  - **League-referenced axes** — metrics too champion- and
+    role-dependent for a universal 99, starting with **Precision** and
+    **Evasion**: scored against the league's own general statistics (the
+    distribution of the championship's players). Precision counts **hits
+    only** (skillshots that hit champions, per minute) — never abilities
+    cast, because junglers spend cheap spells on camps and minions and
+    casts say nothing about aim. Evasion counts skillshots dodged.
+  - **The overall rating** 0–99 is the one number that weighs the player
+    against the other league players at the same position (anchored so a
+    weak league player still reads around 55 and 99 is the excellence
+    reference). The league weighting lives only there: a standard axis
+    shows the player's real level against the game's excellence, never
+    lifted or lowered by how the league compares.
+  - **Standard axes show the real value** beside the score (e.g. "Farm 58
+    · 6.3 CS/min") on the radar and in its tooltip, so the score reads
+    honestly.
+  - **Most other axes are league-referenced with an excellence ceiling**
+    (the user, 2026-12-05): the spec weighs the data we can collect and
+    compensates for the league's level, so the low end comes from the
+    league's distribution (a weak league player is not a 20) — but **99 is
+    kept for the excellence target** of the metric, set per axis. The
+    league's best is not a 99 just for being the best: if they are below
+    the target, they score below 99. In short, per axis: floor from the
+    league, 99 at max(excellence target) — clamped.
+  - **One great game never makes a 99:** each axis needs a minimum of
+    games to show, and the player's value is shrunk toward the position's
+    league mean until their games add up (e.g. a prior worth ~5 games: one
+    game weighs about 1/6, fifteen games mostly their own); while an axis
+    rests on few games the card says the sample is small. The spec fixes
+    the minimums and the prior per view (ranked has many games;
+    championship few).
+  - **Per axis, the spec states** its metrics (only what we can collect),
+    whether it is standard or league-referenced, its excellence target,
+    its minimum games, and the one-line explanation its tooltip shows.
+  The v1 line below is superseded.
+- **What a 99 is in practice — the user's anchors (2026-12-05, binding;
+  the spec maps each axis between its floor and these values):**
+  - **CS per minute (Farming):** 10 CS/min is the excellence standard; a
+    99 takes more than that — 10.5 to 12+ CS/min — which means going
+    beyond the lane's natural minion count and taking extra resources
+    from the map. Exact anchors (the user, 2026-12-05): **99 only at an
+    average of 11 CS/min**, **10.5 CS/min → 97** (the 96–98 band), and
+    10 CS/min, the excellence standard, a step below that; the scale is
+    monotonic between them and clamps at 99. Same anchors in both views
+    (championship mean, ranked median). For the positions that farm (top,
+    jungle counting camps, mid, bot); support keeps its own anchors from
+    the research.
+- **Scale (v1), superseded by v2:** each axis is 0–100, the player's
+  percentile among league players at the same position. With ~6 players
+  per position the scale is coarse by design.
+- **Overall rating — "No overall rating" reversed by the user on
+  2026-12-05.** v1 had none, because Riot forbids alternatives to its
+  ranked system. The card now carries one, the **Nota Rakuzan**, computed
+  **only from championship games** among league players, so it is the
+  league's own score of its own tournament, not an alternative ladder.
+  Riot allows exactly that: "Leaderboards or rankings based off of a third
+  party platform's community tournaments or challenges that would not
+  reasonably be interpreted as official are allowed" (Riot's developer
+  policies, help-center version). It stays allowed only while it is
+  labelled as the league's (never Elo, MMR, tier or rank, no Riot tier
+  names or emblems, a caption saying it is not Riot's), never reads a
+  ranked game, and the ranked axes are never averaged into a number of
+  their own. Wording and quotes: docs/riot_data.md, Riot policy
+  constraints.
+- **Decisions of 2026-12-05 for v2** (each with the options it beat:
+  docs/riot_data.md, Card scoring v2 → Decisions):
+  - **One scale, two radar series.** Per metric and position, three knots
+    — floor = 30, typical = 60, excellence = 99 (CS/min also 10.0 → 95,
+    10.5 → 97, 11.0 → 99) — the same for the ranked and the championship
+    series, so they overlay. Neither series is compared with league
+    players, and neither moves when another player plays.
+  - **Standard axes:** Damage, Survival, Farming, Gold and Vision — every knot
+    fixed by hand. **League-referenced axes:** Fighting, Early game,
+    Precision and Evasion — floor and typical from the league's
+    distribution, the anonymous players of the league players' own ranked
+    lobbies (league players excluded, regenerated between seasons only),
+    and excellence at the metric's target.
+  - **Excellence targets:** the pro average for organisation metrics
+    (kill participation, CS at 10, vision), the top of solo queue for
+    tempo metrics (damage, gold, deaths), the user's CS/min anchors, a
+    derived rule where no outside benchmark exists.
+  - **Nota Rakuzan:** from the scoreboard stats of championship games at
+    the player's league position; per stat, the lowest level among the
+    league's players at that position reads 55 and excellence reads 99;
+    then weights per position (Early game, Precision and Evasion weigh
+    0). It shows from 3 games once 3 players at the position have 3,
+    tagged "provisional" until 6.
+  - **Evasion stays** although players barely differ on it (weight 0 in
+    the Nota Rakuzan); an Objectives axis is ready to replace it if the
+    league wants.
+- **Minimum and shrinkage:** a ranked axis needs 15 games per metric
+  (`small` below 30); a championship axis 3 games (`small` below 6). Below
+  the minimum the axis shows "not enough data". Each value leans toward
+  the position's typical value (ranked) or the league's mean at the
+  position (championship) with a strength measured per metric — a prior
+  worth 2 to 8 games.
+- **Details ("Mais detalhes"):** every collected stat, in the groups the
+  user listed (combat, damage, survival, team, farm, vision, objectives,
+  early game, and the timeline's gold curve, lane differences and kill /
+  death map), for ranked and championship games, each beside the typical
+  value at the position. The game list shows the latest ranked games and
+  the championship games played; a later stats hub reuses it, on its own
+  route and not inside the tavern (Riot bans betting functionality in API
+  products).
 - Highlights are positive only, and behavior flags are never shown.
+
+### Championship games
+
+Decided 2026-12-05. Riot's API does not give our key custom games, so
+championship game stats come from the admin. They feed the championship
+radar series and the Nota Rakuzan only; **a game never changes the series
+result**, which stays the admin's and the presidents' (Results).
+
+- **Now — a typed scoreboard:** an admin enters each game from the
+  post-game screen: blue side, winner, duration, and per player
+  champion, position, K/D/A, CS, gold, damage to champions and vision
+  score. Kill participation and damage share are computed from the ten
+  lines.
+- **Later — a Riot match:** once tournament codes exist (a Production key),
+  an admin attaches the game's match ID (or the code's callback does). Its
+  full stats then fill the card, the details panel and the game's
+  timeline, and it replaces a typed scoreboard of the same number.
+- **Valid game:** the series has a played result (not a walkover); the
+  game number is within the games played; ten players, five per team,
+  each position once per team, each on that team's approved roster this
+  season (substitutes included); duration 10 to 90 minutes; after the
+  write, no team has more game wins than its series score. A correction
+  that later breaks this leaves the games, ignored by the card, until an
+  admin fixes them.
+- **Consent:** the join and claim pages say that championship game stats
+  are public on the site.
+- Every write is in the audit log (`series.game.scoreboard`,
+  `series.game.match`, `series.game.delete`). Presidents typing their own
+  lines, with the other president confirming, is a follow-up.
+
+API (admin only, same origin, JSON body; `SeriesGame` below):
+
+| Endpoint | Answer |
+|---|---|
+| `GET /api/admin/series/{id}/games` | `{games: [SeriesGame]}`, by number |
+| `PUT /api/admin/series/{id}/games/{n}/scoreboard` | 200 `SeriesGame`; body `{blueTeamId, winnerTeamId, duration, playedAt \| null, players: [{playerId, teamId, position, championId, kills, deaths, assists, cs, gold, damage, visionScore}]}` (10 lines); `playedAt` null takes the series' agreed time, else now |
+| `PUT /api/admin/series/{id}/games/{n}/match` | 200 `SeriesGame`; body `{matchId}` — `BR1_<digits>` (prefix in any case) or the digits alone |
+| `DELETE /api/admin/series/{id}/games/{n}` | 204 |
+| `GET /api/admin/champions` | `{champions: [{key: 266, id: "Aatrox", name: "Aatrox"}]}`, from the embedded Data Dragon list, for the scoreboard's picker |
+
+`SeriesGame` = `{number, source: "manual" | "riot", matchId | null,
+blueTeamId, winnerTeamId, duration, playedAt, players: [{playerId,
+nickname, teamId, position, champion: {id, name}, kills, deaths, assists,
+cs, gold, damage, visionScore, killParticipation | null, damageShare |
+null}]}` — the two shares in percent with one decimal.
+
+Errors: 400 `invalid_series_id`, `invalid_game_number` (outside 1 to the
+series' best-of), `invalid_body`, `invalid_scoreboard`,
+`invalid_match_id`; 404 `series_not_found`, `game_not_found` (delete),
+`not_on_roster`, `match_not_found` (also what a plain custom game
+answers); 409 `sides_undecided`, `series_not_played`, `game_out_of_range`,
+`winner_mismatch`, `match_attached` (the match is on another game),
+`match_not_custom`, `match_incomplete`, `roster_mismatch`; 429
+`slow_down`; 503 `riot_unavailable` (the match route only).
 
 ## Open questions
 
-The prototype is ambiguous or silent on these. Each one needs an answer
-before the matching feature is built.
-
-1. **Weekday play:** does "Monday to Friday" mean agreeing on a time or
-   playing? Can an agreed time fall on the weekend?
-2. **Three-way tie:** is head-to-head a mini-table among all tied teams?
-   What breaks a tie that is still level after game difference?
-3. **Double no-show:** both teams lose? What score goes into the game
-   difference?
-4. **Postponement:** who approves it, and what is the reserve day (08/02)
-   used for exactly?
-5. **Side selection:** who picks blue/red in each game of a series?
-6. **Late correction:** if a regular season result changes after the
-   playoffs start, what happens to the bracket?
-7. **Substitutes:** how many per roster, and must they be registered
-   before the series? (Tournament codes accept only registered accounts.)
-8. **Remakes:** does a remade game count, and does it reuse the same
-   tournament code?
-9. **Draft:** standard tournament draft, or fearless?
+None open. The prototype's gaps were answered on 2026-12-05, the first
+by the league ("games ideally on the weekend": Weekly cycle) and the rest
+as defaults the league can adjust: ranking ties (Format), double no-show
+and postponement (Weekly cycle), sides, draft, remakes and substitutes
+(Playing a series), late corrections (Results).

@@ -40,7 +40,7 @@
   },
   "gate": {
     "signedOut": "Only league players sit at Garen's table. Sign in with Discord to take your seat.",
-    "notParticipant": "Your Discord account isn't linked to a player on a roster this season, and Garen only deals with league players.",
+    "notParticipant": "Garen only deals with league players: your Discord account must be linked to a player on a team's roster this season, or to a free agent an admin approved. Claim your player, or sign up as a free agent and wait for the approval.",
     "notYet": "Not in the league yet?",
     "join": "Join the league"
   },
@@ -139,7 +139,7 @@
   "errors": {
     "unauthorized": "Your session ended. Sign in again.",
     "auth_disabled": "Sign-in is off right now, and Garen doesn't deal with strangers. Come back later.",
-    "not_participant": "Only league players bet at Garen's table.",
+    "not_participant": "Only rostered players and approved free agents bet at Garen's table.",
     "season_not_found": "No season yet: nothing to bet on.",
     "series_not_found": "That series doesn't exist.",
     "window_closed": "Bets on this series are closed.",

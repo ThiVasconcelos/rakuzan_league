@@ -59,7 +59,8 @@
   "series": {
     "bestOf": "MD{{count}}",
     "won": "{{team}} venceu",
-    "wonByWalkover": "{{team}} venceu por W.O."
+    "wonByWalkover": "{{team}} venceu por W.O.",
+    "doubleWalkover": "Os dois perderam por W.O."
   },
   "status": {
     "awaiting_schedule": "Obrigatória no fim de semana",
@@ -110,15 +111,27 @@
     },
     "scheduling": {
       "title": "Horário combinado",
-      "body": "Cada rodada dura uma semana. De segunda a sexta, os presidentes combinam o horário da série."
+      "body": "Cada rodada dura uma semana. De segunda a sexta, os presidentes combinam o horário da série: vale qualquer dia da semana da rodada, mas o ideal é jogar no fim de semana."
     },
     "weekend": {
       "title": "Fim de semana obrigatório",
-      "body": "Sem horário combinado, a série é obrigatória no sábado ou no domingo."
+      "body": "Sem horário combinado, a série é obrigatória no sábado ou no domingo. Adiar, só com um admin e no máximo para a semana seguinte: os playoffs esperam todos os resultados da fase regular, e só a final pode ir para o dia reserva."
     },
     "walkover": {
       "title": "W.O.",
-      "body": "Quem não aparece no fim de semana obrigatório perde por W.O.: 2–0 na MD3, 3–0 na MD5."
+      "body": "Quem não aparece no fim de semana obrigatório perde por W.O.: 2–0 na MD3, 3–0 na MD5. Se nenhum dos dois aparecer, os dois perdem."
+    },
+    "draft": {
+      "title": "Draft e lados",
+      "body": "Draft de torneio padrão, sem fearless. O lado do jogo 1 sai no cara ou coroa; depois, quem perdeu o jogo anterior escolhe. Remake não conta: o jogo é jogado de novo."
+    },
+    "roster": {
+      "title": "Reservas",
+      "body": "Até 5 reservas por time, 10 jogadores no total. Só joga quem já está aprovado no elenco antes da série."
+    },
+    "tiebreak": {
+      "title": "Desempate",
+      "body": "Empate em pontos: vale o confronto direto entre todos os empatados (vitórias, depois saldo de jogos entre eles), depois o saldo de jogos geral, os jogos vencidos e, por último, os admins."
     }
   },
   "calendar": {
@@ -159,7 +172,9 @@
     "timePlaceholder": "hh:mm",
     "invalidTime": "Use hh:mm, por exemplo 21:30.",
     "timeZone": "Fuso: {{zone}}",
-    "done": "Pronto"
+    "done": "Pronto",
+    "weekend": "Fim de semana: o horário preferido para jogar",
+    "weekendDay": "fim de semana, horário preferido"
   },
   "footer": {
     "legal": "Rakuzan League isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.",

@@ -10,8 +10,9 @@ import (
 )
 
 // The tavern's API (docs/tavern.md, API): Garen's table, where league
-// players bet Golden Krakens on every series. Every engine call brings the
-// bets up to now first (bets.Sync), in the same transaction.
+// players and approved free agents bet Golden Krakens on every series.
+// Every engine call brings the bets up to now first (bets.Sync), in the same
+// transaction.
 
 const codeNotParticipant = "not_participant"
 
@@ -51,7 +52,8 @@ func (s *server) tavernRoutes(mux *http.ServeMux) {
 type participantHandler func(w http.ResponseWriter, r *http.Request, playerID int64)
 
 // requireParticipant is requireUser for users linked to a player: others
-// get 403 not_participant. The engine checks the player is on a roster.
+// get 403 not_participant. The engine checks the player takes part: on a
+// roster this season, or an approved free agent.
 func (s *server) requireParticipant(next participantHandler) http.HandlerFunc {
 	return s.requireUser(func(w http.ResponseWriter, r *http.Request) {
 		u, _ := auth.UserFrom(r.Context())
