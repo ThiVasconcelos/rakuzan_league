@@ -1,0 +1,302 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/accounts"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
+)
+
+// accountsRiot is a fake Riot for the account flows: nova#br1 plays on BR,
+// gringo#na1 on NA, and every account shows profile icon icon.
+type accountsRiot struct{ icon int }
+
+func (f *accountsRiot) AccountByRiotID(_ context.Context, gameName, tagLine string) (riot.Account, error) {
+	switch strings.ToLower(gameName + "#" + tagLine) {
+	case "nova#br1":
+		return riot.Account{PUUID: "p-nova", GameName: "Nova", TagLine: "BR1"}, nil
+	case "gringo#na1":
+		return riot.Account{PUUID: "p-gringo", GameName: "gringo", TagLine: "NA1"}, nil
+	}
+	return riot.Account{}, riot.ErrNotFound
+}
+
+func (f *accountsRiot) Region(_ context.Context, puuid string) (string, error) {
+	if puuid == "p-gringo" {
+		return "na1", nil
+	}
+	return riot.Platform, nil
+}
+
+func (f *accountsRiot) Summoner(context.Context, string) (riot.Summoner, error) {
+	return riot.Summoner{ProfileIconID: f.icon}, nil
+}
+
+// accountsHarness is the API over the seeded 2026/27 season, Pitbull linked
+// to his Riot account, with nelly and other signed in; admins are Discord
+// IDs with the admin role.
+type accountsHarness struct {
+	*authHarness
+	riot         *accountsRiot
+	nelly, other *http.Cookie
+}
+
+func newAccountsHarness(t *testing.T, riotOn bool, admins ...string) *accountsHarness {
+	h := &accountsHarness{authHarness: newAuthHarness(t, "http://localhost:5173", admins...), riot: &accountsRiot{icon: 4012}}
+	seed, err := league.ReadSeedFile("../../seed/season-2026-27.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := seed.Apply(t.Context(), h.db, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.db.Exec(`UPDATE players SET puuid = 'p-pitbull' WHERE nickname = 'Pitbull'`); err != nil {
+		t.Fatal(err)
+	}
+	if riotOn {
+		h.s.accounts = accounts.New(h.db, h.riot)
+	}
+	h.nelly = h.signIn()
+	h.discord.user = map[string]any{"id": otherID, "username": "other", "global_name": "Other", "avatar": nil}
+	h.other = h.signIn()
+	return h
+}
+
+// send makes a same-origin JSON request and decodes the JSON answer, if any.
+func (h *accountsHarness) send(method, path, body string, session *http.Cookie) (int, map[string]any) {
+	h.t.Helper()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	var cookies []*http.Cookie
+	if session != nil {
+		cookies = append(cookies, session)
+	}
+	resp := h.do(req, cookies...)
+	var out map[string]any
+	if resp.StatusCode != http.StatusNoContent {
+		if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+			h.t.Fatalf("%s %s: %v", method, path, err)
+		}
+	}
+	return resp.StatusCode, out
+}
+
+func (h *accountsHarness) playerID(nickname string) int64 {
+	h.t.Helper()
+	var id int64
+	if err := h.db.QueryRow(`SELECT id FROM players WHERE nickname = ?`, nickname).Scan(&id); err != nil {
+		h.t.Fatal(err)
+	}
+	return id
+}
+
+func TestClaimByIconCheck(t *testing.T) {
+	h := newAccountsHarness(t, true)
+	pitbull := h.playerID("Pitbull")
+
+	status, claim := h.send(http.MethodPost, "/api/claims", `{"playerId": `+itoa(pitbull)+`}`, h.nelly)
+	if status != http.StatusCreated || claim["status"] != "pending" || claim["iconCheck"] != true {
+		t.Fatalf("POST /api/claims = %d %v", status, claim)
+	}
+	if team, _ := claim["team"].(map[string]any); team["tag"] != "GEN" {
+		t.Errorf("claim team = %v, want GEN", claim["team"])
+	}
+	claimPath := "/api/claims/" + itoa(int64(claim["id"].(float64)))
+
+	status, challenge := h.send(http.MethodPost, claimPath+"/icon", "", h.nelly)
+	if status != http.StatusOK || challenge["iconId"] == nil || challenge["expiresAt"] == nil {
+		t.Fatalf("POST icon = %d %v", status, challenge)
+	}
+	if status, body := h.send(http.MethodPost, claimPath+"/verify", "", h.nelly); status != http.StatusConflict || body["error"] != "icon_mismatch" {
+		t.Errorf("verify before the icon change = %d %v, want 409 icon_mismatch", status, body)
+	}
+	if status, body := h.send(http.MethodPost, claimPath+"/verify", "", h.other); status != http.StatusNotFound || body["error"] != "claim_not_found" {
+		t.Errorf("verify by another user = %d %v, want 404 claim_not_found", status, body)
+	}
+
+	h.riot.icon = int(challenge["iconId"].(float64))
+	status, claim = h.send(http.MethodPost, claimPath+"/verify", "", h.nelly)
+	if status != http.StatusOK || claim["status"] != "approved" || claim["method"] != "icon" {
+		t.Fatalf("verify = %d %v, want 200 approved by icon", status, claim)
+	}
+
+	_, me := h.me(h.nelly)
+	want := map[string]any{"id": float64(pitbull), "nickname": "Pitbull", "riotId": "pitbull#cat"}
+	if !jsonEqual(me["player"], want) {
+		t.Errorf("GET /api/me player = %v, want %v", me["player"], want)
+	}
+	if _, me := h.me(h.other); me["player"] != nil {
+		t.Errorf("other's player = %v, want null", me["player"])
+	}
+	status, requests := h.send(http.MethodGet, "/api/me/requests", "", h.nelly)
+	claims, _ := requests["claims"].([]any)
+	if status != http.StatusOK || len(claims) != 1 || claims[0].(map[string]any)["status"] != "approved" {
+		t.Errorf("GET /api/me/requests = %d %v", status, requests)
+	}
+}
+
+func TestCancelClaim(t *testing.T) {
+	h := newAccountsHarness(t, true)
+	_, claim := h.send(http.MethodPost, "/api/claims", `{"playerId": `+itoa(h.playerID("Koba"))+`}`, h.nelly)
+	path := "/api/claims/" + itoa(int64(claim["id"].(float64)))
+	if status, body := h.send(http.MethodDelete, path, "", h.other); status != http.StatusNotFound {
+		t.Errorf("DELETE by another user = %d %v, want 404", status, body)
+	}
+	if status, body := h.send(http.MethodDelete, path, "", h.nelly); status != http.StatusNoContent {
+		t.Errorf("DELETE = %d %v, want 204", status, body)
+	}
+	if status, body := h.send(http.MethodDelete, path, "", h.nelly); status != http.StatusConflict || body["error"] != "not_pending" {
+		t.Errorf("DELETE again = %d %v, want 409 not_pending", status, body)
+	}
+}
+
+func TestFreeAgentBoard(t *testing.T) {
+	h := newAccountsHarness(t, true)
+	status, fa := h.send(http.MethodPost, "/api/free-agents", `{"nickname": "Nova", "riotId": "nova#br1"}`, h.nelly)
+	player, _ := fa["player"].(map[string]any)
+	if status != http.StatusCreated || fa["status"] != "pending" || player["riotId"] != "Nova#BR1" {
+		t.Fatalf("POST /api/free-agents = %d %v", status, fa)
+	}
+	if board := h.board(); len(board) != 0 {
+		t.Errorf("board before approval = %v, want empty: pending registrations never show", board)
+	}
+
+	if err := h.s.accounts.ApproveFreeAgent(t.Context(), int64(player["id"].(float64))); err != nil {
+		t.Fatal(err)
+	}
+	if board := h.board(); len(board) != 1 || board[0] != "Nova" {
+		t.Errorf("board = %v, want Nova", board)
+	}
+	if _, me := h.me(h.nelly); me["player"] == nil {
+		t.Error("approval did not link the user")
+	}
+}
+
+// board returns the nicknames on the public free agent board, signed out:
+// the free agents of the players list.
+func (h *accountsHarness) board() []string {
+	h.t.Helper()
+	resp := h.get("/api/players")
+	var view struct {
+		Players []struct {
+			Nickname  string `json:"nickname"`
+			FreeAgent bool   `json:"freeAgent"`
+		} `json:"players"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&view); err != nil || resp.StatusCode != http.StatusOK {
+		h.t.Fatalf("GET /api/players = %d, %v", resp.StatusCode, err)
+	}
+	var board []string
+	for _, p := range view.Players {
+		if p.FreeAgent {
+			board = append(board, p.Nickname)
+		}
+	}
+	return board
+}
+
+func TestTeamApplication(t *testing.T) {
+	h := newAccountsHarness(t, true)
+	body := `{"tag": "nova", "name": "Nova Esports", "color": "#2e6afe", "players": [
+		{"nickname": "Ana", "riotId": "Ana#BR1", "position": "top"},
+		{"nickname": "Bia", "riotId": "Bia#BR1", "position": "jungle"},
+		{"nickname": "Cris", "riotId": "Cris#BR1", "position": "mid"},
+		{"nickname": "Duda", "riotId": "Duda#BR1", "position": "bot"},
+		{"nickname": "Edu", "riotId": "Edu#BR1", "position": "support"}]}`
+	status, app := h.send(http.MethodPost, "/api/team-applications", body, h.nelly)
+	if status != http.StatusCreated || app["tag"] != "NOVA" || app["status"] != "pending" {
+		t.Fatalf("POST /api/team-applications = %d %v", status, app)
+	}
+	status, requests := h.send(http.MethodGet, "/api/me/requests", "", h.nelly)
+	apps, _ := requests["teamApplications"].([]any)
+	if status != http.StatusOK || len(apps) != 1 || requests["freeAgent"] != nil {
+		t.Errorf("GET /api/me/requests = %d %v", status, requests)
+	}
+	if status, body := h.send(http.MethodPost, "/api/team-applications", body, h.nelly); status != http.StatusConflict || body["error"] != "application_pending" {
+		t.Errorf("second application = %d %v, want 409 application_pending", status, body)
+	}
+}
+
+func TestAccountErrors(t *testing.T) {
+	roster := func(riotID string) string {
+		return `{"tag": "NOVA", "name": "Nova", "color": "#2e6afe", "players": [
+			{"nickname": "Ana", "riotId": "Ana#BR1", "position": "top"},
+			{"nickname": "Bia", "riotId": "` + riotID + `", "position": "jungle"},
+			{"nickname": "Cris", "riotId": "Cris#BR1", "position": "mid"},
+			{"nickname": "Duda", "riotId": "Duda#BR1", "position": "bot"},
+			{"nickname": "Edu", "riotId": "Edu#BR1", "position": "support"}]}`
+	}
+	tests := []struct {
+		name               string
+		riotOff, signedOut bool
+		method, path, body string
+		wantStatus         int
+		wantCode           string
+		wantPlayer         any // the "player" index; nil: absent
+	}{
+		{name: "claim signed out", signedOut: true, method: http.MethodPost, path: "/api/claims", body: `{"playerId": 1}`,
+			wantStatus: http.StatusUnauthorized, wantCode: "unauthorized"},
+		{name: "requests signed out", signedOut: true, method: http.MethodGet, path: "/api/me/requests",
+			wantStatus: http.StatusUnauthorized, wantCode: "unauthorized"},
+		{name: "claim unknown player", method: http.MethodPost, path: "/api/claims", body: `{"playerId": 9999}`,
+			wantStatus: http.StatusNotFound, wantCode: "player_not_found"},
+		{name: "claim not JSON", method: http.MethodPost, path: "/api/claims", body: `playerId=1`,
+			wantStatus: http.StatusBadRequest, wantCode: "invalid_body"},
+		{name: "claim unknown field", method: http.MethodPost, path: "/api/claims", body: `{"player": 1}`,
+			wantStatus: http.StatusBadRequest, wantCode: "invalid_body"},
+		{name: "cancel bad id", method: http.MethodDelete, path: "/api/claims/abc",
+			wantStatus: http.StatusBadRequest, wantCode: "invalid_claim_id"},
+		{name: "cancel unknown claim", method: http.MethodDelete, path: "/api/claims/99",
+			wantStatus: http.StatusNotFound, wantCode: "claim_not_found"},
+		{name: "icon for unknown claim", method: http.MethodPost, path: "/api/claims/99/icon",
+			wantStatus: http.StatusNotFound, wantCode: "claim_not_found"},
+		{name: "free agent bad Riot ID", method: http.MethodPost, path: "/api/free-agents", body: `{"nickname": "Nova", "riotId": "nova"}`,
+			wantStatus: http.StatusBadRequest, wantCode: "invalid_riot_id"},
+		{name: "free agent unknown Riot ID", method: http.MethodPost, path: "/api/free-agents", body: `{"nickname": "Ghost", "riotId": "ghost#br1"}`,
+			wantStatus: http.StatusUnprocessableEntity, wantCode: "riot_id_not_found"},
+		{name: "free agent not on BR", method: http.MethodPost, path: "/api/free-agents", body: `{"nickname": "Gringo", "riotId": "gringo#na1"}`,
+			wantStatus: http.StatusUnprocessableEntity, wantCode: "riot_account_not_br"},
+		{name: "free agent nickname taken", method: http.MethodPost, path: "/api/free-agents", body: `{"nickname": "KOBA", "riotId": "nova#br1"}`,
+			wantStatus: http.StatusConflict, wantCode: "nickname_taken"},
+		{name: "team color unreadable", method: http.MethodPost, path: "/api/team-applications",
+			body:       strings.Replace(roster("Bia#BR1"), "#2e6afe", "#777777", 1),
+			wantStatus: http.StatusBadRequest, wantCode: "invalid_color"},
+		{name: "team tag of a team", method: http.MethodPost, path: "/api/team-applications",
+			body:       strings.Replace(roster("Bia#BR1"), "NOVA", "GEN", 1),
+			wantStatus: http.StatusConflict, wantCode: "tag_taken"},
+		{name: "team player with a bad Riot ID", method: http.MethodPost, path: "/api/team-applications", body: roster("Bia"),
+			wantStatus: http.StatusBadRequest, wantCode: "invalid_riot_id", wantPlayer: float64(1)},
+		{name: "team player on a team", method: http.MethodPost, path: "/api/team-applications", body: roster("pitbull#cat"),
+			wantStatus: http.StatusConflict, wantCode: "player_rostered", wantPlayer: float64(1)},
+		{name: "icon check without Riot", riotOff: true, method: http.MethodPost, path: "/api/claims/1/icon",
+			wantStatus: http.StatusServiceUnavailable, wantCode: "riot_unavailable"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newAccountsHarness(t, !tt.riotOff)
+			if tt.riotOff { // claim 1: nelly's on Pitbull
+				if status, body := h.send(http.MethodPost, "/api/claims", `{"playerId": `+itoa(h.playerID("Pitbull"))+`}`, h.nelly); status != http.StatusCreated {
+					t.Fatalf("POST /api/claims = %d %v", status, body)
+				}
+			}
+			session := h.nelly
+			if tt.signedOut {
+				session = nil
+			}
+			status, body := h.send(tt.method, tt.path, tt.body, session)
+			if status != tt.wantStatus || body["error"] != tt.wantCode || body["player"] != tt.wantPlayer {
+				t.Errorf("%s %s = %d %v, want %d %s player %v", tt.method, tt.path, status, body, tt.wantStatus, tt.wantCode, tt.wantPlayer)
+			}
+		})
+	}
+}
+
+func itoa(n int64) string { return strconv.FormatInt(n, 10) }

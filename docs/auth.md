@@ -48,9 +48,10 @@ more providers or passwords.
 - The database keeps only the token's SHA-256 (`sessions.token_hash`). An
   expired session reads as signed out; expired rows are deleted on the next
   sign-in. Every sign-in starts a new session; logout deletes it.
-- `players.user_id` (nullable, unique) will link a player to the Discord
-  account that claims it ([league_rules.md](league_rules.md), Linking a
-  Discord account to a player).
+- `players.user_id` (nullable, unique) links a player to the Discord
+  account that claimed it, or that registered it as a free agent
+  ([league_rules.md](league_rules.md), Linking a Discord account to a
+  player). See Accounts API below.
 
 ## Endpoints
 
@@ -59,7 +60,7 @@ more providers or passwords.
 | `GET /api/auth/discord/login` | 302 to Discord; 503 `auth_disabled` when sign-in is off |
 | `GET /api/auth/discord/callback` | 302 to the site (above) |
 | `POST /api/auth/logout` | 204 and clears the cookie, with or without a session |
-| `GET /api/me` | 200 `{user: {id, discordId, name, avatarUrl}, roles: [...]}`; 401 `unauthorized` when signed out or the session is unknown or expired (the cookie is cleared); 401 `auth_disabled` when sign-in is off, so the site hides its button |
+| `GET /api/me` | 200 `{user: {id, discordId, name, avatarUrl}, roles: [...], player, presides}`, `player` being `{id, nickname, riotId}` once linked, else `null`, and `presides` the id of the team the user presides this season, else `null`; 401 `unauthorized` when signed out or the session is unknown or expired (the cookie is cleared); 401 `auth_disabled` when sign-in is off, so the site hides its button |
 
 `discordId` is a string: snowflakes overflow JavaScript numbers.
 
@@ -67,8 +68,10 @@ more providers or passwords.
 
 `admin`: the Discord user IDs in `ADMIN_DISCORD_IDS`, checked on every
 request, so editing the list takes effect on restart. President, player and
-voter come from league data later ([league_rules.md](league_rules.md),
-Roles).
+voter come from league data ([league_rules.md](league_rules.md), Roles): a
+president is the user linked to a team's approved president entry this
+season, checked per request by the president panel's routes (403
+`not_president`; [league_rules.md](league_rules.md), Panels).
 
 ## Protecting endpoints
 
@@ -113,3 +116,39 @@ Once, at <https://discord.com/developers/applications>:
    scopes.
 5. Admin IDs: in Discord, Settings → Advanced → Developer Mode, then
    right-click a user → Copy User ID.
+
+## Accounts API
+
+The ways into the league and onto a player
+([league_rules.md](league_rules.md), Player registration and Linking a
+Discord account to a player). Code: `internal/accounts`,
+`internal/api/accounts.go`. Every route needs a signed-in user; the admin
+decides from the admin panel, which calls `internal/accounts` directly.
+The public free agent board is the players list (`GET /api/players`,
+[players.md](players.md)).
+
+| Endpoint | Answer |
+|---|---|
+| `POST /api/claims` `{playerId}` | 201 the claim: `{id, player: {id, nickname, riotId}, team: {id, tag, name, color}, status, method, iconCheck, icon, createdAt, decidedAt}`. `iconCheck` says whether the icon check can prove it; `icon` is the live challenge `{iconId, expiresAt}` |
+| `DELETE /api/claims/{id}` | 204: the user's pending claim is cancelled |
+| `POST /api/claims/{id}/icon` | 200 `{iconId, expiresAt}`, a new challenge replacing the last one, never an icon a rival claim on the player holds |
+| `POST /api/claims/{id}/verify` | 200 the approved claim, the user now linked; 409 `icon_mismatch` while the account shows another icon |
+| `POST /api/free-agents` `{nickname, riotId}` | 201 the registration: `{player: {id, nickname, riotId}, status, createdAt, decidedAt}` |
+| `POST /api/team-applications` `{tag, name, color, players: [{nickname, riotId, position}]}` | 201 the application: `{id, tag, name, color, players, status, createdAt, decidedAt}`, normalized (tag upper case, color lower case, Riot IDs trimmed) |
+| `GET /api/me/requests` | 200 `{claims, freeAgent, teamApplications}`: the user's claims (newest first), and this season's free agent registration (or `null`) and team applications |
+
+Statuses: `pending`, `approved`, `rejected`, `cancelled` (by the user),
+and `signed` for a free agent a team signed. Times are RFC 3339 UTC.
+
+Errors, on top of the auth ones (above). An error about one player of a
+team application names it: `{"error": "invalid_riot_id", "player": 2}`,
+the index in `players`.
+
+| Status | Codes |
+|---|---|
+| 400 | `invalid_body` (not the JSON expected), `invalid_claim_id`, `invalid_nickname`, `invalid_riot_id` (not `Name#TAG`, 3–16 and 3–5 characters), `invalid_tag`, `invalid_team_name`, `invalid_color` (the team color rule), `roster_size`, `invalid_position`, `duplicate_nickname`, `duplicate_riot_id`, `duplicate_position`, `missing_position` |
+| 404 | `claim_not_found` (another user's claim too), `player_not_found`, `season_not_found` |
+| 409 | `not_pending` (already decided or cancelled), `not_claimable` (not on a team this season), `player_linked`, `user_linked`, `claim_pending`, `already_registered`, `no_riot_account` (the player has no Riot account linked: no icon check), `no_icon_challenge`, `icon_challenge_expired`, `icon_mismatch`, `nickname_taken`, `riot_id_taken`, `player_rostered`, `tag_taken`, `application_pending` |
+| 422 | `riot_id_not_found`, `riot_account_not_br` |
+| 429 | `slow_down`: more than 6 Riot checks in a minute, or every starter icon is held by a rival claim's live challenge |
+| 503 | `riot_unavailable`: `RIOT_API` is not set (the claim waits for an admin) or Riot did not answer in time |

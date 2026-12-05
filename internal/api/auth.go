@@ -9,7 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ThiVasconcelos/rakuzan_league/internal/accounts"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/auth"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
 )
 
 // Error codes for sign-in and protected endpoints. Spec: docs/auth.md.
@@ -110,8 +112,12 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) {
 
 // meView is GET /api/me.
 type meView struct {
-	User  auth.User   `json:"user"`
-	Roles []auth.Role `json:"roles"`
+	User   auth.User           `json:"user"`
+	Roles  []auth.Role         `json:"roles"`
+	Player *accounts.PlayerRef `json:"player"` // the player the user is linked to; null: none
+	// Presides is the id of the team the user presides this season (the
+	// president panel); null: none.
+	Presides *int64 `json:"presides"`
 }
 
 // me returns the signed-in user, or 401 with unauthorized — auth_disabled
@@ -122,7 +128,20 @@ func (s *server) me(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	writeJSON(w, http.StatusOK, meView{User: u, Roles: u.Roles})
+	player, err := s.accounts.LinkedPlayer(r.Context(), u.ID)
+	if err != nil {
+		s.fail(w, "load linked player", err)
+		return
+	}
+	view := meView{User: u, Roles: u.Roles, Player: player}
+	switch team, err := league.PresidentTeam(r.Context(), s.db, u.ID); {
+	case err == nil:
+		view.Presides = &team
+	case !errors.Is(err, league.ErrNotPresident):
+		s.fail(w, "load presidency", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
 }
 
 // requireUser runs next for a signed-in user only; next reads the user with
@@ -158,22 +177,31 @@ func (s *server) signedIn(w http.ResponseWriter, r *http.Request) (u auth.User, 
 		writeError(w, http.StatusUnauthorized, codeAuthDisabled)
 		return u, false
 	}
+	u, err := s.sessionUser(w, r)
+	switch {
+	case errors.Is(err, auth.ErrNoSession):
+		writeError(w, http.StatusUnauthorized, codeUnauthorized)
+	case err != nil:
+		s.fail(w, "load session", err)
+	default:
+		return u, true
+	}
+	return u, false
+}
+
+// sessionUser returns the owner of the request's session cookie, or
+// auth.ErrNoSession without a cookie or a live session; a stale cookie is
+// cleared. Sign-in must be on (s.auth set).
+func (s *server) sessionUser(w http.ResponseWriter, r *http.Request) (auth.User, error) {
 	c, err := r.Cookie(s.cookieName(sessionCookie))
 	if err != nil {
-		writeError(w, http.StatusUnauthorized, codeUnauthorized)
-		return u, false
+		return auth.User{}, auth.ErrNoSession
 	}
-	u, err = s.auth.User(r.Context(), c.Value, s.now())
+	u, err := s.auth.User(r.Context(), c.Value, s.now())
 	if errors.Is(err, auth.ErrNoSession) {
 		s.setCookie(w, sessionCookie, "", -1)
-		writeError(w, http.StatusUnauthorized, codeUnauthorized)
-		return u, false
 	}
-	if err != nil {
-		s.fail(w, "load session", err)
-		return u, false
-	}
-	return u, true
+	return u, err
 }
 
 // sameOrigin rejects a state-changing request (any method but GET, HEAD and

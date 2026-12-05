@@ -12,8 +12,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ThiVasconcelos/rakuzan_league/internal/accounts"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/auth"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/ingest"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
 )
 
 const (
@@ -30,12 +33,22 @@ type server struct {
 	publicURL string
 	secure    bool // PUBLIC_URL is https: cookies are Secure and __Host- prefixed
 	origins   *http.CrossOriginProtection
+
+	accounts *accounts.Service // claims, free agents, team applications
+	ingest   *ingest.Ingester  // the admin's Riot refresh of one player; nil: Riot off
 }
 
 // New returns the API handler. Discord sign-in is on when signIn has a
-// ClientID.
-func New(db *sql.DB, log *slog.Logger, signIn auth.Config) http.Handler {
-	return newServer(db, log, signIn).routes()
+// ClientID; the Riot checks of the account flows and the admin's refresh of
+// a player, which collects ranked games from rankedSince, are on with a
+// client.
+func New(db *sql.DB, log *slog.Logger, signIn auth.Config, client *riot.Client, rankedSince time.Time) http.Handler {
+	s := newServer(db, log, signIn)
+	if client != nil {
+		s.accounts = accounts.New(db, client)
+		s.ingest = ingest.New(db, client, log, rankedSince)
+	}
+	return s.routes()
 }
 
 func newServer(db *sql.DB, log *slog.Logger, signIn auth.Config) *server {
@@ -46,6 +59,7 @@ func newServer(db *sql.DB, log *slog.Logger, signIn auth.Config) *server {
 		publicURL: signIn.PublicURL,
 		secure:    strings.HasPrefix(signIn.PublicURL, "https://"),
 		origins:   http.NewCrossOriginProtection(),
+		accounts:  accounts.New(db, nil),
 	}
 	if signIn.ClientID != "" {
 		s.auth = auth.New(db, signIn)

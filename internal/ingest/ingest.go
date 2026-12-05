@@ -1,5 +1,6 @@
 // Package ingest collects ranked Riot data for the approved players of the
-// current season: accounts, rank snapshots, match IDs and match details.
+// current season, free agents included: accounts, rank snapshots, match IDs
+// and match details.
 // What each endpoint returns and its limits: docs/riot_data.md.
 package ingest
 
@@ -42,6 +43,7 @@ type Ingester struct {
 	logger *slog.Logger
 	since  time.Time // start of the ranked season to collect
 	now    func() time.Time
+	only   int64 // non-zero: the one player in scope (Refresh)
 }
 
 // New returns an Ingester that collects ranked games played from since on.
@@ -53,18 +55,11 @@ func New(db *sql.DB, client Riot, logger *slog.Logger, since time.Time) *Ingeste
 // match details, in that order. A Riot error about one player or match is
 // logged and skipped, and the next run retries it. A rejected key, the rate
 // limit, an ended context or a database error stop the run; what was stored
-// until then is kept.
+// until then is kept. Its Riot requests are background work: they leave
+// room in the rate limits for the checks users wait on.
 func (in *Ingester) Run(ctx context.Context) error {
-	passes := []struct {
-		name string
-		run  func(context.Context) (int, error)
-	}{
-		{"link accounts", in.LinkAccounts},
-		{"snapshot ranks", in.SnapshotRanks},
-		{"discover matches", in.DiscoverMatches},
-		{"fetch matches", in.FetchMatches},
-	}
-	for _, p := range passes {
+	ctx = riot.Background(ctx)
+	for _, p := range in.passes() {
 		n, err := p.run(ctx)
 		if err != nil {
 			return fmt.Errorf("%s: %w", p.name, err)
@@ -72,6 +67,23 @@ func (in *Ingester) Run(ctx context.Context) error {
 		in.logger.Info("ingest pass done", "pass", p.name, "count", n)
 	}
 	return nil
+}
+
+// pass is one collection step; run returns how many items it stored.
+type pass struct {
+	name string
+	run  func(context.Context) (int, error)
+}
+
+// passes are the collection steps in order: link accounts, snapshot ranks,
+// discover match IDs, fetch match details.
+func (in *Ingester) passes() []pass {
+	return []pass{
+		{"link accounts", in.LinkAccounts},
+		{"snapshot ranks", in.SnapshotRanks},
+		{"discover matches", in.DiscoverMatches},
+		{"fetch matches", in.FetchMatches},
+	}
 }
 
 // skip logs err, from a Riot call about one player or match, and reports
@@ -110,8 +122,9 @@ type player struct {
 	puuid    string
 }
 
-// players returns the players in scope: those with an approved roster entry
-// on a team of the current season.
+// players returns the players in scope, the approved players of the current
+// season: those with an approved roster entry on one of its teams, and its
+// approved free agents (docs/league_rules.md, Player registration).
 func (in *Ingester) players(ctx context.Context) ([]player, error) {
 	season, err := league.CurrentSeasonID(ctx, in.db)
 	if errors.Is(err, league.ErrNoSeason) {
@@ -123,10 +136,14 @@ func (in *Ingester) players(ctx context.Context) ([]player, error) {
 	rows, err := in.db.QueryContext(ctx, `
 		SELECT p.id, p.nickname, COALESCE(p.riot_game_name, ''), COALESCE(p.riot_tag_line, ''), COALESCE(p.puuid, '')
 		FROM players p
-		WHERE EXISTS (
+		WHERE (EXISTS (
 			SELECT 1 FROM roster_entries r JOIN teams t ON t.id = r.team_id
-			WHERE r.player_id = p.id AND r.status = 'approved' AND t.season_id = ?)
-		ORDER BY p.id`, season)
+			WHERE r.player_id = p.id AND r.status = 'approved' AND t.season_id = ?1)
+		   OR EXISTS (
+			SELECT 1 FROM free_agents f
+			WHERE f.player_id = p.id AND f.status IN ('approved', 'signed') AND f.season_id = ?1))
+		  AND (?2 = 0 OR p.id = ?2)
+		ORDER BY p.id`, season, in.only)
 	if err != nil {
 		return nil, fmt.Errorf("load players: %w", err)
 	}
@@ -357,8 +374,9 @@ func (in *Ingester) storeMatchIDs(ctx context.Context, puuid string, queue int, 
 		added += int(n)
 	}
 	if backfill {
+		// OR IGNORE: a Refresh and a run may page the same account at once.
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO match_backfills (puuid, queue_id, completed_at) VALUES (?, ?, ?)`,
+			`INSERT OR IGNORE INTO match_backfills (puuid, queue_id, completed_at) VALUES (?, ?, ?)`,
 			puuid, queue, in.timestamp()); err != nil {
 			return 0, err
 		}

@@ -244,7 +244,9 @@ func TestSignIn(t *testing.T) {
 			"id": float64(1), "discordId": nellyID, "name": "Nelly",
 			"avatarUrl": "https://cdn.discordapp.com/avatars/" + nellyID + "/8342729096ea3675442027381ff50dfe.png?size=128",
 		},
-		"roles": []any{},
+		"roles":    []any{},
+		"player":   nil, // linked by a claim: accounts_test.go
+		"presides": nil, // a team's president: admin_test.go
 	}
 	if status != http.StatusOK || !jsonEqual(body, want) {
 		t.Errorf("GET /api/me = %d %v, want 200 %v", status, body, want)

@@ -695,3 +695,43 @@ func TestCollectsCurrentSeasonOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestCollectsApprovedFreeAgents(t *testing.T) {
+	f := &fakeRiot{accounts: map[string]riot.Account{}}
+	in, conn := newIngester(t, f)
+	exec(t, conn, `UPDATE players SET riot_game_name = NULL, riot_tag_line = NULL`)
+	exec(t, conn, `INSERT INTO seasons (id, slug, name, timezone) VALUES (0, '2025-26', 'Old', 'America/Sao_Paulo')`)
+	current := count(t, conn, `SELECT max(id) FROM seasons`)
+
+	tests := []struct {
+		nickname  string
+		season    int
+		status    string
+		collected bool
+	}{
+		{"Pending", current, "pending", false},
+		{"Approved", current, "approved", true},
+		{"Rejected", current, "rejected", false},
+		{"Signed", current, "signed", true},
+		{"Old", 0, "approved", false}, // a free agent of an older season
+	}
+	for _, tt := range tests {
+		f.accounts[strings.ToLower(tt.nickname)+"#fa1"] = riot.Account{PUUID: "p-" + tt.nickname, GameName: tt.nickname, TagLine: "FA1"}
+		exec(t, conn, `INSERT INTO players (nickname, riot_game_name, riot_tag_line) VALUES (?, lower(?), 'fa1')`, tt.nickname, tt.nickname)
+		exec(t, conn, `INSERT INTO free_agents (season_id, player_id, status, created_at)
+			SELECT ?, id, ?, ? FROM players WHERE nickname = ?`, tt.season, tt.status, nowRFC3339, tt.nickname)
+	}
+
+	if _, err := in.LinkAccounts(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range tests {
+		t.Run(tt.nickname, func(t *testing.T) {
+			looked := slices.Contains(f.calls, "AccountByRiotID "+strings.ToLower(tt.nickname)+"#fa1")
+			linked := count(t, conn, `SELECT count(*) FROM players WHERE nickname = ? AND puuid IS NOT NULL`, tt.nickname) == 1
+			if looked != tt.collected || linked != tt.collected {
+				t.Errorf("looked up %v, linked %v; want %v", looked, linked, tt.collected)
+			}
+		})
+	}
+}
