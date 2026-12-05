@@ -36,8 +36,11 @@ Files in [`deploy/`](../deploy):
   Discord CDN (avatars) and `blob:` textures for the tavern's 3D model. A
   new external origin (fonts, images, scripts, API calls) needs a CSP
   change in `deploy/Caddyfile`.
-- The environment has no `RIOT_API` and `INGEST_INTERVAL=0`: the VM does
-  not collect Riot data, so player cards stay empty. `DISCORD_CLIENT_ID`,
+- The environment holds the **personal Riot key** (approved 2026-12-05)
+  in `RIOT_API` and `INGEST_INTERVAL=2h`: the VM collects ranks, matches
+  and timelines itself. The dev machine collects nothing then
+  (`INGEST_INTERVAL=0` locally): two processes on one key would each
+  spend up to 90% of the same app limits. `DISCORD_CLIENT_ID`,
   `DISCORD_CLIENT_SECRET` and `ADMIN_DISCORD_IDS` were added by hand
   (`provision.sh` writes the file only once): sign-in is on.
 - unattended-upgrades covers Ubuntu's archives only. Upgrade Caddy now and
@@ -123,9 +126,9 @@ curl -sI https://rakuzanleague.site            # from anywhere: TLS, headers
 - **OCI Security List** (or NSG) of the VM's subnet: ingress TCP 80 and
   443 from `0.0.0.0/0`. Port 80 carries the ACME HTTP challenge and the
   HTTPS redirect.
-- **Riot key**: only once the personal key is approved — a development
-  key must not back a public site. Then `sudoedit /etc/rakuzan/env`, add
-  `RIOT_API=…`, set `INGEST_INTERVAL=6h` and
+- **Riot key** (done 2026-12-05, the personal key — a development key
+  must never back the public site): `sudoedit /etc/rakuzan/env`, set
+  `RIOT_API=…` and `INGEST_INTERVAL=2h`, then
   `sudo systemctl restart rakuzan`; the first run backfills for hours
   ([riot_data.md](riot_data.md#collection)). The key goes nowhere else:
   not the repo, not the deploy scripts.
