@@ -1,1 +1,53 @@
-{}
+{
+  "title": {
+    "series": "MVP da série",
+    "round": "MVP da rodada {{number}}",
+    "season": "MVP da temporada"
+  },
+  "vote": "Votar no MVP",
+  "change": "Mudar voto",
+  "results": "Ver votos",
+  "closesIn": {
+    "hours": "Encerra em {{hours}} h {{minutes}} min",
+    "minutes": "Encerra em {{minutes}} min"
+  },
+  "closing": "Encerrando…",
+  "closesAt": "Encerra {{when}}",
+  "myVote": "Seu voto:",
+  "voted": "Você já votou",
+  "votesOf_one": "{{votes}} de {{total}} voto",
+  "votesOf_other": "{{votes}} de {{total}} votos",
+  "votesEach_one": "{{votes}} de {{total}} voto cada",
+  "votesEach_other": "{{votes}} de {{total}} votos cada",
+  "noVotes": "Ninguém votou.",
+  "ballot": {
+    "candidates": "Candidatos",
+    "hidden": "Os votos aparecem quando a votação encerrar. Até lá, dá para mudar o seu.",
+    "closed_zero": "Encerrada · nenhum voto",
+    "closed_one": "Encerrada · {{total}} voto",
+    "closed_other": "Encerrada · {{total}} votos",
+    "vote": "Votar",
+    "voteFor": "Votar em {{name}}",
+    "yourVote": "Seu voto",
+    "yourVoteFor": "Seu voto: {{name}}",
+    "votes_zero": "{{votes}} votos",
+    "votes_one": "{{votes}} voto",
+    "votes_other": "{{votes}} votos",
+    "winner": "MVP,",
+    "saved": "Voto registrado: {{name}}.",
+    "close": "Fechar"
+  },
+  "gate": {
+    "title": "Entre para votar",
+    "body": "Um voto por conta do Discord, e dá para mudar até a votação encerrar. O Discord só nos passa seu nome e seu avatar — nada é postado.",
+    "unavailable": "O login está fora do ar agora. A votação volta junto com ele."
+  },
+  "errors": {
+    "poll_closed": "A votação já encerrou.",
+    "poll_not_found": "Esta votação não existe mais: o resultado mudou.",
+    "not_a_candidate": "Esse jogador não está nesta votação.",
+    "unauthorized": "Sua sessão expirou. Entre de novo para votar.",
+    "internal": "Algo deu errado no servidor. Tente de novo.",
+    "network": "Sem conexão com o servidor. Tente de novo."
+  }
+}

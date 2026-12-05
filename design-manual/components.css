@@ -721,6 +721,344 @@ figure {
   }
 }
 
+/* MVP poll — a strip on a played series' card and after a round's (or the
+   final's) cards, and the ballot dialog (README → MVP poll). */
+
+/* Our crown on the icons' 24-unit grid: outlined while a poll is open or
+   when it ended without votes, filled for a winner. */
+.mvp-mark {
+  flex: none;
+  width: var(--space-5);
+  height: var(--space-5);
+  color: var(--color-gold);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mvp-mark--won .mvp-mark__crown {
+  fill: currentColor;
+}
+
+/* Mark, words, button; the button wraps under the words when the row is
+   too narrow for the three. */
+.mvp-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.mvp-strip__body {
+  display: grid;
+  flex: 1 1 12rem;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.mvp-strip > .btn {
+  margin-left: auto;
+}
+
+/* On a series card: the last row, across every column, under a hairline. */
+.series > .mvp-strip {
+  grid-column: 1 / -1;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+
+/* A round's or the season's: its own surface after the stage's cards. */
+.mvp-strip--stage {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+:is(.series, .skeleton-series) + .mvp-strip--stage {
+  margin-top: var(--space-3);
+}
+
+/* Gold = champion: the stage's winner is crowned. */
+.mvp-strip--stage.mvp-strip--won {
+  border-color: var(--color-gold);
+  background: color-mix(in srgb, var(--color-gold) var(--tint-subtle), var(--color-surface-1));
+}
+
+.mvp-strip__label {
+  color: var(--color-gold);
+  font: var(--font-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mvp-strip__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-text-soft);
+  font: var(--font-small);
+}
+
+.mvp-strip__line strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.mvp-strip__line--muted,
+.mvp-strip__votes {
+  color: var(--color-text-muted);
+}
+
+/* Clock and time left, tabular so the minutes don't jitter. */
+.mvp-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.mvp-strip__votes {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A winner: tag and nickname as one link to their page. */
+.mvp-winner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-text);
+  font: var(--font-title-sm);
+  text-decoration: none;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.mvp-winner .tag,
+.ballot-row :is(.tag, .skeleton--tag) {
+  width: var(--tag-sm);
+  height: var(--tag-sm);
+  letter-spacing: 0;
+}
+
+.mvp-winner:hover .mvp-winner__name,
+.ballot-row__name:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Ballot — a dialog whose title and close button stay while the rest
+   scrolls between them. A plain element (the manual) shows inline. */
+.dialog.ballot {
+  display: flex;
+  flex-direction: column;
+  width: min(32rem, 100vw - 2 * var(--space-3));
+  max-height: calc(100dvh - 2 * var(--space-3));
+  padding: var(--space-5) var(--space-4);
+}
+
+dialog.ballot:not([open]) {
+  display: none;
+}
+
+.ballot .dialog__title {
+  margin-bottom: var(--space-3);
+}
+
+/* What scrolls: the head, the sign-in block, then the candidates (their
+   skeleton, or the error) — all of it, so a short screen (a phone on its
+   side) still reaches them. Loading, it does not scroll: as a scroller it
+   could take the dialog's first focus, then lose it with the skeleton. */
+.ballot__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-bottom: var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: var(--space-2);
+}
+
+.ballot__body--loading {
+  overflow: hidden;
+}
+
+.ballot__head {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.ballot__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-text-soft);
+  font: var(--font-small);
+}
+
+.ballot__note {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+/* Signed out: why, and the way in, above the candidates. */
+.ballot__gate {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text-soft);
+  font: var(--font-small);
+}
+
+.ballot__gate-title {
+  color: var(--color-text);
+  font: var(--font-title-sm);
+}
+
+.ballot__list {
+  padding: 0;
+  list-style: none;
+}
+
+.ballot__status {
+  min-height: 1lh;
+  padding-top: var(--space-2);
+  font: var(--font-caption);
+}
+
+.ballot .dialog__actions {
+  margin-top: var(--space-3);
+}
+
+/* A candidate: tag, who, then the vote or the votes. */
+.ballot-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid transparent;
+  border-radius: var(--radius-md);
+}
+
+.ballot-row + .ballot-row {
+  margin-top: var(--space-1);
+}
+
+/* Where the team changes. */
+.ballot-row + .ballot-row--team {
+  margin-top: var(--space-4);
+}
+
+.ballot-row--chosen {
+  border-left-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) var(--tint-subtle), var(--color-surface-1));
+}
+
+.ballot-row--winner {
+  border-left-color: var(--color-gold);
+  background: color-mix(in srgb, var(--color-gold) var(--tint-subtle), var(--color-surface-1));
+}
+
+.ballot-row__who {
+  display: grid;
+  flex: 1 1 6rem;
+  min-width: 0;
+}
+
+.ballot-row__name {
+  justify-self: start;
+  color: var(--color-text);
+  font: var(--font-body);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.ballot-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.ballot-row__mine {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-accent);
+}
+
+.ballot-row__action {
+  margin-left: auto;
+}
+
+/* The vote: a ghost button; pressed, the segmented control's chosen fill. */
+.ballot-row__vote[aria-pressed="true"],
+.ballot-row__vote[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.ballot-row__votes {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-soft);
+  font: var(--font-label);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ballot-row--winner .ballot-row__votes {
+  color: var(--color-gold);
+}
+
+/* Share of the votes, under the row past the tag. Decorative: the number
+   is the data. --share (0–1) comes from the data. */
+.ballot-row__bar {
+  flex-basis: 100%;
+  height: var(--space-1);
+  margin-left: calc(var(--tag-sm) + var(--space-3));
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+}
+
+.ballot-row__bar::before {
+  content: "";
+  display: block;
+  width: calc(var(--share, 0) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-border-control);
+}
+
+.ballot-row--winner .ballot-row__bar::before {
+  background: var(--color-gold);
+}
+
+@media (min-width: 768px) {
+  .dialog.ballot {
+    padding: var(--space-6);
+  }
+}
+
 /* Skeleton — stands in for data while it loads, in the real layout's
    shape. A sweep of light crosses it; reduced motion keeps it still. Always
    aria-hidden: one role="status" line speaks for the page. Inline blocks,
@@ -3073,15 +3411,15 @@ button.cal__cell:hover {
 }
 
 /* Motion — series cards rise in one after another the first time their
-   stage is seen (the app sets data-reveal). Screen only: a printout has
-   every card, seen or not. */
+   stage is seen (the app sets data-reveal), then the stage's MVP card.
+   Screen only: a printout has every card, seen or not. */
 
 @media screen and (prefers-reduced-motion: no-preference) {
-  [data-reveal="waiting"] .series {
+  [data-reveal="waiting"] :is(.series, .mvp-strip--stage) {
     opacity: 0;
   }
 
-  [data-reveal="shown"] .series {
+  [data-reveal="shown"] :is(.series, .mvp-strip--stage) {
     animation: rise var(--duration-slow) var(--ease-out) both;
     animation-delay: calc(var(--i, 0) * var(--duration-stagger));
   }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Stage, Team } from '../api'
 import { formatDay } from '../format'
+import { StageMvp } from '../mvp/PollStrip'
 import { stageTitle } from '../season'
 import { SeriesCard } from './SeriesCard'
 
@@ -48,6 +49,7 @@ export function StageBlock({ stage, timeZone, teams }: Props) {
       {stage.series.map((series, i) => (
         <SeriesCard key={series.id} series={series} bestOf={stage.bestOf} timeZone={timeZone} teams={teams} order={i} />
       ))}
+      <StageMvp stage={stage} teams={teams} timeZone={timeZone} />
     </div>
   )
 }

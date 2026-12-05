@@ -1,1 +1,53 @@
-{}
+{
+  "title": {
+    "series": "Series MVP",
+    "round": "Round {{number}} MVP",
+    "season": "Season MVP"
+  },
+  "vote": "Vote for MVP",
+  "change": "Change vote",
+  "results": "See the votes",
+  "closesIn": {
+    "hours": "Closes in {{hours}} h {{minutes}} min",
+    "minutes": "Closes in {{minutes}} min"
+  },
+  "closing": "Closing…",
+  "closesAt": "Closes {{when}}",
+  "myVote": "Your vote:",
+  "voted": "You voted",
+  "votesOf_one": "{{votes}} of {{total}} vote",
+  "votesOf_other": "{{votes}} of {{total}} votes",
+  "votesEach_one": "{{votes}} of {{total}} vote each",
+  "votesEach_other": "{{votes}} of {{total}} votes each",
+  "noVotes": "Nobody voted.",
+  "ballot": {
+    "candidates": "Candidates",
+    "hidden": "Votes show when the poll closes. You can change yours until then.",
+    "closed_zero": "Closed · no votes",
+    "closed_one": "Closed · {{total}} vote",
+    "closed_other": "Closed · {{total}} votes",
+    "vote": "Vote",
+    "voteFor": "Vote for {{name}}",
+    "yourVote": "Your vote",
+    "yourVoteFor": "Your vote: {{name}}",
+    "votes_zero": "{{votes}} votes",
+    "votes_one": "{{votes}} vote",
+    "votes_other": "{{votes}} votes",
+    "winner": "MVP,",
+    "saved": "Vote saved: {{name}}.",
+    "close": "Close"
+  },
+  "gate": {
+    "title": "Sign in to vote",
+    "body": "One vote per Discord account, and you can change it until the poll closes. Discord only tells us your name and avatar — nothing is posted.",
+    "unavailable": "Sign-in is down right now. Voting comes back with it."
+  },
+  "errors": {
+    "poll_closed": "The poll has closed.",
+    "poll_not_found": "This poll is gone: the result changed.",
+    "not_a_candidate": "That player isn't on this ballot.",
+    "unauthorized": "Your session expired. Sign in again to vote.",
+    "internal": "Something went wrong on the server. Try again.",
+    "network": "No connection to the server. Try again."
+  }
+}

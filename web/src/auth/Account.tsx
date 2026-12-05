@@ -1,7 +1,7 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { Dialog } from '../components/Dialog'
 import { ADMIN_PATH, JOIN_PATH, PLAYERS_PATH, PRESIDENT_PATH } from '../routes'
 import './auth.css'
 import { DiscordMark } from './DiscordMark'
@@ -68,8 +68,7 @@ function AccountPlayer({ player, close }: { player: Me['player']; close: () => v
             {player.nickname}
             {player.riotId && <span className="account-player__riot">{player.riotId}</span>}
           </p>
-          {/* The player page puts the slug in the address itself. */}
-          <Link className="btn btn--ghost btn--sm" to={`${PLAYERS_PATH}/${player.id}`} onClick={close}>
+          <Link className="btn btn--ghost btn--sm" to={`${PLAYERS_PATH}/${player.id}-${player.slug}`} onClick={close}>
             {t('player.page')}
           </Link>
         </>
@@ -201,38 +200,5 @@ function SignInFailed() {
         </button>
       </div>
     </Dialog>
-  )
-}
-
-// Native modal <dialog>, rendered under <body> so it sits outside the nav landmark.
-function Dialog({
-  open,
-  onClose,
-  title,
-  children,
-}: {
-  open: boolean
-  onClose: () => void
-  title: string
-  children: ReactNode
-}) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const titleId = useId()
-
-  useEffect(() => {
-    const dialog = ref.current
-    if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
-    if (!open && dialog.open) dialog.close()
-  }, [open])
-
-  return createPortal(
-    <dialog ref={ref} className="dialog" aria-labelledby={titleId} onClose={onClose}>
-      <h2 className="dialog__title" id={titleId}>
-        {title}
-      </h2>
-      {children}
-    </dialog>,
-    document.body,
   )
 }

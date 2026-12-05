@@ -215,6 +215,14 @@ standings chips open with their icon, then the label — never one alone.
 | Request | Signed (a free agent a team signed) | `success` | `flag` |
 | Request | Rejected (can be sent again) | `warning` | `alert` |
 | Request | Cancelled (by the user) | neutral | `cross` |
+| Tavern bet | Awaiting result (window closed) | `accent` | `hourglass` |
+| Tavern bet | Won (with what came back) | `success` | `check` |
+| Tavern bet | Lost (with a late raise refunded, when any) | neutral | `cross` |
+| Tavern bet | Refunded (placed after the close, a team that left the series) | neutral | `flag` |
+| Tavern series | The player's bet (stake and team) | `accent` | `check` |
+| Tavern wallet | Broke | `warning` | — |
+| Tavern rich | Baron of Bilgewater (the only richest) | `gold` | `flag` |
+| Tavern rich | You (the viewer's row) | `accent` | — |
 
 ### Icon
 
@@ -274,6 +282,64 @@ stage.
 Editing (schedule, result, walkover) lives in the admin panel, never inline
 on public pages. Fixed from the prototype: the loser was only faded with
 opacity.
+
+### MVP poll
+
+The community vote for the best player of a series, a round and the season
+(docs/league_rules.md, MVP). Results open the polls on their own; the site
+only shows them, and only once one exists.
+
+- **Where:** a played series' card ends with its poll strip (a walkover has
+  no poll); a round's block ends with the round's poll card once every
+  series has its result; the final's block ends with the season's.
+- **MVP mark (`.mvp-mark`):** our own crown, drawn on the icons' 24-unit
+  grid in gold — outlined while a poll is open or when it ended without
+  votes, filled for a winner. Always `aria-hidden`: the words beside it say
+  "MVP".
+- **Strip (`.mvp-strip`):** the mark, a gold caption naming the poll
+  ("Series MVP", "Round 3 MVP", "Season MVP"), one line, one small button:
+
+  | Poll | Line | Button |
+  |---|---|---|
+  | Open | Clock + "closes in 23 h 12 min" | Vote for MVP (primary) |
+  | Open, voted | "Your vote: Pitbull", then the countdown | Change vote (ghost) |
+  | Closed | The winner — tag and nickname, a link to their page — and "7 of 12 votes"; a tie names every winner, "each" | See the votes (ghost) |
+  | Closed, no votes | "Nobody voted", muted | — |
+
+  The countdown is a `role="timer"` in minute steps on the server's clock,
+  the exact closing time in its `title`. On a series card the strip is the
+  last row, across every column, under a hairline. The round's and the
+  season's (`.mvp-strip--stage`) sit on their own surface after the stage's
+  cards and rise in after them; once there is a winner, a gold border and a
+  subtle gold tint (gold = champion, as in chips).
+- **Ballot (`.ballot`):** a dialog — the poll's name as its title, under it
+  the series' fixture and the countdown (or "closed · 12 votes"), and while
+  open the reminder that votes show only at the end. That head, the
+  sign-in block and the candidates scroll as one (`.ballot__body`) between
+  the title and the close button, which never scroll away — so a short
+  screen (a phone on its side) still reaches the candidates.
+  - **Rows (`.ballot-row`):** team tag, nickname (a link to the player
+    page), position and team name; team order, a gap where the team
+    changes.
+  - **Open, signed in:** each row ends with its vote button, and the list
+    (labelled "Candidates") works like a segmented control: `aria-pressed`
+    buttons, the pressed one reading "Your vote" with a check, its row
+    taking the accent edge and a subtle accent tint. Picking another changes the vote
+    at once (`aria-busy` while it saves); a polite status line under the
+    list says it was saved, or the error in words.
+  - **Signed out:** a sign-in block (why, and the Discord button) above the
+    list; the candidates still show, without buttons. The open poll is in
+    the URL (`?mvp=<poll id>`), so the dialog opens again after Discord —
+    and a shared link opens it too.
+  - **Closed:** most voted first; each row ends with its votes, over a thin
+    share bar once it has any (decorative: the number is the data). Winners get the filled
+    mark, gold numbers and bar, and a gold edge; the viewer's own vote keeps
+    a "Your vote" line.
+- **States:** loading — skeleton rows, which never scroll (a scroller would
+  take the dialog's first focus and drop it when the rows come); a failed
+  load — the error and Retry; a poll that ends on screen shows its result
+  without a reload, within a tick of the countdowns' clock — or the next
+  one, if that read fails.
 
 ### Player card
 
@@ -355,8 +421,9 @@ The players page (`/jogadores`): mini cards in a
 
 The home page's short take on the players page: a team card (top border in
 the team color) whose tag and name are a team link to its group, and its
-players as links to their pages; below the cards, one primary button to
-the full players page.
+players as links to their pages, teams in standings order as on the
+players page; below the cards, one primary button to the full players
+page.
 
 ### Player page
 
@@ -684,14 +751,69 @@ returns.
   page; an approved one also a ghost button to the board (a signed one
   has left it).
 
+### System window
+
+The tavern's bet screen (docs/tavern.md): an isekai "system window" over
+the scene at Garen's table — a native modal `<dialog>`, so it is real,
+readable HTML, never part of the 3D render. Styles: `web/src/tavern/tavern.css`.
+
+- **Frame:** translucent (`--color-backdrop` under an accent tint), an
+  accent border and an accent glow — the one place that glows, an
+  exception to "no shadows". `[ System ]` tag in mono caps, the title in
+  `--font-display-md` with a soft glow, a one-line greeting. Up to 600px
+  wide, the page gutter on phones; from `lg` it sits off to the right, so
+  Garen stays in view. It scrolls inside, never the page. Opening, it
+  unfolds from a line (`--duration-slow`; none under reduced motion), and
+  the focus goes to the title.
+- **Panels inside** keep the glass: an accent tint (`--tint-subtle`) and an
+  accent hairline (`--tint-bold`), never an opaque surface.
+- **Wallet:** the balance in gold `--font-display-md`, then the currency
+  name; the "Broke" chip when at zero; the debt to Vel'Koz (when any) and
+  the alley pot in gold `--font-score`. Labels are accent captions.
+- **Sivir's news:** a `warning` notice on top, read as an alert: the total
+  stolen as its title, then the series without a bet.
+- **Views:** a segmented control, Bets / The alley's rich.
+- **Series card:** the stage as an accent caption, the fixture by tags
+  ("JDG × MDP") in `--font-title`, the closing time with the clock icon,
+  and the player's bet as an `accent` chip. Then the sides: two radio
+  tiles (team tag, name, pool and bettors) — the radio fills its tile,
+  invisible; picked: accent border, accent tint, a faint glow and a check
+  mark; a side the player may not back (they play the other one): dashed
+  border, faded tag and name, with the reason under the tiles. Then the
+  stake: a number field (the control; min and max, the range as its hint,
+  red when out of range) with a slider beside it for pointers (hidden from
+  screen readers), and quick picks Minimum / Half / All in (`aria-pressed`)
+  — both left out when the range is a single value. Then what the bet
+  would pay back, in gold, with "the pools move" under it; with no side
+  picked, a line asking for one. Place or Change (primary `sm`) and the
+  panel status line.
+- **Broke:** while broke, a `warning`-edged panel above the series:
+  Samira's alms and Vel'Koz's tab, each a line with its terms and a
+  primary `sm` button; spent, the line says so and the button is disabled.
+  A claim that lifts the balance closes the panel; its status line moves
+  under the balance.
+- **Your bets:** the closed ones, newest first: fixture, stake and team,
+  then the outcome chip (Chip table), as the server judged it.
+- **The alley's rich:** a `.table` — rank (ties share it), player, Krakens
+  in gold, right-aligned; the only richest gets a `gold` "Baron of
+  Bilgewater, for now" chip, the viewer's row an accent tint and a "You"
+  chip; the pot under the table.
+- **Gates:** signed out — one line and the Discord sign-in button, with a
+  text link to the join page; signed in without a player on a roster — one
+  line and a primary button to the join page; a failed load — the error
+  and Try again.
+- **Below `md`:** side tiles put the tag above the name; the player's bet
+  chip goes under the closing time.
+
 ## Motion
 
 Hover and press use `--duration-fast`; the progress fill uses
 `--duration-slow`. Beyond that, only:
 
 - **Series entrance:** the first time a stage is seen, its series cards
-  rise in (`--duration-slow`), one `--duration-stagger` after another.
-  Screen only: printed, every card is there, seen or not.
+  rise in (`--duration-slow`), one `--duration-stagger` after another,
+  then the stage's MVP card. Screen only: printed, every card is there,
+  seen or not.
 - **Skeleton sweep:** `--duration-shimmer`, while data loads.
 - The player card's flip, tilt and radar draw (Player card).
 - **Card morph:** opening a player from a list, the mini card grows into
@@ -738,6 +860,5 @@ Never `toFixed` or string concatenation for a number shown to people.
 
 ## Not designed yet
 
-MVP poll, per-champion detail and maps on the player page,
-game detail. Spec each one here, and add it to `index.html`, before building
-it.
+Per-champion detail and maps on the player page, game detail. Spec each
+one here, and add it to `index.html`, before building it.

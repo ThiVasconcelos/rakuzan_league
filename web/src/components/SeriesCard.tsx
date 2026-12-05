@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Series, SeriesStatus, Slot, Team } from '../api'
 import { formatDateTime, formatNumber } from '../format'
+import { SeriesMvp } from '../mvp/PollStrip'
 import { teamStyle } from '../season'
 import { Icon, type IconName } from './Icon'
 import { TeamLink } from './TeamTag'
@@ -58,6 +59,7 @@ export function SeriesCard({ series, bestOf, timeZone, teams, order }: Props) {
       <div className="series__meta">
         <SeriesStatusChip series={series} timeZone={timeZone} />
       </div>
+      <SeriesMvp series={series} teams={teams} timeZone={timeZone} />
     </article>
   )
 }
