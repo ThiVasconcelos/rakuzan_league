@@ -7,8 +7,10 @@ import { Icon } from '../components/Icon'
 import { SeriesStatusChip } from '../components/SeriesCard'
 import { TeamTag } from '../components/TeamTag'
 import { formatDateTime, formatNumber } from '../format'
-import { admin, type Confirmation, type ConfirmKind, president, type ResultInput } from './api'
+import { isDoubleWalkover } from '../season'
+import { admin, type Confirmation, type ConfirmKind, DOUBLE_WALKOVER, president, type ResultInput } from './api'
 import { useAction } from './action'
+import { GamesEditor } from './GamesEditor'
 import { ActionStatus } from './Panel'
 import { sameResult } from './model'
 import { ScorePick } from './ScorePick'
@@ -38,6 +40,7 @@ const sameInstant = (a: string | null | undefined, b: string | null | undefined)
 // did not show up, the one on zero.
 function recorded(s: Series): ResultInput | null {
   if (s.scoreA === null || s.scoreB === null) return null
+  if (isDoubleWalkover(s)) return DOUBLE_WALKOVER
   if (s.status === 'walkover' && s.teamA !== null && s.teamB !== null) return { forfeit: s.scoreA === 0 ? s.teamA : s.teamB }
   return { scoreA: s.scoreA, scoreB: s.scoreB }
 }
@@ -69,7 +72,9 @@ export function SeriesEditor({ mode, season, stage, series, teams, words, myTeam
   const score = (r: ResultInput) =>
     'forfeit' in r
       ? t('score.noShow', { team: teams.get(r.forfeit)?.tag ?? '' })
-      : `${formatNumber(r.scoreA, lng)}–${formatNumber(r.scoreB, lng)}`
+      : 'doubleWalkover' in r
+        ? t('score.bothNoShow')
+        : `${formatNumber(r.scoreA, lng)}–${formatNumber(r.scoreB, lng)}`
 
   // A president's confirmation answers whether it made the value official.
   const confirmed = ({ official }: { official: boolean }) => t(official ? 'series.official' : 'series.waitingOther')
@@ -277,6 +282,9 @@ export function SeriesEditor({ mode, season, stage, series, teams, words, myTeam
           </>
         )}
       </div>
+      {mode === 'admin' && teamA && teamB && series.status === 'finished' && (
+        <GamesEditor series={series} teamA={teamA} teamB={teamB} />
+      )}
     </div>
   )
 

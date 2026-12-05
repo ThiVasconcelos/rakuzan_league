@@ -1,0 +1,147 @@
+{
+  "metrics": {
+    "kill_participation": {
+      "kind": "league",
+      "source": "pro average: gol.gg 2026 LCK/LPL/LEC/CBLOL, players with 10+ games; Oracle's Elixir 2026",
+      "positions": {
+        "top": {"excellence": 0.51},
+        "jungle": {"excellence": 0.72},
+        "mid": {"excellence": 0.65},
+        "bot": {"excellence": 0.65},
+        "support": {"excellence": 0.74}
+      }
+    },
+    "takedowns_per_min": {
+      "kind": "league",
+      "source": "derived: typical + max(2·rho·sd, 0.3·(p90 − p10))"
+    },
+    "damage_per_min": {
+      "kind": "standard",
+      "source": "top of solo queue: top 10% of player averages, GPTilt Challenger 10K, corrected to 2026 patches",
+      "positions": {
+        "top": {"floor": 455, "typical": 785, "excellence": 980},
+        "jungle": {"floor": 365, "typical": 685, "excellence": 930},
+        "mid": {"floor": 485, "typical": 840, "excellence": 1040},
+        "bot": {"floor": 475, "typical": 865, "excellence": 1090},
+        "support": {"floor": 190, "typical": 350, "excellence": 540}
+      }
+    },
+    "damage_share": {
+      "kind": "standard",
+      "source": "top of solo queue (GPTilt Challenger 10K); bot: pro average (gol.gg 2026)",
+      "positions": {
+        "top": {"floor": 0.14, "typical": 0.215, "excellence": 0.26},
+        "jungle": {"floor": 0.12, "typical": 0.186, "excellence": 0.24},
+        "mid": {"floor": 0.15, "typical": 0.228, "excellence": 0.27},
+        "bot": {"floor": 0.15, "typical": 0.235, "excellence": 0.30},
+        "support": {"floor": 0.056, "typical": 0.098, "excellence": 0.15}
+      }
+    },
+    "deaths_per_min": {
+      "kind": "standard",
+      "source": "top of solo queue (GPTilt Challenger 10K); lower is better",
+      "positions": {
+        "top": {"floor": 0.36, "typical": 0.21, "excellence": 0.13},
+        "jungle": {"floor": 0.34, "typical": 0.21, "excellence": 0.13},
+        "mid": {"floor": 0.36, "typical": 0.22, "excellence": 0.13},
+        "bot": {"floor": 0.37, "typical": 0.23, "excellence": 0.14},
+        "support": {"floor": 0.37, "typical": 0.22, "excellence": 0.15}
+      }
+    },
+    "dead_share": {
+      "kind": "standard",
+      "source": "top of solo queue (GPTilt Challenger 10K); lower is better",
+      "positions": {
+        "top": {"floor": 0.19, "typical": 0.117, "excellence": 0.065},
+        "jungle": {"floor": 0.18, "typical": 0.104, "excellence": 0.06},
+        "mid": {"floor": 0.19, "typical": 0.114, "excellence": 0.065},
+        "bot": {"floor": 0.17, "typical": 0.106, "excellence": 0.065},
+        "support": {"floor": 0.15, "typical": 0.089, "excellence": 0.055}
+      }
+    },
+    "cs_per_min": {
+      "kind": "standard",
+      "source": "the user (2026-12-05): 99 only at an average of 11 CS/min, 10.5 → 97, 10 (the excellence standard) → 95; not scored at support",
+      "positions": {
+        "top": {"floor": 5.5, "typical": 7.1, "excellence": 11.0, "knots": [[10.0, 95], [10.5, 97]]},
+        "jungle": {"floor": 5.3, "typical": 6.7, "excellence": 11.0, "knots": [[10.0, 95], [10.5, 97]]},
+        "mid": {"floor": 5.5, "typical": 7.1, "excellence": 11.0, "knots": [[10.0, 95], [10.5, 97]]},
+        "bot": {"floor": 6.0, "typical": 7.5, "excellence": 11.0, "knots": [[10.0, 95], [10.5, 97]]}
+      }
+    },
+    "gold_per_min": {
+      "kind": "standard",
+      "source": "BR reference mean × the top-of-solo-queue ratio (1.10)",
+      "positions": {
+        "top": {"floor": 325, "typical": 410, "excellence": 460},
+        "jungle": {"floor": 360, "typical": 450, "excellence": 505},
+        "mid": {"floor": 340, "typical": 425, "excellence": 470},
+        "bot": {"floor": 375, "typical": 480, "excellence": 535},
+        "support": {"floor": 260, "typical": 315, "excellence": 350}
+      }
+    },
+    "vision_per_min": {
+      "kind": "standard",
+      "source": "pro average (gol.gg 2026, Oracle's Elixir 2026)",
+      "positions": {
+        "top": {"floor": 0.47, "typical": 0.76, "excellence": 1.35},
+        "jungle": {"floor": 0.51, "typical": 0.87, "excellence": 1.8},
+        "mid": {"floor": 0.39, "typical": 0.69, "excellence": 1.35},
+        "bot": {"floor": 0.36, "typical": 0.62, "excellence": 1.35},
+        "support": {"floor": 1.65, "typical": 2.56, "excellence": 4.2}
+      }
+    },
+    "control_wards_per_min": {
+      "kind": "standard",
+      "source": "pro average (gol.gg 2026); typical is the reference mean (a mean-aggregated metric)",
+      "positions": {
+        "top": {"floor": 0, "typical": 0.018, "excellence": 0.15},
+        "jungle": {"floor": 0, "typical": 0.055, "excellence": 0.29},
+        "mid": {"floor": 0, "typical": 0.031, "excellence": 0.18},
+        "bot": {"floor": 0, "typical": 0.024, "excellence": 0.15},
+        "support": {"floor": 0.03, "typical": 0.162, "excellence": 0.57}
+      }
+    },
+    "wards_killed_per_min": {
+      "kind": "standard",
+      "source": "pro average (gol.gg 2026)",
+      "positions": {
+        "top": {"floor": 0, "typical": 0.036, "excellence": 0.18},
+        "jungle": {"floor": 0, "typical": 0.113, "excellence": 0.39},
+        "mid": {"floor": 0, "typical": 0.046, "excellence": 0.24},
+        "bot": {"floor": 0, "typical": 0.068, "excellence": 0.35},
+        "support": {"floor": 0.09, "typical": 0.231, "excellence": 0.48}
+      }
+    },
+    "cs_at_10": {
+      "kind": "league",
+      "source": "pro average (gol.gg 2026); not scored at support",
+      "positions": {
+        "top": {"excellence": 91},
+        "jungle": {"excellence": 78},
+        "mid": {"excellence": 96},
+        "bot": {"excellence": 91}
+      }
+    },
+    "max_cs_lead": {
+      "kind": "league",
+      "source": "derived: the research's 50/30/45/30/20 failed the fairness check"
+    },
+    "laning_lead": {
+      "kind": "league",
+      "source": "derived"
+    },
+    "skillshots_hit_per_min": {
+      "kind": "league",
+      "source": "derived"
+    },
+    "skillshots_dodged_per_min": {
+      "kind": "league",
+      "source": "derived"
+    },
+    "quick_dodges_per_min": {
+      "kind": "league",
+      "source": "derived"
+    }
+  }
+}

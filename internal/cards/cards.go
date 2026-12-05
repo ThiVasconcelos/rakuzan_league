@@ -1,7 +1,8 @@
-// Package cards builds player cards from stored ranked games: front stats,
-// radar axes, top champions and positive highlights. Spec:
+// Package cards builds player cards from stored ranked games and the
+// season's championship games: front stats, the Nota Rakuzan, the two
+// radar series, top champions and positive highlights. Spec:
 // docs/league_rules.md (Player cards); formulas: docs/riot_data.md (Card
-// formulas).
+// formulas, Card scoring v2).
 package cards
 
 import (
@@ -23,9 +24,9 @@ import (
 var ErrPlayerNotFound = errors.New("player not found")
 
 const (
-	// minGames is the fewest usable games for a queue, and for a metric's
-	// known values, to count; below it an axis has not enough data. With
-	// this many games at their position, a player's axes use only those.
+	// minGames is the fewest usable games for a queue, and for a ranked
+	// metric's known values, to count; below it a ranked axis has not enough
+	// data. With this many games at a lane, the ranked axes use only those.
 	minGames = 15
 
 	highlightAxis            = 80 // axis value
@@ -42,44 +43,16 @@ const (
 	StatusNotEnoughData Status = "not_enough_data"
 )
 
-// Card is the JSON body of GET /api/players/{id}/card, mirrored by web/src.
-// Rates are percentages with one decimal; null means unknown.
+// Card is the JSON body of GET /api/players/{id}/card (v2), mirrored by
+// web/src: docs/players.md has the shape. Rates are percentages with one
+// decimal; null means unknown.
 //
-//	{
-//	  "status": "ok" | "no_riot_account" | "not_enough_data",
-//	  "player": {
-//	    "id": 13, "nickname": "Pitbull", "riotId": "pitbull#cat" | null,
-//	    "position": "top" | "jungle" | "mid" | "bot" | "support" | null,
-//	    "team": {"id": 3, "tag": "GEN", "name": "…", "color": "#b8892f", "textColor": "#0c0c0e"} | null
-//	  },
-//	  "queue": "solo" | "flex" | null,
-//	  "games": 559,
-//	  "rank": {"tier": "MASTER", "division": "I", "lp": 46, "wins": 433, "losses": 440} | null,
-//	  "stats": {"kda": 2.08 | null, "csPerMin": 6.3 | null, "winRate": 49.6 | null},
-//	  "mainChampion": {"id": "MonkeyKing", "name": "Wukong"} | null,
-//	  "axes": {
-//	    "ranked": {"fighting": 0-100 | null, "damage", "survival", "farming",
-//	               "vision", "earlyGame", "precision", "evasion"},
-//	    "league": null
-//	  },
-//	  "axesGames": 200,
-//	  "axesPeers": 3,
-//	  "topChampions": [{"id": "Velkoz", "name": "Vel'Koz", "games": 44, "winRate": 45.5, "kda": 2.22}],
-//	  "highlights": [
-//	    {"kind": "axis", "axis": "vision", "value": 92} |
-//	    {"kind": "champion", "champion": {"id", "name"}, "games": 20, "winRate": 65} |
-//	    {"kind": "pentakills", "count": 3}
-//	  ]
-//	}
-//
-// position is the roster position when it is a lane, else the most frequent
-// one in the card's games. queue is null only without a Riot account; games
-// counts its usable games. axesGames is how many games axes.ranked averages
-// (the queue's games at the position when there are 15, else all of them)
-// and axesPeers how many league players at the position it compares, the
-// player included; both are 0 while the axes have not enough data.
-// axes.league stays null until championship game data exists (Tournament
-// API).
+// status is about ranked data only. position is the roster position when
+// it is a lane, else the most frequent one in the card's games. queue is
+// null only without a Riot account; games counts its usable games.
+// overall is the Nota Rakuzan, from championship games only. axes holds the
+// two radar series on one scale: ranked (null without a Riot account) and
+// league (null with no championship game this season).
 type Card struct {
 	Status       Status          `json:"status"`
 	Player       Player          `json:"player"`
@@ -88,9 +61,8 @@ type Card struct {
 	Rank         *Rank           `json:"rank"`
 	Stats        Stats           `json:"stats"`
 	MainChampion *Champion       `json:"mainChampion"`
-	Axes         AxisSeries      `json:"axes"`
-	AxesGames    int             `json:"axesGames"`
-	AxesPeers    int             `json:"axesPeers"`
+	Overall      Overall         `json:"overall"`
+	Axes         CardAxes        `json:"axes"`
 	TopChampions []ChampionStats `json:"topChampions"`
 	Highlights   []Highlight     `json:"highlights"`
 }
@@ -140,16 +112,26 @@ type ChampionStats struct {
 	KDA     float64 `json:"kda"`
 }
 
-// AxisSeries holds the radar series. Every axis key is present; null means
-// not enough data.
-type AxisSeries struct {
-	Ranked map[Axis]*int `json:"ranked"`
-	League map[Axis]*int `json:"league"`
+// CardAxes holds the radar's two series and the benchmarks.json version
+// behind both.
+type CardAxes struct {
+	Benchmark string      `json:"benchmark"`
+	Ranked    *AxisSeries `json:"ranked"`
+	League    *AxisSeries `json:"league"`
 }
+
+// View names a radar series.
+type View string
+
+const (
+	ViewRanked View = "ranked"
+	ViewLeague View = "league"
+)
 
 // Highlight is a positive fact about the player; never a negative one.
 type Highlight struct {
 	Kind     string    `json:"kind"` // "axis" | "champion" | "pentakills"
+	View     View      `json:"view,omitempty"`
 	Axis     Axis      `json:"axis,omitempty"`
 	Value    int       `json:"value,omitempty"`
 	Champion *Champion `json:"champion,omitempty"`
@@ -170,10 +152,12 @@ var (
 	flexQueue = queue{"flex", riot.QueueRankedFlex, "RANKED_FLEX_SR"}
 )
 
-// Build returns the card of a player, compared with the other approved
-// players of the current season. It first derives the stored matches not
-// derived yet (Sync), for at most cardSyncTime: past it, the card lacks the
-// games still pending.
+// Build returns the card of a player: the ranked series from their own
+// games against fixed references, the championship series and the Nota
+// Rakuzan from the season's championship games (docs/riot_data.md, Card
+// scoring v2). It first derives the stored matches not derived yet (Sync),
+// for at most cardSyncTime: past it, the card lacks the games still
+// pending.
 func Build(ctx context.Context, db *sql.DB, playerID int64) (Card, error) {
 	seasonID, err := league.CurrentSeasonID(ctx, db)
 	if err != nil && !errors.Is(err, league.ErrNoSeason) {
@@ -183,20 +167,27 @@ func Build(ctx context.Context, db *sql.DB, playerID int64) (Card, error) {
 	if err != nil {
 		return Card{}, err
 	}
-	card.Axes = AxisSeries{Ranked: map[Axis]*int{}}
-	for _, a := range Axes {
-		card.Axes.Ranked[a] = nil
+	b := Bench()
+	card.Axes.Benchmark = b.Version
+	card.TopChampions = []ChampionStats{}
+	if self.puuid != "" {
+		// Before the championship view: an attached Riot game reads its
+		// card_games row.
+		if _, err := syncUntil(ctx, db, time.Now().Add(cardSyncTime)); err != nil {
+			return Card{}, err
+		}
 	}
-	card.TopChampions, card.Highlights = []ChampionStats{}, []Highlight{}
-	if self.puuid == "" {
-		card.Status = StatusNoRiotAccount
-		return card, nil
-	}
-	if _, err := syncUntil(ctx, db, time.Now().Add(cardSyncTime)); err != nil {
+	champ, err := loadChampionship(ctx, db, b, seasonID)
+	if err != nil {
 		return Card{}, err
 	}
-	subjects, err := loadSubjects(ctx, db, seasonID, self)
-	if err != nil {
+	card.Overall, card.Axes.League = champ.overall(playerID), champ.series[playerID]
+	if self.puuid == "" {
+		card.Status = StatusNoRiotAccount
+		card.Highlights = highlights(card.Axes, nil)
+		return card, nil
+	}
+	if err := resolveSubjects(ctx, db, []*subject{self}); err != nil {
 		return Card{}, err
 	}
 	f, champs, err := front(ctx, db, self)
@@ -208,20 +199,15 @@ func Build(ctx context.Context, db *sql.DB, playerID int64) (Card, error) {
 	if f.Position != nil {
 		card.Player.Position = f.Position
 	}
-	if self.enough {
-		axes, peers, err := rankedAxes(ctx, db, self, subjects)
-		if err != nil {
-			return Card{}, err
-		}
-		for axis, v := range axes {
-			card.Axes.Ranked[axis] = ptr(v)
-		}
-		card.AxesGames, card.AxesPeers = self.axesGames(), peers
+	rows, err := rankedRows(ctx, db, self.puuid, self.queue)
+	if err != nil {
+		return Card{}, err
 	}
+	card.Axes.Ranked = RankedAxes(b, rows, self.position)
 	for _, c := range champs[:min(len(champs), topChampions)] {
 		card.TopChampions = append(card.TopChampions, c.stats())
 	}
-	card.Highlights = highlights(card.Axes.Ranked, champs)
+	card.Highlights = highlights(card.Axes, champs)
 	return card, nil
 }
 
@@ -271,7 +257,8 @@ func loadPlayer(ctx context.Context, db *sql.DB, seasonID, playerID int64) (*sub
 	return self, card, nil
 }
 
-// subject is a linked player whose card values are compared.
+// subject is a linked player whose card queue and position are resolved
+// from their game counts.
 type subject struct {
 	playerID       int64
 	puuid          string
@@ -281,15 +268,9 @@ type subject struct {
 	games map[int]map[league.Position]int
 
 	// Set by resolve.
-	queue      queue           // the card queue
-	enough     bool            // the card queue has minGames games
-	position   league.Position // the lane compared at; empty without one
-	atPosition bool            // the axes use only the card queue's games at position
-
-	// The axes' inputs, loaded for peers only: per metrics entry, the sum of
-	// the known values over the games behind the axes, and their count.
-	sums  []float64
-	known []int
+	queue    queue           // the card queue
+	enough   bool            // the card queue has minGames games
+	position league.Position // the card position; empty without one
 }
 
 // resolve sets the card queue: solo/duo with at least minGames usable
@@ -311,15 +292,14 @@ func (s *subject) resolve() {
 	}
 	if laneIndex(s.rosterPosition) >= 0 {
 		s.position = s.rosterPosition
-	} else {
-		best := 0
-		for _, l := range lanes {
-			if n := s.games[s.queue.id][l.position]; n > best {
-				s.position, best = l.position, n
-			}
+		return
+	}
+	best := 0
+	for _, l := range lanes {
+		if n := s.games[s.queue.id][l.position]; n > best {
+			s.position, best = l.position, n
 		}
 	}
-	s.atPosition = s.position != "" && s.games[s.queue.id][s.position] >= minGames
 }
 
 func (s *subject) queueGames(q queue) int {
@@ -328,42 +308,6 @@ func (s *subject) queueGames(q queue) int {
 		n += games
 	}
 	return n
-}
-
-// inAxes reports whether the subject's games in a queue at a position are
-// behind their axes: the card queue's games at the card position when there
-// are minGames of them, else all the card queue's games.
-func (s *subject) inAxes(queueID int, position league.Position) bool {
-	return queueID == s.queue.id && (!s.atPosition || position == s.position)
-}
-
-func (s *subject) axesGames() int {
-	if s.atPosition {
-		return s.games[s.queue.id][s.position]
-	}
-	return s.queueGames(s.queue)
-}
-
-// loadSubjects returns self first, then every other linked player on the
-// season's lists (league.LoadSeasonPlayers: approved roster entries and
-// approved free agents), each resolved from their game counts.
-func loadSubjects(ctx context.Context, db *sql.DB, seasonID int64, self *subject) ([]*subject, error) {
-	players, err := league.LoadSeasonPlayers(ctx, db, seasonID)
-	if err != nil {
-		return nil, err
-	}
-	subjects := []*subject{self}
-	for _, p := range players {
-		if p.PUUID != "" && p.ID != self.playerID {
-			subjects = append(subjects, seasonSubject(p))
-		}
-	}
-	return subjects, resolveSubjects(ctx, db, subjects)
-}
-
-// seasonSubject is a linked player of the season's lists, not resolved yet.
-func seasonSubject(p league.SeasonPlayer) *subject {
-	return &subject{playerID: p.ID, puuid: p.PUUID, rosterPosition: p.Position}
 }
 
 // resolveSubjects counts each subject's usable games by queue and position,
@@ -509,7 +453,7 @@ func playedChampions(ctx context.Context, db *sql.DB, puuid string, q queue) ([]
 			&c.cs, &c.pentaKills, &c.timePlayed); err != nil {
 			return nil, err
 		}
-		c.Champion = champion(id, name)
+		c.Champion = ChampionOf(id, name)
 		out = append(out, c)
 	}
 	slices.SortFunc(out, func(a, b championTotals) int {
@@ -518,14 +462,24 @@ func playedChampions(ctx context.Context, db *sql.DB, puuid string, q queue) ([]
 	return out, rows.Err()
 }
 
-// highlights lists positive facts only: axes at highlightAxis or above,
-// best first; up to topChampions champions with enough games and a high
-// win rate, best first; pentakills.
-func highlights(axes map[Axis]*int, champs []championTotals) []Highlight {
+// highlights lists positive facts only: axes at highlightAxis or above in
+// either series, best first, ranked first on a tie (a championship axis
+// only when its sample is not small); up to topChampions champions with
+// enough games and a high win rate, best first; pentakills.
+func highlights(axes CardAxes, champs []championTotals) []Highlight {
 	out := []Highlight{}
-	for _, a := range Axes {
-		if v := axes[a]; v != nil && *v >= highlightAxis {
-			out = append(out, Highlight{Kind: "axis", Axis: a, Value: *v})
+	for _, s := range []struct {
+		view   View
+		series *AxisSeries
+	}{{ViewRanked, axes.Ranked}, {ViewLeague, axes.League}} {
+		if s.series == nil {
+			continue
+		}
+		for _, a := range Axes {
+			v := s.series.Values[a]
+			if v != nil && v.Score >= highlightAxis && (s.view == ViewRanked || !v.Small) {
+				out = append(out, Highlight{Kind: "axis", View: s.view, Axis: a, Value: v.Score})
+			}
 		}
 	}
 	slices.SortStableFunc(out, func(a, b Highlight) int { return cmp.Compare(b.Value, a.Value) })

@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"maps"
 	"math"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -61,8 +63,8 @@ func withChallenges(p map[string]any, set map[string]any) map[string]any {
 
 func metricIndex(t *testing.T, column string) int {
 	t.Helper()
-	for i, m := range metrics {
-		if m.column == column {
+	for i, m := range Metrics {
+		if m.Column == column {
 			return i
 		}
 	}
@@ -97,8 +99,8 @@ func TestMetrics(t *testing.T) {
 		{"skillshots_dodged_per_min", 1, []string{"skillshotsDodged"}},
 		{"quick_dodges_per_min", 0.5, []string{"dodgeSkillShotsSmallWindow"}},
 	}
-	if len(tests) != len(metrics) {
-		t.Fatalf("%d metric tests for %d metrics", len(tests), len(metrics))
+	if len(tests) != len(Metrics) {
+		t.Fatalf("%d metric tests for %d metrics", len(tests), len(Metrics))
 	}
 	value := func(t *testing.T, i int, p map[string]any) (float64, bool) {
 		t.Helper()
@@ -181,7 +183,7 @@ func TestDeriveGamesUsable(t *testing.T) {
 			if g.usable != tt.want {
 				t.Errorf("usable = %v, want %v", g.usable, tt.want)
 			}
-			if args := g.args(); len(args) != len(statusColumns)+len(inputColumns)+len(metrics) {
+			if args := g.args(); len(args) != len(statusColumns)+len(inputColumns)+len(Metrics) {
 				t.Errorf("%d insert arguments", len(args))
 			}
 		})
@@ -202,33 +204,6 @@ func TestDeriveGamesPosition(t *testing.T) {
 	}
 }
 
-func TestPercentile(t *testing.T) {
-	tests := []struct {
-		name          string
-		v             float64
-		values        []float64
-		lowerIsBetter bool
-		want          float64
-	}{
-		{"alone", 3, []float64{3}, false, 50},
-		{"lower of two", 1, []float64{1, 2}, false, 25},
-		{"higher of two", 2, []float64{1, 2}, false, 75},
-		{"tie of two", 2, []float64{2, 2}, false, 50},
-		{"tie at the top of three", 5, []float64{1, 5, 5}, false, 100 * 2.0 / 3},
-		{"lowest of six", 1, []float64{1, 2, 3, 4, 5, 6}, false, 100.0 / 12},
-		{"highest of six", 6, []float64{1, 2, 3, 4, 5, 6}, false, 100 - 100.0/12},
-		{"lower is better, lowest", 1, []float64{1, 2}, true, 75},
-		{"lower is better, highest", 2, []float64{1, 2}, true, 25},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := percentile(tt.v, tt.values, tt.lowerIsBetter); math.Abs(got-tt.want) > 1e-9 {
-				t.Errorf("percentile = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestChampion(t *testing.T) {
 	tests := []struct {
 		id        int
@@ -241,8 +216,47 @@ func TestChampion(t *testing.T) {
 		{99999, "Newchamp", Champion{ID: "Newchamp", Name: "Newchamp"}}, // released after the table
 	}
 	for _, tt := range tests {
-		if got := champion(tt.id, tt.matchName); got != tt.want {
-			t.Errorf("champion(%d) = %+v, want %+v", tt.id, got, tt.want)
+		if got := ChampionOf(tt.id, tt.matchName); got != tt.want {
+			t.Errorf("ChampionOf(%d) = %+v, want %+v", tt.id, got, tt.want)
 		}
+	}
+}
+
+// DeriveMatch gives every usable participant the card_games values, and
+// nothing for a remake.
+func TestDeriveMatch(t *testing.T) {
+	jungle := baseParticipant("b")
+	jungle["teamPosition"] = "JUNGLE"
+	afk := baseParticipant("c")
+	afk["timePlayed"] = 0
+	rows := DeriveMatch(matchJSON(t, baseParticipant("a"), jungle, afk))
+	if len(rows) != 2 || rows[0].PUUID != "a" || rows[0].Position != "mid" || rows[1].Position != "jungle" || rows[0].Minutes != 30 {
+		t.Fatalf("rows = %+v", rows)
+	}
+	want := deriveGames("BR1_1", 420, false, matchJSON(t, baseParticipant("a")), []string{"a"})[0].values
+	if !slices.Equal(rows[0].Values, want) {
+		t.Errorf("values %v, want the card_games values %v", rows[0].Values, want)
+	}
+	remade := baseParticipant("a")
+	remade["gameEndedInEarlySurrender"] = true
+	if rows := DeriveMatch(matchJSON(t, remade)); rows != nil {
+		t.Errorf("remake rows = %+v", rows)
+	}
+}
+
+func TestChampionList(t *testing.T) {
+	list := ChampionList()
+	if len(list) < 170 {
+		t.Fatalf("%d champions", len(list))
+	}
+	if !slices.IsSortedFunc(list, func(a, b ChampionKey) int { return strings.Compare(a.Name, b.Name) }) {
+		t.Error("not sorted by name")
+	}
+	i := slices.IndexFunc(list, func(c ChampionKey) bool { return c.Key == 62 })
+	if i < 0 || list[i].Champion != (Champion{ID: "MonkeyKing", Name: "Wukong"}) {
+		t.Errorf("Wukong = %+v", list[max(i, 0)])
+	}
+	if _, ok := ChampionByKey(99999); ok {
+		t.Error("an unknown key is known")
 	}
 }

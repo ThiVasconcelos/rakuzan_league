@@ -1,0 +1,163 @@
+package cards
+
+import (
+	"bytes"
+	"encoding/json"
+	"math"
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
+)
+
+// AxisSeries is one radar series of the card (docs/players.md, AxisSeries):
+// the ranked series or the championship one, on the same scale.
+//
+//	{
+//	  "games": 200,
+//	  "position": "mid" | null,
+//	  "values": {"farming": AxisValue | null, …},   // every axis, radar order
+//	  "missing": {"precision": "few_skillshots"}     // one reason per null axis
+//	}
+//
+// games: ranked, the axes games; league, the games at the league position.
+// position: whose anchors score the series.
+type AxisSeries struct {
+	Games    int              `json:"games"`
+	Position *string          `json:"position"`
+	Values   AxisValues       `json:"values"`
+	Missing  map[Axis]Missing `json:"missing"`
+}
+
+// AxisValues holds every axis, null when it does not show; it marshals in
+// radar order.
+type AxisValues map[Axis]*AxisValue
+
+func (v AxisValues) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	buf.WriteByte('{')
+	for i, a := range Axes {
+		if i > 0 {
+			buf.WriteByte(',')
+		}
+		val, err := json.Marshal(v[a])
+		if err != nil {
+			return nil, err
+		}
+		buf.WriteString(`"` + string(a) + `":`)
+		buf.Write(val)
+	}
+	buf.WriteByte('}')
+	return buf.Bytes(), nil
+}
+
+// AxisValue is one axis of a series: the rounded weighted mean of its
+// counting metrics' scores. games is the most known games among those
+// metrics; small marks a sample below the view's threshold.
+type AxisValue struct {
+	Score   int           `json:"score"`
+	Kind    AxisKind      `json:"kind"`
+	Games   int           `json:"games"`
+	Small   bool          `json:"small"`
+	Metrics []MetricValue `json:"metrics"` // headline first
+}
+
+// MetricValue is one counting metric of an axis: its real value, before
+// shrinkage (percentages 0–100 with one decimal, others two decimals), and
+// its score after shrinkage.
+type MetricValue struct {
+	Key   string  `json:"key"`
+	Value float64 `json:"value"`
+	Unit  Unit    `json:"unit"`
+	Agg   Agg     `json:"agg"`
+	Score int     `json:"score"`
+}
+
+// Missing says why an axis does not show.
+type Missing string
+
+const (
+	MissingNotEnoughGames Missing = "not_enough_games" // no metric has the view's minimum
+	MissingFewSkillshots  Missing = "few_skillshots"   // precision: under 40% of games with a hit
+	MissingNoData         Missing = "no_data"          // the games hold no such stat (typed scoreboards)
+)
+
+// precisionGate is the share of games that must have a skillshot hit for
+// precision to show: many champions have no skillshot at all.
+const precisionGate = 0.4
+
+// aggregate is one metric over a view's games.
+type aggregate struct {
+	n     int     // games where the metric is known
+	hits  int     // games where it is above 0 (the precision gate)
+	real  float64 // the median or mean, unshrunk: what the player did
+	score float64 // on the axis scale, after shrinkage; unrounded
+}
+
+// rules are a view's thresholds.
+type rules struct {
+	minMetricGames int // known games for a metric to count
+	minAxisGames   int // games behind an axis for it to show
+	smallBelow     int // an axis on fewer games is small
+	agg            func(Metric) Agg
+}
+
+// assemble builds a series from its metrics' aggregates at pos, nil where
+// a metric is not scored there; games is the number of games behind it.
+func assemble(pos league.Position, games int, aggs []*aggregate, r rules) *AxisSeries {
+	s := &AxisSeries{Games: games, Values: AxisValues{}, Missing: map[Axis]Missing{}}
+	if pos != "" {
+		s.Position = ptr(string(pos))
+	}
+	for _, a := range Axes {
+		v, missing := axisValue(a, aggs, games, r)
+		s.Values[a] = v
+		if v == nil {
+			s.Missing[a] = missing
+		}
+	}
+	return s
+}
+
+func axisValue(a Axis, aggs []*aggregate, games int, r rules) (*AxisValue, Missing) {
+	v := &AxisValue{Kind: a.Kind(), Metrics: []MetricValue{}}
+	var sum, weights float64
+	known, gated := false, false
+	for i, m := range Metrics {
+		g := aggs[i]
+		if m.Axis != a || g == nil {
+			continue
+		}
+		known = known || g.n > 0
+		if g.n < r.minMetricGames {
+			continue
+		}
+		if a == Precision && float64(g.hits) < precisionGate*float64(g.n) {
+			gated = true
+			continue
+		}
+		score := roundScore(g.score)
+		v.Metrics = append(v.Metrics, MetricValue{Key: m.Key, Value: display(m, g.real), Unit: m.Unit, Agg: r.agg(m), Score: score})
+		sum += m.Weight * float64(score)
+		weights += m.Weight
+		v.Games = max(v.Games, g.n)
+	}
+	switch {
+	case !known && games >= r.minAxisGames:
+		return nil, MissingNoData
+	case gated:
+		return nil, MissingFewSkillshots
+	case weights == 0 || v.Games < r.minAxisGames:
+		return nil, MissingNotEnoughGames
+	}
+	v.Score = int(math.Round(sum / weights))
+	v.Small = v.Games < r.smallBelow
+	return v, ""
+}
+
+// display is a metric's value as the card shows it: a share in percent with
+// one decimal, anything else with two.
+func display(m Metric, x float64) float64 {
+	if m.Unit == UnitPercent {
+		return round(100*x, 1)
+	}
+	return round(x, 2)
+}

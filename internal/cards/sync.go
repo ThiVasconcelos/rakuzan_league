@@ -63,8 +63,8 @@ var (
 
 var insertGame = func() string {
 	cols := slices.Concat(statusColumns, inputColumns)
-	for _, m := range metrics {
-		cols = append(cols, m.column)
+	for _, m := range Metrics {
+		cols = append(cols, m.Column)
 	}
 	return "INSERT OR REPLACE INTO card_games (" + strings.Join(cols, ", ") +
 		") VALUES (" + strings.Repeat("?, ", len(cols)-1) + "?)"
@@ -222,7 +222,7 @@ func storeGames(ctx context.Context, db *sql.DB, games []game) error {
 func (g game) args() []any {
 	args := []any{g.puuid, g.matchID, formulaVersion, g.queueID, g.usable}
 	if !g.usable {
-		return append(args, make([]any, len(inputColumns)+len(metrics))...)
+		return append(args, make([]any, len(inputColumns)+len(Metrics))...)
 	}
 	var position any
 	if g.position != "" {

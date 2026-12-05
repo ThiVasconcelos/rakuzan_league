@@ -1,0 +1,248 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/accounts"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/cards"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/ingest"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
+)
+
+// Championship games in the admin panel (docs/league_rules.md,
+// Championship games): a series' games, typed from the post-game screen
+// or attached from a Riot match, for the player cards' championship view.
+// A game never changes the series result.
+
+const codeInvalidGameNumber = "invalid_game_number"
+
+// gameErrors maps the game writes' refusals to a status and a stable code;
+// the panels' own refusals follow (writePanel).
+var gameErrors = []struct {
+	err    error
+	status int
+	code   string
+}{
+	{league.ErrInvalidGameNumber, http.StatusBadRequest, codeInvalidGameNumber},
+	{league.ErrInvalidScoreboard, http.StatusBadRequest, "invalid_scoreboard"},
+	{ingest.ErrInvalidMatchID, http.StatusBadRequest, "invalid_match_id"},
+	{league.ErrGameNotFound, http.StatusNotFound, "game_not_found"},
+	{league.ErrPlayerNotOnRoster, http.StatusNotFound, "not_on_roster"},
+	{ingest.ErrMatchNotFound, http.StatusNotFound, "match_not_found"},
+	{league.ErrSeriesNotPlayed, http.StatusConflict, "series_not_played"},
+	{league.ErrGameOutOfRange, http.StatusConflict, "game_out_of_range"},
+	{league.ErrWinnerMismatch, http.StatusConflict, "winner_mismatch"},
+	{league.ErrMatchAttached, http.StatusConflict, "match_attached"},
+	{ingest.ErrMatchNotCustom, http.StatusConflict, "match_not_custom"},
+	{ingest.ErrMatchIncomplete, http.StatusConflict, "match_incomplete"},
+	{league.ErrRosterMismatch, http.StatusConflict, "roster_mismatch"},
+}
+
+// leagueGameRoutes registers the admin routes for championship games.
+func (s *server) leagueGameRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/admin/series/{id}/games", s.requireAdmin(s.adminGames))
+	mux.HandleFunc("PUT /api/admin/series/{id}/games/{n}/scoreboard", s.requireAdmin(s.adminScoreboard))
+	mux.HandleFunc("PUT /api/admin/series/{id}/games/{n}/match", s.requireAdmin(s.adminAttachMatch))
+	mux.HandleFunc("DELETE /api/admin/series/{id}/games/{n}", s.requireAdmin(s.adminDeleteGame))
+	mux.HandleFunc("GET /api/admin/champions", s.requireAdmin(s.adminChampions))
+}
+
+// writeGame answers a game request like writePanel, with the game writes'
+// own refusals first.
+func (s *server) writeGame(w http.ResponseWriter, status int, body any, err error) {
+	for _, e := range gameErrors {
+		if errors.Is(err, e.err) {
+			writeError(w, e.status, e.code)
+			return
+		}
+	}
+	s.writePanel(w, status, body, err)
+}
+
+// seriesGameView is SeriesGame in docs/league_rules.md: the two shares in
+// percent with one decimal, null when the team total is 0.
+type seriesGameView struct {
+	Number       int            `json:"number"`
+	Source       string         `json:"source"` // "manual" | "riot"
+	MatchID      *string        `json:"matchId"`
+	BlueTeamID   int64          `json:"blueTeamId"`
+	WinnerTeamID int64          `json:"winnerTeamId"`
+	Duration     int            `json:"duration"` // seconds
+	PlayedAt     string         `json:"playedAt"`
+	Players      []gameLineView `json:"players"` // blue side first, by lane
+}
+
+type gameLineView struct {
+	PlayerID          int64           `json:"playerId"`
+	Nickname          string          `json:"nickname"`
+	TeamID            int64           `json:"teamId"`
+	Position          league.Position `json:"position"`
+	Champion          cards.Champion  `json:"champion"`
+	Kills             int             `json:"kills"`
+	Deaths            int             `json:"deaths"`
+	Assists           int             `json:"assists"`
+	CS                int             `json:"cs"`
+	Gold              int             `json:"gold"`
+	Damage            int             `json:"damage"`
+	VisionScore       int             `json:"visionScore"`
+	KillParticipation *float64        `json:"killParticipation"`
+	DamageShare       *float64        `json:"damageShare"`
+}
+
+func newSeriesGameView(g league.SeriesGame) seriesGameView {
+	v := seriesGameView{Number: g.Number, Source: "manual", BlueTeamID: g.BlueTeamID, WinnerTeamID: g.WinnerTeamID,
+		Duration: g.Duration, PlayedAt: g.PlayedAt, Players: make([]gameLineView, 0, len(g.Lines))}
+	if g.MatchID != "" {
+		v.Source, v.MatchID = "riot", &g.MatchID
+	}
+	for _, l := range g.Lines {
+		v.Players = append(v.Players, gameLineView{PlayerID: l.PlayerID, Nickname: l.Nickname, TeamID: l.TeamID,
+			Position: l.Position, Champion: cards.ChampionOf(l.ChampionID, strconv.Itoa(l.ChampionID)),
+			Kills: l.Kills, Deaths: l.Deaths, Assists: l.Assists, CS: l.CS, Gold: l.Gold, Damage: l.Damage,
+			VisionScore: l.VisionScore, KillParticipation: percentOf(l.KillParticipation), DamageShare: percentOf(l.DamageShare)})
+	}
+	return v
+}
+
+// percentOf turns a fraction into a percentage with one decimal.
+func percentOf(f *float64) *float64 {
+	if f == nil {
+		return nil
+	}
+	v := math.Round(*f*1000) / 10
+	return &v
+}
+
+// gamePath reads the series id and the game number of a game route.
+func gamePath(w http.ResponseWriter, r *http.Request) (seriesID int64, number int, ok bool) {
+	if seriesID, ok = pathID(w, r, "id", codeInvalidSeriesID); !ok {
+		return 0, 0, false
+	}
+	number, err := strconv.Atoi(r.PathValue("n"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, codeInvalidGameNumber)
+		return 0, 0, false
+	}
+	return seriesID, number, true
+}
+
+// adminGames returns {"games": [SeriesGame]}, by number.
+func (s *server) adminGames(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id", codeInvalidSeriesID)
+	if !ok {
+		return
+	}
+	games, err := league.Games(r.Context(), s.db, id)
+	views := make([]seriesGameView, 0, len(games))
+	for _, g := range games {
+		views = append(views, newSeriesGameView(g))
+	}
+	s.writeGame(w, http.StatusOK, map[string][]seriesGameView{"games": views}, err)
+}
+
+// scoreboardBody is a typed game: playedAt null takes the series' agreed
+// time, else now.
+type scoreboardBody struct {
+	BlueTeamID   int64      `json:"blueTeamId"`
+	WinnerTeamID int64      `json:"winnerTeamId"`
+	Duration     int        `json:"duration"` // seconds
+	PlayedAt     *time.Time `json:"playedAt"`
+	Players      []struct {
+		PlayerID    int64           `json:"playerId"`
+		TeamID      int64           `json:"teamId"`
+		Position    league.Position `json:"position"`
+		ChampionID  int             `json:"championId"`
+		Kills       int             `json:"kills"`
+		Deaths      int             `json:"deaths"`
+		Assists     int             `json:"assists"`
+		CS          int             `json:"cs"`
+		Gold        int             `json:"gold"`
+		Damage      int             `json:"damage"`
+		VisionScore int             `json:"visionScore"`
+	} `json:"players"`
+}
+
+// adminScoreboard records a typed game, replacing the game of its number.
+func (s *server) adminScoreboard(w http.ResponseWriter, r *http.Request) {
+	id, number, ok := gamePath(w, r)
+	if !ok {
+		return
+	}
+	var body scoreboardBody
+	if !readJSON(w, r, &body) {
+		return
+	}
+	sb := league.Scoreboard{BlueTeamID: body.BlueTeamID, WinnerTeamID: body.WinnerTeamID, Duration: body.Duration}
+	if body.PlayedAt != nil {
+		sb.PlayedAt = *body.PlayedAt
+	}
+	for _, p := range body.Players {
+		if _, known := cards.ChampionByKey(p.ChampionID); !known {
+			writeError(w, http.StatusBadRequest, "invalid_scoreboard")
+			return
+		}
+		sb.Lines = append(sb.Lines, league.GameLine{PlayerID: p.PlayerID, TeamID: p.TeamID, Position: p.Position,
+			ChampionID: p.ChampionID, Kills: p.Kills, Deaths: p.Deaths, Assists: p.Assists, CS: p.CS, Gold: p.Gold,
+			Damage: p.Damage, VisionScore: p.VisionScore})
+	}
+	g, err := league.SaveScoreboard(r.Context(), s.db, id, number, sb, s.now())
+	if err == nil {
+		s.audit(r, "series.game.scoreboard", fmt.Sprintf("series:%d", id), map[string]any{"game": number, "scoreboard": body})
+	}
+	s.writeGame(w, http.StatusOK, newSeriesGameView(g), err)
+}
+
+// adminAttachMatch records a game from a Riot match ID, {"matchId":
+// "BR1_3310192592"}, for up to refreshTime: a tournament-code game, since
+// our key cannot see plain custom games.
+func (s *server) adminAttachMatch(w http.ResponseWriter, r *http.Request) {
+	id, number, ok := gamePath(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		MatchID string `json:"matchId"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	if s.ingest == nil {
+		s.writePanel(w, 0, nil, accounts.ErrRiotUnavailable)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), refreshTime)
+	defer cancel()
+	g, err := s.ingest.Attach(ctx, id, number, body.MatchID)
+	if errors.Is(err, context.DeadlineExceeded) {
+		err = accounts.ErrRiotUnavailable
+	}
+	if err == nil {
+		s.audit(r, "series.game.match", fmt.Sprintf("series:%d", id), map[string]any{"game": number, "matchId": g.MatchID})
+	}
+	s.writeGame(w, http.StatusOK, newSeriesGameView(g), err)
+}
+
+// adminDeleteGame removes a game.
+func (s *server) adminDeleteGame(w http.ResponseWriter, r *http.Request) {
+	id, number, ok := gamePath(w, r)
+	if !ok {
+		return
+	}
+	err := league.DeleteGame(r.Context(), s.db, id, number)
+	if err == nil {
+		s.audit(r, "series.game.delete", fmt.Sprintf("series:%d", id), map[string]int{"game": number})
+	}
+	s.writeGame(w, http.StatusNoContent, nil, err)
+}
+
+// adminChampions returns {"champions": [{key, id, name}]}, by name, for the
+// scoreboard's champion picker.
+func (s *server) adminChampions(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string][]cards.ChampionKey{"champions": cards.ChampionList()})
+}

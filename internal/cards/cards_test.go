@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -147,9 +148,8 @@ func TestBuildNoRiotAccount(t *testing.T) {
 	want := `{"status":"no_riot_account","player":{"id":1,"nickname":"Koba","riotId":null,"position":"jungle",` +
 		`"team":{"id":1,"tag":"GEN","name":"Geralmente é Noob","color":"#b8892f","textColor":"#0c0c0e"}},` +
 		`"queue":null,"games":0,"rank":null,"stats":{"kda":null,"csPerMin":null,"winRate":null},"mainChampion":null,` +
-		`"axes":{"ranked":{"damage":null,"earlyGame":null,"evasion":null,"farming":null,"fighting":null,` +
-		`"precision":null,"survival":null,"vision":null},"league":null},"axesGames":0,"axesPeers":0,` +
-		`"topChampions":[],"highlights":[]}`
+		`"overall":{"value":null,"status":"no_games","position":null,"games":0,"peers":0},` +
+		`"axes":{"benchmark":"` + Bench().Version + `","ranked":null,"league":null},"topChampions":[],"highlights":[]}`
 	if string(body) != want {
 		t.Errorf("card\n got %s\nwant %s", body, want)
 	}
@@ -201,9 +201,13 @@ func TestBuildQueue(t *testing.T) {
 			if c.Rank == nil || c.Rank.Tier != "MASTER" || c.Rank.Wins != wantWins {
 				t.Errorf("rank = %+v, want the latest %s snapshot", c.Rank, tt.wantQueue)
 			}
-			for axis, v := range c.Axes.Ranked {
-				if (v != nil) != (tt.wantStatus == StatusOK) {
-					t.Errorf("axis %s = %v with status %s", axis, deref(v), c.Status)
+			if c.Axes.Ranked == nil || c.Axes.League != nil {
+				t.Fatalf("axes = %+v", c.Axes)
+			}
+			for _, a := range Axes {
+				v := c.Axes.Ranked.Values[a]
+				if (v != nil) != (tt.wantStatus == StatusOK) || v == nil && c.Axes.Ranked.Missing[a] != MissingNotEnoughGames {
+					t.Errorf("axis %s = %+v (missing %q) with status %s", a, v, c.Axes.Ranked.Missing[a], c.Status)
 				}
 			}
 		})
@@ -281,146 +285,124 @@ func newAxesFixture(t *testing.T) axesFixture {
 	return f
 }
 
-func TestBuildAxes(t *testing.T) {
+// The ranked axes come from the player's own games against fixed
+// references: a better player scores at least as high on every axis, and
+// no league player moves another's axes.
+func TestBuildRankedAxes(t *testing.T) {
 	f := newAxesFixture(t)
-	all := func(v int) map[Axis]int {
-		m := map[Axis]int{}
-		for _, a := range Axes {
-			m[a] = v
+	low, mid, high := f.card(f.low), f.card(f.mid), f.card(f.high)
+	// Low's 15 games are at top, not at the roster's mid: attributes as top.
+	if deref(low.Player.Position) != "mid" || deref(low.Axes.Ranked.Position) != "top" || low.Axes.Ranked.Games != 15 {
+		t.Errorf("low: card %v, axes %+v", deref(low.Player.Position), low.Axes.Ranked)
+	}
+	for _, c := range []Card{mid, high} {
+		if c.Axes.Ranked == nil || deref(c.Axes.Ranked.Position) != "mid" || c.Axes.Benchmark != Bench().Version {
+			t.Fatalf("%s: axes %+v", c.Player.Nickname, c.Axes)
 		}
-		return m
 	}
-	with := func(m map[Axis]int, a Axis, v int) map[Axis]int { m[a] = v; return m }
-	tests := []struct {
-		name         string
-		player       int64
-		position     string
-		want         map[Axis]int // a missing axis is null
-		games, peers int          // axesGames, axesPeers
-	}{
-		// Mid peers: low, mid and high; few has too few games. Precision
-		// leaves high out: 10 known values.
-		{"lowest of three", f.low, "mid", with(all(17), Precision, 25), 15, 3},
-		{"middle of three", f.mid, "mid", with(all(50), Precision, 75), 16, 3},
-		{"highest of three", f.high, "mid", func() map[Axis]int { m := all(83); delete(m, Precision); return m }(), 15, 3},
-		{"alone at the position", f.top, "top", all(50), 15, 1},
-		{"too few games", f.few, "mid", map[Axis]int{}, 0, 0},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			c := f.card(tt.player)
-			if deref(c.Player.Position) != tt.position {
-				t.Errorf("position %q, want %q", deref(c.Player.Position), tt.position)
+	sum := func(c Card) int {
+		n := 0
+		for _, v := range c.Axes.Ranked.Values {
+			if v != nil {
+				n += v.Score
 			}
-			checkAxes(t, c, tt.want)
-			if c.AxesGames != tt.games || c.AxesPeers != tt.peers {
-				t.Errorf("axes games %d, peers %d; want %d, %d", c.AxesGames, c.AxesPeers, tt.games, tt.peers)
-			}
-		})
-	}
-}
-
-// checkAxes compares the ranked axes with want, where a missing axis is
-// null.
-func checkAxes(t *testing.T, c Card, want map[Axis]int) {
-	t.Helper()
-	if len(c.Axes.Ranked) != len(Axes) || c.Axes.League != nil {
-		t.Errorf("axes = %+v", c.Axes)
+		}
+		return n
 	}
 	for _, a := range Axes {
-		w, ok := want[a]
-		got := c.Axes.Ranked[a]
-		if (got != nil) != ok || got != nil && *got != w {
-			t.Errorf("%s = %v, want %v (set %v)", a, deref(got), w, ok)
+		if a == Precision {
+			continue // high lacks it: 10 known games
 		}
+		m, h := mid.Axes.Ranked.Values[a], high.Axes.Ranked.Values[a]
+		if m == nil || h == nil || m.Score > h.Score {
+			t.Errorf("%s: %+v, %+v not rising with skill", a, m, h)
+			continue
+		}
+		if !m.Small || m.Games != 16 || low.Axes.Ranked.Values[a].Games != 15 {
+			t.Errorf("%s: mid %+v", a, m)
+		}
+	}
+	if sum(mid) >= sum(high) {
+		t.Errorf("sums %d, %d", sum(mid), sum(high))
+	}
+	if high.Axes.Ranked.Values[Precision] != nil || high.Axes.Ranked.Missing[Precision] != MissingNotEnoughGames {
+		t.Errorf("precision on 10 known games = %+v", high.Axes.Ranked.Values[Precision])
+	}
+	// Another player's games change nothing.
+	f.games("few", soloQueue.id, 30, skilled(1, "MIDDLE"))
+	if again := f.card(f.mid); !reflect.DeepEqual(again.Axes, mid.Axes) {
+		t.Errorf("axes moved with another player's games")
 	}
 }
 
-// The axes average the games at the card's position when there are enough
-// of them: better games elsewhere do not lift a player.
-func TestBuildAxesUseGamesAtPosition(t *testing.T) {
-	f := newFixture(t)
-	// 15 top games at skill 2.
-	top := f.player("Top", "top", "")
-	f.games("top", soloQueue.id, 15, skilled(2, "TOP"))
-	// 20 top games at skill 1 and 40 mid games at skill 3: the top games only.
-	atPosition := f.player("AtPosition", "at", "top")
-	f.games("at", soloQueue.id, 20, skilled(1, "TOP"))
-	f.games("at", soloQueue.id, 40, skilled(3, "MIDDLE"))
-	// 10 top games at skill 1 are too few: all 40 games, mostly skill 3.
-	mixed := f.player("Mixed", "mixed", "top")
-	f.games("mixed", soloQueue.id, 10, skilled(1, "TOP"))
-	f.games("mixed", soloQueue.id, 30, skilled(3, "MIDDLE"))
-
-	all := func(v int) map[Axis]int {
-		m := map[Axis]int{}
-		for _, a := range Axes {
-			m[a] = v
-		}
-		return m
-	}
+func TestBuildRankedAxesPosition(t *testing.T) {
 	tests := []struct {
-		name   string
-		player int64
-		want   int // every axis
-		games  int // axesGames
+		name        string
+		roster      string
+		games       map[string]int // teamPosition → games
+		wantCard    string
+		wantAxes    string
+		wantGames   int
+		wantSmall   bool
+		wantShowing bool
 	}{
-		{"games at the position", atPosition, 17, 20},
-		{"middle of three", top, 50, 15},
-		{"too few games at the position", mixed, 83, 40},
+		{"games at the card position", "mid", map[string]int{"MIDDLE": 20, "TOP": 40}, "mid", "mid", 20, true, true},
+		{"30 games are not small", "mid", map[string]int{"MIDDLE": 30}, "mid", "mid", 30, false, true},
+		{"attributes at the lane with the most", "top", map[string]int{"TOP": 5, "MIDDLE": 20}, "top", "mid", 20, true, true},
+		{"no lane with enough: every game", "top", map[string]int{"TOP": 10, "MIDDLE": 10}, "top", "top", 20, true, true},
+		{"too few games", "mid", map[string]int{"MIDDLE": 14}, "mid", "mid", 14, false, false},
+		{"no roster lane: the most frequent", "", map[string]int{"JUNGLE": 16, "TOP": 4}, "jungle", "jungle", 16, true, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c := f.card(tt.player)
-			if deref(c.Player.Position) != "top" || c.AxesGames != tt.games || c.AxesPeers != 3 {
-				t.Errorf("position %v, axes games %d, peers %d; want top, %d, 3",
-					deref(c.Player.Position), c.AxesGames, c.AxesPeers, tt.games)
+			f := newFixture(t)
+			id := f.player("P", "p", tt.roster)
+			for _, pos := range []string{"TOP", "JUNGLE", "MIDDLE"} {
+				f.games("p", soloQueue.id, tt.games[pos], skilled(2, pos))
 			}
-			checkAxes(t, c, all(tt.want))
+			c := f.card(id)
+			r := c.Axes.Ranked
+			if deref(c.Player.Position) != tt.wantCard || deref(r.Position) != tt.wantAxes || r.Games != tt.wantGames {
+				t.Fatalf("card %v, axes %v over %d games; want %s, %s, %d",
+					deref(c.Player.Position), deref(r.Position), r.Games, tt.wantCard, tt.wantAxes, tt.wantGames)
+			}
+			v := r.Values[Damage]
+			if (v != nil) != tt.wantShowing || v != nil && v.Small != tt.wantSmall {
+				t.Errorf("damage = %+v", v)
+			}
 		})
 	}
 }
 
-// An approved free agent has a card and is a peer; a pending or rejected
-// registration is neither shown nor compared.
+// Precision shows only when 40% or more of its games have a hit.
+func TestBuildPrecisionGate(t *testing.T) {
+	for _, tt := range []struct {
+		hits int // of 20 games
+		want bool
+	}{{7, false}, {8, true}} {
+		f := newFixture(t)
+		id := f.player("P", "p", "mid")
+		f.games("p", soloQueue.id, 20, func(i int, p, match map[string]any) {
+			if i >= tt.hits {
+				withChallenges(p, map[string]any{"skillshotsHit": 0})
+			}
+		})
+		r := f.card(id).Axes.Ranked
+		if (r.Values[Precision] != nil) != tt.want || !tt.want && r.Missing[Precision] != MissingFewSkillshots {
+			t.Errorf("%d hits: precision %+v, missing %q", tt.hits, r.Values[Precision], r.Missing[Precision])
+		}
+	}
+}
+
+// An approved free agent has a card like a rostered player's.
 func TestBuildFreeAgent(t *testing.T) {
 	f := newFixture(t)
-	rostered := f.player("Rostered", "rostered", "mid")
-	f.games("rostered", soloQueue.id, 15, skilled(1, "MIDDLE"))
 	agent := f.freeAgent("Agent", "agent", "approved")
 	f.games("agent", soloQueue.id, 15, skilled(3, "MIDDLE"))
-	for _, status := range []string{"pending", "rejected"} {
-		f.freeAgent(status, status, status)
-		f.games(status, soloQueue.id, 15, skilled(2, "MIDDLE"))
-	}
-	all := func(v int) map[Axis]int {
-		m := map[Axis]int{}
-		for _, a := range Axes {
-			m[a] = v
-		}
-		return m
-	}
-	tests := []struct {
-		name   string
-		player int64
-		team   bool
-		want   int // every axis
-	}{
-		{"rostered player compared with the free agent", rostered, true, 25},
-		{"free agent compared with the rostered player", agent, false, 75},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			c := f.card(tt.player)
-			if c.Status != StatusOK || (c.Player.Team != nil) != tt.team || deref(c.Player.Position) != "mid" {
-				t.Errorf("status %s, team %+v, position %q; want ok, team %v, mid",
-					c.Status, c.Player.Team, deref(c.Player.Position), tt.team)
-			}
-			if c.AxesGames != 15 || c.AxesPeers != 2 {
-				t.Errorf("axes games %d, peers %d; want 15, 2", c.AxesGames, c.AxesPeers)
-			}
-			checkAxes(t, c, all(tt.want))
-		})
+	c := f.card(agent)
+	if c.Status != StatusOK || c.Player.Team != nil || deref(c.Player.Position) != "mid" ||
+		c.Axes.Ranked == nil || c.Axes.Ranked.Values[Damage] == nil {
+		t.Errorf("free agent card = %+v", c)
 	}
 }
 
@@ -433,56 +415,80 @@ func TestResolve(t *testing.T) {
 		wantQueue  string
 		wantEnough bool
 		wantPos    league.Position
-		wantAt     bool
 	}{
-		{"solo with enough games", "", counts{"top": 15}, counts{"mid": 30}, "solo", true, "top", true},
-		{"flex fallback", "", counts{"top": 14}, counts{"mid": 15}, "flex", true, "mid", true},
-		{"too few, solo has more", "", counts{"top": 14}, counts{"mid": 3}, "solo", false, "top", false},
-		{"too few, flex has more", "", counts{"top": 2}, counts{"mid": 10}, "flex", false, "mid", false},
-		{"no games", "", counts{}, counts{}, "solo", false, "", false},
-		{"most frequent lane", "", counts{"top": 5, "jungle": 9, "mid": 8}, counts{}, "solo", true, "jungle", false},
-		{"tie: the earlier lane", "", counts{"bot": 10, "mid": 10}, counts{}, "solo", true, "mid", false},
-		{"no position is not a lane", "", counts{"": 20, "support": 3}, counts{}, "solo", true, "support", false},
-		{"roster lane wins", "support", counts{"top": 30}, counts{}, "solo", true, "support", false},
-		{"substitute: most frequent lane", "substitute", counts{"top": 30}, counts{}, "solo", true, "top", true},
-		{"enough games at the position", "", counts{"top": 15, "mid": 14}, counts{}, "solo", true, "top", true},
-		{"too few games at the position", "", counts{"top": 14, "mid": 13}, counts{}, "solo", true, "top", false},
+		{"solo with enough games", "", counts{"top": 15}, counts{"mid": 30}, "solo", true, "top"},
+		{"flex fallback", "", counts{"top": 14}, counts{"mid": 15}, "flex", true, "mid"},
+		{"too few, solo has more", "", counts{"top": 14}, counts{"mid": 3}, "solo", false, "top"},
+		{"too few, flex has more", "", counts{"top": 2}, counts{"mid": 10}, "flex", false, "mid"},
+		{"no games", "", counts{}, counts{}, "solo", false, ""},
+		{"most frequent lane", "", counts{"top": 5, "jungle": 9, "mid": 8}, counts{}, "solo", true, "jungle"},
+		{"tie: the earlier lane", "", counts{"bot": 10, "mid": 10}, counts{}, "solo", true, "mid"},
+		{"no position is not a lane", "", counts{"": 20, "support": 3}, counts{}, "solo", true, "support"},
+		{"roster lane wins", "support", counts{"top": 30}, counts{}, "solo", true, "support"},
+		{"substitute: most frequent lane", "substitute", counts{"top": 30}, counts{}, "solo", true, "top"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := subject{rosterPosition: tt.roster,
 				games: map[int]map[league.Position]int{soloQueue.id: tt.solo, flexQueue.id: tt.flex}}
 			s.resolve()
-			if s.queue.name != tt.wantQueue || s.enough != tt.wantEnough || s.position != tt.wantPos || s.atPosition != tt.wantAt {
-				t.Errorf("queue %s, enough %v, position %q, at position %v; want %s, %v, %q, %v",
-					s.queue.name, s.enough, s.position, s.atPosition, tt.wantQueue, tt.wantEnough, tt.wantPos, tt.wantAt)
+			if s.queue.name != tt.wantQueue || s.enough != tt.wantEnough || s.position != tt.wantPos {
+				t.Errorf("queue %s, enough %v, position %q; want %s, %v, %q",
+					s.queue.name, s.enough, s.position, tt.wantQueue, tt.wantEnough, tt.wantPos)
 			}
 		})
+	}
+}
+
+func TestHighlights(t *testing.T) {
+	series := func(values map[Axis]*AxisValue) *AxisSeries { return &AxisSeries{Values: values} }
+	axes := CardAxes{
+		Ranked: series(map[Axis]*AxisValue{Fighting: {Score: 85, Small: true}, Damage: {Score: 79}, Vision: {Score: 90}}),
+		League: series(map[Axis]*AxisValue{Vision: {Score: 95, Small: true}, Survival: {Score: 90}, Farming: {Score: 80}}),
+	}
+	// Best first, ranked first on a tie; a small championship axis is left
+	// out, a small ranked one is not.
+	want := []Highlight{
+		{Kind: "axis", View: ViewRanked, Axis: Vision, Value: 90},
+		{Kind: "axis", View: ViewLeague, Axis: Survival, Value: 90},
+		{Kind: "axis", View: ViewRanked, Axis: Fighting, Value: 85},
+		{Kind: "axis", View: ViewLeague, Axis: Farming, Value: 80},
+	}
+	if got := highlights(axes, nil); !reflect.DeepEqual(got, want) {
+		t.Errorf("highlights\n got %+v\nwant %+v", got, want)
+	}
+	if got := highlights(CardAxes{}, nil); got == nil || len(got) != 0 {
+		t.Errorf("no axes: %+v", got)
 	}
 }
 
 func TestBuildHighlightsArePositive(t *testing.T) {
 	f := newAxesFixture(t)
 	high := f.card(f.high)
-	want := []Highlight{}
-	for _, a := range Axes {
-		if a != Precision {
-			want = append(want, Highlight{Kind: "axis", Axis: a, Value: 83})
+	var got []Highlight
+	for _, h := range high.Highlights {
+		if h.Kind != "axis" {
+			got = append(got, h)
+		} else if h.View != ViewRanked || h.Value < highlightAxis {
+			t.Errorf("axis highlight %+v", h)
 		}
 	}
 	// Wukong: 10 games at 60%. Fiddlesticks wins all 5: too few games.
-	want = append(want,
-		Highlight{Kind: "champion", Champion: &Champion{ID: "MonkeyKing", Name: "Wukong"}, Games: 10, WinRate: 60},
-		Highlight{Kind: "pentakills", Count: 1})
-	got, _ := json.Marshal(high.Highlights)
-	wantJSON, _ := json.Marshal(want)
-	if string(got) != string(wantJSON) {
-		t.Errorf("highlights\n got %s\nwant %s", got, wantJSON)
+	want := []Highlight{
+		{Kind: "champion", Champion: &Champion{ID: "MonkeyKing", Name: "Wukong"}, Games: 10, WinRate: 60},
+		{Kind: "pentakills", Count: 1},
 	}
-	// The lowest player: no axis at 80, no winning champion, no pentakill,
-	// and nothing negative instead.
-	if low := f.card(f.low); len(low.Highlights) != 0 {
-		t.Errorf("lowest player highlights = %+v, want none", low.Highlights)
+	gotJSON, _ := json.Marshal(got)
+	wantJSON, _ := json.Marshal(want)
+	if string(gotJSON) != string(wantJSON) {
+		t.Errorf("highlights\n got %s\nwant %s", gotJSON, wantJSON)
+	}
+	// The lowest player: no winning champion, no pentakill, and nothing
+	// negative instead.
+	for _, h := range f.card(f.low).Highlights {
+		if h.Kind != "axis" || h.Value < highlightAxis {
+			t.Errorf("lowest player highlight %+v", h)
+		}
 	}
 }
 

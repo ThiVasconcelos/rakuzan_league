@@ -3,6 +3,7 @@ package cards
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -18,10 +19,12 @@ type Front struct {
 	Rank         *Rank     `json:"rank"`
 	Stats        Stats     `json:"stats"`
 	MainChampion *Champion `json:"mainChampion"`
+	Overall      Overall   `json:"overall"`
 }
 
-// Fronts returns the card front of each player, by player id: a few small
-// queries per player instead of a whole card each. Like Build, it first
+// Fronts returns the card front of each player of the current season, by
+// player id: a few small queries per player instead of a whole card each,
+// and the season's championship games scored once. Like Build, it first
 // derives the stored matches not derived yet, for at most cardSyncTime.
 func Fronts(ctx context.Context, db *sql.DB, players []league.SeasonPlayer) (map[int64]Front, error) {
 	out := make(map[int64]Front, len(players))
@@ -37,14 +40,13 @@ func Fronts(ctx context.Context, db *sql.DB, players []league.SeasonPlayer) (map
 		}
 		out[p.ID] = f
 	}
-	if len(linked) == 0 {
-		return out, nil
-	}
-	if _, err := syncUntil(ctx, db, time.Now().Add(cardSyncTime)); err != nil {
-		return nil, err
-	}
-	if err := resolveSubjects(ctx, db, linked); err != nil {
-		return nil, err
+	if len(linked) > 0 {
+		if _, err := syncUntil(ctx, db, time.Now().Add(cardSyncTime)); err != nil {
+			return nil, err
+		}
+		if err := resolveSubjects(ctx, db, linked); err != nil {
+			return nil, err
+		}
 	}
 	for _, s := range linked {
 		f, _, err := front(ctx, db, s)
@@ -53,7 +55,24 @@ func Fronts(ctx context.Context, db *sql.DB, players []league.SeasonPlayer) (map
 		}
 		out[s.playerID] = f
 	}
+	seasonID, err := league.CurrentSeasonID(ctx, db)
+	if err != nil && !errors.Is(err, league.ErrNoSeason) {
+		return nil, err
+	}
+	champ, err := loadChampionship(ctx, db, Bench(), seasonID)
+	if err != nil {
+		return nil, err
+	}
+	for id, f := range out {
+		f.Overall = champ.overall(id)
+		out[id] = f
+	}
 	return out, nil
+}
+
+// seasonSubject is a linked player of the season's lists, not resolved yet.
+func seasonSubject(p league.SeasonPlayer) *subject {
+	return &subject{playerID: p.ID, puuid: p.PUUID, rosterPosition: p.Position}
 }
 
 // front returns a resolved subject's card front and the champions they

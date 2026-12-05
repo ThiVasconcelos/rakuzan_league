@@ -1,0 +1,213 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/ingest"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
+)
+
+const jdgVsMDPGames = jdgVsMDP + "/games"
+
+// gamesRiot serves match details by ID; any other Riot call is a test bug.
+type gamesRiot struct {
+	ingest.Riot
+	matches map[string]json.RawMessage
+}
+
+func (f *gamesRiot) Match(_ context.Context, id string) (json.RawMessage, error) {
+	if raw, ok := f.matches[id]; ok {
+		return raw, nil
+	}
+	return nil, riot.ErrNotFound
+}
+
+func (f *gamesRiot) Timeline(context.Context, string) (json.RawMessage, error) {
+	return nil, riot.ErrNotFound
+}
+
+// rosterIDs returns a seeded team's approved players.
+func (h *accountsHarness) rosterIDs(team string) []int64 {
+	h.t.Helper()
+	rows, err := h.db.Query(`SELECT player_id FROM roster_entries WHERE team_id = ? AND status = 'approved' ORDER BY player_id`, team)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []int64
+	for rows.Next() {
+		var id int64
+		rows.Scan(&id)
+		out = append(out, id)
+	}
+	return out
+}
+
+// scoreboardJSON is a typed JDG vs MDP game won by JDG, champion keys 1 to
+// 10 (Annie, Olaf, Galio, Twisted Fate, Xin Zhao, Urgot, LeBlanc,
+// Vladimir, Fiddlesticks, Kayle).
+func (h *accountsHarness) scoreboardJSON(champion int) string {
+	var players []string
+	lanes := []string{"top", "jungle", "mid", "bot", "support"}
+	for side, team := range []string{jdgID, mdpID} {
+		for i, id := range h.rosterIDs(team)[:5] {
+			key := 1 + i + 5*side
+			if key == 1 {
+				key = champion
+			}
+			players = append(players, fmt.Sprintf(`{"playerId": %d, "teamId": %s, "position": %q, "championId": %d,
+				"kills": 2, "deaths": 3, "assists": 4, "cs": 200, "gold": 10000, "damage": 15000, "visionScore": 20}`,
+				id, team, lanes[i], key))
+		}
+	}
+	return fmt.Sprintf(`{"blueTeamId": %s, "winnerTeamId": %s, "duration": 1800, "playedAt": null, "players": [%s]}`,
+		jdgID, jdgID, strings.Join(players, ","))
+}
+
+func TestAdminGamesAccess(t *testing.T) {
+	h := newAdminHarness(t)
+	for _, tt := range []struct {
+		name    string
+		session *http.Cookie
+		status  int
+		code    string
+	}{
+		{"signed out", nil, http.StatusUnauthorized, codeUnauthorized},
+		{"not an admin", h.other, http.StatusForbidden, codeForbidden},
+		{"admin", h.nelly, http.StatusOK, ""},
+	} {
+		for _, path := range []string{jdgVsMDPGames, "/api/admin/champions"} {
+			status, body := h.send(http.MethodGet, path, "", tt.session)
+			if status != tt.status || tt.code != "" && body["error"] != tt.code {
+				t.Errorf("%s: GET %s = %d %v, want %d %s", tt.name, path, status, body, tt.status, tt.code)
+			}
+		}
+		status, _ := h.send(http.MethodPut, jdgVsMDPGames+"/1/scoreboard", h.scoreboardJSON(1), tt.session)
+		if tt.code != "" && status != tt.status {
+			t.Errorf("%s: PUT scoreboard = %d, want %d", tt.name, status, tt.status)
+		}
+	}
+	// A write from another site, or not as JSON, is refused before anything else.
+	for _, tt := range []struct{ site, contentType string }{{"cross-site", "application/json"}, {"same-origin", "text/plain"}} {
+		req := httptest.NewRequest(http.MethodPut, jdgVsMDPGames+"/1/scoreboard", strings.NewReader(h.scoreboardJSON(1)))
+		req.Header.Set("Content-Type", tt.contentType)
+		req.Header.Set("Sec-Fetch-Site", tt.site)
+		if resp := h.do(req, h.nelly); resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusUnsupportedMediaType {
+			t.Errorf("%s %s write = %d", tt.site, tt.contentType, resp.StatusCode)
+		}
+	}
+	if n := h.count(`SELECT COUNT(*) FROM series_games`); n != 0 {
+		t.Errorf("%d games written by refused requests", n)
+	}
+}
+
+func TestAdminScoreboard(t *testing.T) {
+	h := newAdminHarness(t)
+	if status, body := h.send(http.MethodPut, jdgVsMDP+"/result", `{"scoreA": 2, "scoreB": 1}`, h.nelly); status != http.StatusNoContent {
+		t.Fatalf("result = %d %v", status, body)
+	}
+	for _, tt := range []struct {
+		name, method, path, body string
+		status                   int
+		code                     string
+	}{
+		{"bad series id", http.MethodGet, "/api/admin/series/x/games", "", http.StatusBadRequest, codeInvalidSeriesID},
+		{"unknown series", http.MethodGet, "/api/admin/series/999/games", "", http.StatusNotFound, "series_not_found"},
+		{"bad game number", http.MethodPut, jdgVsMDPGames + "/x/scoreboard", h.scoreboardJSON(1), http.StatusBadRequest, codeInvalidGameNumber},
+		{"game 0", http.MethodPut, jdgVsMDPGames + "/0/scoreboard", h.scoreboardJSON(1), http.StatusBadRequest, codeInvalidGameNumber},
+		{"beyond the best-of", http.MethodPut, jdgVsMDPGames + "/4/scoreboard", h.scoreboardJSON(1), http.StatusBadRequest, codeInvalidGameNumber},
+		{"unknown champion", http.MethodPut, jdgVsMDPGames + "/1/scoreboard", h.scoreboardJSON(99999), http.StatusBadRequest, "invalid_scoreboard"},
+		{"unknown field", http.MethodPut, jdgVsMDPGames + "/1/scoreboard", `{"winner": 1}`, http.StatusBadRequest, codeInvalidBody},
+		{"a series without a result", http.MethodPut, mkoiVsKONO + "/games/1/scoreboard", h.scoreboardJSON(1), http.StatusConflict, "series_not_played"},
+		{"delete a missing game", http.MethodDelete, jdgVsMDPGames + "/2", "", http.StatusNotFound, "game_not_found"},
+	} {
+		status, body := h.send(tt.method, tt.path, tt.body, h.nelly)
+		if status != tt.status || body["error"] != tt.code {
+			t.Errorf("%s: %d %v, want %d %s", tt.name, status, body, tt.status, tt.code)
+		}
+	}
+
+	status, game := h.send(http.MethodPut, jdgVsMDPGames+"/1/scoreboard", h.scoreboardJSON(1), h.nelly)
+	if status != http.StatusOK {
+		t.Fatalf("scoreboard = %d %v", status, game)
+	}
+	players := game["players"].([]any)
+	top := players[0].(map[string]any)
+	if game["source"] != "manual" || game["matchId"] != nil || len(players) != 10 ||
+		top["champion"].(map[string]any)["name"] != "Annie" || top["killParticipation"] != 60.0 || top["damageShare"] != 20.0 {
+		t.Errorf("game = %v", game)
+	}
+	_, list := h.send(http.MethodGet, jdgVsMDPGames, "", h.nelly)
+	if games := list["games"].([]any); len(games) != 1 || games[0].(map[string]any)["number"] != 1.0 {
+		t.Errorf("games = %v", list)
+	}
+	if status, _ := h.send(http.MethodDelete, jdgVsMDPGames+"/1", "", h.nelly); status != http.StatusNoContent {
+		t.Errorf("delete = %d", status)
+	}
+	for _, action := range []string{"series.game.scoreboard", "series.game.delete"} {
+		if n := h.count(`SELECT COUNT(*) FROM audit_log WHERE action = ? AND subject = 'series:1'`, action); n != 1 {
+			t.Errorf("%d %s entries", n, action)
+		}
+	}
+
+	_, champs := h.send(http.MethodGet, "/api/admin/champions", "", h.nelly)
+	first := champs["champions"].([]any)[0].(map[string]any)
+	if first["key"] != 266.0 || first["id"] != "Aatrox" || first["name"] != "Aatrox" {
+		t.Errorf("first champion = %v", first)
+	}
+}
+
+func TestAdminAttachMatch(t *testing.T) {
+	h := newAdminHarness(t)
+	if status, _ := h.send(http.MethodPut, jdgVsMDP+"/result", `{"scoreA": 2, "scoreB": 0}`, h.nelly); status != http.StatusNoContent {
+		t.Fatal("result not recorded")
+	}
+	// Without the Riot API.
+	status, body := h.send(http.MethodPut, jdgVsMDPGames+"/1/match", `{"matchId": "BR1_77"}`, h.nelly)
+	if status != http.StatusServiceUnavailable || body["error"] != "riot_unavailable" {
+		t.Errorf("no Riot: %d %v", status, body)
+	}
+
+	// A match of JDG against GEN, not MDP.
+	if _, err := h.db.Exec(`UPDATE players SET puuid = 'p' || id`); err != nil {
+		t.Fatal(err)
+	}
+	var participants []string
+	for side, team := range []string{jdgID, genID} {
+		for i, id := range h.rosterIDs(team)[:5] {
+			participants = append(participants, fmt.Sprintf(`{"puuid": "p%d", "teamId": %d, "teamPosition": %q,
+				"championId": %d, "win": %v, "timePlayed": 1900, "kills": 1, "deaths": 1, "assists": 1}`,
+				id, 100*(side+1), []string{"TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"}[i], 1+i+5*side, side == 0))
+		}
+	}
+	fake := &gamesRiot{matches: map[string]json.RawMessage{"BR1_77": json.RawMessage(fmt.Sprintf(
+		`{"info": {"queueId": 0, "mapId": 11, "gameDuration": 1900, "gameStartTimestamp": %d,
+		"endOfGameResult": "GameComplete", "participants": [%s]}}`,
+		time.Date(2026, 12, 12, 22, 0, 0, 0, time.UTC).UnixMilli(), strings.Join(participants, ",")))}}
+	h.s.ingest = ingest.New(h.db, fake, slog.New(slog.DiscardHandler), time.Now())
+	for _, tt := range []struct {
+		name, body string
+		status     int
+		code       string
+	}{
+		{"bad match ID", `{"matchId": "NA1_77"}`, http.StatusBadRequest, "invalid_match_id"},
+		{"a plain custom game", `{"matchId": "BR1_78"}`, http.StatusNotFound, "match_not_found"},
+		{"not between the two teams", `{"matchId": "br1_77"}`, http.StatusConflict, "roster_mismatch"},
+	} {
+		status, body := h.send(http.MethodPut, jdgVsMDPGames+"/1/match", tt.body, h.nelly)
+		if status != tt.status || body["error"] != tt.code {
+			t.Errorf("%s: %d %v, want %d %s", tt.name, status, body, tt.status, tt.code)
+		}
+	}
+	if n := h.count(`SELECT COUNT(*) FROM series_games`); n != 0 {
+		t.Errorf("%d games written by refused attaches", n)
+	}
+}

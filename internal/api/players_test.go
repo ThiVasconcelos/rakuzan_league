@@ -89,6 +89,8 @@ func TestPlayers(t *testing.T) {
 		"slug": "bulhoes", "nickname": "Bulhões", "riotId": "bu#BR1", "president": true, "freeAgent": false,
 		"substitute": false, "linked": false, "status": "no_riot_account", "position": "top", "queue": nil, "rank": nil,
 		"mainChampion": nil,
+		// The Nota Rakuzan waits for championship games.
+		"overall": map[string]any{"value": nil, "status": "no_games", "position": nil, "games": 0.0, "peers": 0.0},
 	} {
 		if got := bulhoes[key]; !reflect.DeepEqual(got, want) {
 			t.Errorf("%s = %v, want %v", key, got, want)

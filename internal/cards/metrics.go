@@ -26,41 +26,114 @@ const (
 // Axes in radar order.
 var Axes = []Axis{Fighting, Damage, Survival, Farming, Vision, EarlyGame, Precision, Evasion}
 
-// metric is one per-game input of an axis, stored in a card_games column.
-// value reports false when the game does not tell (a missing challenges key).
-type metric struct {
-	column        string
-	axis          Axis
-	lowerIsBetter bool
+// AxisKind is where an axis takes its low end from (docs/riot_data.md,
+// The axis scale): standard axes have every knot fixed by hand;
+// league-referenced ones take floor and typical from the reference
+// population.
+type AxisKind string
+
+const (
+	KindStandard AxisKind = "standard"
+	KindLeague   AxisKind = "league"
+)
+
+// Kind is the axis's kind: Damage, Survival, Farming and Vision are
+// standard, the rest league-referenced.
+func (a Axis) Kind() AxisKind {
+	switch a {
+	case Damage, Survival, Farming, Vision:
+		return KindStandard
+	}
+	return KindLeague
+}
+
+// Unit is how a metric's value reads: per minute, a percentage (shares, and
+// the share of games ahead after laning) or a count per game.
+type Unit string
+
+const (
+	UnitPerMin  Unit = "perMin"
+	UnitPercent Unit = "percent"
+	UnitCount   Unit = "count"
+)
+
+// Agg is how a view aggregates a metric over games: the ranked view takes
+// the median, or the mean where the per-game median is 0 for most players;
+// the championship view always takes the mean.
+type Agg string
+
+const (
+	AggMedian Agg = "median"
+	AggMean   Agg = "mean"
+)
+
+// Metric is one per-game input, stored in a card_games column. value
+// reports false when the game does not tell (a missing challenges key).
+type Metric struct {
+	Column        string // card_games column and benchmarks.json key
+	Key           string // the card's JSON key
+	Axis          Axis   // empty: stored for the details panel, never scored
+	LowerIsBetter bool
+	Unit          Unit
+	Agg           Agg     // in the ranked view
+	Weight        float64 // inside its axis
+	Scoreboard    bool    // on the scoreboard an admin types (S): the Nota Rakuzan's inputs
+	NotSupport    bool    // not scored at support
 	value         func(p participant) (float64, bool)
 }
 
-// metrics are the radar inputs. Formulas: docs/riot_data.md, "Card formulas".
-var metrics = []metric{
-	{"takedowns_per_min", Fighting, false, func(p participant) (float64, bool) { return p.perMin(float64(p.Kills + p.Assists)), true }},
-	{"kill_participation", Fighting, false, func(p participant) (float64, bool) { return p.Challenges.KillParticipation.get() }},
-	{"damage_per_min", Damage, false, func(p participant) (float64, bool) { return p.perMin(float64(p.TotalDamageDealtToChampions)), true }},
-	{"damage_share", Damage, false, func(p participant) (float64, bool) { return p.Challenges.TeamDamagePercentage.get() }},
-	{"deaths_per_min", Survival, true, func(p participant) (float64, bool) { return p.perMin(float64(p.Deaths)), true }},
-	{"dead_share", Survival, true, func(p participant) (float64, bool) {
-		return float64(p.TotalTimeSpentDead) / float64(p.TimePlayed), true
-	}},
-	{"cs_per_min", Farming, false, func(p participant) (float64, bool) { return p.perMin(float64(p.cs())), true }},
-	{"gold_per_min", Farming, false, func(p participant) (float64, bool) { return p.perMin(float64(p.GoldEarned)), true }},
-	{"vision_per_min", Vision, false, func(p participant) (float64, bool) { return p.perMin(float64(p.VisionScore)), true }},
-	{"control_wards_per_min", Vision, false, func(p participant) (float64, bool) { return p.perMin(float64(p.DetectorWardsPlaced)), true }},
-	{"wards_killed_per_min", Vision, false, func(p participant) (float64, bool) { return p.perMin(float64(p.WardsKilled)), true }},
-	{"cs_at_10", EarlyGame, false, func(p participant) (float64, bool) {
-		laneCS, okLane := p.Challenges.LaneMinionsFirst10Minutes.get()
-		jungleCS, okJungle := p.Challenges.JungleCsBefore10Minutes.get()
-		return laneCS + jungleCS, okLane && okJungle
-	}},
-	{"max_cs_lead", EarlyGame, false, func(p participant) (float64, bool) { return p.Challenges.MaxCsAdvantageOnLaneOpponent.get() }},
-	{"laning_lead", EarlyGame, false, func(p participant) (float64, bool) { return p.Challenges.LaningPhaseGoldExpAdvantage.get() }},
-	{"skillshots_hit_per_min", Precision, false, func(p participant) (float64, bool) { return p.challengePerMin(p.Challenges.SkillshotsHit) }},
-	{"early_skillshots_hit", Precision, false, func(p participant) (float64, bool) { return p.Challenges.LandSkillShotsEarlyGame.get() }},
-	{"skillshots_dodged_per_min", Evasion, false, func(p participant) (float64, bool) { return p.challengePerMin(p.Challenges.SkillshotsDodged) }},
-	{"quick_dodges_per_min", Evasion, false, func(p participant) (float64, bool) { return p.challengePerMin(p.Challenges.DodgeSkillShotsSmallWindow) }},
+// Metrics are the per-game inputs, each axis's headline first. Formulas
+// and weights: docs/riot_data.md, "Card scoring v2" (Axes and metrics).
+var Metrics = []Metric{
+	{"kill_participation", "killParticipation", Fighting, false, UnitPercent, AggMedian, 2, true, false,
+		func(p participant) (float64, bool) { return p.Challenges.KillParticipation.get() }},
+	{"takedowns_per_min", "takedownsPerMin", Fighting, false, UnitPerMin, AggMedian, 1, true, false,
+		func(p participant) (float64, bool) { return p.perMin(float64(p.Kills + p.Assists)), true }},
+	{"damage_per_min", "damagePerMin", Damage, false, UnitPerMin, AggMedian, 1, true, false,
+		func(p participant) (float64, bool) { return p.perMin(float64(p.TotalDamageDealtToChampions)), true }},
+	{"damage_share", "damageShare", Damage, false, UnitPercent, AggMedian, 2, true, false,
+		func(p participant) (float64, bool) { return p.Challenges.TeamDamagePercentage.get() }},
+	{"deaths_per_min", "deathsPerMin", Survival, true, UnitPerMin, AggMedian, 1, true, false,
+		func(p participant) (float64, bool) { return p.perMin(float64(p.Deaths)), true }},
+	{"dead_share", "deadShare", Survival, true, UnitPercent, AggMedian, 1, false, false,
+		func(p participant) (float64, bool) {
+			return float64(p.TotalTimeSpentDead) / float64(p.TimePlayed), true
+		}},
+	{"cs_per_min", "csPerMin", Farming, false, UnitPerMin, AggMedian, 2, true, true,
+		func(p participant) (float64, bool) { return p.perMin(float64(p.cs())), true }},
+	{"gold_per_min", "goldPerMin", Farming, false, UnitPerMin, AggMedian, 1, true, false,
+		func(p participant) (float64, bool) { return p.perMin(float64(p.GoldEarned)), true }},
+	{"vision_per_min", "visionPerMin", Vision, false, UnitPerMin, AggMedian, 2, true, false,
+		func(p participant) (float64, bool) { return p.perMin(float64(p.VisionScore)), true }},
+	{"control_wards_per_min", "controlWardsPerMin", Vision, false, UnitPerMin, AggMean, 1, false, false,
+		func(p participant) (float64, bool) { return p.perMin(float64(p.DetectorWardsPlaced)), true }},
+	{"wards_killed_per_min", "wardsKilledPerMin", Vision, false, UnitPerMin, AggMedian, 1, false, false,
+		func(p participant) (float64, bool) { return p.perMin(float64(p.WardsKilled)), true }},
+	{"cs_at_10", "csAt10", EarlyGame, false, UnitCount, AggMedian, 1, false, true,
+		func(p participant) (float64, bool) {
+			laneCS, okLane := p.Challenges.LaneMinionsFirst10Minutes.get()
+			jungleCS, okJungle := p.Challenges.JungleCsBefore10Minutes.get()
+			return laneCS + jungleCS, okLane && okJungle
+		}},
+	{"max_cs_lead", "maxCsLead", EarlyGame, false, UnitCount, AggMedian, 1, false, false,
+		func(p participant) (float64, bool) { return p.Challenges.MaxCsAdvantageOnLaneOpponent.get() }},
+	{"laning_lead", "laningLead", EarlyGame, false, UnitPercent, AggMean, 1, false, false,
+		func(p participant) (float64, bool) { return p.Challenges.LaningPhaseGoldExpAdvantage.get() }},
+	{"skillshots_hit_per_min", "skillshotsHitPerMin", Precision, false, UnitPerMin, AggMedian, 1, false, false,
+		func(p participant) (float64, bool) { return p.challengePerMin(p.Challenges.SkillshotsHit) }},
+	// A count shown in the details panel only: precision scores hits per
+	// minute alone.
+	{"early_skillshots_hit", "earlySkillshotsHit", "", false, UnitCount, AggMedian, 0, false, false,
+		func(p participant) (float64, bool) { return p.Challenges.LandSkillShotsEarlyGame.get() }},
+	{"skillshots_dodged_per_min", "skillshotsDodgedPerMin", Evasion, false, UnitPerMin, AggMedian, 1, false, false,
+		func(p participant) (float64, bool) { return p.challengePerMin(p.Challenges.SkillshotsDodged) }},
+	{"quick_dodges_per_min", "quickDodgesPerMin", Evasion, false, UnitPerMin, AggMean, 1, false, false,
+		func(p participant) (float64, bool) { return p.challengePerMin(p.Challenges.DodgeSkillShotsSmallWindow) }},
+}
+
+// ScoredAt reports whether the metric scores an axis at position p.
+func (m Metric) ScoredAt(p league.Position) bool {
+	return m.Axis != "" && laneIndex(p) >= 0 && !(m.NotSupport && p == "support")
 }
 
 // matchDetail is the part of a match-v5 detail the cards read. Behavior
@@ -137,6 +210,25 @@ func (p participant) challengePerMin(n number) (float64, bool) {
 	return p.perMin(v), ok
 }
 
+// values are the participant's per-game metric values, by Metrics entry.
+func (p participant) values() []sql.NullFloat64 {
+	out := make([]sql.NullFloat64, len(Metrics))
+	for i, m := range Metrics {
+		v, ok := m.value(p)
+		out[i] = sql.NullFloat64{Float64: v, Valid: ok}
+	}
+	return out
+}
+
+// position is the league position of the participant's teamPosition, empty
+// when Riot gave none.
+func (p participant) position() league.Position {
+	if l := slices.IndexFunc(lanes, func(l lane) bool { return l.teamPosition == p.TeamPosition }); l >= 0 {
+		return lanes[l].position
+	}
+	return ""
+}
+
 // lane pairs a match-v5 teamPosition with the league position.
 type lane struct {
 	teamPosition string
@@ -161,7 +253,16 @@ type game struct {
 	usable   bool
 	position league.Position // empty when Riot gave none
 	p        participant
-	values   []sql.NullFloat64 // per metrics entry
+	values   []sql.NullFloat64 // per Metrics entry
+}
+
+// decodeMatch decodes a match-v5 detail and reports whether its games are
+// usable: readable, not a remake (remake is riot_matches.remake) and not
+// unfinished.
+func decodeMatch(detail []byte, remake bool) (matchDetail, bool) {
+	var m matchDetail
+	usable := json.Unmarshal(detail, &m) == nil && !remake && !m.remake()
+	return m, usable
 }
 
 // deriveGames returns the card_games rows of puuids in one stored match.
@@ -169,8 +270,7 @@ type game struct {
 // An account is unusable in a remake, an unfinished game, a game it is not
 // in, or an unreadable detail.
 func deriveGames(matchID string, queueID int, remake bool, detail []byte, puuids []string) []game {
-	var m matchDetail
-	usable := json.Unmarshal(detail, &m) == nil && !remake && !m.remake()
+	m, usable := decodeMatch(detail, remake)
 	out := make([]game, 0, len(puuids))
 	for _, puuid := range puuids {
 		g := game{puuid: puuid, matchID: matchID, queueID: queueID}
@@ -178,16 +278,36 @@ func deriveGames(matchID string, queueID int, remake bool, detail []byte, puuids
 		if usable && i >= 0 && m.Info.Participants[i].TimePlayed > 0 {
 			g.usable = true
 			g.p = m.Info.Participants[i]
-			if l := slices.IndexFunc(lanes, func(l lane) bool { return l.teamPosition == g.p.TeamPosition }); l >= 0 {
-				g.position = lanes[l].position
-			}
-			g.values = make([]sql.NullFloat64, len(metrics))
-			for j, mt := range metrics {
-				v, ok := mt.value(g.p)
-				g.values[j] = sql.NullFloat64{Float64: v, Valid: ok}
-			}
+			g.position = g.p.position()
+			g.values = g.p.values()
 		}
 		out = append(out, g)
+	}
+	return out
+}
+
+// Row is one game's scoring inputs for one player: what a view aggregates.
+type Row struct {
+	PUUID    string
+	Position league.Position // empty when the game gave none
+	Minutes  float64         // time played
+	Values   []sql.NullFloat64
+}
+
+// DeriveMatch returns a Row for every usable participant of a match-v5
+// detail, with the formulas of card_games: the benchmarks generator's
+// reference population. None for a remake, an unfinished game or an
+// unreadable detail.
+func DeriveMatch(detail []byte) []Row {
+	m, usable := decodeMatch(detail, false)
+	if !usable {
+		return nil
+	}
+	var out []Row
+	for _, p := range m.Info.Participants {
+		if p.TimePlayed > 0 {
+			out = append(out, Row{PUUID: p.PUUID, Position: p.position(), Minutes: float64(p.TimePlayed) / 60, Values: p.values()})
+		}
 	}
 	return out
 }

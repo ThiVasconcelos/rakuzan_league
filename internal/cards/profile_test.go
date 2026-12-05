@@ -35,7 +35,7 @@ func TestFrontsMatchBuild(t *testing.T) {
 	for _, p := range players {
 		c := f.card(p.ID)
 		want := Front{Status: c.Status, Position: c.Player.Position, Queue: c.Queue, Rank: c.Rank, Stats: c.Stats,
-			MainChampion: c.MainChampion}
+			MainChampion: c.MainChampion, Overall: c.Overall}
 		if got := fronts[p.ID]; !reflect.DeepEqual(got, want) {
 			t.Errorf("player %d front = %+v, want %+v", p.ID, got, want)
 		}

@@ -72,19 +72,199 @@ docs/league_rules.md (Player cards); its look: design-manual (Player card).
 
 ## API
 
-- `GET /api/players` — `teams`: every team of the season in standings
-  order, one with no approved player yet too; `players`: every player of
-  the current season with id, slug, nickname, Riot ID, team (or free
-  agent), president, `substitute`, `linked` (a Discord user has claimed
-  the player), position, the card front fields (status, main champion,
-  rank, KDA, CS/min, win rate) — one request for the whole list, in the
-  teams' order, then the free agents.
-- `GET /api/players/{id}` — the player page: slug, president, free agent,
-  substitute, the full card, solo and flex rank, every champion of the
-  card queue, the first game the card counts and `minGames` (the fewest
-  games a queue or an axis needs, which the page's notes state). Pending
-  players and players outside the season: 404 `player_not_found`.
-- `GET /api/players/{id}/card` — the full card alone, under the same 404
-  rule.
+Public, no sign-in. Every number's formula: docs/riot_data.md ("Card
+formulas", "Card scoring v2"). Pending players and players outside the
+current season answer 404 `player_not_found`; a malformed id 400
+`invalid_player_id`; no current season 404 `season_not_found` (the list).
+Numbers: percentages 0–100 with one decimal; other real values rounded to
+two decimals; scores are integers 1–99; `null` means unknown or not
+enough data, never 0. Shapes live in `internal/cards` and
+`internal/api/players.go`, mirrored by `web/src/players/api.ts`.
 
-Shapes: `internal/api/players.go`, mirrored by `web/src/players/api.ts`.
+### `GET /api/players`
+
+The players list: `{teams, players}`.
+
+- `teams`: every team of the season in standings order, one with no
+  approved player yet too — `{id, tag, name, color, textColor}`.
+- `players`: every player of the current season, in the teams' order,
+  then the free agents: `{id, slug, nickname, riotId | null, team | null,
+  president, freeAgent, substitute, linked}` plus the card front —
+  `status`, `position`, `queue`, `rank`, `stats`, `mainChampion` (as in
+  the card) and `overall`, the same `Overall` object as the card's. One
+  request for the whole list.
+
+### `GET /api/players/{id}`
+
+The player page: `{slug, president, freeAgent, substitute, card, ranks,
+champions, firstGame, minGames}` — `card` is the full card (below);
+`ranks` `{solo: Rank | null, flex: Rank | null}`; `champions` every
+champion of the card queue, most played first; `firstGame` the oldest
+game the card counts (RFC 3339) or null; `minGames` 15, the fewest games
+a ranked queue or a ranked metric needs.
+
+### `GET /api/players/{id}/card`
+
+The full card alone (`cards.Card`, v2):
+
+```jsonc
+{
+  "status": "ok" | "no_riot_account" | "not_enough_data",   // about ranked data only
+  "player": {"id": 13, "nickname": "Pitbull", "riotId": "pitbull#cat" | null,
+             "position": "top" | "jungle" | "mid" | "bot" | "support" | null,
+             "team": {"id": 3, "tag": "GEN", "name": "…", "color": "#b8892f", "textColor": "#0c0c0e"} | null},
+  "queue": "solo" | "flex" | null,
+  "games": 559,                                    // usable games of the card queue
+  "rank": {"tier": "MASTER", "division": "I", "lp": 46, "wins": 433, "losses": 440} | null,
+  "stats": {"kda": 2.08 | null, "csPerMin": 6.3 | null, "winRate": 49.6 | null},
+  "mainChampion": {"id": "MonkeyKing", "name": "Wukong"} | null,
+  "overall": Overall,
+  "axes": {
+    "benchmark": "2026.1",                         // benchmarks.json version behind both series
+    "ranked": AxisSeries | null,                   // null without a Riot account
+    "league": AxisSeries | null                    // null with no championship game this season
+  },
+  "topChampions": [{"id": "Velkoz", "name": "Vel'Koz", "games": 44, "winRate": 45.5, "kda": 2.22}],
+  "highlights": [
+    {"kind": "axis", "view": "ranked" | "league", "axis": "vision", "value": 92} |
+    {"kind": "champion", "champion": {"id", "name"}, "games": 20, "winRate": 65} |
+    {"kind": "pentakills", "count": 3}
+  ]
+}
+```
+
+`Overall` — the Nota Rakuzan; championship games only:
+
+```jsonc
+{
+  "value": 71 | null,          // 55–99; set only when status is provisional or ok
+  "status": "no_games" | "few_games" | "few_peers" | "provisional" | "ok",
+  "position": "mid" | null,    // the league position: most championship lines this season
+  "games": 4,                  // championship games at that position
+  "peers": 6                   // players with 3+ games there, self included
+}
+```
+
+`AxisSeries` — one radar series; every axis key is present, in radar
+order (`fighting`, `damage`, `survival`, `farming`, `gold`, `vision`,
+`earlyGame`, `precision`, `evasion`) — nine axes; `farming` is null for
+support with the missing reason `not_applicable`:
+
+```jsonc
+{
+  "games": 200,                // ranked: the axes games; league: games at the league position
+  "position": "mid" | null,    // whose anchors score it (ranked: the axes position)
+  "values": {
+    "farming": {
+      "score": 74,                       // 1–99
+      "kind": "standard" | "league",     // fixed anchors, or league-referenced low end
+      "games": 200,                      // most known games among its counting metrics
+      "small": false,                    // ranked: games < 30; league: games < 6
+      "metrics": [                       // headline first; real values, before shrinkage
+        {"key": "csPerMin", "value": 8.3, "unit": "perMin", "agg": "median", "score": 74}
+      ]
+    },
+    "precision": null
+  },
+  "missing": {"precision": "few_skillshots"}   // one reason per null axis
+}
+```
+
+- Metric keys: `killParticipation`, `takedownsPerMin`, `damagePerMin`,
+  `damageShare`, `deathsPerMin`, `deadShare`, `csPerMin`, `goldPerMin`,
+  `visionPerMin`, `controlWardsPerMin`, `wardsKilledPerMin`, `csAt10`,
+  `maxCsLead`, `laningLead`, `skillshotsHitPerMin`,
+  `skillshotsDodgedPerMin`, `quickDodgesPerMin`. Units: `perMin`,
+  `percent` (shares, and `laningLead` as % of games), `count`. `agg`:
+  `median` or `mean`. A metric that does not count (too few games, or not
+  scored at the position, like support CS) is left out of `metrics`.
+- `missing` reasons: `not_enough_games` (no metric has the minimum),
+  `few_skillshots` (precision: under 40% of games with a hit), `no_data`
+  (the games hold no such stat — early game, precision and evasion in
+  typed championship games), `not_applicable` (the axis does not apply at
+  the position — farming for support).
+- A `no_riot_account` card still carries `overall` and `axes.league`.
+- Axis highlights: 80+ in either series; a league one only on an axis
+  that is not `small`.
+- Removed from v1: `axesGames`, `axesPeers`, and `axes.ranked` as a plain
+  `{axis: number}` map.
+
+### `GET /api/players/{id}/details?view=ranked|league`
+
+The "Mais detalhes" panel. `view` defaults to `ranked`.
+
+```jsonc
+{
+  "view": "ranked",
+  "status": "ok" | "no_riot_account" | "no_games",  // no_riot_account: ranked view only
+  "queue": "solo" | "flex" | null,                  // null on league
+  "position": "mid" | null,
+  "games": 200,                                     // ranked: the axes games; league: games at the league position
+  "benchmark": "2026.1",
+  "groups": [
+    {"key": "combat", "stats": [
+      {"key": "killParticipation", "agg": "median", "unit": "percent", "value": 52.1,
+       "perGame": null, "games": 198, "reference": 42.9, "axis": "fighting"},
+      {"key": "pentaKills", "agg": "total", "unit": "count", "value": 2,
+       "perGame": 0.01, "games": 200, "reference": 0.002, "axis": null}
+    ]}
+  ],
+  "timeline": {
+    "games": 10,                                     // games with a timeline behind this block
+    "goldAt": [{"minute": 5, "value": 1586, "games": 10}],          // minutes 5, 10, 15, 20, 25, 30
+    "laneDiff": [{"minute": 10, "gold": -120, "cs": 3.1, "xp": -40, "level": 0.2, "games": 9},
+                 {"minute": 15, "gold": 310, "cs": 5.0, "xp": 120, "level": 0.3, "games": 8}],
+    "earlyTakedowns": 1.4,                           // per game, before 10:00
+    "points": {"kills": [[0.42, 0.61, 7]], "deaths": [[0.55, 0.38, 12]], "assists": []}
+  } | null
+}
+```
+
+- Group keys, in order: `combat`, `damage`, `survival`, `team`, `farm`,
+  `vision`, `objectives`, `early`; stat keys and formulas:
+  docs/riot_data.md, Details. A stat with no known game and a group with
+  no stat are left out.
+- `agg`: `median` (ranked) or `mean` (league) for typical values, `mean`,
+  `rate` (% of games), `total` (with `perGame`), `ratio`. `unit`:
+  `count`, `perMin`, `percent`, `seconds`, `ratio`.
+- `reference`: ranked — the lobby's typical value at the position;
+  league — the league's mean at the position this season, null with fewer
+  than 3 players there; null for casts.
+- `axis`: the radar axis the stat feeds, or null.
+- `timeline`: ranked — the player's latest 10 ranked games that have one
+  (solo and flex); league — the attached championship games; null when
+  none (always, without a Riot key). Points are `[x, y, minute]`, x and y
+  0–1 in image space (origin top-left, the minimap's orientation).
+- Errors: 400 `invalid_player_id`, `invalid_view`; 404
+  `player_not_found`.
+
+### `GET /api/players/{id}/games?view=ranked|league&limit=10`
+
+The player's games, newest first: `ranked` = usable solo and flex games;
+`league` = this season's championship games at any position. `limit`
+1–20, default 10.
+
+```jsonc
+{"view": "league", "games": [{
+  "matchId": "BR1_3310192592" | null,              // null: a typed scoreboard
+  "source": "riot" | "manual",
+  "queue": "solo" | "flex" | "league",
+  "series": {"id": 12, "game": 2,
+             "opponent": {"id": 4, "tag": "JDG", "name": "…", "color": "#…", "textColor": "#…"}} | null,
+  "playedAt": "2026-12-12T21:40:00Z",
+  "duration": 1964,                                // seconds
+  "position": "mid" | null,
+  "champion": {"id": "Viego", "name": "Viego"},
+  "win": true,
+  "kills": 5, "deaths": 2, "assists": 9, "cs": 245, "gold": 13002,
+  "damage": 24311, "visionScore": 31,
+  "killParticipation": 52.0 | null, "damageShare": 24.1 | null, "csAt10": 78 | null,
+  "timeline": {"goldDiff10": -534, "csDiff10": 2, "xpDiff10": -86,
+               "goldDiff15": null, "csDiff15": null, "xpDiff15": null} | null
+}]}
+```
+
+- No Riot ID from a stored match and no other participant's data.
+- `no_riot_account` is not an error here: `ranked` answers an empty list.
+- Errors: 400 `invalid_player_id`, `invalid_view`, `invalid_limit`; 404
+  `player_not_found`.

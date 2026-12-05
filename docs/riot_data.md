@@ -22,7 +22,7 @@ Routing for BR: platform host `br1.api.riotgames.com`, regional host
 | champion-mastery-v4 `/lol/champion-mastery/v4/champion-masteries/by-puuid/{puuid}/top?count=N` | br1 | `championId`, `championLevel`, `championPoints`, `lastPlayTime`, `milestoneGrades`. Lifetime and all queues, so not season data; "most played in 2026" comes from match data. | same as league-v4 |
 | match-v5 `/lol/match/v5/matches/by-puuid/{puuid}/ids` | americas | Match IDs, newest first. Filters: `queue`, `type`, `startTime`, `endTime`, `start`, `count` (≤ 100). | 2000 / 10 s |
 | match-v5 `/lol/match/v5/matches/{matchId}` | americas | Full end-of-game stats, ~105 KB of JSON. | 2000 / 10 s |
-| match-v5 `/lol/match/v5/matches/{matchId}/timeline` | americas | Per-minute frames and events, 1.3–1.6 MB of JSON. | 2000 / 10 s |
+| match-v5 `/lol/match/v5/matches/{matchId}/timeline` | americas | Per-minute frames and events, 0.9–1.6 MB of JSON (887 KB for a 32:44 game, 2026-12-05). | 2000 / 10 s |
 
 Static names and images (champions, items, runes, spells, profile icons)
 come from Data Dragon (`ddragon.leagueoflegends.com`), which needs no key.
@@ -41,8 +41,9 @@ come from Data Dragon (`ddragon.leagueoflegends.com`), which needs no key.
   12 min at 100 per 2 min, or ~24 min with timelines. For ~35 players that
   is about 7 h, or 14 h with timelines. Store match IDs once: games shared
   by league players are fetched once.
-- A timeline is ~12× the size of a detail. Extract the minute snapshots we
-  need and do not keep the raw JSON.
+- A timeline is ~8–15× the size of a detail. Extract the minute snapshots
+  we need and do not keep the raw JSON. Which games get one, and what that
+  costs: [Card scoring v2 → Timelines](#timelines).
 
 ### Identity
 
@@ -381,64 +382,116 @@ Parse defensively: unknown keys are ignored and missing keys stay unknown.
 - Replays of past games.
 - Honor, reports, penalties. The integrity flags above exist, but we must
   not show them.
-- Tournament API (codes, lobby events): not granted to our key. Tournament
-  games use the same match-v5 shape with `tournamentCode` set; this was not
-  verified because we had no tournament game to sample.
+- **Custom games** (verified 2026-12-05, 16 requests): our key cannot list
+  them (`queue=0` and `type=tourney` return 0 IDs for all four accounts;
+  the unfiltered list holds only matchmade games) and cannot fetch one by
+  ID (404 since 2021, developer-relations issue #472). Riot DevRel,
+  2024-07-18: "To protect player privacy, you can only get custom match
+  history using RSO clients, NOT your product API key." RSO (Riot sign-in)
+  needs a Production key. So championship games played in a plain custom
+  lobby reach us only as a scoreboard an admin types
+  ([Championship games](#championship-games)).
+- Tournament API (codes, lobby events): needs a Production key ("Running
+  tournaments" is a Production use case). A tournament-code game is a
+  normal match-v5 game with `tournamentCode` set: it shows in a player's
+  list with `type=tourney` and fetches by ID like any other. The
+  `tournament-stub-v5` API lets the code flow be built before approval.
+  Not sampled yet.
 
-## Candidate card attributes
+## Riot policy constraints
 
-How to compute an axis:
+Read on 2026-12-05 from the developer portal (General, "LAST UPDATED: MAY
+29, 2025"; League of Legends, developer.riotgames.com/docs/lol#game-policy)
+and its help-center copies (support-developer.riotgames.com: General
+Policies, updated 2025-05-29; League of Legends, updated 2025-03-11).
+Quotes are exact.
 
-1. Per game, compute the metric. Skip remakes; per-minute values use
-   `timePlayed`.
-2. Per player, average over the season's solo queue games. Below a minimum
-   (e.g. 15 games), the axis shows "not enough data". Championship games use
-   the same per-game metrics and are blended in with a weight.
-3. Normalise to a 0–100 percentile within the player's position: the most
-   frequent `teamPosition`, or the position the league assigned.
-4. Reference population for the percentile, two options:
-   - **League players only.** About 6 players per position, so the scale is
-     coarse.
-   - **Every participant at that position in every stored match.** The other
-     9 players of each game come free with the detail, which gives thousands
-     of BR samples. The pool leans toward the ranks our players play at.
-     **Recommended.**
+- **Game Integrity, every version:** "Products cannot create alternatives
+  for official skill ranking systems such as the ranked ladder. Prohibited
+  alternatives include MMR or ELO calculators."
+- **Help-center versions only (General and LoL):** "Leaderboards or
+  rankings based off of a third party platform's community tournaments or
+  challenges that would not reasonably be interpreted as official are
+  allowed."
+- "Products may not expose a player's historic Riot IDs" (help-center
+  General).
+- "Products cannot identify or analyze players who are deliberately hidden
+  by the game." (LoL)
+- "Products may not publicly display a player's match history from the
+  custom match queue unless the player opts in to share this specifically
+  for League of Legends. Otherwise, a player's custom match data may only
+  be made available to them using RSO." (LoL, unapproved use cases)
+- "Your product cannot feature betting or gambling functionality."
+  (Monetization, every version); tournaments must "Not include any
+  gambling".
+- "Any new features or changes to a product must be audited through the
+  product's page in the Developer Portal" (help-center General, Product
+  Registration).
+- Approved Production-key uses include "Showing (self) player stats",
+  "Running tournaments" and "Aggregate player stats (no specific
+  players)"; a Personal key covers "Personal sites".
 
-| Axis | Per-game formula | Notes |
-|---|---|---|
-| **Fighting** | `(kills + assists) / min`; `c.killParticipation` | Mean of the two percentiles |
-| **Damage** | `totalDamageDealtToChampions / min`; `c.teamDamagePercentage` | The share is already relative to the game |
-| **Survival** | `deaths / min` and `totalTimeSpentDead / timePlayed`, both inverted | Framed as "stays alive" |
-| **Farming** | `(totalMinionsKilled + neutralMinionsKilled) / min`; `goldEarned / min` | Weak signal for `UTILITY`; per-position percentiles absorb it |
-| **Vision** | `visionScore / min`; `c.controlWardsPlaced`; `c.wardTakedowns / min` | Strongest for `UTILITY` and `JUNGLE` |
-| **Early game** | With timelines: gold, XP and CS diff vs the lane opponent at 10 min. Without: `c.laneMinionsFirst10Minutes` (or `c.jungleCsBefore10Minutes` for junglers), `c.maxCsAdvantageOnLaneOpponent`, `c.laningPhaseGoldExpAdvantage` | Timelines give the cleaner version |
+What the site does about them:
 
-Alternative axis, **Objectives**: `damageDealtToBuildings / min` plus
-`(c.dragonTakedowns + c.baronTakedowns + c.riftHeraldTakedowns)` divided by
-the team's dragon, baron and herald kills from `teams[].objectives`.
-
-### Riot policy constraints
-
-- **No MMR, Elo or alternative ladder.** The radar is a style profile made
-  of percentiles. Do not collapse the axes into one number that ranks
-  players by skill. The only rank shown is the official league-v4 tier,
-  division and LP. Decided: cards carry per-axis points only, no overall
-  rating (docs/league_rules.md → Player cards).
-- **No shaming.** No "worst" lists, and low values render neutrally. Never
-  display the integrity flags (`wasAfk`, `wasSevereTransgressor`, the
-  `wasPremadeWith…` and IGNB fields, `PlayerBehavior`) or ping counts.
+- **Ranked numbers are attributes, never a rating.** The ranked radar is a
+  play-style profile ("atributos"): per axis, against fixed references,
+  from the player's own ranked games ([Card scoring v2](#card-scoring-v2)).
+  Never average the ranked axes into one number — not in the backend, not
+  in the frontend —, never sort or list league players by a ranked axis,
+  and never call a ranked number rating, nota, Elo, MMR, tier or rank. No
+  Riot tier names, emblems or LP-like units on any scale or tooltip ("top
+  of solo queue", not "Challenger"). The only rank shown is the official
+  league-v4 tier, division and LP.
+- **The overall is the league's own score.** The card's one big number is
+  the **Nota Rakuzan** ("Rakuzan rating"), computed only from Rakuzan
+  League championship games among league players — the "community
+  tournaments" clause above. Wording rule: always named as the league's
+  ("Nota Rakuzan"), never a bare "rating", Elo, MMR, tier or rank; its
+  caption (a locale key) reads "Calculada só com jogos da Rakuzan League.
+  Não é ranking da Riot nem MMR." / "Computed only from Rakuzan League
+  games. Not a Riot ranking or MMR."; no Riot tier names, emblems or LP-like
+  units; never used to guess a ranked tier. No league player's ranked game
+  enters it: the fixed scale constants it uses (`benchmarks.json`) come
+  from anonymous aggregate data and pro / top-of-solo-queue references,
+  frozen for the season. A championship table sorted by it is allowed.
+- **Before any championship game** the overall slot shows a muted "–" and a
+  localized "waiting for championship games" line — never a number and
+  never a ranked substitute.
+- **Championship stats are public by consent.** The join and claim pages
+  carry one line (locale key): "Os números dos seus jogos do campeonato
+  ficam públicos no site." / "Your championship game stats are public on
+  the site." — the custom-match opt-in rule, which applies once
+  championship games come from Riot.
+- **No historic Riot IDs.** A per-game row shows the player's current
+  nickname and Riot ID from `players`, never `riotIdGameName` /
+  `riotIdTagline` read from a stored match, and never another
+  participant's name or stats.
+- **No shaming.** No "worst" lists, never name who sets a floor, and low
+  values render neutrally. Never display the integrity flags (`wasAfk`,
+  `wasSevereTransgressor`, the `wasPremadeWith…` and IGNB fields,
+  `PlayerBehavior`) or ping counts.
 - Players outside the league appear in every match. Use them only as an
-  anonymous reference population; never show their names or stats.
+  anonymous aggregate reference population; never show their names or
+  stats.
+- **Riot data stays out of the tavern.** The tavern is a betting satire,
+  and Riot bans betting functionality in API products. Per-game stats
+  (`GET /api/players/{id}/games`) and any stats hub live on the player
+  page or a route of their own; the tavern may link there but never
+  renders Riot data inside its route. The key application describes the
+  tavern honestly.
 - Our Personal key covers a private, non-commercial site for the league's
   ~35 players. A wider public audience would need a Production key
   application. The site must carry Riot's "not endorsed by Riot Games"
-  notice.
+  notice. Each new card feature goes through the product's page in the
+  Developer Portal.
 - Re-read developer.riotgames.com/policies before launch.
 
 ## Card formulas
 
-What `internal/cards` builds for `GET /api/players/{id}/card` (spec:
+What `internal/cards` derives per game, and the card's front (spec:
 [Player cards](league_rules.md#player-cards); JSON shape: `cards.Card`).
+How the per-game values become 1–99 axes and the Nota Rakuzan is
+[Card scoring v2](#card-scoring-v2), which replaces v1's peer percentiles.
 
 - **Games:** every stored ranked game of the account (ingest stores them
   from `RANKED_SINCE` on), minus remakes ([rule](#per-game-data-match-v5))
@@ -449,20 +502,10 @@ What `internal/cards` builds for `GET /api/players/{id}/card` (spec:
   games.
 - **Position:** the roster position when it is a lane, else the most
   frequent `teamPosition` in the card's queue (the earlier lane on a tie).
-- **Axes games** (`axesGames`): the card queue's games at the position when
-  there are at least 15, else all of them. A player who fills other roles
-  is compared on the role the card shows.
-- **Peers** (`axesPeers`): approved players of the current season (the
-  players list: approved roster entries and approved free agents) with a
-  linked account, at least 15 games in their own card queue and the same
-  position — the player included. League players only.
-- **Metric:** the mean of the per-game values over the axes games where it
-  is known; it counts only with at least 15 known games.
-- **Score:** per metric, the mid-rank percentile among the peers it counts
-  for: `100 × (peers worse + ½ × peers equal, self included) / peers`. One
-  peer scores 50, two score 25 and 75, six run from 8 to 92. ↓ marks a
-  metric where lower is better.
-- **Axis:** the rounded mean of its metrics' scores; null when none counts.
+  Which games and anchors the ranked axes use:
+  [Ranked view](#ranked-view).
+
+Per-game metrics, one `card_games` column each (↓ = lower is better):
 
 | Axis | Per-game metrics |
 |---|---|
@@ -472,7 +515,7 @@ What `internal/cards` builds for `GET /api/players/{id}/card` (spec:
 | `farming` | `(totalMinionsKilled + neutralMinionsKilled) / min`; `goldEarned / min` |
 | `vision` | `visionScore / min`; `detectorWardsPlaced / min`; `wardsKilled / min` |
 | `earlyGame` | `c.laneMinionsFirst10Minutes + c.jungleCsBefore10Minutes`; `c.maxCsAdvantageOnLaneOpponent`; `c.laningPhaseGoldExpAdvantage` (share of games ahead) |
-| `precision` | `c.skillshotsHit / min`; `c.landSkillShotsEarlyGame` |
+| `precision` | `c.skillshotsHit / min`; `c.landSkillShotsEarlyGame` (stored, shown in the details panel; v2 scores hits per minute only) |
 | `evasion` | `c.skillshotsDodged / min`; `c.dodgeSkillShotsSmallWindow / min` |
 
 Vision reads the participant fields instead of `c.controlWardsPlaced` and
@@ -482,8 +525,9 @@ the 14,320 participants stored on 2026-12-04.
 Front stats, over the card queue's games: KDA `(Σkills + Σassists) /
 max(Σdeaths, 1)`; CS/min `Σcs / Σmin`; win rate from the latest league-v4
 snapshot of the queue (whole season), else from the games. Top champions:
-most games, then win rate. Highlights: axes at 80 or more, up to 3
-champions with 10+ games and a 60%+ win rate, pentakills.
+most games, then win rate. Highlights: axes at 80 or more (either view,
+[Card scoring v2](#card-scoring-v2)), up to 3 champions with 10+ games and
+a 60%+ win rate, pentakills.
 
 Champion IDs and names come from Data Dragon `champion.json`, embedded as
 `internal/cards/champions.json`; the match's `championName` is a fallback
@@ -497,23 +541,783 @@ turns, and it returns at once when no match or match ID was stored since
 its last complete run. A card first derives what is pending for up to 2 s,
 then uses the rows derived so far: on a new database or after a
 `formulaVersion` bump, early cards lack the games still pending. Running
-`Sync` after each ingest run keeps that work off card requests. The card
-then counts every league player's games by queue and position (index:
-`0006_cards_position.sql`) and sums the metrics of its peers only.
-Measured on 2026-12-04 with 1,489 matches: deriving all of them took ~1 s
-on every CPU and ~3.4 s on one (2.3 ms per match, mostly JSON decoding); a
-card requested on one core during that run returned in 2.1 s, and a card
-otherwise takes ~5 ms. With all 29 rostered players linked (simulated,
-11,244 rows) a card took ~40 ms.
+`Sync` after each ingest run keeps that work off card requests. v2 reads
+the player's own axes games (a median needs the values, not sums: at most
+a few hundred rows of 18 numbers) and the season's championship lines
+(`series_game_players`, a few hundred rows for the whole league); it never
+loads other league players' ranked games. Measured on 2026-12-04 with
+1,489 matches: deriving all of them took ~1 s on every CPU and ~3.4 s on
+one (2.3 ms per match, mostly JSON decoding); a v1 card otherwise took
+~5 ms, and ~40 ms with all 29 rostered players linked (simulated, 11,244
+rows).
+
+## Card scoring v2
+
+Decided 2026-12-05. The user's binding rules are in
+[Player cards](league_rules.md#player-cards) ("Scales in v2", "What a 99
+is in practice"); this section turns them into formulas and is the one
+spec the code follows. It replaces v1's peer percentiles. Inputs:
+a reference population built from our stored games; pro (gol.gg 2026
+LCK/LPL/LEC/CBLOL, Oracle's Elixir 2026) and top-of-solo-queue (GPTilt
+Challenger 10K via the Riot API, EloAscend BR 16.23) benchmarks; a
+variance-components and small-sample study of our data; Riot's policy
+text ([Riot policy constraints](#riot-policy-constraints)). Every choice
+is listed with the options it beat in [Decisions](#decisions).
+
+### Three numbers, two views
+
+| | Ranked radar ("Solo/duo") | Championship radar ("Campeonato") | Nota Rakuzan |
+|---|---|---|---|
+| Games | the card queue's ranked games | the season's [championship games](#championship-games) at the player's league position | as the championship radar |
+| Per metric | median (mean for sparse metrics) | mean (per-minute metrics: total over total minutes) | as the championship radar |
+| Scale | the [axis scale](#the-axis-scale), fixed per metric and position | the same axis scale | re-anchored on the league's players at the same position |
+| Compared with league players | never | never | yes — the only number that is |
+| Shows with | 15 known games per metric | 3 games per axis | 3 games and 3 peers |
+
+- Both radars use one scale per (metric, position), so their series
+  overlay and compare like with like. Neither moves when another league
+  player plays: their anchors are constants frozen for the season.
+- The Nota Rakuzan is the card's one big number and the only one that
+  weighs the player against the other league players at the same
+  position.
+- The ranked axes are never averaged into one number.
+
+### Axes and metrics
+
+Each axis is the weighted mean of its metrics' scores. ↓ = lower is
+better. *agg* = how the ranked view aggregates the games: median, or mean
+where the per-game median is 0 for most players. **S** = also on the
+scoreboard an admin types for a championship game; the others exist only
+in Riot games. The first metric is the axis's **headline**: the real value
+the radar label shows beside the score.
+
+| Axis | Kind | Metrics: per-game formula [weight, agg] |
+|---|---|---|
+| `fighting` | league-referenced | kill participation `c.killParticipation` (typed: `(K + A) / team kills`) **S** [2, median]; takedowns/min `(kills + assists) / min` **S** [1, median] |
+| `damage` | standard | damage/min `totalDamageDealtToChampions / min` **S** [1, median]; damage share `c.teamDamagePercentage` (typed: `damage / team damage`) **S** [2, median] |
+| `survival` | standard | deaths/min ↓ `deaths / min` **S** [1, median]; dead share ↓ `totalTimeSpentDead / timePlayed` [1, median] |
+| `farming` | standard | CS/min `(totalMinionsKilled + neutralMinionsKilled) / min` **S** [1, median; does not apply to support] |
+| `gold` | standard | gold/min `goldEarned / min` **S** [1, median] — its own axis (the user, 2026-12-05: "vamos adicionar um eixo de ouro e deixar ouro separado") |
+| `vision` | standard | vision/min `visionScore / min` **S** [2, median]; control wards/min `detectorWardsPlaced / min` [1, mean]; wards killed/min `wardsKilled / min` [1, median] |
+| `earlyGame` | league-referenced | CS at 10 `c.laneMinionsFirst10Minutes + c.jungleCsBefore10Minutes` [1, median; not scored for support]; max CS lead `c.maxCsAdvantageOnLaneOpponent` [1, median]; laning lead `c.laningPhaseGoldExpAdvantage`, 0/1 [1, mean = share of games ahead] |
+| `precision` | league-referenced | skillshots hit/min `c.skillshotsHit / min` [1, median] |
+| `evasion` | league-referenced | skillshots dodged/min `c.skillshotsDodged / min` [1, median]; quick dodges/min `c.dodgeSkillShotsSmallWindow / min` [1, mean] |
+
+- `min` = `timePlayed / 60` in a Riot game, the game's duration / 60 in a
+  typed scoreboard. A missing `c.` key is unknown, never 0.
+- **Support and farming:** the farming axis does not apply to support
+  (null, missing reason `not_applicable`, its tooltip says so): CS is no
+  support skill signal and the research found no support CS benchmark
+  worth a 99. A support's economy shows on the gold axis. Support CS at 10
+  is not scored either.
+- **Gold is its own axis** (the user, 2026-12-05): gold/min, standard,
+  for every position, 99 at 460/505/470/535/350 (top/jungle/mid/bot/
+  support). Farming is CS/min only.
+- **Precision counts hits only:** skillshots that hit champions, per
+  minute — never abilities cast (`spell1Casts`…, `c.abilityUses`):
+  junglers spend cheap spells on camps and minions, and casts say nothing
+  about aim. Early skillshots hit (`c.landSkillShotsEarlyGame`, a count,
+  not per minute) moved to the details panel. Skillshot counts depend on
+  the champion (many have none; Zeri and Mel make the top values), so the
+  axis shows only when 40% or more of its games have a hit; else it is
+  null with the reason `few_skillshots`.
+- **Evasion** stays (the user's axis list), but players barely differ on
+  it: the share of its variance that belongs to the player (ρ) is 0.04–0.07,
+  against 0.2–0.6 elsewhere, so shrinkage keeps most players near 60. It
+  weighs 0 in the Nota Rakuzan. An Objectives axis (structure damage/min,
+  share of the team's turrets and epic monsters) is ready to replace it if
+  the user agrees; its metrics are in the details panel meanwhile.
+
+### The axis scale
+
+Per (metric, position), `benchmarks.json` holds three knots, and the score
+is the piecewise-linear line through them:
+
+| Knot | Score |
+|---|---|
+| `floor` | 30 |
+| `typical` | 60 |
+| `excellence` | 99 |
+
+- Linear between knots; 99 at and above `excellence`; below `floor` the
+  lower segment's slope continues down to 1. Scores are rounded and
+  clamped to 1–99. ↓ metrics compare on the negated value (their `floor`
+  is the high end). When `floor` = `typical` (a metric whose low end is 0
+  at the position), anything below `typical` scores 30.
+- **CS/min carries extra knots** — the user's anchors, in both views and
+  for every farming position, jungle camps included: 10.0 → 95, 10.5 → 97,
+  11.0 → 99. 99 only at an average of 11 CS/min; 10 CS/min, the excellence
+  standard, one step below the 96–98 band. Mid example: 5.5 → 30,
+  7.1 → 60, 8.3 → 74, 10.0 → 95, 10.5 → 97, 11.0 → 99.
+
+**Kinds of axis** (the user's rule, 2026-12-05):
+
+- **Standard** — `damage`, `survival`, `farming`, `gold`, `vision`: metrics that
+  mean the same for everyone (CS, gold, damage and vision per minute,
+  deaths). All their knots are fixed numbers, hand-set in
+  `tools/benchmarks/anchors.json` and never moved by a regeneration: the
+  score shows the player's real level against the game's excellence,
+  never lifted or lowered by how the league compares. The radar label and
+  tooltip show the headline's real value beside the score ("Farm 74 ·
+  8.3 CS/min").
+- **League-referenced** — `fighting`, `earlyGame`, `precision`,
+  `evasion`: metrics too champion-, role- or tempo-dependent for a
+  universal low end. `floor` and `typical` come from the league's
+  reference population and follow it at each regeneration, so a weak
+  league player is not a 20; `excellence` stays the metric's excellence
+  target, so the league's best is not a 99 just for being the best.
+
+**Reference population** ("the league's distribution"): every anonymous
+participant of the league players' stored ranked solo/duo games — the
+lobbies the league plays in. Benchmark 2026.1: 2,232 games, 19,997
+player-games (TOP 3,887, JUNGLE 3,832, MIDDLE 4,149, BOTTOM 3,854,
+UTILITY 4,272) from 16,926 accounts, patches 16.1–16.23, 2026-01-11 to
+2026-12-04, mostly Emerald to Master lobbies. League players' own rows are
+excluded, so no league player moves another's scale. `floor` = the
+reference per-game p10 at the position (p90 for ↓), `typical` = its p50
+(the mean for a mean-agg metric). A per-game p10 sits far below any
+player's median (pure chance spreads a 20-game median only from p33 to
+p67), so on the 7 linked players with 15+ games the axes read 45–90, with
+standouts at 80–99 and no zeros.
+
+**Excellence targets** — one per (metric, position), the same in both
+views:
+
+- **The user's anchors** for CS/min (above).
+- **The pro average** (gol.gg 2026, players with 10+ games; Oracle's
+  Elixir) for organisation metrics, where an organised 5v5 is the
+  ceiling: kill participation, CS at 10, vision/min, control wards/min,
+  wards killed/min, and bot damage share.
+- **The top of solo queue** (the top 10% of player averages, GPTilt
+  Challenger 10K, corrected to 2026 patches) for tempo metrics, where pro
+  games are slower and less bloody than amateur ones (BR amateurs already
+  out-damage pros): damage/min, damage share (except bot), gold/min,
+  deaths/min, dead share.
+- **Derived** where no outside benchmark exists (takedowns/min, max CS
+  lead, laning lead, skillshots hit and dodged): `typical + max(2·ρ·σ,
+  0.3·(p90 − p10))`, with σ the per-game SD of values winsorized to
+  [p01, p99] and ρ the metric's between-player share ([Shrinkage](#shrinkage)).
+  It reproduces the curated top-of-solo-queue values where both exist
+  (CS/min 8.2/7.8/8.2/8.5 against 8.2/7.8/8.3/8.5).
+
+### Shrinkage
+
+One great game never makes a 99: a player's value is pulled toward the
+position's typical value until their games add up.
+
+- `k` per metric = `(1 − ρ²) / ρ²`, where ρ is the between-player share of
+  the per-game SD (one-way random effects over reference accounts with 2+
+  games at a position; the median over positions), **clamped to [2, 8]**.
+  `k` is the number of games at which the player's own data weighs as
+  much as the prior. Benchmark 2026.1 (as generated; values winsorized
+  before the variance split): vision/min and control wards/min 2;
+  skillshots hit/min 2.7; CS/min 4.2; dead share 6.0; deaths/min 6.0;
+  damage share 6.3; wards killed/min 6.7; CS at 10 7.6; every other metric
+  8. The generated file is the source of truth.
+- Weight of the player's own value: `r = n / (n + k)` for a mean,
+  `r = n / (n + 1.57·k)` for a median (a median is ~64% as efficient);
+  `n` = the games where the metric is known.
+- Shrunk value: `x̃ = prior + r · (x − prior)`, then scored on the axis
+  scale. Each view names its prior below.
+
+### Ranked view
+
+- **Games:** the card queue ([Card formulas](#card-formulas)). **Axes
+  position:** the card position when it has 15+ games in the card queue;
+  else the lane with the most games there, when it has 15+ (the card says
+  "attributes as jungle"); else all the queue's games, scored with the
+  card position's anchors. Flex uses the solo/duo references, and the
+  tooltip says so.
+- **Per metric:** the median of the per-game values (the mean for a
+  mean-agg metric) over the axes games where it is known; it counts with
+  15+ known games. Prior: the position's `typical` (score 60).
+- **Axis:** the rounded weighted mean of its counting metrics' scores;
+  null when none counts (`not_enough_games`; `few_skillshots` for
+  precision). An axis resting on fewer than 30 games is `small`: the card
+  says the sample is small.
+- Real values: the unshrunk median (or mean) of each metric, so the label
+  shows what the player actually did.
+- No league player is compared: v1's `axesPeers` is gone.
+
+### Championship view
+
+- **Games:** the current season's championship games the player played at
+  their **league position** — the position with the most lines this
+  season, a tie going to the roster position. Games at other positions are
+  listed (`/games`) but not scored. A game counts only while its series
+  has a played result (not a walkover) with at least that many games; a
+  correction that breaks this leaves the rows, ignored, until an admin
+  fixes them.
+- **Per game:** a Riot game reads its `card_games` row; a typed scoreboard
+  gives the **S** metrics only, everything else unknown. Each value is
+  winsorized to the position's reference [p01, p99], so one stomp cannot
+  carry a mean of six.
+- **Mean:** per-minute metrics are total over total minutes (Σ count /
+  Σ min: a short game weighs less); shares and 0/1 flags are plain means.
+- **Prior — the position's league mean:** `L` = the mean of every line at
+  the position this season (`N` lines, all players), pulled toward the
+  scale while lines are few: `μ = (N·L + 10·typical) / (N + 10)`. A
+  position with one or two players is never its own prior.
+- **Per metric:** `x̃ = μ + r · (x − μ)` with `r = n / (n + k)`, scored on
+  the axis scale.
+- **Axis:** shows with 3+ games where one of its metrics is known; `small`
+  below 6. Early game, precision and evasion are null (`no_data`) while
+  every championship game is a typed scoreboard.
+- The league enters only through the prior: no player is ranked against
+  another here.
+
+### Nota Rakuzan
+
+The overall rating: the only number that weighs the player against the
+other league players at the same position — per metric, the league's
+lowest at the position and the excellence target, then weights per
+position (the user's design).
+
+- **Metrics:** the scoreboard metrics (**S**): kill participation,
+  takedowns/min, damage/min, damage share, deaths/min, CS/min, gold/min,
+  vision/min. Typed and Riot games then score alike, and every game fills
+  every input.
+- **Peers:** the players whose league position is the same and who have
+  3+ games there this season, self included; `q` = how many.
+- **Per metric:** `s` = the player's championship score on the axis scale.
+  Floor `F = (q·F_obs + 4·45) / (q + 4)`, `F_obs` = the lowest `s` among
+  the peers: while few qualify the floor leans toward 45, so one outlier
+  cannot stretch everyone upward. Metric points
+  `o = 55 + 44 · clamp((s − F) / (99 − F), 0, 1)`: the league's lowest at
+  the position reads 55, and only excellence (`s` = 99) reads 99.
+- **Axis points:** the weighted mean of its metrics' `o` (weights as in
+  the axes table). **Nota:** `round(Σ W[position][axis] · axis / Σ W)`:
+
+| Axis | Top | Jungle | Mid | Bot | Support |
+|---|---|---|---|---|---|
+| fighting | 20 | 30 | 20 | 15 | 30 |
+| damage | 25 | 15 | 30 | 30 | 10 |
+| survival | 20 | 20 | 20 | 20 | 25 |
+| farming (CS) | 15 | 10 | 10 | 20 | 0 |
+| gold | 10 | 5 | 10 | 10 | 0 |
+| vision | 10 | 20 | 10 | 5 | 35 |
+| early game, precision, evasion | 0 | 0 | 0 | 0 | 0 |
+
+- **Status:** `no_games` (no championship game this season), `few_games`
+  (1–2 at the league position), `few_peers` (fewer than 3 peers there),
+  `provisional` (3–5 games: the value with a "provisional" tag), `ok` (6+
+  games). Only `provisional` and `ok` carry a value; the others show the
+  muted "–".
+- **Worked example** (mid, CS/min): 4 games averaging 7.8; 24 mid lines
+  this season averaging 7.0, so μ = (24·7.0 + 10·7.1) / 34 = 7.03; k = 4.3
+  gives r = 0.48, x̃ = 7.40 and s = 64. The six mid peers' lowest s is 48,
+  so F = (6·48 + 4·45) / 10 = 46.8 and o = 55 + 44 · 17.2 / 52.2 = 69.5.
+- Simulated on reference data (6 players per position, 2–12 games each):
+  the weakest reads about 56–58, the middle 64–71, the best 73–82 — "um 55
+  e outros de 70 e poucos". Rank agreement with the full-data truth is
+  only 0.4 at 3 games and 0.7 at 15, hence "provisional".
+
+### Per-axis summary (for the user's review)
+
+Min games: ranked 15 known games per metric (`small` below 30);
+championship 3 games per axis (`small` below 6). Prior: ranked, the
+position's typical value (score 60); championship, the league's mean at
+the position. Tooltips: one line per axis below, plus one line per view —
+ranked: "Median of your N ranked games at {position}; with few games it
+leans toward 60. Compared with fixed references, not with league
+players."; championship: "Average of your N championship games at
+{position}; with few games it leans toward the league's average there."
+Locale files hold the pt-BR and en wording.
+
+| Axis | Kind | Metrics | 99 at | Floor (30) | Tooltip line |
+|---|---|---|---|---|---|
+| Fighting | league-referenced | kill participation, takedowns/min | pro-average kill participation (51/72/65/65/74%) | league reference p10 | How much you take part in your team's kills. 99 = pro-level kill participation. |
+| Damage | standard | **damage/min**, damage share | 980/930/1040/1090/540 per min; share 26/24/27/30/15% | 455/365/485/475/190 per min | Damage to champions per minute and your share of the team's. Fixed scale: 60 = typical, 99 = top of solo queue. |
+| Survival | standard | **deaths/min** ↓, share of the game spent dead ↓ | 0.13/0.13/0.13/0.14/0.15 deaths/min | 0.36/0.34/0.36/0.37/0.37 deaths/min | How rarely you die and how little of the game you spend dead. Fixed scale. |
+| Farming | standard | **CS/min** (not for support) | 11.0 CS/min (10.5 → 97, 10.0 → 95) | 5.5/5.3/5.5/6.0 CS/min | Minions and monsters per minute. 99 only at 11 CS/min; 10 CS/min, the excellence standard, is 95. Support: does not apply. |
+| Gold | standard | **gold/min** | 460/505/470/535/350 per min | 325/360/340/375/260 per min | Gold earned per minute. Fixed scale: 99 = top of solo queue. |
+| Vision | standard | **vision/min**, control wards/min, wards killed/min | pro average: 1.35/1.8/1.35/1.35/4.2 vision/min | 0.47/0.51/0.39/0.36/1.65 | Vision score per minute, control wards placed and wards cleared. Fixed scale: 99 = pro-level vision. |
+| Early game | league-referenced | CS at 10, max CS lead, laning lead | pro-average CS at 10 (91/78/96/91); leads derived | league reference p10 | CS at 10 minutes, your biggest CS lead over your lane opponent, and how often you leave lane ahead. |
+| Precision | league-referenced | skillshots hit/min (40% of games with a hit) | derived (≈ 1.1/1.4/2.4/4.3/2.0) | league reference p10 | Skillshots that hit enemy champions, per minute. Only hits count, never abilities cast; depends on your champions. |
+| Evasion | league-referenced | skillshots dodged/min, quick dodges/min | derived (≈ 1.2/1.4/1.5/1.7/1.7 dodged/min) | league reference p10 | Enemy skillshots you dodged per minute, close calls included. |
+| **Nota Rakuzan** | league players at the position | the **S** metrics, position weights | excellence (s = 99) | the league's lowest at the position = 55 | Rakuzan League games only: your averages at your position, weighed against the league's players there. 55 = the lowest level at the position, 99 = excellence. Not a Riot ranking or MMR. Provisional until 6 games. |
+
+Values are top/jungle/mid/bot/support. Bold metrics are headlines.
+
+### Anchors per metric (benchmark 2026.1)
+
+Standard metrics (S): every knot fixed by hand. League-referenced (L):
+`floor` and `typical` are the 2026.1 reference and move at a
+regeneration; `excellence` as listed (≈ = derived, final value from the
+generator).
+
+| Metric | Kind | floor → 30 | typical → 60 | excellence → 99 | k | 99 source |
+|---|---|---|---|---|---|---|
+| kill participation | L | .17/.32/.24/.30/.38 | .34/.50/.43/.49/.55 | .51/.72/.65/.65/.74 | 8 | pro average |
+| takedowns/min | L | .15/.26/.20/.23/.28 | .37/.53/.46/.53/.61 | ≈ .52/.71/.63/.71/.80 | 8 | derived |
+| damage/min | S | 455/365/485/475/190 | 785/685/840/865/350 | 980/930/1040/1090/540 | 8 | top of solo queue |
+| damage share | S | 14/12/15/15/5.6% | 21.5/18.6/22.8/23.5/9.8% | 26/24/27/30/15% | 5.5 | top of solo queue; bot: pro average |
+| deaths/min ↓ | S | .36/.34/.36/.37/.37 | .21/.21/.22/.23/.22 | .13/.13/.13/.14/.15 | 6.0 | top of solo queue |
+| dead share ↓ | S | 19/18/19/17/15% | 11.7/10.4/11.4/10.6/8.9% | 6.5/6.0/6.5/6.5/5.5% | 6.1 | top of solo queue |
+| CS/min | S | 5.5/5.3/5.5/6.0/– | 7.1/6.7/7.1/7.5/– | 11.0 (+ 10.0 → 95, 10.5 → 97) | 4.3 | the user |
+| gold/min | S | 325/360/340/375/260 | 410/450/425/480/315 | 460/505/470/535/350 | 8 | BR mean × top-of-solo-queue ratio (1.10) |
+| vision/min | S | .47/.51/.39/.36/1.65 | .76/.87/.69/.62/2.56 | 1.35/1.8/1.35/1.35/4.2 | 2 | pro average |
+| control wards/min (mean) | S | 0/0/0/0/.03 | .018/.055/.031/.024/.162 | .15/.29/.18/.15/.57 | 2 | pro average |
+| wards killed/min | S | 0/0/0/0/.09 | .036/.113/.046/.068/.231 | .18/.39/.24/.35/.48 | 6.6 | pro average |
+| CS at 10 | L | 51/54/57/48/– | 70/67.5/74/63/– | 91/78/96/91/– | 7.8 | pro average |
+| max CS lead | L | 1/4/2/1/1 | 21/19/20/20/6 | ≈ 42/40/39/38/14 | 8 | derived |
+| laning lead (share of games, mean) | L | 0 | .19/.11/.12/.12/.09 | ≈ .49/.41/.42/.42/.21 | 8 | derived |
+| skillshots hit/min | L | 0/0/0/.32/.25 | .12/.44/.82/1.11/.85 | ≈ 1.1/1.4/2.4/4.3/2.0 | 2 | derived |
+| skillshots dodged/min | L | .12/.21/.22/.31/.28 | .61/.75/.82/.89/.88 | ≈ 1.24/1.38/1.45/1.72/1.70 | 8 | derived |
+| quick dodges/min (mean) | L | 0 | .069/.078/.067/.087/.089 | ≈ .135/.152/.122/.178/.176 | 8 | derived |
+
+The research's own 99 for max CS lead (50/30/45/30/20) failed the
+fairness check — easy for jungle and bot, hard elsewhere — so the uniform
+rule sets it.
+
+### Benchmarks file and generator
+
+- `internal/cards/benchmarks.json`: generated, committed, embedded with
+  `go:embed` like `champions.json`. The card reads it and never computes
+  an anchor at runtime.
+- `go run ./tools/benchmarks -db <copy> -anchors tools/benchmarks/anchors.json -out internal/cards/benchmarks.json [-since 2026-01-01] [-version 2026.1]`:
+  - `-db` is a `server backup` (or `VACUUM INTO`) copy, opened read-only;
+    never the live file. No environment variable is read.
+  - Population: queue 420 games since `-since`, the remake rule,
+    `timePlayed > 0`, a `teamPosition`, every league PUUID
+    (`players.puuid`) excluded.
+  - Per-game values come from the same Go derivation as `card_games`
+    (exported from `internal/cards`); the formulas are never written twice.
+  - Per (metric, position) it writes `n`, `p01`, `p10`, `p50`, `mean`,
+    `p90`, `p99`, `sd` (winsorized) and the knots; per metric `k`; and
+    `details`, the reference value per detail stat and position (see
+    [Details](#details-mais-detalhes)). Quantiles interpolate linearly.
+  - Standard metrics' knots are copied from `anchors.json`. A
+    league-referenced metric's `floor` and `typical` come from the
+    population; its `excellence` from `anchors.json` when present, else
+    derived.
+  - It refuses fewer than 1,000 rows at a position, keeps a generated knot
+    whose move is under 3% of |excellence − typical| (data growth alone
+    never churns the file), and writes sorted keys with 4 significant
+    digits so the diff reads.
+  - Report (stdout): the anchor diff, every league player's ranked axes
+    with the old and the new file, and a fairness check — the reference's
+    top-10% player per position, flagged when positions differ by more
+    than 2×.
+- `tools/benchmarks/anchors.json`, hand-set: per metric its `kind` and a
+  `source` note; per position `floor`, `typical` and `excellence` for
+  standard metrics, `excellence` only for curated league-referenced ones;
+  `knots` for CS/min.
+- Shape (values illustrative):
+
+```json
+{"version": "2026.1", "generatedAt": "2026-12-05",
+ "reference": {"queue": 420, "from": "2026-01-11", "to": "2026-12-04",
+               "games": 2232, "playerGames": 19997, "patches": "16.1-16.23"},
+ "metrics": {
+   "cs_per_min": {"k": 4.3, "positions": {
+     "mid": {"n": 4149, "p01": 3.9, "p10": 5.51, "p50": 7.11, "mean": 7.11, "p90": 8.71, "p99": 10.1, "sd": 1.27,
+             "floor": 5.5, "typical": 7.1, "excellence": 11.0, "knots": [[10.0, 95], [10.5, 97]]}}}},
+ "details": {"soloKills": {"mid": 2.25}}}
+```
+
+- Rules stay in Go, next to `metrics`: axis membership, direction, agg,
+  weights inside an axis, the Nota Rakuzan weights, the **S** flag.
+- A table-driven Go test checks the embedded file: every scored (metric,
+  position) has its knots (support CS and CS at 10 exempt); `floor` <
+  `typical` < `excellence` in the metric's direction and the knots are
+  monotonic; `k` within [2, 8]; `p01` ≤ `p50` ≤ `p99`; a version; standard
+  knots equal `anchors.json`.
+- **When:** between seasons, before round 1 — never between round 1 and
+  the final — and once the Production key brings more linked players. A
+  regeneration commit carries the report. The card echoes the version
+  (`axes.benchmark`).
+
+### Championship games
+
+Data side; the rules and the admin API are in
+[Championship games](league_rules.md#championship-games).
+
+- **Now:** an admin types each game's scoreboard (our key cannot see
+  custom games: [Not available](#not-available)). **Later** (Tournament API,
+  Production key): an admin attaches the match ID of a tournament-code
+  game, or the code's callback / `tournament-v5` games-by-code fills it,
+  with a `type=tourney` scan of league players' lists catching missed
+  callbacks.
+- **Attach flow** (`internal/ingest`, the shared Riot client, bounded at
+  12 s like Refresh):
+  1. Parse `BR1_<digits>` (prefix in any case) or bare digits with
+     `strings.CutPrefix` and `strconv.ParseUint` — no regex.
+  2. Fetch the detail. A 404 is `match_not_found` — also what a plain
+     custom game answers.
+  3. Refuse anything but queue 0 on map 11 (`match_not_custom`) and a
+     remake or unfinished game (`match_incomplete`).
+  4. Map each of the 10 PUUIDs to an approved roster player (substitutes
+     included) of the series' two teams, five per side; else
+     `roster_mismatch`. Position: `teamPosition`, else the roster lane.
+  5. In one transaction: `riot_matches` (queue 0) and `player_matches`
+     (queue 0) for each participant, so `cards.Sync` derives their
+     `card_games` rows with no new code; the `series_games` row (match ID,
+     blue side, winner, `gameDuration`); ten `series_game_players` lines
+     with the scoreboard columns copied from the detail (cs = lane +
+     jungle CS, gold = `goldEarned`, damage =
+     `totalDamageDealtToChampions`, vision = `visionScore`; kill
+     participation and damage share from `c.`, else from the team
+     totals) and the `puuid`.
+  6. Fetch the timeline ([Timelines](#timelines)), best effort; the next
+     run retries.
+- An attached game replaces a typed scoreboard of the same number, and the
+  other way round. Ranked queries already filter queues 420/440, so queue
+  0 rows never reach the ranked view.
+- A typed scoreboard's kill participation and damage share are computed
+  from its ten lines; NULL when the team total is 0.
+- **Migration `0011_series_games.sql`:**
+
+```sql
+-- Championship games and who played them, for the player card's
+-- championship view and the Nota Rakuzan (docs/riot_data.md, "Card
+-- scoring v2"). A game never changes the series result
+-- (docs/league_rules.md, Results). match_id NULL: a scoreboard an admin
+-- typed; set: an attached Riot match (a tournament-code game; our key
+-- cannot see plain custom games). Who entered it: the audit log.
+CREATE TABLE IF NOT EXISTS series_games (
+    id             INTEGER PRIMARY KEY,
+    series_id      INTEGER NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+    number         INTEGER NOT NULL CHECK (number BETWEEN 1 AND 5),
+    match_id       TEXT UNIQUE,
+    blue_team_id   INTEGER NOT NULL REFERENCES teams (id),
+    winner_team_id INTEGER NOT NULL REFERENCES teams (id),
+    duration       INTEGER NOT NULL CHECK (duration BETWEEN 600 AND 5400), -- seconds
+    played_at      TEXT NOT NULL,                                            -- RFC 3339 UTC
+    UNIQUE (series_id, number)
+);
+
+-- One line per player and game; both sources fill the scoreboard columns.
+-- kill_participation and damage_share are fractions (0-1) of the team's
+-- totals, NULL when the team total is 0. puuid: the account that played
+-- an attached Riot game (joins card_games); NULL in a typed scoreboard.
+CREATE TABLE IF NOT EXISTS series_game_players (
+    game_id            INTEGER NOT NULL REFERENCES series_games (id) ON DELETE CASCADE,
+    player_id          INTEGER NOT NULL REFERENCES players (id),
+    team_id            INTEGER NOT NULL REFERENCES teams (id),
+    position           TEXT NOT NULL CHECK (position IN ('top', 'jungle', 'mid', 'bot', 'support')),
+    champion_id        INTEGER NOT NULL,
+    puuid              TEXT,
+    kills              INTEGER NOT NULL CHECK (kills >= 0),
+    deaths             INTEGER NOT NULL CHECK (deaths >= 0),
+    assists            INTEGER NOT NULL CHECK (assists >= 0),
+    cs                 INTEGER NOT NULL CHECK (cs >= 0),
+    gold               INTEGER NOT NULL CHECK (gold >= 0),
+    damage             INTEGER NOT NULL CHECK (damage >= 0), -- to champions
+    vision_score       INTEGER NOT NULL CHECK (vision_score >= 0),
+    kill_participation REAL,
+    damage_share       REAL,
+    PRIMARY KEY (game_id, player_id),
+    UNIQUE (game_id, team_id, position)
+);
+
+CREATE INDEX IF NOT EXISTS series_game_players_player ON series_game_players (player_id);
+```
+
+- The `players` foreign key already blocks deleting a player who has a
+  line (Panels: "delete the player when nothing refers to them"); a test
+  covers that case. MVP candidates can later come
+  from these lines ([MVP](league_rules.md#mvp); a follow-up).
+
+### Details ("Mais detalhes")
+
+The card's details panel: every metric we collect, in the groups the user
+listed, in both views. Endpoint: `GET /api/players/{id}/details`
+([players.md](players.md#api)).
+
+- **Views:** `ranked` = the ranked view's axes games; `league` = the
+  championship games at the league position (a typed game fills only
+  the **S** stats).
+- **Aggregates:** `typ` — the median on `ranked`, the mean on `league`
+  (per-minute: total over total minutes); `mean` — sparse counts whose
+  per-game median is 0 for most players; `rate` — % of games, for 0/1
+  flags; `total` — the sum over the games, with the per-game rate, for rare
+  events, which are never axis inputs; `ratio` — a ratio of totals.
+- **Units:** `count`, `perMin`, `percent` (0–100, one decimal), `seconds`,
+  `ratio`.
+- **Reference** beside each value: on `ranked`, the lobby's typical value
+  at the position (`benchmarks.json` `details`: the p50 for `typ`, the mean
+  for `mean`, `rate` and per-game `total`); on `league`, the league's mean
+  at the position this season, when 3+ players have games there; none for
+  casts and timeline values.
+- Each stat carries its own `games` (games where it is known). A stat with
+  no game, or a group with no stat, is hidden. Low values render
+  neutrally; nothing ranks league players.
+
+Catalog (key — formula, agg; **A** = also a radar input, **S** = on the
+typed scoreboard):
+
+- **combat** ⚔️ — `kills`, `deaths`, `assists` per game, typ **S**;
+  `kda` — (ΣK + ΣA) / max(ΣD, 1), ratio **S**; `killParticipation` **A S**;
+  `takedownsPerMin` **A S**; `doubleKills`, `tripleKills`, `quadraKills`,
+  `pentaKills` — total; `firstBlood` — `firstBloodKill ||
+  firstBloodAssist`, rate; `soloKills` — `c.soloKills`, mean (shown, never
+  scored: solo kills fall as rank rises); `outnumberedKills` —
+  `c.outnumberedKills`, mean; `pickKillsWithAlly` — `c.pickKillWithAlly`,
+  typ; `immobilizeAndKill` — `c.immobilizeAndKillWithAlly`, typ;
+  `killsNearEnemyTurret` — `c.killsNearEnemyTurret`, mean;
+  `killsUnderOwnTurret` — `c.killsUnderOwnTurret`, mean; `aces` —
+  `c.fullTeamTakedown`, total; `perfectGames` — `c.perfectGame`, total;
+  `ccPerMin` — `timeCCingOthers / min` (seconds), typ;
+  `immobilizationsPerMin` — `c.enemyChampionImmobilizations / min`, typ;
+  `skillshotsHitPerMin` **A**; `earlySkillshotsHit` —
+  `c.landSkillShotsEarlyGame`, typ; `skillshotsDodgedPerMin` **A**;
+  `quickDodgesPerMin` **A**; `castsQ`, `castsW`, `castsE`, `castsR` —
+  `spell1Casts`…`spell4Casts` / min, typ, no reference; `summonerCasts` —
+  `summoner1Casts + summoner2Casts` per game, typ.
+- **damage** 💥 — `damage` per game, typ **S**; `damagePerMin` **A S**;
+  `damageShare` **A S**; `physicalShare`, `magicShare`, `trueShare` —
+  Σ`physical|magic|trueDamageDealtToChampions` /
+  Σ`totalDamageDealtToChampions`, ratio; `buildingDamagePerMin` —
+  `damageDealtToBuildings / min`, typ; `epicMonsterDamagePerMin` —
+  `damageDealtToEpicMonsters / min` (dragons, baron), typ.
+- **survival** 🛡️ — `deathsPerMin` **A S**; `deadShare` **A**;
+  `damageTakenPerMin` — `totalDamageTaken / min`, typ; `mitigatedPerMin` —
+  `damageSelfMitigated / min`, typ; `damageTakenShare` —
+  `c.damageTakenOnTeamPercentage`, typ (a style: a tank and a carry who
+  gets caught both score high, so never scored); `healPerMin` —
+  `totalHeal / min`, typ; `timeDead` — `totalTimeSpentDead` per game
+  (seconds), typ; `longestAlive` — `longestTimeSpentLiving` (seconds), typ;
+  `lowHpSurvivals` — `c.survivedSingleDigitHpCount`, total; `ccSurvivals` —
+  `c.survivedThreeImmobilizesInFight`, total; `bigHitSurvivals` —
+  `c.tookLargeDamageSurvived`, total.
+- **team** 🤝 — `allyHealPerMin` — `totalHealsOnTeammates / min`, typ;
+  `allyShieldPerMin` — `totalDamageShieldedOnTeammates / min`, typ;
+  `saves` — `c.saveAllyFromDeath`, total; `supportQuest` —
+  `c.completeSupportQuestInTime`, rate over support games only.
+- **farm** 💰 — `csPerMin` **A S**; `laneCsPerMin` —
+  `totalMinionsKilled / min`, typ; `jungleCsPerMin` —
+  `neutralMinionsKilled / min`, typ; `gold` per game, typ **S**;
+  `goldPerMin` **A S**; `bountyGold` — `c.bountyGold`, mean;
+  `enemyJungleCs` — `totalEnemyJungleMinionsKilled`, typ; `buffsStolen` —
+  `c.buffsStolen`, total; `scuttles` — `c.scuttleCrabKills`, typ. Fast
+  wave clear (`c.twentyMinionsIn3SecondsCount`) is 0 in every stored game,
+  so it is not shown.
+- **vision** 👁️ — `visionScore` per game, typ **S**; `visionPerMin`
+  **A S**; `wardsPlacedPerMin` — `wardsPlaced / min`, typ;
+  `controlWardsBought` — `visionWardsBoughtInGame`, mean;
+  `controlWardsPlaced` — `detectorWardsPlaced` per game, mean;
+  `wardsKilledPerMin` **A**; `visionVsLaneOpponent` —
+  `c.visionScoreAdvantageLaneOpponent`, typ (relative; can be negative).
+- **objectives** 🏰 — `turretTakedowns`, typ; `plates` —
+  `c.turretPlatesTaken`, typ; `firstTower` — `firstTowerKill ||
+  firstTowerAssist`, rate; `inhibitorTakedowns`, mean; `nexusTakedowns`,
+  total; `dragonTakedowns` — `c.dragonTakedowns`, typ; `dragonSoul` — games
+  where the team's `objectives.dragon.kills − c.teamElderDragonKills ≥ 4`
+  (an approximation), rate; `elders` — `c.teamElderDragonKills`, total;
+  `baronTakedowns` — `c.baronTakedowns`, mean; `heraldTakedowns` —
+  `c.riftHeraldTakedowns`, mean; `voidgrubs` — `c.voidMonsterKill`, typ;
+  `turretShare` — `turretTakedowns / the team's objectives.tower.kills`,
+  mean; `epicShare` — `(c.dragonTakedowns + c.baronTakedowns +
+  c.riftHeraldTakedowns) / the team's dragon + baron + riftHerald kills`,
+  mean; `steals` — `objectivesStolen + objectivesStolenAssists`, total.
+  The two shares are NULL when the team total is 0.
+- **early** ⏱️ — `csAt10` **A**; `maxCsLead` **A**; `aheadAfterLaning` —
+  `c.laningPhaseGoldExpAdvantage`, rate **A**; `maxLevelLead` —
+  `c.maxLevelLeadLaneOpponent`, typ; `aheadEarlyLaning` —
+  `c.earlyLaningPhaseGoldExpAdvantage`, rate; `earlyTakedowns` —
+  takedowns before 10:00 from the timeline, mean; `levelOneTakedowns` —
+  `c.takedownsBeforeJungleMinionSpawn`, total; `gankKills` —
+  `c.killsOnLanersEarlyJungleAsJungler` (jungle games), mean; `roamKills` —
+  `c.killsOnOtherLanesEarlyJungleAsLaner` (lane games), mean.
+  `c.takedownsFirstXMinutes` is not shown: its X is undocumented.
+- **timeline** 📍 — gold at 5/10/15/20/25/30, lane differences at 10 and
+  15, and the kill / death / assist map ([Timelines](#timelines)).
+
+### Timelines
+
+- **Which games:** every attached championship game, and each linked
+  league player's latest 10 usable ranked games (solo and flex together,
+  newest first), championship games first. A game shared by league
+  players is fetched once; a fetched timeline is never fetched again (a
+  404 is recorded as "no timeline"); a game that leaves the latest 10
+  keeps its row. Attaching a championship game fetches its timeline at
+  once, best effort.
+- **Cost:** 1 request per game. Backfill ≈ 10 per linked player — 80
+  today (8 linked), ~350 with ~35, about 8 minutes at the background
+  share of 90 requests per 2 minutes. Then about 1 per new ranked game, and
+  1 per attached championship game. A pass after the detail pass; an error
+  is skipped and retried next run, like a detail. One timeline took
+  0.6–1.4 s to fetch (2026-12-05). Without a key
+  (production today) there is no timeline, and every timeline field is
+  null.
+- **Extracted** per (match, league participant), the raw JSON never kept
+  (0.4–0.9 KB a row on four real games, 2026-12-05):
+  - **Gold at 5/10/15/20/25/30:**
+    `info.frames[m].participantFrames["<participantId>"].totalGold`.
+    `frames[i]` is minute i for i below the last frame (the game's end);
+    a game shorter than m minutes has no value at m.
+  - **Lane differences at 10 and 15:** gold (`totalGold`), CS
+    (`minionsKilled + jungleMinionsKilled`), XP (`xp`) and `level`, the
+    player minus the lane opponent — the participant on the other team
+    with the same `teamPosition` (match detail; join on `participantId`).
+    Null without an opponent or that frame. Checked on BR1_3310192592: at
+    10, gold −534, CS +2, XP −86; and on BR1_3310467587 at 15: +1174
+    gold, −20 CS, −38 XP ([What the timeline adds](#what-the-timeline-adds)).
+  - **Early takedowns:** `CHAMPION_KILL` events with `timestamp < 600000`
+    where the player is the killer or an assister.
+  - **Map points:** each `CHAMPION_KILL` `position` with its minute — a
+    kill when `killerId` is the player, a death when `victimId` is, an
+    assist when `assistingParticipantIds` holds them. Normalized to 0–1 in
+    image space (origin top-left, the minimap's orientation):
+    `x' = (x + 120) / 14990`, `y' = 1 − (y + 120) / 15100` — Summoner's
+    Rift bounds (−120, −120)–(14870, 14980) from Riot's older docs.
+    Checked on 2026-12-05 against Data Dragon 16.23.1 `img/map/map11.png`
+    (512 × 512): the Baron and dragon pits, both fountains and every turret
+    of a real game land in place. The minute is `timestamp / 60000`,
+    rounded down.
+- **Migration `0012_card_details.sql`** stores these rows and the
+  per-game detail stats, each keyed (puuid, match_id), in `internal/stats`:
+  - `card_game_details (puuid, match_id, version, stats)`: a JSON object,
+    stat key → value, a missing key unknown; one row per usable
+    `card_games` row, derived by `stats.Sync` — the collection's pass right
+    after `cards.Sync`, and a details or games request for its own player
+    for up to 2 s, newest games first, so the game list's games are
+    derived first. Measured 2026-12-05: 3,145 rows in 2.7–3.5 s on 12 threads;
+    one player's 575 games in 0.5 s. Bumping `detailsVersion` derives every
+    row again.
+  - `card_timelines (puuid, match_id, version, data)`: the extracted JSON,
+    NULL when Riot has no timeline for the match. Bumping
+    `timelineVersion` fetches the timelines still in scope again (the raw
+    JSON is gone).
+  - JSON rather than one column per stat, so a new detail stat needs no
+    migration; radar inputs (and early skillshots hit) stay `card_games`
+    columns.
+
+### Per-game rows
+
+`GET /api/players/{id}/games` ([players.md](players.md#api)) lists a
+player's games in one row shape for ranked and championship games — the
+player page's game list, and later the stats hub's "latest 10 ranked
+games" and championship games. Rows come from `card_games`, the timeline
+rows and `series_game_players`; they never carry a Riot ID or another
+participant's data.
+
+### Decisions
+
+Options considered → choice. Two proposals were weighed point by point
+(statistical robustness; how the numbers feel); where they differed the
+better one won and the other's best part was grafted.
+
+1. **Ranked statistic:** mean / median → median (the user); the mean for
+   metrics whose per-game median is 0 for most players (control wards,
+   laning lead, quick dodges).
+2. **Championship statistic:** plain mean / time-weighted and winsorized
+   → per-minute metrics as total over total minutes, every value
+   winsorized to the reference [p01, p99]: a short game weighs less and
+   one stomp cannot carry the mean.
+3. **Scale map:** percentile of the median among per-game values
+   (everyone near 50) / 0 at p10 and 99 at excellence (real players got
+   0, 14, 18) / 50 at typical, linear to 99 (a weak player reads in the
+   20s) / floor 30, typical 60, excellence 99 → the last: on real data
+   45–90 with standouts at 80–99 and no zeros; a weak league player is not
+   a 20.
+4. **Excellence per view:** separate ranked and championship 99s / one
+   → one: the user's CS/min rule is the same in both views, the overlay
+   compares like with like, and 99 has one meaning. Organised play
+   scoring higher on the championship radar is real, not an artefact.
+5. **Excellence sources:** pro average for organisation metrics, top of
+   solo queue for tempo metrics (pro games are slower and less bloody than
+   amateur ones), the user's anchors for CS/min, the uniform derived rule
+   elsewhere. Max CS lead: the research's 50/30/45/30/20 / the rule →
+   the rule (the research values failed the fairness check).
+6. **"The league's distribution":** the league players' own values (8
+   linked accounts, ~6 per position; a few championship games each) / the
+   anonymous participants of the league players' ranked games → the
+   latter. The binding text says "the distribution of the championship's
+   players", but the user also ruled that neither radar is based on the
+   league's players ("o gráfico do eixo de ranked não é baseado com os
+   players do camp, e o eixo do camp também"); the lobbies the league plays
+   in carry the league's level without comparing league players, and hold
+   ~20,000 player-games instead of a handful. The league's own players
+   enter only the Nota Rakuzan and the championship prior. To review with
+   the user.
+7. **Standard vs league-referenced:** per metric / per axis → per axis.
+   Standard: damage, survival, farming, gold, vision (the user's list: CS, gold,
+   damage and vision per minute, deaths), all knots fixed by hand. The
+   rest: low knots from the reference, regenerated.
+8. **Shrinkage strength:** a fixed k ≈ 5 (the user's example) / measured
+   k of 2–30 / measured, clamped to [2, 8] → clamped: grounded in our
+   data, yet 15 championship games stay mostly the player's own, and a 99
+   takes several excellent games.
+9. **Ranked prior:** 50 / the position's typical value → typical (60).
+10. **Championship prior:** the reference typical / the raw league mean /
+    the league mean pulled toward typical (k₀ = 10) → the last: a thin
+    position is never its own prior, and the league still sets it once
+    games add up.
+11. **Overall anchoring:** on a composite (stabler, 50–78) / per metric
+    (the user's "pra cada métrica olhar o melhor e pior"; 56–80, lower
+    error) → per metric.
+12. **Overall floor:** the raw lowest at the position / pooled across
+    positions / per position, shrunk toward 45 while few peers qualify →
+    the last: "same position" as the user said, without the one-outlier
+    risk the pooling solved.
+13. **Overall's low point:** 50 / 55 → 55 (the user's number).
+14. **Overall inputs:** every metric with a coverage rule / the scoreboard
+    metrics → the scoreboard metrics: this season's games are typed, so
+    typed and Riot games score alike and no coverage rule is needed.
+15. **Overall weights:** a 7-axis table with Objectives / the 5 scoreboard
+    axes → the 5-axis table; early game has no scoreboard data.
+16. **Overall thresholds:** from 2 games / from 3, provisional below 6 →
+    3 and 6, plus 3 peers at the position.
+17. **Label:** "Nota do campeonato" / "Overall Rakuzan" / "Nota Rakuzan"
+    → "Nota Rakuzan" ("Rakuzan rating"), with the not-Riot caption.
+18. **Evasion:** keep / drop / swap for Objectives (more signal) → keep
+    (the user's axis list), weight 0 in the overall; Objectives metrics in
+    details; the swap is the user's call.
+19. **Precision inputs:** hits per minute plus early hits / hits per
+    minute only → hits per minute only (the user: hits per minute, never
+    casts), with the 40% gate.
+20. **Radar:** overlay (design manual) / a toggle → the overlay, now that
+    both series share one scale; a null axis is a gap, never 0. The toggle
+    is the fallback if testers read gaps as zeros.
+21. **Ranked axes when the card position lacks 15 games:** all games with
+    the card position's anchors (v1) / the lane with the most games → the
+    lane with the most games, when it has 15.
+22. **Flex references:** separate / solo/duo → solo/duo, stated in the
+    tooltip.
+23. **Small sample:** ranked below 30 games, championship below 6.
+24. **Highlights:** axis highlights from both views at 80+, tagged with
+    the view; championship ones only on an axis that is not small.
+25. **Championship game source:** detection from players' match lists
+    (impossible) / an admin attaching a match ID (tournament-code games
+    only) / a desktop importer or replay files (rejected: unsupported, and
+    stats left replay files in 13.20) / a typed scoreboard → the typed
+    scoreboard now, match attach once tournament codes exist.
+26. **Who types it:** an admin / a president, confirmed by the other →
+    an admin; presidents are a follow-up.
+27. **Attach mapping:** 3+ players per side / all ten → all ten: the league
+    rules already require approved rosters.
+28. **Schema:** a composite key with a `source` column / a surrogate id
+    with the scoreboard filled by both sources → the latter, so the overall
+    reads one table; who entered a game lives in the audit log.
+29. **Detail stats storage:** one column per stat / a JSON row per game →
+    JSON (migration 0012).
+30. **Timelines:** every stored game (~14 h of backfill) / championship
+    games plus each player's latest 10 ranked → the latter.
+31. **Map points:** game space / image space → image space, so the UI only
+    scales.
+32. **Generator:** a Python script / Go under `tools/` → Go, reusing the
+    derivation; no environment variable.
+33. **Regeneration:** any time / between seasons with a dead band →
+    between seasons.
+34. **Stats hub:** inside the tavern (the user's idea) / its own route,
+    linked from the tavern → its own route: Riot bans betting
+    functionality in API products. Flagged for the user.
+35. **Consent:** none / one line at join and claim → the line: Riot's
+    custom-match opt-in rule.
 
 ## Collection
 
 `internal/ingest` collects for the approved players of the current season
 ([Player registration](league_rules.md#player-registration)). One run makes
-four passes, in order: link Riot IDs to PUUIDs ([Identity](#identity)),
+six passes, in order: link Riot IDs to PUUIDs ([Identity](#identity)),
 snapshot the solo and flex league-v4 entries that changed, page queue 420
-and 440 match IDs from `RANKED_SINCE` on, and fetch each new detail of a
-player in scope once, newest first.
+and 440 match IDs from `RANKED_SINCE` on, fetch each new detail of a
+player in scope once, newest first, derive the card rows (`cards.Sync`,
+then the details panel's `stats.Sync`), and fetch the timelines in scope
+([Timelines](#timelines)). An admin's refresh of one player runs the same
+passes; its `stats.Sync` derives that player's rows only.
 
 - `server ingest` makes one run and exits. `server serve` makes one at
   startup and another `INGEST_INTERVAL` after each run ends (`0` turns
@@ -546,4 +1350,7 @@ player in scope once, newest first.
   `riot_matches` (the raw detail, gzipped, plus queue, start, duration and
   `remake`). `remake` covers `gameEndedInEarlySurrender` only; apply the
   full [remake rule](#per-game-data-match-v5) to the raw JSON.
-- Timelines are not collected.
+- Timelines: each linked player's latest 10 ranked games and every
+  attached championship game, extracted into `card_timelines` and never
+  kept raw ([Timelines](#timelines)), in the last pass. Championship games
+  enter through the admin ([Championship games](#championship-games)).

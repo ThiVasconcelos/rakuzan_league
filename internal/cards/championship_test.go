@@ -1,0 +1,316 @@
+package cards
+
+import (
+	"database/sql"
+	"math"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
+)
+
+func TestScoreboardRow(t *testing.T) {
+	l := scoreboardLine{position: "mid", duration: 1800, kills: 3, deaths: 2, assists: 6, cs: 240, gold: 12000,
+		damage: 24000, vision: 30, killParticipation: sql.NullFloat64{Float64: 0.6, Valid: true}}
+	r := l.row()
+	want := map[string]float64{"kill_participation": 0.6, "takedowns_per_min": 0.3, "damage_per_min": 800,
+		"deaths_per_min": 2.0 / 30, "cs_per_min": 8, "gold_per_min": 400, "vision_per_min": 1}
+	if r.Position != "mid" || r.Minutes != 30 {
+		t.Errorf("row %+v", r)
+	}
+	for i, m := range Metrics {
+		v := r.Values[i]
+		w, ok := want[m.Column]
+		switch {
+		case ok && (!v.Valid || math.Abs(v.Float64-w) > 1e-9):
+			t.Errorf("%s = %+v, want %v", m.Column, v, w)
+		case !ok && v.Valid:
+			t.Errorf("%s known in a typed line", m.Column)
+		}
+		// Every scoreboard metric but a NULL share is known, and nothing else.
+		if m.Scoreboard != (ok || m.Column == "damage_share") {
+			t.Errorf("%s: scoreboard flag %v disagrees with the typed line", m.Column, m.Scoreboard)
+		}
+	}
+}
+
+func TestLeagueMean(t *testing.T) {
+	pb := &PositionBenchmark{P01: 0, P99: 50}
+	perMin, share := metricIndex(t, "damage_per_min"), metricIndex(t, "kill_participation")
+	value := func(i int, minutes, v float64) Row {
+		r := Row{Minutes: minutes, Values: make([]sql.NullFloat64, len(Metrics))}
+		r.Values[i] = sql.NullFloat64{Float64: v, Valid: true}
+		return r
+	}
+	tests := []struct {
+		name    string
+		i       int
+		rows    []Row
+		pb      *PositionBenchmark
+		want    float64
+		n, hits int
+	}{
+		{"per minute: total over total minutes", perMin, []Row{value(perMin, 30, 10), value(perMin, 10, 30)}, nil, 15, 2, 2},
+		{"one stomp is winsorized", perMin, []Row{value(perMin, 30, 10), value(perMin, 10, 100)}, pb, 20, 2, 2},
+		{"a share is a plain mean", share, []Row{value(share, 30, 10), value(share, 10, 30)}, nil, 20, 2, 2},
+		{"unknown values are left out", share, []Row{value(share, 30, 0), value(perMin, 10, 30)}, nil, 0, 1, 0},
+		{"no game", share, nil, nil, 0, 0, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, n, hits := leagueMean(tt.rows, tt.i, tt.pb)
+			if math.Abs(got-tt.want) > 1e-9 || n != tt.n || hits != tt.hits {
+				t.Errorf("leagueMean = %v, %d, %d; want %v, %d, %d", got, n, hits, tt.want, tt.n, tt.hits)
+			}
+		})
+	}
+}
+
+func TestLeaguePosition(t *testing.T) {
+	at := func(positions ...league.Position) []Row {
+		var out []Row
+		for _, p := range positions {
+			out = append(out, Row{Position: p})
+		}
+		return out
+	}
+	tests := []struct {
+		name   string
+		rows   []Row
+		roster league.Position
+		want   league.Position
+	}{
+		{"most lines", at("mid", "top", "mid"), "top", "mid"},
+		{"a tie goes to the roster position", at("mid", "top"), "top", "top"},
+		{"a tie without the roster lane: the earlier lane", at("bot", "mid"), "top", "mid"},
+		{"a substitute's tie: the earlier lane", at("support", "jungle"), "substitute", "jungle"},
+	}
+	for _, tt := range tests {
+		if got := leaguePosition(tt.rows, tt.roster); got != tt.want {
+			t.Errorf("%s: %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestNotaPoints(t *testing.T) {
+	tests := []struct {
+		name  string
+		s     int
+		peers []int
+		want  float64
+	}{
+		// The spec's worked example: six mid peers, the lowest at 48.
+		{"worked example", 64, []int{48, 55, 60, 64, 70, 80}, 55 + 44*(64-46.8)/(99-46.8)},
+		{"the league's lowest reads about 55", 48, []int{48, 55, 60, 64, 70, 80}, 55 + 44*(48-46.8)/(99-46.8)},
+		{"excellence reads 99", 99, []int{48, 99}, 99},
+		{"below the floor clamps at 55", 30, []int{30, 60, 70}, 55},
+		{"few peers lean the floor toward 45", 70, []int{70}, 55 + 44*(70-(70.0+180)/5)/(99-(70.0+180)/5)},
+	}
+	for _, tt := range tests {
+		if got := notaPoints(tt.s, tt.peers); math.Abs(got-tt.want) > 1e-9 {
+			t.Errorf("%s: %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
+// TestOverall covers the Nota's statuses and its value from known metric
+// scores: one score s on every scoreboard metric.
+func TestOverall(t *testing.T) {
+	c := &championship{b: testBench(), positions: map[int64]league.Position{}, series: map[int64]*AxisSeries{},
+		aggs: map[int64][]*aggregate{}}
+	add := func(id int64, pos league.Position, games int, s float64) {
+		c.positions[id] = pos
+		c.series[id] = &AxisSeries{Games: games}
+		aggs := make([]*aggregate, len(Metrics))
+		for i, m := range Metrics {
+			if m.ScoredAt(pos) {
+				aggs[i] = &aggregate{n: games, score: s}
+			}
+		}
+		c.aggs[id] = aggs
+	}
+	add(1, "mid", 6, 99)
+	add(2, "mid", 3, 50)
+	add(3, "mid", 5, 70)
+	add(4, "mid", 2, 90)
+	add(5, "top", 4, 80)
+	floor := (3*50.0 + 4*45) / 7
+	points := func(s float64) int { return int(math.Round(55 + 44*(s-floor)/(99-floor))) }
+	tests := []struct {
+		id     int64
+		status OverallStatus
+		value  int // 0: null
+		games  int
+		peers  int
+	}{
+		{1, OverallOK, 99, 6, 3},
+		{2, OverallProvisional, points(50), 3, 3},
+		{3, OverallProvisional, points(70), 5, 3},
+		{4, OverallFewGames, 0, 2, 3},
+		{5, OverallFewPeers, 0, 4, 1},
+		{6, OverallNoGames, 0, 0, 0},
+	}
+	for _, tt := range tests {
+		o := c.overall(tt.id)
+		value := 0
+		if o.Value != nil {
+			value = *o.Value
+		}
+		if o.Status != tt.status || value != tt.value || o.Games != tt.games || o.Peers != tt.peers {
+			t.Errorf("player %d: %+v (value %d); want %s, %d, %d games, %d peers",
+				tt.id, o, value, tt.status, tt.value, tt.games, tt.peers)
+		}
+	}
+	// The league's lowest at the position reads about 55, never far below.
+	if v := *c.overall(2).Value; v < 55 || v > 58 {
+		t.Errorf("lowest = %d", v)
+	}
+}
+
+// leagueFixture is a season of two teams of five, GEN (unlinked but its
+// top) and OPP, and a best-of-three round.
+type leagueFixture struct {
+	*fixture
+	opp      int64
+	stage    int64
+	gen, own []int64 // GEN's and OPP's players by lane
+}
+
+func newLeagueFixture(t *testing.T) *leagueFixture {
+	f := &leagueFixture{fixture: newFixture(t)}
+	f.opp = f.insert(`INSERT INTO teams (season_id, tag, name, color) SELECT season_id, 'OPP', 'Opponents', '#3060c0' FROM teams WHERE id = ?`, f.team)
+	f.stage = f.insert(`INSERT INTO stages (season_id, kind, number, best_of, starts_on)
+		SELECT season_id, 'round', 1, 3, '2026-12-07' FROM teams WHERE id = ?`, f.team)
+	for _, l := range lanes {
+		puuid := ""
+		if l.position == "top" {
+			puuid = "gtop"
+		}
+		f.gen = append(f.gen, f.player("G"+string(l.position), puuid, string(l.position)))
+		id := f.insert(`INSERT INTO players (nickname) VALUES (?)`, "O"+string(l.position))
+		f.insert(`INSERT INTO roster_entries (team_id, player_id, position) VALUES (?, ?, ?)`, f.opp, id, l.position)
+		f.own = append(f.own, id)
+	}
+	return f
+}
+
+// series adds GEN vs OPP with a played result.
+func (f *leagueFixture) series(scoreA, scoreB int) int64 {
+	return f.insert(`INSERT INTO series (stage_id, team_a_id, team_b_id, score_a, score_b) VALUES (?, ?, ?, ?, ?)`,
+		f.stage, f.team, f.opp, scoreA, scoreB)
+}
+
+// typed saves game number of the series as a scoreboard: every player 3/3/6,
+// 210 CS, 12000 gold, 20000 damage and 25 vision in 30 minutes.
+func (f *leagueFixture) typed(series int64, number int, winner int64) {
+	f.t.Helper()
+	var lines []league.GameLine
+	for i, l := range lanes {
+		for side, id := range []int64{f.gen[i], f.own[i]} {
+			team := []int64{f.team, f.opp}[side]
+			lines = append(lines, league.GameLine{PlayerID: id, TeamID: team, Position: l.position, ChampionID: 1 + i + 5*side,
+				Kills: 3, Deaths: 3, Assists: 6, CS: 210, Gold: 12000, Damage: 20000, VisionScore: 25})
+		}
+	}
+	if _, err := league.SaveScoreboard(f.t.Context(), f.db, series, number,
+		league.Scoreboard{BlueTeamID: f.team, WinnerTeamID: winner, Duration: 1800, Lines: lines}, time.Now()); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func TestBuildChampionship(t *testing.T) {
+	f := newLeagueFixture(t)
+	s1 := f.series(2, 1)
+	f.typed(s1, 1, f.team)
+	f.typed(s1, 2, f.opp)
+	f.typed(s1, 3, f.team)
+	// A correction to a walkover leaves its game, ignored.
+	s2 := f.series(2, 1)
+	f.typed(s2, 1, f.team)
+	f.exec(`UPDATE series SET score_b = 0, walkover = 1 WHERE id = ?`, s2)
+	// A correction to fewer games leaves the third, ignored.
+	s3 := f.series(2, 1)
+	f.typed(s3, 1, f.team)
+	f.typed(s3, 2, f.team)
+	f.typed(s3, 3, f.opp)
+	f.exec(`UPDATE series SET score_b = 0 WHERE id = ?`, s3)
+
+	mid := f.card(f.gen[2]) // no Riot account
+	if mid.Status != StatusNoRiotAccount || mid.Axes.Ranked != nil || mid.Axes.League == nil {
+		t.Fatalf("card = %+v", mid)
+	}
+	o := mid.Overall
+	if o.Status != OverallFewPeers || o.Value != nil || deref(o.Position) != "mid" || o.Games != 5 || o.Peers != 2 {
+		t.Errorf("overall = %+v", o)
+	}
+	l := mid.Axes.League
+	if l.Games != 5 || deref(l.Position) != "mid" {
+		t.Errorf("league series over %d games at %v", l.Games, deref(l.Position))
+	}
+	for _, a := range []Axis{EarlyGame, Precision, Evasion} {
+		if l.Values[a] != nil || l.Missing[a] != MissingNoData {
+			t.Errorf("%s = %+v, missing %q", a, l.Values[a], l.Missing[a])
+		}
+	}
+	d := l.Values[Damage]
+	if d == nil || !d.Small || d.Games != 5 || len(d.Metrics) != 2 || d.Metrics[0].Agg != AggMean ||
+		d.Metrics[0].Value != round(20000.0/30, 2) || d.Metrics[1].Value != 20 {
+		t.Errorf("damage = %+v", d)
+	}
+	if s := l.Values[Survival]; s == nil || len(s.Metrics) != 1 || s.Metrics[0].Key != "deathsPerMin" {
+		t.Errorf("survival on typed games = %+v", s)
+	}
+
+	// An attached Riot game reads its card_games row: early game known
+	// there, though in too few games to show.
+	f.storeMatch("BR1_9", 0, func() []byte {
+		p := baseParticipant("gtop")
+		p["teamPosition"] = "TOP"
+		return matchJSON(t, p)
+	}())
+	f.insert(`INSERT INTO player_matches (puuid, match_id, queue_id) VALUES ('gtop', 'BR1_9', 0)`)
+	f.exec(`UPDATE series_games SET match_id = 'BR1_9' WHERE series_id = ? AND number = 1`, s1)
+	f.exec(`UPDATE series_game_players SET puuid = 'gtop'
+		WHERE player_id = ? AND game_id = (SELECT id FROM series_games WHERE match_id = 'BR1_9')`, f.gen[0])
+	top := f.card(f.gen[0])
+	if top.Axes.League == nil || top.Axes.League.Missing[EarlyGame] != MissingNotEnoughGames ||
+		top.Axes.League.Values[Survival] == nil || len(top.Axes.League.Values[Survival].Metrics) != 2 {
+		t.Errorf("top's league series = %+v", top.Axes.League)
+	}
+	if top.Axes.Ranked == nil || top.Axes.Ranked.Games != 0 {
+		t.Errorf("a championship game in the ranked series: %+v", top.Axes.Ranked)
+	}
+
+	// The list shows the card's Nota.
+	players, err := league.LoadSeasonPlayers(t.Context(), f.db, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fronts, err := Fronts(t.Context(), f.db, players)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fronts[f.gen[2]].Overall; !reflect.DeepEqual(got, mid.Overall) {
+		t.Errorf("front overall %+v, card %+v", got, mid.Overall)
+	}
+}
+
+// A season deleted with its games (seed -replace) takes them along.
+func TestDeleteSeasonWithGames(t *testing.T) {
+	f := newLeagueFixture(t)
+	s := f.series(2, 0)
+	f.typed(s, 1, f.team)
+	f.exec(`DELETE FROM seasons`)
+	var n int
+	if err := f.db.QueryRow(`SELECT COUNT(*) FROM series_game_players`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("%d lines left, err %v", n, err)
+	}
+}
+
+func (f *fixture) exec(query string, args ...any) {
+	f.t.Helper()
+	if _, err := f.db.ExecContext(f.t.Context(), query, args...); err != nil {
+		f.t.Fatal(err)
+	}
+}

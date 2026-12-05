@@ -1,0 +1,128 @@
+package cards
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strings"
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
+)
+
+// The ranked view (docs/riot_data.md, Ranked view): the median of the card
+// queue's games per metric, shrunk toward the position's typical value
+// (score 60), never compared with league players.
+
+// smallRanked marks a ranked axis resting on fewer games than this.
+const smallRanked = 30
+
+var rankedRules = rules{
+	minMetricGames: minGames,
+	minAxisGames:   minGames,
+	smallBelow:     smallRanked,
+	agg:            func(m Metric) Agg { return m.Agg },
+}
+
+// RankedAxes scores a player's ranked games on b: rows are the card
+// queue's usable games, cardPosition the card's position. The axes use the
+// games at the card position when it has minGames of them; else the games
+// at the lane with the most, when that lane has minGames; else every game,
+// with the card position's anchors.
+func RankedAxes(b *Benchmarks, rows []Row, cardPosition league.Position) *AxisSeries {
+	pos, games := axesGames(rows, cardPosition)
+	aggs := make([]*aggregate, len(Metrics))
+	for i, m := range Metrics {
+		pb := b.position(m, pos)
+		if pb == nil {
+			continue
+		}
+		g := &aggregate{}
+		var xs []float64
+		for _, r := range games {
+			if v := r.Values[i]; v.Valid {
+				xs = append(xs, v.Float64)
+				if v.Float64 > 0 {
+					g.hits++
+				}
+			}
+		}
+		if g.n = len(xs); g.n > 0 {
+			if m.Agg == AggMedian {
+				g.real = median(xs)
+			} else {
+				g.real = mean(xs)
+			}
+			g.score = pb.score(shrink(g.real, pb.Typical, g.n, b.Metrics[m.Column].K, m.Agg), m.LowerIsBetter)
+		}
+		aggs[i] = g
+	}
+	return assemble(pos, len(games), aggs, rankedRules)
+}
+
+// axesGames picks the position whose anchors score the ranked axes and the
+// games behind them.
+func axesGames(rows []Row, cardPosition league.Position) (league.Position, []Row) {
+	at := func(p league.Position) []Row {
+		var out []Row
+		for _, r := range rows {
+			if r.Position == p {
+				out = append(out, r)
+			}
+		}
+		return out
+	}
+	if games := at(cardPosition); cardPosition != "" && len(games) >= minGames {
+		return cardPosition, games
+	}
+	var best []Row
+	for _, l := range lanes {
+		if games := at(l.position); len(games) > len(best) {
+			best = games
+		}
+	}
+	if len(best) >= minGames {
+		return best[0].Position, best
+	}
+	return cardPosition, rows
+}
+
+func mean(xs []float64) float64 {
+	sum := 0.0
+	for _, x := range xs {
+		sum += x
+	}
+	return sum / float64(len(xs))
+}
+
+// rankedQuery loads an account's usable games in a queue as Rows.
+var rankedQuery = func() string {
+	cols := []string{"COALESCE(position, '')", "time_played"}
+	for _, m := range Metrics {
+		cols = append(cols, m.Column)
+	}
+	return "SELECT " + strings.Join(cols, ", ") + " FROM card_games WHERE puuid = ? AND queue_id = ? AND usable = 1"
+}()
+
+// rankedRows returns the usable games of puuid in q.
+func rankedRows(ctx context.Context, db *sql.DB, puuid string, q queue) ([]Row, error) {
+	rows, err := db.QueryContext(ctx, rankedQuery, puuid, q.id)
+	if err != nil {
+		return nil, fmt.Errorf("load ranked card games: %w", err)
+	}
+	defer rows.Close()
+	var out []Row
+	for rows.Next() {
+		r := Row{PUUID: puuid, Values: make([]sql.NullFloat64, len(Metrics))}
+		var seconds int
+		dest := []any{&r.Position, &seconds}
+		for i := range r.Values {
+			dest = append(dest, &r.Values[i])
+		}
+		if err := rows.Scan(dest...); err != nil {
+			return nil, err
+		}
+		r.Minutes = float64(seconds) / 60
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
