@@ -8,7 +8,7 @@ export interface Me {
   user: { id: number; discordId: string; name: string; avatarUrl: string }
   roles: Role[]
   // The player the user is linked to (a claim or a free agent approval).
-  player: { id: number; nickname: string; riotId: string | null } | null
+  player: { id: number; slug: string; nickname: string; riotId: string | null } | null
   presides: number | null // the team the user presides: the president panel
 }
 

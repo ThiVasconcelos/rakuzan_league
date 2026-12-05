@@ -112,12 +112,19 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) {
 
 // meView is GET /api/me.
 type meView struct {
-	User   auth.User           `json:"user"`
-	Roles  []auth.Role         `json:"roles"`
-	Player *accounts.PlayerRef `json:"player"` // the player the user is linked to; null: none
+	User   auth.User   `json:"user"`
+	Roles  []auth.Role `json:"roles"`
+	Player *mePlayer   `json:"player"` // the player the user is linked to; null: none
 	// Presides is the id of the team the user presides this season (the
 	// president panel); null: none.
 	Presides *int64 `json:"presides"`
+}
+
+// mePlayer is the player a user is linked to, with the slug of their page
+// (/jogadores/:id-:slug).
+type mePlayer struct {
+	accounts.PlayerRef
+	Slug string `json:"slug"`
 }
 
 // me returns the signed-in user, or 401 with unauthorized — auth_disabled
@@ -133,7 +140,10 @@ func (s *server) me(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, "load linked player", err)
 		return
 	}
-	view := meView{User: u, Roles: u.Roles, Player: player}
+	view := meView{User: u, Roles: u.Roles}
+	if player != nil {
+		view.Player = &mePlayer{PlayerRef: *player, Slug: league.Slug(player.Nickname)}
+	}
 	switch team, err := league.PresidentTeam(r.Context(), s.db, u.ID); {
 	case err == nil:
 		view.Presides = &team
