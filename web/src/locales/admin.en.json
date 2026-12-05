@@ -18,7 +18,8 @@
       "queue": "Queue",
       "series": "Series",
       "rosters": "Rosters",
-      "activity": "Activity"
+      "activity": "Activity",
+      "admins": "Admins"
     }
   },
   "president": {
@@ -109,7 +110,8 @@
   "score": {
     "option": "{{a}} {{scoreA}}, {{b}} {{scoreB}}",
     "walkover": "Walkover",
-    "noShow": "{{team}} did not show up"
+    "noShow": "{{team}} did not show up",
+    "bothNoShow": "Neither showed up"
   },
   "roster": {
     "jump": "Go to team",
@@ -137,6 +139,12 @@
     "remove": "Remove",
     "removeConfirm": "Remove {{nickname}}",
     "removed": "{{nickname}} left the roster",
+    "unlink": "Unlink",
+    "unlinkOf": "Unlink {{name}} from {{nickname}}",
+    "unlinkWhat": "{{name}} can then claim another player. {{nickname}} keeps everything else — team or free agent spot, tavern wallet, card — and {{name}}'s MVP votes stay.",
+    "unlinkPresident": "{{nickname}} stays president: {{name}} loses the president panel.",
+    "unlinkConfirm": "Unlink {{name}}",
+    "unlinked": "{{name}} unlinked from {{nickname}}",
     "save": "Save",
     "send": "Send for approval",
     "saved": "Player saved",
@@ -190,7 +198,8 @@
       "series": "series {{id}}",
       "team": "team {{id}}",
       "player": "player {{id}}",
-      "other": "no. {{id}}"
+      "other": "no. {{id}}",
+      "user": "user {{id}}"
     },
     "action": {
       "series": {
@@ -198,7 +207,12 @@
         "result": "recorded the result",
         "clear": "removed the result",
         "confirm_schedule": "confirmed the time",
-        "confirm_result": "confirmed the result"
+        "confirm_result": "confirmed the result",
+        "game": {
+          "scoreboard": "saved a game of",
+          "match": "attached a Riot match to",
+          "delete": "removed a game of"
+        }
       },
       "roster": {
         "add": "added",
@@ -215,6 +229,7 @@
       "player": {
         "edit": "edited the player",
         "refresh": "refreshed the Riot data",
+        "unlink": "unlinked a Discord account from",
         "approve": "approved the free agent",
         "reject": "rejected the free agent"
       },
@@ -236,6 +251,10 @@
         "request": "sent the Riot ID",
         "approve": "approved a Riot ID",
         "reject": "rejected a Riot ID"
+      },
+      "admin": {
+        "grant": "made an admin",
+        "revoke": "revoked admin"
       }
     }
   },
@@ -265,6 +284,7 @@
     "player_not_found": "That player does not exist.",
     "not_pending": "That was already decided.",
     "player_linked": "The player is already linked to another account.",
+    "not_linked": "The player is not linked to any account anymore.",
     "user_linked": "That account is already linked to another player.",
     "invalid_nickname": "Write a nickname of up to 24 characters.",
     "nickname_taken": "Another player has that nickname.",
@@ -278,6 +298,94 @@
     "riot_unavailable": "The Riot API did not answer. Try again in a moment.",
     "slow_down": "Too many Riot checks in a short time. Wait a minute.",
     "internal": "Something went wrong on the server.",
-    "network": "No connection to the server."
+    "network": "No connection to the server.",
+    "needs_winner": "A playoff series needs a winner: postpone it instead.",
+    "invalid_user_id": "That user isn't valid.",
+    "user_not_found": "That person never signed in on the site.",
+    "root_admin": "Root admins are set on the server, not in the panel.",
+    "already_admin": "They are already an admin.",
+    "not_granted": "They are not an admin anymore.",
+    "own_grant": "You can't revoke your own admin: another admin can.",
+    "invalid_body": "Invalid request. Reload the page and try again.",
+    "invalid_game_number": "That game number does not fit this series.",
+    "invalid_scoreboard": "Something in the scoreboard is off: ten players, five per team, each lane once, different champions, 10 to 90 minutes, and nobody with more kills and assists than the team's kills.",
+    "invalid_match_id": "Invalid match ID: BR1_ and the digits.",
+    "game_not_found": "That game was not saved.",
+    "match_not_found": "Riot has no such match. Plain custom games don't show in the API.",
+    "series_not_played": "Record the series' played result (not a walkover) before its games.",
+    "game_out_of_range": "The series score has fewer games.",
+    "winner_mismatch": "With that winner a team would have more game wins than the series score.",
+    "match_attached": "That match is already on another game.",
+    "match_not_custom": "That is not a custom game on Summoner's Rift.",
+    "match_incomplete": "The match was remade or did not finish.",
+    "roster_mismatch": "The match's ten players are not the two rosters, five per side."
+  },
+  "admins": {
+    "title": "Admins",
+    "intro": "Admins run the championship. The root admins are set on the server; any admin can make someone who has signed in an admin, and take it back. Here, too, anyone linked to a player — on a team or not — can be unlinked.",
+    "current": "Current admins",
+    "root": "Root",
+    "rootNote": "Root admin: set on the server, not here",
+    "grantedBy": "Made admin by {{name}} on {{date}}",
+    "you": "You",
+    "ownNote": "Another admin can take yours back",
+    "player": "Plays as",
+    "noPlayer": "No linked player",
+    "lastSeen": "Last signed in {{date}}",
+    "add": "Add an admin",
+    "addNote": "Only people who have signed in on the site show up here. Someone missing? Ask them to sign in with Discord once, then reload this tab.",
+    "search": "Search by Discord name or player",
+    "noMatch": "Nobody matches \"{{query}}\".",
+    "nobody": "Everyone who has signed in is already an admin.",
+    "grant": "Make admin",
+    "grantLabel": "Make {{name}} an admin",
+    "revoke": "Revoke",
+    "revokeLabel": "Revoke admin from {{name}}",
+    "confirmGrant": "Make {{name}} an admin? They can do everything you can.",
+    "confirmRevoke": "Revoke admin from {{name}}? It takes effect at once.",
+    "confirmUnlink": "Unlink {{name}} from {{nickname}}?",
+    "confirm": "Confirm",
+    "granted": "{{name}} is now an admin.",
+    "revoked": "{{name}} is no longer an admin."
+  },
+  "games": {
+    "title": "Championship games",
+    "note": "Each game's numbers feed the player cards: the championship series and the Nota Rakuzan. They never change the series result.",
+    "loading": "Loading games…",
+    "game": "Game {{n}}",
+    "gameStored": "Game {{n}}, saved",
+    "typed": "Typed from the post-game screen.",
+    "fromRiot": "Riot match {{match}}.",
+    "blueSide": "Blue side",
+    "winner": "Winner",
+    "duration": "Duration",
+    "durationHint": "mm:ss, from the post-game screen.",
+    "blueTeam": "{{team}} · blue side",
+    "redTeam": "{{team}} · red side",
+    "player": "Player",
+    "champion": "Champion",
+    "stat": {
+      "kills": "Kills",
+      "deaths": "Deaths",
+      "assists": "Assists",
+      "cs": "CS",
+      "gold": "Gold",
+      "damage": "Damage",
+      "visionScore": "Vision"
+    },
+    "save": "Save game",
+    "saved": "Game {{n}} saved",
+    "remove": "Remove",
+    "removeConfirm": "Remove game {{n}}",
+    "removed": "Game {{n}} removed",
+    "matchId": "Attach a Riot match",
+    "matchIdHint": "BR1_ and the digits, or the digits alone. Tournament-code games only: Riot's API cannot read plain custom games.",
+    "attach": "Attach",
+    "attached": "Match attached to game {{n}}",
+    "invalid": {
+      "winner": "Pick the winner.",
+      "duration": "Duration between 10:00 and 90:00.",
+      "form": "Complete the marked fields: a player, a champion from the list and whole numbers (0 or more)."
+    }
   }
 }

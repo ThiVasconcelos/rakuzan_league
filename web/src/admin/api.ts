@@ -103,8 +103,24 @@ export interface PresidentPanel {
   competitionRunning: boolean // a signing now waits for an admin
 }
 
-// A score to record: played, or a walkover naming the team that did not show up.
-export type ResultInput = { scoreA: number; scoreB: number } | { forfeit: number }
+// A score to record: played, a walkover naming the team that did not show
+// up, or a double walkover — neither did, both on zero.
+export type ResultInput = { scoreA: number; scoreB: number } | { forfeit: number } | DoubleWalkover
+export type DoubleWalkover = { scoreA: 0; scoreB: 0; doubleWalkover: true }
+export const DOUBLE_WALKOVER: DoubleWalkover = { scoreA: 0, scoreB: 0, doubleWalkover: true }
+
+// Someone who signed in at least once, as the Admins tab lists them
+// (internal/auth/admins.go, docs/auth.md → Roles).
+export interface Member {
+  id: number
+  discordId: string
+  name: string
+  avatarUrl: string
+  lastLoginAt: string
+  admin?: 'root' | 'granted' // absent: not an admin
+  grant: { by: { id: number; name: string }; at: string } | null
+  player: { id: number; nickname: string; slug: string } | null
+}
 
 // The codes the panels explain (docs/auth.md, docs/league_rules.md); any
 // other is 'internal', a failed request 'network'.
@@ -117,6 +133,7 @@ const CODES = [
   'series_not_found',
   'outside_week',
   'invalid_score',
+  'needs_winner',
   'sides_undecided',
   'not_in_series',
   'result_recorded',
@@ -134,6 +151,7 @@ const CODES = [
   'player_not_found',
   'not_pending',
   'player_linked',
+  'not_linked',
   'user_linked',
   'invalid_nickname',
   'nickname_taken',
@@ -146,6 +164,26 @@ const CODES = [
   'duplicate_position',
   'riot_unavailable',
   'slow_down',
+  'invalid_user_id',
+  'user_not_found',
+  'root_admin',
+  'already_admin',
+  'not_granted',
+  'own_grant',
+  // Championship games (docs/league_rules.md, Championship games).
+  'invalid_body',
+  'invalid_game_number',
+  'invalid_scoreboard',
+  'invalid_match_id',
+  'game_not_found',
+  'match_not_found',
+  'series_not_played',
+  'game_out_of_range',
+  'winner_mismatch',
+  'match_attached',
+  'match_not_custom',
+  'match_incomplete',
+  'roster_mismatch',
 ] as const
 
 export type ErrorCode = (typeof CODES)[number] | 'internal' | 'network'
@@ -169,7 +207,8 @@ export const admin = {
     call<void>('POST', `/api/admin/teams/${teamId}/players/${playerId}/${verb}`),
   schedule: (seriesId: number, scheduledAt: string | null) =>
     call<void>('PUT', `/api/admin/series/${seriesId}/schedule`, { scheduledAt }),
-  result: (seriesId: number, result: ResultInput) => call<void>('PUT', `/api/admin/series/${seriesId}/result`, result),
+  result: (seriesId: number, result: ResultInput) =>
+    call<void>('PUT', `/api/admin/series/${seriesId}/result`, 'doubleWalkover' in result ? { doubleWalkover: true } : result),
   clearResult: (seriesId: number) => call<void>('DELETE', `/api/admin/series/${seriesId}/result`),
   addPlayer: (teamId: number, player: NewPlayer) => call<RosterPlayer>('POST', `/api/admin/teams/${teamId}/players`, player),
   removePlayer: (teamId: number, playerId: number) => call<void>('DELETE', `/api/admin/teams/${teamId}/players/${playerId}`),
@@ -178,6 +217,19 @@ export const admin = {
   editPlayer: (playerId: number, nickname: string, riotId: string) =>
     call<void>('PATCH', `/api/admin/players/${playerId}`, { nickname, riotId }),
   refresh: (playerId: number) => call<Refreshed>('POST', `/api/admin/players/${playerId}/refresh`),
+  unlink: (playerId: number) => call<void>('DELETE', `/api/admin/players/${playerId}/link`), // accounts.go
+  members: () => call<{ users: Member[] }>('GET', '/api/admin/admins').then((r) => r.users),
+  grant: (userId: number) => call<void>('PUT', `/api/admin/admins/${userId}`),
+  revoke: (userId: number) => call<void>('DELETE', `/api/admin/admins/${userId}`),
+  // Championship games (internal/api/leaguegames.go).
+  games: (seriesId: number) =>
+    call<{ games: SeriesGame[] }>('GET', `/api/admin/series/${seriesId}/games`).then((r) => r.games),
+  saveGame: (seriesId: number, number: number, game: ScoreboardInput) =>
+    call<SeriesGame>('PUT', `/api/admin/series/${seriesId}/games/${number}/scoreboard`, game),
+  attachMatch: (seriesId: number, number: number, matchId: string) =>
+    call<SeriesGame>('PUT', `/api/admin/series/${seriesId}/games/${number}/match`, { matchId }),
+  deleteGame: (seriesId: number, number: number) => call<void>('DELETE', `/api/admin/series/${seriesId}/games/${number}`),
+  champions: () => call<{ champions: ChampionKey[] }>('GET', '/api/admin/champions').then((r) => r.champions),
 }
 
 export const president = {
@@ -196,6 +248,56 @@ export const president = {
   // The free agent board: the players list's free agents, with their card front.
   freeAgents: () =>
     call<{ players: PlayerSummary[] }>('GET', '/api/players').then((r) => r.players.filter((p) => p.freeAgent)),
+}
+
+// A championship game of a series (docs/league_rules.md, Championship
+// games): typed from the post-game screen ('manual') or attached from a
+// Riot match. The shares are percentages, null when the team total is 0.
+export interface SeriesGame {
+  number: number
+  source: 'manual' | 'riot'
+  matchId: string | null
+  blueTeamId: number
+  winnerTeamId: number
+  duration: number // seconds
+  playedAt: string
+  players: GameLine[] // blue side first, by lane
+}
+
+export interface GameStats {
+  kills: number
+  deaths: number
+  assists: number
+  cs: number
+  gold: number
+  damage: number // to champions
+  visionScore: number
+}
+
+export interface GameLine extends GameStats {
+  playerId: number
+  nickname: string
+  teamId: number
+  position: Position
+  champion: { id: string; name: string }
+  killParticipation: number | null
+  damageShare: number | null
+}
+
+// A typed scoreboard: playedAt null takes the series' agreed time.
+export interface ScoreboardInput {
+  blueTeamId: number
+  winnerTeamId: number
+  duration: number
+  playedAt: string | null
+  players: (GameStats & { playerId: number; teamId: number; position: Position; championId: number })[]
+}
+
+// A champion for the scoreboard's picker: key is the championId.
+export interface ChampionKey {
+  key: number
+  id: string
+  name: string
 }
 
 export interface NewPlayer {

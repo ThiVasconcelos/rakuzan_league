@@ -20,12 +20,16 @@ const RIOT_ID_ERRORS: ErrorCode[] = [
 ]
 
 // "Quero jogar" (docs/league_rules.md, Player registration): the nickname
-// the site shows and a BR Riot ID, pending an admin; then its status.
+// the site shows and a BR Riot ID, pending an admin; then its status. An
+// approved registration is the user's while they stay linked to its player:
+// once an admin unlinks them, they may claim it back or register again.
 export function FreeAgentFlow({ me, requests, reload }: { me: Me; requests: Requests; reload: () => void }) {
   const { t } = useTranslation('join')
   const registration = requests.freeAgent
+  const approved = registration?.status === 'approved' || registration?.status === 'signed'
+  const unlinked = approved && me.player?.id !== registration.player.id
 
-  if (registration && registration.status !== 'rejected' && registration.status !== 'cancelled')
+  if (registration && (registration.status === 'pending' || (approved && !unlinked)))
     return <Registration registration={registration} timeZone={requests.timezone} />
   if (me.player) return <p className="notice">{t('freeAgent.linked', { nickname: me.player.nickname })}</p>
   if (requests.claims.some((c) => c.status === 'pending'))
@@ -37,7 +41,19 @@ export function FreeAgentFlow({ me, requests, reload }: { me: Me; requests: Requ
         </Link>
       </p>
     )
-  return <FreeAgentForm again={registration !== null} onSent={reload} />
+  return (
+    <>
+      {unlinked && (
+        <p className="notice">
+          {t('freeAgent.unlinked', { nickname: registration.player.nickname })}{' '}
+          <Link className="text-link" to={flowLink('claim', registration.player.id)}>
+            {t('freeAgent.claimBack', { nickname: registration.player.nickname })}
+          </Link>
+        </p>
+      )}
+      <FreeAgentForm again={registration?.status === 'rejected'} onSent={reload} />
+    </>
+  )
 }
 
 // The registration as the admin sees it, and what happens next.

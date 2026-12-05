@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -31,6 +32,7 @@ var accountErrors = []struct {
 	{accounts.ErrNotPending, http.StatusConflict, "not_pending"},
 	{accounts.ErrNotClaimable, http.StatusConflict, "not_claimable"},
 	{accounts.ErrPlayerLinked, http.StatusConflict, "player_linked"},
+	{accounts.ErrNotLinked, http.StatusConflict, "not_linked"},
 	{accounts.ErrUserLinked, http.StatusConflict, "user_linked"},
 	{accounts.ErrClaimPending, http.StatusConflict, "claim_pending"},
 	{accounts.ErrNoRiotAccount, http.StatusConflict, "no_riot_account"},
@@ -62,7 +64,8 @@ var accountErrors = []struct {
 
 // accountRoutes registers the ways into the league and onto a player:
 // claims, free agents and team applications (docs/league_rules.md). The
-// admin decides them from the admin panel.
+// admin decides them from the admin panel, and alone unlinks a user from
+// their player.
 func (s *server) accountRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/claims", s.requireUser(s.createClaim))
 	mux.HandleFunc("DELETE /api/claims/{id}", s.requireUser(s.cancelClaim))
@@ -71,6 +74,7 @@ func (s *server) accountRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/free-agents", s.requireUser(s.registerFreeAgent))
 	mux.HandleFunc("POST /api/team-applications", s.requireUser(s.applyTeam))
 	mux.HandleFunc("GET /api/me/requests", s.requireUser(s.myRequests))
+	mux.HandleFunc("DELETE /api/admin/players/{id}/link", s.requireAdmin(s.unlinkPlayer))
 }
 
 // createClaim starts the user's claim on a player, {"playerId": 7}.
@@ -149,6 +153,22 @@ func (s *server) applyTeam(w http.ResponseWriter, r *http.Request) {
 	u, _ := auth.UserFrom(r.Context())
 	app, err := s.accounts.ApplyTeam(r.Context(), u.ID, body.Tag, body.Name, body.Color, body.Players)
 	s.writeAccounts(w, http.StatusCreated, app, err)
+}
+
+// unlinkPlayer frees a player from the Discord user linked to it, so the
+// user can claim another player. The audit entry is about the user, as an
+// admin grant's is: who unlinked whom, from which player.
+func (s *server) unlinkPlayer(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id", codeInvalidPlayerID)
+	if !ok {
+		return
+	}
+	user, player, err := s.accounts.Unlink(r.Context(), id)
+	if err == nil {
+		s.audit(r, "player.unlink", fmt.Sprintf("user:%d", user.ID),
+			map[string]any{"name": user.Name, "player": player.ID, "nickname": player.Nickname})
+	}
+	s.writeAccounts(w, http.StatusNoContent, nil, err)
 }
 
 // myRequests returns the user's own claims, free agent registration and team

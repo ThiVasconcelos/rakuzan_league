@@ -5,7 +5,7 @@
     "label": "Como você quer participar",
     "claim": {
       "title": "Sou eu",
-      "body": "Já estou num time: ligue sua conta ao seu jogador e ganhe sua carta."
+      "body": "Já estou num time ou entre os free agents: ligue sua conta ao seu jogador e ganhe sua carta."
     },
     "freeAgent": {
       "title": "Quero jogar",
@@ -44,16 +44,18 @@
     "signed": "Contratado"
   },
   "claim": {
-    "intro": "Ache seu nick no elenco do seu time e confirme. Depois, prove que a conta é sua pelo ícone de perfil, na hora — ou espere um admin aprovar.",
+    "intro": "Ache seu nick no elenco do seu time, ou entre os free agents, e confirme. Depois, prove que a conta é sua pelo ícone de perfil, na hora — ou espere um admin aprovar.",
     "search": {
       "label": "Ache seu jogador",
       "placeholder": "Nick ou Riot ID",
       "empty": "Nenhum jogador livre encontrado para “{{query}}”."
     },
-    "allTaken": "Todos os jogadores dos times já estão ligados a uma conta.",
+    "allTaken": "Todos os jogadores da temporada já estão ligados a uma conta.",
     "missing": "Não achou seu nick? Se alguém já reivindicou seu jogador, fale com um admin. Ainda sem time?",
     "missingLink": "Entre como free agent",
     "noRiotId": "Sem Riot ID ainda",
+    "freeAgents": "Free agents",
+    "freeAgent": "Free agent",
     "confirm": {
       "title": "Você é {{nickname}}?",
       "body": "Ao confirmar, seu pedido entra na fila do admin. Com o Riot ID registrado, dá para provar na hora pelo ícone de perfil.",
@@ -97,6 +99,7 @@
       "page": "Ver minha página"
     },
     "linked": "Sua conta já está ligada a {{nickname}}.",
+    "switch": "Para trocar de jogador, peça a um admin para desvincular sua conta. Depois, reivindique o outro aqui, como sempre: pelo ícone ou com a aprovação de um admin.",
     "freeAgentPending": "Você tem uma inscrição de free agent aguardando o admin. Enquanto ela estiver pendente, não dá para reivindicar um jogador."
   },
   "freeAgent": {
@@ -112,6 +115,8 @@
     },
     "submit": "Enviar inscrição",
     "again": "Sua inscrição anterior foi recusada. Pode enviar de novo.",
+    "unlinked": "Um admin desvinculou sua conta de {{nickname}}. Para jogar com outra conta, inscreva-se de novo abaixo.",
+    "claimBack": "Reivindicar {{nickname}} de volta",
     "linked": "Sua conta já está ligada a {{nickname}}: free agent é para quem ainda não tem jogador.",
     "claimPending": "Você tem um pedido “Sou eu” aguardando. Cancele-o se preferir entrar como free agent.",
     "toClaim": "Ver o pedido",
@@ -161,9 +166,9 @@
     "player_not_found": "Jogador não encontrado.",
     "claim_not_found": "Pedido não encontrado.",
     "not_pending": "Esse pedido já foi decidido.",
-    "not_claimable": "Esse jogador não está em nenhum time desta temporada.",
+    "not_claimable": "Esse jogador não está em nenhum time nem no quadro de free agents desta temporada.",
     "player_linked": "Esse jogador já está ligado a outra conta. Se é você, fale com um admin.",
-    "user_linked": "Sua conta já está ligada a um jogador.",
+    "user_linked": "Sua conta já está ligada a um jogador. Para trocar, peça a um admin para desvincular.",
     "claim_pending": "Você já tem um pedido “Sou eu” aguardando.",
     "no_riot_account": "Esse jogador ainda não tem conta da Riot ligada: a prova pelo ícone não está disponível.",
     "no_icon_challenge": "Mostre um ícone primeiro.",

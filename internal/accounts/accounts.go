@@ -1,8 +1,9 @@
 // Package accounts runs the ways into the league and onto a player: a
-// signed-in user claiming a rostered player, free agent registrations and
-// team applications. Every entry waits for an admin, except a claim proven by
-// the profile icon check. Rules: docs/league_rules.md (Player registration,
-// Linking a Discord account to a player); API: docs/auth.md (Accounts API).
+// signed-in user claiming a player of the season, free agent registrations
+// and team applications. Every entry waits for an admin, except a claim
+// proven by the profile icon check; only an admin unlinks a user from their
+// player. Rules: docs/league_rules.md (Player registration, Linking a Discord
+// account to a player); API: docs/auth.md (Accounts API).
 package accounts
 
 import (
@@ -48,8 +49,9 @@ var (
 	ErrPlayerNotFound      = errors.New("accounts: player not found")
 	ErrNotPending          = errors.New("accounts: already decided")
 
-	ErrNotClaimable     = errors.New("accounts: player is not on a team of the current season")
+	ErrNotClaimable     = errors.New("accounts: player is neither on a team nor a free agent of the current season")
 	ErrPlayerLinked     = errors.New("accounts: player already linked to another user")
+	ErrNotLinked        = errors.New("accounts: player not linked to a user")
 	ErrUserLinked       = errors.New("accounts: user already linked to a player")
 	ErrClaimPending     = errors.New("accounts: user already has a pending claim")
 	ErrNoRiotAccount    = errors.New("accounts: player has no Riot account linked")

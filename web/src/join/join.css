@@ -27,6 +27,11 @@
   justify-items: start;
 }
 
+/* Linked: to whom, and how to switch, at a readable measure. */
+.join-linked {
+  max-width: 640px;
+}
+
 .join-flow__title {
   font: var(--font-title);
   text-transform: uppercase;
@@ -47,7 +52,7 @@
 }
 
 .join-search {
-  max-width: 360px;
+  max-width: var(--search-max);
 }
 
 .join-actions {

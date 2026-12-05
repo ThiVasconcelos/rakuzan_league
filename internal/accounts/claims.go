@@ -48,7 +48,9 @@ type Challenge struct {
 	ExpiresAt string `json:"expiresAt"`
 }
 
-// CreateClaim records the user's claim on a player of the current season.
+// CreateClaim records the user's claim on a player of the current season:
+// one on the players list (league.LoadSeasonPlayers), with an approved
+// roster entry or on the free agent board, and linked to no one.
 func (s *Service) CreateClaim(ctx context.Context, userID, playerID int64) (Claim, error) {
 	season, err := league.CurrentSeasonID(ctx, s.db)
 	if errors.Is(err, league.ErrNoSeason) {
@@ -72,8 +74,10 @@ func (s *Service) CreateClaim(ctx context.Context, userID, playerID int64) (Clai
 	err = tx.QueryRowContext(ctx, `
 		SELECT p.user_id, EXISTS (
 			SELECT 1 FROM roster_entries r JOIN teams t ON t.id = r.team_id
-			WHERE r.player_id = p.id AND r.status = 'approved' AND t.season_id = ?)
-		FROM players p WHERE p.id = ?`, season, playerID).Scan(&holder, &claimable)
+			WHERE r.player_id = p.id AND r.status = 'approved' AND t.season_id = ?1)
+		OR EXISTS (
+			SELECT 1 FROM free_agents f WHERE f.player_id = p.id AND f.status = 'approved' AND f.season_id = ?1)
+		FROM players p WHERE p.id = ?2`, season, playerID).Scan(&holder, &claimable)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return Claim{}, ErrPlayerNotFound
@@ -322,6 +326,45 @@ func linkUser(ctx context.Context, tx *sql.Tx, userID, playerID int64) error {
 		return err
 	}
 	return changed(res, ErrPlayerLinked)
+}
+
+// Unlink frees the player from the user linked to it, decided by an admin,
+// and returns both. Only the link goes: the player keeps their roster entry,
+// president role, free agent registration, wallet and card, and can be
+// claimed again; the user keeps their requests and MVP votes, and may claim
+// a player or register as a free agent again.
+func (s *Service) Unlink(ctx context.Context, playerID int64) (UserRef, PlayerRef, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return UserRef{}, PlayerRef{}, err
+	}
+	defer tx.Rollback()
+	var (
+		p               = PlayerRef{ID: playerID}
+		riotID          sql.NullString
+		userID          sql.NullInt64
+		discordID, name sql.NullString
+	)
+	err = tx.QueryRowContext(ctx, `
+		SELECT p.nickname, p.riot_game_name || '#' || p.riot_tag_line, u.id, u.discord_id, u.name
+		FROM players p LEFT JOIN users u ON u.id = p.user_id WHERE p.id = ?`,
+		playerID).Scan(&p.Nickname, &riotID, &userID, &discordID, &name)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return UserRef{}, PlayerRef{}, ErrPlayerNotFound
+	case err != nil:
+		return UserRef{}, PlayerRef{}, err
+	case !userID.Valid:
+		return UserRef{}, PlayerRef{}, ErrNotLinked
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE players SET user_id = NULL WHERE id = ?`, playerID); err != nil {
+		return UserRef{}, PlayerRef{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return UserRef{}, PlayerRef{}, err
+	}
+	p.RiotID = nullable(riotID)
+	return UserRef{ID: userID.Int64, DiscordID: discordID.String, Name: name.String}, p, nil
 }
 
 // pendingClaim is what the icon check needs from a claim.

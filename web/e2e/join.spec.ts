@@ -280,7 +280,8 @@ test('registers a free agent and shows the request', async ({ page }) => {
   await expect(requests).toContainText('Aguardando admin')
   await expect(requests).toContainText('04/12, 18:00') // NOW in São Paulo; Tokyo reads 05/12, 06:00
 
-  // Approved: their page and the board.
+  // Approved, which links the user: their page and the board.
+  account.player = { id: 9001, slug: 'nova', nickname: 'Nova', riotId: 'Nova#BR1' }
   account.requests = { ...NO_REQUESTS, freeAgent: { ...registration, status: 'approved', decidedAt: NOW } }
   await page.reload()
   await expect(flow.getByRole('link', { name: 'Ver minha página' })).toHaveAttribute('href', '/jogadores/9001')
@@ -388,12 +389,78 @@ test('sends a linked user to their page and a new one to join', async ({ page, r
   await expect(dialog).toHaveCount(0)
   await expect(page.getByText('Escolha um caminho acima para começar.')).toBeVisible()
 
-  // Linked: the claim flow says so, and no flow asks for a player again.
+  // Linked: the claim flow says so, and that switching goes through an
+  // admin; no flow asks for a player again.
   account.player = { id: pitbull.id, slug: 'pitbull', nickname: 'Pitbull', riotId: null }
   await page.goto('/participar?via=sou-eu')
   const claim = page.getByRole('region', { name: 'Sou eu' })
   await expect(claim).toContainText('Sua conta já está ligada a Pitbull.')
   await expect(claim.getByRole('link')).toHaveAttribute('href', `/jogadores/${pitbull.id}-pitbull`)
+  await expect(claim).toContainText('Para trocar de jogador, peça a um admin para desvincular sua conta.')
+  await expect(claim.getByRole('searchbox')).toHaveCount(0)
+  expect(await overflow(page)).toBe(0)
   await page.goto('/participar?via=free-agent')
   await expect(page.getByRole('region', { name: 'Quero jogar' })).toContainText('free agent é para quem ainda não tem jogador')
+})
+
+test('lets an unlinked free agent claim their player back or register again', async ({ page }) => {
+  // An admin unlinked the user from Nova, the free agent they registered:
+  // Nova stays on the board, claimable like any player of the season.
+  const nova = { id: 9001, nickname: 'Nova', riotId: 'Nova#BR1' }
+  await page.route('**/api/players', async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    const onBoard = { team: null, president: false, freeAgent: true, substitute: false, linked: false, slug: 'nova' }
+    body.players.push({ ...body.players[0], ...nova, ...onBoard })
+    await route.fulfill({ response, json: body })
+  })
+  const registration = { player: nova, status: 'approved', createdAt: NOW, decidedAt: NOW }
+  const account: Account = { player: null, requests: { ...NO_REQUESTS, freeAgent: registration } }
+  await signIn(page, account)
+  await page.route('**/api/claims', on('POST', async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ playerId: nova.id })
+    const claim = { ...claimOf({ ...nova, team: null }), iconCheck: false }
+    account.requests = { ...NO_REQUESTS, freeAgent: registration, claims: [claim] }
+    await route.fulfill({ status: 201, json: claim })
+  }))
+
+  // Nova's page offers the claim, like any unlinked player of the season.
+  await page.goto(`/jogadores/${nova.id}-nova`)
+  await expect(page.getByRole('link', { name: 'Reivindicar este jogador' })).toHaveAttribute(
+    'href',
+    `/participar?via=sou-eu&jogador=${nova.id}#pedido`,
+  )
+
+  // The registration is no longer theirs: no page, and the form is back.
+  await page.goto('/participar?via=free-agent')
+  const flow = page.getByRole('region', { name: 'Quero jogar' })
+  await expect(flow).toContainText('Um admin desvinculou sua conta de Nova.')
+  await expect(flow.getByRole('textbox', { name: 'Nick' })).toBeVisible()
+  await expect(flow).not.toContainText('Sua inscrição anterior foi recusada')
+  const requests = page.getByRole('region', { name: 'Meus pedidos' })
+  await expect(requests).toContainText('Free agent · Nova')
+  await expect(requests.getByRole('link', { name: 'Minha página' })).toHaveCount(0)
+  expect(await overflow(page)).toBe(0)
+
+  // Claiming Nova back opens "É você?" on Nova, as a free agent.
+  await flow.getByRole('link', { name: 'Reivindicar Nova de volta' }).click()
+  await expect(page).toHaveURL(new RegExp(`/participar\\?via=sou-eu&jogador=${nova.id}#pedido$`))
+  const claim = page.getByRole('region', { name: 'Sou eu' })
+  await expect(claim.getByRole('heading', { name: 'Você é Nova?' })).toBeFocused()
+  await expect(claim).toContainText('Nova#BR1 · Free agent')
+  expect(await overflow(page)).toBe(0)
+
+  // In the picker, the free agents come after the teams.
+  await claim.getByRole('button', { name: 'Escolher outro' }).click()
+  await claim.getByRole('searchbox', { name: 'Ache seu jogador' }).fill('nova')
+  await expect(claim.getByRole('region', { name: 'Free agents' }).getByRole('button')).toHaveCount(1)
+  await claim.getByRole('button', { name: /Nova/ }).click()
+  await claim.getByRole('button', { name: 'Sim, sou eu' }).click()
+  await expect(claim.getByRole('heading', { name: 'Pedido: você é Nova' })).toBeVisible()
+  await expect(claim.getByText('Aguardando admin')).toBeVisible()
+  // Still a free agent once sent: the FA tag, here and in the requests.
+  await expect(claim.locator('.players-group__head .tag')).toHaveText('FA')
+  await expect(claim).toContainText('Nova#BR1 · Free agent')
+  await expect(requests.locator('.request').filter({ hasText: 'Sou eu · Nova' }).locator('.tag')).toHaveText('FA')
+  expect(await overflow(page)).toBe(0)
 })

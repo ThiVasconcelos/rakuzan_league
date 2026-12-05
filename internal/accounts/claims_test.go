@@ -5,56 +5,86 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
 )
+
+// freeAgent registers user as the free agent Nova and, when approve, puts
+// them on the board, which links the user; it returns Nova's id.
+func freeAgent(f *fixture, user int64, approve bool) int64 {
+	f.t.Helper()
+	fa, err := f.s.RegisterFreeAgent(f.t.Context(), user, "Nova", "nova#br1")
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	if approve {
+		if err := f.s.ApproveFreeAgent(f.t.Context(), fa.Player.ID); err != nil {
+			f.t.Fatal(err)
+		}
+	}
+	return fa.Player.ID
+}
 
 func TestCreateClaim(t *testing.T) {
 	tests := []struct {
-		name  string
-		setup func(f *fixture) (userID, playerID int64)
-		want  error
+		name      string
+		setup     func(f *fixture) (userID, playerID int64)
+		want      error
+		freeAgent bool // the player is on the board: the claim has no team
 	}{
-		{"rostered player", func(f *fixture) (int64, int64) { return nelly, f.player("Koba") }, nil},
-		{"unknown player", func(f *fixture) (int64, int64) { return nelly, 9999 }, ErrPlayerNotFound},
+		{"rostered player", func(f *fixture) (int64, int64) { return nelly, f.player("Koba") }, nil, false},
+		{"free agent on the board, unlinked", func(f *fixture) (int64, int64) {
+			nova := freeAgent(f, other, true)
+			f.exec(`UPDATE players SET user_id = NULL WHERE id = ?`, nova)
+			return nelly, nova
+		}, nil, true},
+		{"free agent on the board, linked", func(f *fixture) (int64, int64) {
+			return nelly, freeAgent(f, other, true)
+		}, ErrPlayerLinked, true},
+		{"free agent waiting for an admin", func(f *fixture) (int64, int64) {
+			return nelly, freeAgent(f, other, false)
+		}, ErrNotClaimable, true},
+		{"unknown player", func(f *fixture) (int64, int64) { return nelly, 9999 }, ErrPlayerNotFound, false},
 		{"player on no team", func(f *fixture) (int64, int64) {
 			return nelly, f.freePlayer("Loner", "loner", "BR1")
-		}, ErrNotClaimable},
+		}, ErrNotClaimable, false},
 		{"pending roster entry", func(f *fixture) (int64, int64) {
 			f.exec(`UPDATE roster_entries SET status = 'pending' WHERE player_id = ?`, f.player("Koba"))
 			return nelly, f.player("Koba")
-		}, ErrNotClaimable},
+		}, ErrNotClaimable, false},
 		{"player linked to another user", func(f *fixture) (int64, int64) {
 			f.exec(`UPDATE players SET user_id = ? WHERE nickname = 'Koba'`, other)
 			return nelly, f.player("Koba")
-		}, ErrPlayerLinked},
+		}, ErrPlayerLinked, false},
 		{"user linked to a player", func(f *fixture) (int64, int64) {
 			f.exec(`UPDATE players SET user_id = ? WHERE nickname = 'Hugo'`, nelly)
 			return nelly, f.player("Koba")
-		}, ErrUserLinked},
+		}, ErrUserLinked, false},
 		{"user has a pending claim", func(f *fixture) (int64, int64) {
 			f.claim(nelly, "Hugo")
 			return nelly, f.player("Koba")
-		}, ErrClaimPending},
+		}, ErrClaimPending, false},
 		{"user has a pending free agent registration", func(f *fixture) (int64, int64) {
 			if _, err := f.s.RegisterFreeAgent(f.t.Context(), nelly, "Nova", "nova#br1"); err != nil {
 				f.t.Fatal(err)
 			}
 			return nelly, f.player("Koba")
-		}, ErrAlreadyRegistered},
+		}, ErrAlreadyRegistered, false},
 		{"another user's pending claim on the player", func(f *fixture) (int64, int64) {
 			f.claim(other, "Koba")
 			return nelly, f.player("Koba")
-		}, nil},
+		}, nil, false},
 		{"claim rejected before", func(f *fixture) (int64, int64) {
 			c := f.claim(nelly, "Koba")
 			if err := f.s.RejectClaim(f.t.Context(), admin, c.ID); err != nil {
 				f.t.Fatal(err)
 			}
 			return nelly, f.player("Koba")
-		}, nil},
+		}, nil, false},
 		{"no season", func(f *fixture) (int64, int64) {
 			f.exec(`DELETE FROM seasons`)
 			return nelly, f.player("Koba")
-		}, ErrNotClaimable},
+		}, ErrNotClaimable, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -67,7 +97,11 @@ func TestCreateClaim(t *testing.T) {
 			if err != nil {
 				return
 			}
-			if c.Status != StatusPending || c.Player.ID != playerID || c.Team == nil || c.Team.Tag != "GEN" ||
+			teamOK := c.Team == nil
+			if !tt.freeAgent {
+				teamOK = c.Team != nil && c.Team.Tag == "GEN"
+			}
+			if c.Status != StatusPending || c.Player.ID != playerID || !teamOK ||
 				c.Method != nil || c.Icon != nil || c.DecidedAt != nil || c.User != nil || c.CreatedAt != instant(start) {
 				t.Errorf("claim = %+v", c)
 			}
@@ -386,4 +420,158 @@ func TestApprovalRejectsRivalClaims(t *testing.T) {
 	if p, err := f.s.LinkedPlayer(t.Context(), other); p != nil || err != nil {
 		t.Errorf("LinkedPlayer(other) = %+v, %v; want nil", p, err)
 	}
+}
+
+// linked links user to the player with nickname through an admin-approved
+// claim and returns the player's id.
+func linked(f *fixture, user int64, nickname string) int64 {
+	f.t.Helper()
+	if err := f.s.ApproveClaim(f.t.Context(), admin, f.claim(user, nickname).ID); err != nil {
+		f.t.Fatal(err)
+	}
+	return f.player(nickname)
+}
+
+func TestUnlink(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(f *fixture) int64 // the player to unlink
+		want  error
+		// check runs once nelly, linked to the player, was unlinked.
+		check func(f *fixture, playerID int64)
+	}{
+		{"claims another player afterwards", func(f *fixture) int64 { return linked(f, nelly, "Koba") }, nil,
+			func(f *fixture, koba int64) {
+				if hugo := linked(f, nelly, "Hugo"); f.linkedTo(hugo) != nelly {
+					f.t.Error("nelly not linked to Hugo")
+				}
+				// Koba is free for anyone to claim.
+				if _, err := f.s.CreateClaim(f.t.Context(), other, koba); err != nil {
+					f.t.Errorf("other's claim on Koba = %v", err)
+				}
+			}},
+		{"claims the same player back", func(f *fixture) int64 { return linked(f, nelly, "Koba") }, nil,
+			func(f *fixture, koba int64) {
+				linked(f, nelly, "Koba")
+				if f.linkedTo(koba) != nelly {
+					f.t.Error("nelly not linked to Koba again")
+				}
+				// Both approved claims stay in the user's requests.
+				r, err := f.s.MyRequests(f.t.Context(), nelly)
+				if err != nil || len(r.Claims) != 2 || r.Claims[0].Status != StatusApproved || r.Claims[1].Status != StatusApproved {
+					f.t.Errorf("MyRequests() = %+v, %v; want two approved claims", r.Claims, err)
+				}
+			}},
+		{"president's player", func(f *fixture) int64 {
+			koba := linked(f, nelly, "Koba")
+			if err := f.s.SetPresident(f.t.Context(), gen(f), koba); err != nil {
+				f.t.Fatal(err)
+			}
+			if team, err := league.PresidentTeam(f.t.Context(), f.db, nelly); err != nil || team != gen(f) {
+				f.t.Fatalf("PresidentTeam() = %d, %v before the unlink", team, err)
+			}
+			return koba
+		}, nil, func(f *fixture, koba int64) {
+			// The role is the player's: nelly loses the panel, Koba's next user presides.
+			if v := f.value(`SELECT is_president FROM roster_entries WHERE player_id = ?`, koba); v != int64(1) {
+				f.t.Errorf("Koba's is_president = %v, want 1", v)
+			}
+			if _, err := league.PresidentTeam(f.t.Context(), f.db, nelly); !errors.Is(err, league.ErrNotPresident) {
+				f.t.Errorf("PresidentTeam(nelly) = %v, want ErrNotPresident", err)
+			}
+			linked(f, other, "Koba")
+			if team, err := league.PresidentTeam(f.t.Context(), f.db, other); err != nil || team != gen(f) {
+				f.t.Errorf("PresidentTeam(other) = %d, %v; want GEN", team, err)
+			}
+		}},
+		{"free agent's own registration", func(f *fixture) int64 { return freeAgent(f, nelly, true) }, nil,
+			func(f *fixture, nova int64) {
+				if st := f.value(`SELECT status FROM free_agents WHERE player_id = ?`, nova); st != string(StatusApproved) {
+					f.t.Errorf("registration = %v, want still approved", st)
+				}
+				season, err := league.CurrentSeasonID(f.t.Context(), f.db)
+				if err != nil {
+					f.t.Fatal(err)
+				}
+				players, err := league.LoadSeasonPlayers(f.t.Context(), f.db, season)
+				if err != nil {
+					f.t.Fatal(err)
+				}
+				i := slices.IndexFunc(players, func(p league.SeasonPlayer) bool { return p.ID == nova })
+				if i < 0 || players[i].Team != nil || players[i].Linked {
+					f.t.Errorf("Nova on the board = %d, want there, unlinked", i)
+				}
+				// The same Riot account is Nova's: nelly claims it back.
+				if _, err := f.s.RegisterFreeAgent(f.t.Context(), nelly, "Nova", "nova#br1"); !errors.Is(err, ErrRiotIDTaken) {
+					f.t.Errorf("registering Nova again = %v, want ErrRiotIDTaken", err)
+				}
+				linked(f, nelly, "Nova")
+				if f.linkedTo(nova) != nelly {
+					f.t.Error("nelly did not claim Nova back")
+				}
+			}},
+		{"free agent registers another account", func(f *fixture) int64 { return freeAgent(f, nelly, true) }, nil,
+			func(f *fixture, nova int64) {
+				fa, err := f.s.RegisterFreeAgent(f.t.Context(), nelly, "Newcomer", "newcomer#new")
+				if err != nil || fa.Status != StatusPending {
+					f.t.Fatalf("RegisterFreeAgent() = %+v, %v", fa, err)
+				}
+				if r, err := f.s.MyRequests(f.t.Context(), nelly); err != nil || r.FreeAgent == nil || r.FreeAgent.Player.Nickname != "Newcomer" {
+					f.t.Errorf("MyRequests() free agent = %+v, %v; want Newcomer", r.FreeAgent, err)
+				}
+			}},
+		{"removed from the roster", func(f *fixture) int64 {
+			// Remove drops the roster entry, not the link: Unlink still reaches it.
+			koba := linked(f, nelly, "Koba")
+			if err := f.s.RemovePlayer(f.t.Context(), gen(f), koba); err != nil {
+				f.t.Fatal(err)
+			}
+			if f.linkedTo(koba) != nelly {
+				f.t.Fatal("Remove unlinked Koba")
+			}
+			return koba
+		}, nil, func(f *fixture, _ int64) {
+			if hugo := linked(f, nelly, "Hugo"); f.linkedTo(hugo) != nelly {
+				f.t.Error("nelly not linked to Hugo")
+			}
+		}},
+		{"unknown player", func(f *fixture) int64 { return 9999 }, ErrPlayerNotFound, nil},
+		{"player linked to no one", func(f *fixture) int64 { return f.player("Koba") }, ErrNotLinked, nil},
+		{"unlinked twice", func(f *fixture) int64 {
+			koba := linked(f, nelly, "Koba")
+			if _, _, err := f.s.Unlink(f.t.Context(), koba); err != nil {
+				f.t.Fatal(err)
+			}
+			return koba
+		}, ErrNotLinked, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t, true)
+			playerID := tt.setup(f)
+			user, player, err := f.s.Unlink(t.Context(), playerID)
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("Unlink() = %v, want %v", err, tt.want)
+			}
+			if err != nil {
+				return
+			}
+			if user.ID != nelly || user.Name != "Nelly" || player.ID != playerID || player.Nickname == "" {
+				t.Errorf("Unlink() = %+v, %+v; want nelly and the player", user, player)
+			}
+			if f.linkedTo(playerID) != 0 {
+				t.Error("the player is still linked")
+			}
+			if p, err := f.s.LinkedPlayer(t.Context(), nelly); p != nil || err != nil {
+				t.Errorf("LinkedPlayer() = %+v, %v; want nil", p, err)
+			}
+			tt.check(f, playerID)
+		})
+	}
+}
+
+// gen returns GEN's team id.
+func gen(f *fixture) int64 {
+	f.t.Helper()
+	return f.value(`SELECT id FROM teams WHERE tag = 'GEN'`).(int64)
 }

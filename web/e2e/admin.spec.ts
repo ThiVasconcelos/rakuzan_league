@@ -201,7 +201,7 @@ test('decides the queue: approves at once, shows a refusal, links a dispute', as
   expect(await overflow(page)).toBe(0)
 })
 
-test('records a series: agreed time, score and walkover', async ({ page, request }) => {
+test('records a series: agreed time, score, walkover and double walkover', async ({ page, request }) => {
   const ids = await seasonIds(request)
   const sent: Sent = []
   await signIn(page, ADMIN)
@@ -222,9 +222,11 @@ test('records a series: agreed time, score and walkover', async ({ page, request
   const card = page.locator(`#serie-${ids.round1}`)
   await card.getByRole('button', { name: 'Editar' }).click()
 
-  // Agreed time: round 1's week only, Wed 09/12 at 21:00.
+  // Agreed time: round 1's week only, Wed 09/12 at 21:00. The picker opens
+  // on the week's Saturday: games are ideally played on the weekend.
   await card.getByRole('button', { name: /Horário combinado/ }).click()
   const grid = card.getByRole('grid', { name: /dezembro/ })
+  await expect(grid.getByRole('gridcell', { name: /12 de dezembro de 2026, fim de semana/ })).toBeFocused()
   await expect(grid.getByRole('gridcell', { name: /14 de dezembro/ })).toHaveAttribute('aria-disabled', 'true')
   await grid.getByRole('gridcell', { name: /\b9 de dezembro/ }).click()
   await card.getByRole('button', { name: '21:00', exact: true }).click()
@@ -240,12 +242,18 @@ test('records a series: agreed time, score and walkover', async ({ page, request
   await expect(card.getByText('Resultado salvo')).toBeVisible()
   await card.getByRole('button', { name: 'MDP não compareceu' }).click()
   await card.getByRole('button', { name: 'Salvar resultado' }).click()
-
   await expect.poll(() => sent.length).toBe(3)
+  // Neither team showed up: both lose.
+  await card.getByRole('button', { name: 'Nenhum apareceu' }).click()
+  await expect(card.getByRole('button', { name: 'Nenhum apareceu' })).toHaveAttribute('aria-pressed', 'true')
+  await card.getByRole('button', { name: 'Salvar resultado' }).click()
+
+  await expect.poll(() => sent.length).toBe(4)
   expect(sent[0].call).toBe(`PUT /api/admin/series/${ids.round1}/schedule`)
   expect(Date.parse((sent[0].body as { scheduledAt: string }).scheduledAt)).toBe(Date.parse('2026-12-10T00:00:00Z'))
   expect(sent[1]).toEqual({ call: `PUT /api/admin/series/${ids.round1}/result`, body: { scoreA: 2, scoreB: 1 } })
   expect(sent[2]).toEqual({ call: `PUT /api/admin/series/${ids.round1}/result`, body: { forfeit: ids.teams.MDP.id } })
+  expect(sent[3]).toEqual({ call: `PUT /api/admin/series/${ids.round1}/result`, body: { doubleWalkover: true } })
   expect(await overflow(page)).toBe(0)
 })
 
@@ -282,6 +290,62 @@ test('shows a walkover as a no-show, and corrects it to a played score', async (
   await card.getByRole('button', { name: 'Salvar resultado' }).click()
   await expect(card.getByText('Resultado salvo')).toBeVisible()
   expect(sent).toEqual([{ call: `PUT /api/admin/series/${ids.round1}/result`, body: { scoreA: 2, scoreB: 0 } }])
+  expect(await overflow(page)).toBe(0)
+})
+
+test('shows a double walkover as both lost: admin, president, schedule', async ({ page, request }) => {
+  const ids = await seasonIds(request)
+  const bothLost = 'Os dois perderam por W.O.'
+  await page.route('**/api/season', async (route) => {
+    const season = await (await route.fetch()).json()
+    for (const stage of season.stages)
+      for (const s of stage.series)
+        if (s.id === ids.round1) Object.assign(s, { status: 'walkover', scoreA: 0, scoreB: 0, winnerId: null })
+    return answer(route, { json: season })
+  })
+  await page.route('**/api/admin/**', (route) =>
+    answer(route, {
+      json: { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [] },
+    }),
+  )
+  await page.route('**/api/president', (route) =>
+    answer(route, {
+      json: {
+        team: { team: ids.teams.JDG, players: [rosterPlayer(21, 'Hugo', { president: true })] },
+        confirmations: [],
+        signings: [],
+        competitionRunning: true,
+      },
+    }),
+  )
+
+  // The admin sees "neither showed up" picked, never one team's no-show.
+  await signIn(page, ADMIN)
+  await page.goto('/admin?aba=jogos')
+  const card = page.locator(`#serie-${ids.round1}`)
+  await expect(card.locator('.fixture__meta')).toHaveText(bothLost)
+  await expect(card.locator('.series-edit__head .chip')).toHaveText(bothLost)
+  await card.getByRole('button', { name: 'Editar' }).click()
+  await expect(card.getByRole('button', { name: 'Nenhum apareceu' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(card.getByRole('button', { name: 'JDG não compareceu' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(card.getByRole('button', { name: 'Salvar resultado' })).toBeDisabled()
+  expect(await overflow(page)).toBe(0)
+
+  // A president reads the same, closed.
+  await page.unroute('**/api/me')
+  await signIn(page, HUGO)
+  await page.goto('/painel')
+  const mine = page.locator('.series-edit').filter({ hasText: bothLost })
+  await mine.getByRole('button', { name: 'Abrir' }).click()
+  await expect(mine.getByText('Resultado registrado: Nenhum apareceu. Só um admin corrige.')).toBeVisible()
+  expect(await overflow(page)).toBe(0)
+
+  // The public schedule: no winner, both sides muted.
+  await page.goto('/')
+  const series = page.locator('#schedule .series').first()
+  await expect(series.locator('.series__meta .chip')).toHaveText(bothLost)
+  await expect(series.locator('.series__team--loser')).toHaveCount(2)
+  await expect(series.locator('.series__center .is-loser')).toHaveCount(2)
   expect(await overflow(page)).toBe(0)
 })
 
@@ -352,6 +416,95 @@ test('edits a roster: president, positions, swaps, links to player pages', async
   await expect(gen.getByRole('alert')).toHaveText('Essa posição já tem titular: use Reserva.')
   await expect(pitbull).toHaveValue('mid')
   await expect(hugo).toHaveValue('top')
+  expect(await overflow(page)).toBe(0)
+})
+
+test('unlinks a player from their Discord after a confirm step, on a roster or not', async ({ page, request }) => {
+  const ids = await seasonIds(request)
+  const sent: Sent = []
+  let hugo = rosterPlayer(21, 'Hugo', { president: true, position: 'top', user: { id: 5, discordId: '5', name: 'Nelly' } })
+  const rosters = () =>
+    Object.values(ids.teams).map((team) => ({
+      team,
+      players: team.tag === 'GEN' ? [hugo, rosterPlayer(22, 'Pitbull', { position: 'mid' })] : [],
+    }))
+  // Mike's player is Nova, a free agent on the board: on no roster.
+  const person = { discordId: '', avatarUrl: AVATAR, lastLoginAt: AT, grant: null }
+  let members = [
+    { ...person, id: 1, name: 'Admin', admin: 'root', player: null },
+    { ...person, id: 6, name: 'Mike', player: { id: 9001, nickname: 'Nova', slug: 'nova' } as object | null },
+  ]
+  await signIn(page, ADMIN)
+  await page.route('**/api/admin/**', async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (request.method() === 'GET' && path === '/api/admin/rosters') return answer(route, { json: { rosters: rosters() } })
+    if (request.method() === 'GET' && path === '/api/admin/admins') return answer(route, { json: { users: members } })
+    if (request.method() === 'GET')
+      return answer(route, {
+        json: { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [] },
+      })
+    record(sent, request)
+    if (path === '/api/admin/players/21/link') hugo = { ...hugo, user: null }
+    else members = members.map((m) => (m.id === 6 ? { ...m, player: null } : m))
+    return answer(route, { status: 204 })
+  })
+
+  await page.goto('/admin?aba=elencos')
+  const gen = page.locator('#team-gen')
+  const row = gen.locator('.member').filter({ hasText: 'Hugo' })
+  await expect(row).toContainText('Discord de Nelly')
+  // Only a linked player can be unlinked.
+  await expect(gen.locator('.member').filter({ hasText: 'Pitbull' }).getByRole('button', { name: /Desvincular/ })).toHaveCount(0)
+
+  // The first click only asks, saying what follows; Cancel backs out.
+  const unlink = row.getByRole('button', { name: 'Desvincular Nelly de Hugo' })
+  await unlink.click()
+  const confirm = row.getByRole('group', { name: 'Desvincular Nelly de Hugo' })
+  await expect(confirm).toContainText('Nelly poderá reivindicar outro jogador.')
+  await expect(confirm).toContainText(
+    'Hugo mantém todo o resto — time ou vaga de free agent, carteira da taverna, carta — e os votos de MVP de Nelly continuam valendo.',
+  )
+  await expect(confirm).toContainText('Hugo continua presidente: Nelly perde o painel do presidente.')
+  await expect(confirm.getByRole('button', { name: 'Desvincular Nelly' })).toBeFocused()
+  expect(await overflow(page)).toBe(0)
+  // Cancel gives the focus back to Unlink.
+  await confirm.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(confirm).toHaveCount(0)
+  await expect(unlink).toBeFocused()
+  expect(sent).toEqual([])
+
+  // Unlink goes with the user: the focus lands on the player's name.
+  await unlink.click()
+  await confirm.getByRole('button', { name: 'Desvincular Nelly' }).click()
+  await expect(row.getByRole('status')).toHaveText('Conta de Nelly desvinculada de Hugo')
+  expect(sent).toEqual([{ call: 'DELETE /api/admin/players/21/link', body: null }])
+  await expect(row).not.toContainText('Discord de Nelly')
+  await expect(row.getByRole('button', { name: /Desvincular/ })).toHaveCount(0)
+  await expect(row.getByRole('link', { name: 'Hugo' })).toBeFocused()
+  await expect(row.getByText('Presidente', { exact: true })).toBeVisible()
+  expect(await overflow(page)).toBe(0)
+
+  // A free agent is on no roster: the Admins tab lists every linked user.
+  await page.getByRole('group', { name: 'Seção do painel' }).getByRole('button', { name: 'Admins' }).click()
+  await expect(page.getByRole('region', { name: /Admins atuais/ }).getByRole('button')).toHaveCount(0)
+  const mike = page.getByRole('region', { name: 'Adicionar admin' }).locator('.request').filter({ hasText: 'Mike' })
+  await expect(mike).toContainText('Joga como Nova')
+  const unlinkMike = mike.getByRole('button', { name: 'Desvincular Mike de Nova' })
+  await unlinkMike.click()
+  await expect(mike).toContainText('Desvincular Mike de Nova?')
+  await expect(mike).toContainText('Nova mantém todo o resto — time ou vaga de free agent')
+  await expect(mike.getByRole('button', { name: 'Confirmar' })).toBeFocused()
+  expect(await overflow(page)).toBe(0)
+  await page.keyboard.press('Escape')
+  await expect(unlinkMike).toBeFocused()
+  await unlinkMike.click()
+  await mike.getByRole('button', { name: 'Confirmar' }).click()
+  await expect(page.getByText('Conta de Mike desvinculada de Nova')).toBeVisible()
+  await expect(mike).toContainText('Sem jogador ligado')
+  await expect(mike.getByRole('button', { name: /Desvincular/ })).toHaveCount(0)
+  await expect(mike.getByRole('button', { name: 'Tornar Mike admin' })).toBeFocused()
+  expect(sent.map((s) => s.call)).toEqual(['DELETE /api/admin/players/21/link', 'DELETE /api/admin/players/9001/link'])
   expect(await overflow(page)).toBe(0)
 })
 
@@ -437,5 +590,95 @@ test('lets a president confirm, propose and sign', async ({ page, request }) => 
     { call: 'POST /api/president/players', body: { nickname: 'Novato', riotId: 'Novato#BR1', position: '' } },
     { call: 'POST /api/president/signings', body: { playerId: 9001 } },
   ])
+  expect(await overflow(page)).toBe(0)
+})
+
+test('grants and revokes admins', async ({ page }) => {
+  const sent: Sent = []
+  // A user as GET /api/admin/admins lists them (web/src/admin/api.ts, Member).
+  const member = (id: number, name: string, extra: object = {}): { id: number } & Record<string, unknown> => ({
+    id,
+    discordId: String(id),
+    name,
+    avatarUrl: AVATAR,
+    lastLoginAt: AT,
+    grant: null,
+    player: null,
+    ...extra,
+  })
+  const granted = { admin: 'granted', grant: { by: { id: 1, name: 'Admin' }, at: AT } }
+  let members = [
+    member(1, 'Admin', { admin: 'root' }),
+    member(3, 'Koba', { ...granted, player: { id: 30, nickname: 'Koba', slug: 'koba' } }),
+    member(5, 'João Bigode'),
+    member(4, 'Mike', { player: { id: 31, nickname: 'Gala', slug: 'gala' } }),
+  ]
+  await signIn(page, ADMIN)
+  await page.route('**/api/admin/**', async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (request.method() === 'GET' && path === '/api/admin/admins') return answer(route, { json: { users: members } })
+    if (request.method() === 'GET')
+      return answer(route, {
+        json: { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [] },
+      })
+    record(sent, request)
+    const id = Number(path.split('/').pop())
+    if (id === 5) return answer(route, { status: 409, json: { error: 'already_admin' } })
+    members = members.map((m) =>
+      m.id !== id ? m : request.method() === 'PUT' ? { ...m, ...granted } : { ...m, admin: undefined, grant: null },
+    )
+    return answer(route, { status: 204 })
+  })
+
+  await page.goto('/admin?aba=admins')
+  const tabs = page.getByRole('group', { name: 'Seção do painel' })
+  await expect(tabs.getByRole('button', { name: 'Admins' })).toHaveAttribute('aria-pressed', 'true')
+  const current = page.getByRole('region', { name: /Admins atuais/ })
+  const add = page.getByRole('region', { name: 'Adicionar admin' })
+
+  // The root admin is only shown; a granted one can be revoked.
+  const root = current.locator('.request').first()
+  await expect(root).toContainText('Raiz')
+  await expect(root).toContainText('Você')
+  await expect(root.getByRole('button')).toHaveCount(0)
+  await expect(current.locator('.request').filter({ hasText: 'Koba' })).toContainText('Feito admin por Admin')
+  await expect(current.getByRole('link', { name: 'Koba' })).toHaveAttribute('href', '/jogadores/30-koba')
+  expect(await overflow(page)).toBe(0)
+
+  // Search by Discord name or player, accents ignored.
+  const search = add.getByRole('searchbox', { name: 'Buscar por nome no Discord ou jogador' })
+  await search.fill('joao')
+  await expect(add.locator('.request')).toHaveText([/João Bigode/])
+  await search.fill('gala')
+  await expect(add.locator('.request')).toHaveText([/Mike/])
+  await search.fill('ninguém')
+  await expect(add.getByText('Ninguém corresponde a "ninguém".')).toBeVisible()
+  await search.fill('')
+
+  // Granting asks first; Esc puts the button back.
+  const grantMike = add.getByRole('button', { name: 'Tornar Mike admin' })
+  await grantMike.click()
+  await expect(add.getByText('Tornar Mike admin? Vai poder fazer tudo o que você faz.')).toBeVisible()
+  await expect(add.getByRole('button', { name: 'Confirmar' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(grantMike).toBeFocused()
+  await grantMike.click()
+  await add.getByRole('button', { name: 'Confirmar' }).click()
+  await expect(page.getByText('Mike agora é admin.')).toBeVisible()
+  await expect(current.locator('.request').filter({ hasText: 'Mike' })).toContainText('Feito admin por Admin')
+
+  // A refusal says why in the panel's status line.
+  await add.getByRole('button', { name: 'Tornar João Bigode admin' }).click()
+  await add.getByRole('button', { name: 'Confirmar' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Essa pessoa já é admin.')
+
+  // Revoking moves Koba back among the people who can be made admins.
+  await current.getByRole('button', { name: 'Tirar o admin de Koba' }).click()
+  await current.getByRole('button', { name: 'Confirmar' }).click()
+  await expect(page.getByText('Koba não é mais admin.')).toBeVisible()
+  await expect(add.getByRole('button', { name: 'Tornar Koba admin' })).toBeVisible()
+
+  expect(sent.map((s) => s.call)).toEqual(['PUT /api/admin/admins/4', 'PUT /api/admin/admins/5', 'DELETE /api/admin/admins/3'])
   expect(await overflow(page)).toBe(0)
 })

@@ -35,19 +35,22 @@ interface Row {
 }
 
 // "Meus pedidos": every request of the user, newest kind first, with its
-// status. Nothing at all before the first one.
-export function RequestList({ requests }: { requests: Requests }) {
+// status. Nothing at all before the first one. linked is the user's player:
+// an approved request about another one was unlinked by an admin since.
+export function RequestList({ requests, linked }: { requests: Requests; linked: number | null }) {
   const { t } = useTranslation('join')
   const when = useWhen(requests.timezone)
   const meta = (r: { createdAt: string; decidedAt: string | null }) =>
     r.decidedAt ? t('requests.decided', { date: when(r.decidedAt) }) : t('requests.sent', { date: when(r.createdAt) })
-  // An approved claim or free agent has a player, and their card.
-  const page = (playerId: number) => ({ to: `${PLAYERS_PATH}/${playerId}`, label: t('requests.page') })
+  // An approved claim or free agent has a player, and their card, while the
+  // user stays linked to it.
+  const page = (playerId: number) =>
+    playerId === linked ? { to: `${PLAYERS_PATH}/${playerId}`, label: t('requests.page') } : undefined
 
   const rows: Row[] = [
     ...requests.claims.map((c) => ({
       key: `claim-${c.id}`,
-      tag: c.team ? { text: c.team.tag, color: c.team.color } : { text: c.player.nickname.slice(0, 2) },
+      tag: c.team ? { text: c.team.tag, color: c.team.color } : { text: t('requests.freeAgentTag') },
       title: t('requests.claim', { nickname: c.player.nickname }),
       status: c.status,
       meta:

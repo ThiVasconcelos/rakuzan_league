@@ -66,12 +66,36 @@ more providers or passwords.
 
 ## Roles
 
-`admin`: the Discord user IDs in `ADMIN_DISCORD_IDS`, checked on every
-request, so editing the list takes effect on restart. President, player and
-voter come from league data ([league_rules.md](league_rules.md), Roles): a
-president is the user linked to a team's approved president entry this
-season, checked per request by the president panel's routes (403
-`not_president`; [league_rules.md](league_rules.md), Panels).
+`admin` comes from two places, both read on every request:
+
+- **Root admins:** the Discord user IDs in `ADMIN_DISCORD_IDS`. Only the
+  server changes the list (it takes effect on restart); the app shows
+  them as such and never grants or revokes them.
+- **Granted admins** (`admin_grants`, migration 0010): any admin —
+  root or granted — makes a user who signed in at least once an admin
+  from the admin panel's Admins tab, and revokes a grant there. A user
+  who never signed in has no account yet: they sign in once, then an
+  admin grants them. A revoke takes effect on the user's next request.
+  Nobody revokes their own grant (another admin does), so an admin cannot
+  lock themselves out by mistake. Every grant and revoke goes to the
+  audit log (`admin.grant`, `admin.revoke`, subject `user:<id>`).
+
+President, player and voter come from league data
+([league_rules.md](league_rules.md), Roles): a president is the user
+linked to a team's approved president entry this season, checked per
+request by the president panel's routes (403 `not_president`;
+[league_rules.md](league_rules.md), Panels).
+
+| Endpoint (admins only) | Answer |
+|---|---|
+| `GET /api/admin/admins` | `{users}`: everyone who ever signed in, by name — `{id, discordId, name, avatarUrl, lastLoginAt, admin, grant, player}`; `admin` is `root`, `granted` or absent, `grant` `{by: {id, name}, at}` for a granted admin (else `null`), `player` the linked player `{id, nickname, slug}` or `null` |
+| `PUT /api/admin/admins/{userId}` | 204: the user is now an admin |
+| `DELETE /api/admin/admins/{userId}` | 204: the grant is gone |
+
+Errors, on top of the ones below: 400 `invalid_user_id`; 404
+`user_not_found` (never signed in); 409 `root_admin` (granting or
+revoking a root admin), `already_admin`, `not_granted` (revoking
+someone with no grant), `own_grant`.
 
 ## Protecting endpoints
 
@@ -117,8 +141,9 @@ Once, at <https://discord.com/developers/applications>:
    - `https://rakuzanleague.site/api/auth/discord/callback`
 4. Leave Public Client off: the server keeps the secret. No bot, no other
    scopes.
-5. Admin IDs: in Discord, Settings → Advanced → Developer Mode, then
-   right-click a user → Copy User ID.
+5. Root admin IDs (`ADMIN_DISCORD_IDS`): in Discord, Settings → Advanced →
+   Developer Mode, then right-click a user → Copy User ID. Other admins
+   need no ID: they sign in once and an admin grants them (Roles).
 
 ## Accounts API
 
@@ -126,9 +151,10 @@ The ways into the league and onto a player
 ([league_rules.md](league_rules.md), Player registration and Linking a
 Discord account to a player). Code: `internal/accounts`,
 `internal/api/accounts.go`. Every route needs a signed-in user; the admin
-decides from the admin panel, which calls `internal/accounts` directly.
-The public free agent board is the players list (`GET /api/players`,
-[players.md](players.md)).
+decides from the admin panel, which calls `internal/accounts` directly,
+and alone unlinks a user from their player — there is no self-service
+unlink. The public free agent board is the players list
+(`GET /api/players`, [players.md](players.md)).
 
 | Endpoint | Answer |
 |---|---|
@@ -139,6 +165,11 @@ The public free agent board is the players list (`GET /api/players`,
 | `POST /api/free-agents` `{nickname, riotId}` | 201 the registration: `{player: {id, nickname, riotId}, status, createdAt, decidedAt}` |
 | `POST /api/team-applications` `{tag, name, color, players: [{nickname, riotId, position}]}` | 201 the application: `{id, tag, name, color, players, status, createdAt, decidedAt}`, normalized (tag upper case, color lower case, Riot IDs trimmed) |
 | `GET /api/me/requests` | 200 `{claims, freeAgent, teamApplications, timezone}`: the user's claims (newest first), and this season's free agent registration (or `null`) and team applications; `timezone` is the season's, which the join page shows request times in (empty without a season) |
+| `DELETE /api/admin/players/{id}/link` | Admin only (403 `forbidden` otherwise, the linked user included). 204: the player's Discord user is unlinked — their `GET /api/me` `player` (and `presides`) turn `null` and they may claim or register again; nothing else changes. Audited as `player.unlink` on `user:{id}`, detail `{name, player, nickname}`. 400 `invalid_player_id`, 404 `player_not_found`, 409 `not_linked` (linked to no one) |
+
+`POST /api/claims` takes a player of the season's players list: an
+approved roster entry, or an approved free agent on the board (`team` is
+then `null`).
 
 Statuses: `pending`, `approved`, `rejected`, `cancelled` (by the user),
 and `signed` for a free agent a team signed. Times are RFC 3339 UTC.
@@ -149,9 +180,9 @@ the index in `players`.
 
 | Status | Codes |
 |---|---|
-| 400 | `invalid_body` (not the JSON expected), `invalid_claim_id`, `invalid_nickname`, `invalid_riot_id` (not `Name#TAG`, 3–16 and 3–5 characters), `invalid_tag`, `invalid_team_name`, `invalid_color` (the team color rule), `roster_size`, `invalid_position`, `duplicate_nickname`, `duplicate_riot_id`, `duplicate_position`, `missing_position` |
+| 400 | `invalid_body` (not the JSON expected), `invalid_claim_id`, `invalid_player_id`, `invalid_nickname`, `invalid_riot_id` (not `Name#TAG`, 3–16 and 3–5 characters), `invalid_tag`, `invalid_team_name`, `invalid_color` (the team color rule), `roster_size`, `invalid_position`, `duplicate_nickname`, `duplicate_riot_id`, `duplicate_position`, `missing_position` |
 | 404 | `claim_not_found` (another user's claim too), `player_not_found`, `season_not_found` |
-| 409 | `not_pending` (already decided or cancelled), `not_claimable` (not on a team this season), `player_linked`, `user_linked`, `claim_pending`, `already_registered`, `no_riot_account` (the player has no Riot account linked: no icon check), `no_icon_challenge`, `icon_challenge_expired`, `icon_mismatch`, `nickname_taken`, `riot_id_taken`, `player_rostered`, `tag_taken`, `application_pending` |
+| 409 | `not_pending` (already decided or cancelled), `not_claimable` (neither on a team nor on the free agent board this season), `player_linked`, `not_linked`, `user_linked`, `claim_pending`, `already_registered`, `no_riot_account` (the player has no Riot account linked: no icon check), `no_icon_challenge`, `icon_challenge_expired`, `icon_mismatch`, `nickname_taken`, `riot_id_taken`, `player_rostered`, `tag_taken`, `application_pending` |
 | 422 | `riot_id_not_found`, `riot_account_not_br` |
 | 429 | `slow_down`: more than 6 Riot checks in a minute, or every starter icon is held by a rival claim's live challenge |
 | 503 | `riot_unavailable`: `RIOT_API` is not set (the claim waits for an admin) or Riot did not answer in time |

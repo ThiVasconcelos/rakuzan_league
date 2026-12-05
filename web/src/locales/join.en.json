@@ -5,7 +5,7 @@
     "label": "How do you want to join",
     "claim": {
       "title": "This is me",
-      "body": "I'm already on a team: link your account to your player and get your card."
+      "body": "I'm on a team or the free agent board: link your account to your player and get your card."
     },
     "freeAgent": {
       "title": "I want to play",
@@ -44,16 +44,18 @@
     "signed": "Signed"
   },
   "claim": {
-    "intro": "Find your nickname on your team's roster and confirm. Then prove the account is yours with your profile icon, right away — or wait for an admin to approve.",
+    "intro": "Find your nickname on your team's roster, or among the free agents, and confirm. Then prove the account is yours with your profile icon, right away — or wait for an admin to approve.",
     "search": {
       "label": "Find your player",
       "placeholder": "Nickname or Riot ID",
       "empty": "No free player found for “{{query}}”."
     },
-    "allTaken": "Every team player is already linked to an account.",
+    "allTaken": "Every player of the season is already linked to an account.",
     "missing": "Can't find your nickname? If someone already claimed your player, talk to an admin. No team yet?",
     "missingLink": "Join as a free agent",
     "noRiotId": "No Riot ID yet",
+    "freeAgents": "Free agents",
+    "freeAgent": "Free agent",
     "confirm": {
       "title": "Are you {{nickname}}?",
       "body": "Once you confirm, your request joins the admin's queue. With the Riot ID registered, you can prove it right away with your profile icon.",
@@ -97,6 +99,7 @@
       "page": "See my page"
     },
     "linked": "Your account is already linked to {{nickname}}.",
+    "switch": "To switch to another player, ask an admin to unlink your account. Then claim the other one here, as usual: with the icon check or an admin's approval.",
     "freeAgentPending": "Your free agent registration is waiting for an admin. While it's pending, you can't claim a player."
   },
   "freeAgent": {
@@ -112,6 +115,8 @@
     },
     "submit": "Send registration",
     "again": "Your previous registration was rejected. You can send it again.",
+    "unlinked": "An admin unlinked your account from {{nickname}}. To play on another account, register again below.",
+    "claimBack": "Claim {{nickname}} back",
     "linked": "Your account is already linked to {{nickname}}: free agents are for people without a player yet.",
     "claimPending": "You have a “This is me” request waiting. Cancel it if you'd rather join as a free agent.",
     "toClaim": "See the request",
@@ -161,9 +166,9 @@
     "player_not_found": "Player not found.",
     "claim_not_found": "Request not found.",
     "not_pending": "That request was already decided.",
-    "not_claimable": "That player isn't on a team this season.",
+    "not_claimable": "That player isn't on a team or the free agent board this season.",
     "player_linked": "That player is already linked to another account. If it's you, talk to an admin.",
-    "user_linked": "Your account is already linked to a player.",
+    "user_linked": "Your account is already linked to a player. To switch, ask an admin to unlink it.",
     "claim_pending": "You already have a “This is me” request waiting.",
     "no_riot_account": "That player has no Riot account linked yet: the icon check isn't available.",
     "no_icon_challenge": "Show an icon first.",

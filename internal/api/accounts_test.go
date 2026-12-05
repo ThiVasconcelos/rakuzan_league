@@ -300,3 +300,84 @@ func TestAccountErrors(t *testing.T) {
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+// TestUnlinkPlayer: only an admin unlinks, from the same site with a JSON
+// body; the user can then claim again, and the audit log names who unlinked
+// whom.
+func TestUnlinkPlayer(t *testing.T) {
+	h := newAdminHarness(t) // nelly is the admin; other gets linked to Koba
+	koba := h.playerID("Koba")
+	_, claim := h.send(http.MethodPost, "/api/claims", `{"playerId": `+itoa(koba)+`}`, h.other)
+	approve := "/api/admin/claims/" + itoa(int64(claim["id"].(float64))) + "/approve"
+	if status, body := h.send(http.MethodPost, approve, "", h.nelly); status != http.StatusNoContent {
+		t.Fatalf("POST %s = %d %v", approve, status, body)
+	}
+	path := "/api/admin/players/" + itoa(koba) + "/link"
+
+	// Refused before anything else: another site, or no JSON body.
+	for _, tt := range []struct {
+		name, site, contentType string
+		status                  int
+		code                    string
+	}{
+		{"from another site", "cross-site", "application/json", http.StatusForbidden, codeCrossOrigin},
+		{"without a body type", "same-origin", "", http.StatusUnsupportedMediaType, codeJSONRequired},
+		{"as a form", "same-origin", "application/x-www-form-urlencoded", http.StatusUnsupportedMediaType, codeJSONRequired},
+	} {
+		req := httptest.NewRequest(http.MethodDelete, path, nil)
+		req.Header.Set("Sec-Fetch-Site", tt.site)
+		if tt.contentType != "" {
+			req.Header.Set("Content-Type", tt.contentType)
+		}
+		resp := h.do(req, h.nelly)
+		var body map[string]any
+		json.NewDecoder(resp.Body).Decode(&body)
+		if resp.StatusCode != tt.status || body["error"] != tt.code {
+			t.Errorf("%s: DELETE = %d %v, want %d %s", tt.name, resp.StatusCode, body, tt.status, tt.code)
+		}
+	}
+
+	tests := []struct {
+		name    string
+		path    string
+		session *http.Cookie
+		status  int
+		code    string
+		linked  bool // other is still linked to Koba afterwards
+	}{
+		{"signed out", path, nil, http.StatusUnauthorized, codeUnauthorized, true},
+		{"not an admin, the linked user included", path, h.other, http.StatusForbidden, codeForbidden, true},
+		{"bad player id", "/api/admin/players/x/link", h.nelly, http.StatusBadRequest, codeInvalidPlayerID, true},
+		{"unknown player", "/api/admin/players/9999/link", h.nelly, http.StatusNotFound, codePlayerNotFound, true},
+		{"admin unlinks", path, h.nelly, http.StatusNoContent, "", false},
+		{"unlinked twice", path, h.nelly, http.StatusConflict, "not_linked", false},
+	}
+	for _, tt := range tests {
+		status, body := h.send(http.MethodDelete, tt.path, "", tt.session)
+		if status != tt.status || tt.code != "" && body["error"] != tt.code {
+			t.Errorf("%s: DELETE %s = %d %v, want %d %s", tt.name, tt.path, status, body, tt.status, tt.code)
+		}
+		if _, me := h.me(h.other); (me["player"] != nil) != tt.linked {
+			t.Errorf("%s: other's player = %v, want linked %v", tt.name, me["player"], tt.linked)
+		}
+	}
+
+	_, audit := h.send(http.MethodGet, "/api/admin/audit", "", h.nelly)
+	entries, _ := audit["entries"].([]any)
+	var unlinks []map[string]any
+	for _, e := range entries {
+		if e := e.(map[string]any); e["action"] == "player.unlink" {
+			unlinks = append(unlinks, e)
+		}
+	}
+	want := map[string]any{"name": "Other", "player": float64(koba), "nickname": "Koba"}
+	if len(unlinks) != 1 || unlinks[0]["subject"] != "user:2" || !jsonEqual(unlinks[0]["detail"], want) ||
+		unlinks[0]["user"].(map[string]any)["name"] != "Nelly" {
+		t.Errorf("audited unlinks = %v, want Nelly unlinking Other from Koba", unlinks)
+	}
+
+	// Free again: other claims Koba back like anyone would.
+	if status, body := h.send(http.MethodPost, "/api/claims", `{"playerId": `+itoa(koba)+`}`, h.other); status != http.StatusCreated {
+		t.Errorf("claim after the unlink = %d %v, want 201", status, body)
+	}
+}

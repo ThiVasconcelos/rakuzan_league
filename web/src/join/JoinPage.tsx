@@ -119,7 +119,7 @@ function SignedIn({ me, chosen, preselect }: { me: Me; chosen: JoinPathKey | und
 
   return (
     <>
-      <RequestList requests={requests} />
+      <RequestList requests={requests} linked={me.player?.id ?? null} />
       <Paths chosen={shown} />
       {shown ? (
         <Flow title={t(`paths.${shown}.title`)}>

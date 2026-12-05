@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useState } from 'react'
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { POSITIONS, type Position, type Team } from '../api'
@@ -17,6 +17,7 @@ import {
   type Refreshed,
   type Roster,
   type RosterPlayer,
+  type UserRef,
 } from './api'
 import { useAction } from './action'
 import { ActionStatus } from './Panel'
@@ -106,7 +107,18 @@ function MemberRow({ mode, team, player: p, position, positionError, onPosition,
   const [action, run] = useAction()
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
+  const [unlinking, setUnlinking] = useState(false)
+  const unlinkButton = useRef<HTMLButtonElement>(null)
+  const nameLink = useRef<HTMLAnchorElement>(null)
+  const unlinked = useRef(false) // the confirm was open
   const pending = p.status === 'pending'
+
+  // Once the confirm closes, focus goes back to Unlink, or to the player's
+  // name when the user is gone and Unlink with them.
+  useEffect(() => {
+    if (!unlinking && unlinked.current) (unlinkButton.current ?? nameLink.current)?.focus()
+    unlinked.current = unlinking
+  }, [unlinking])
 
   const refreshed = (r: Refreshed) =>
     [
@@ -119,13 +131,27 @@ function MemberRow({ mode, team, player: p, position, positionError, onPosition,
     if (await run(key, call, done)) await onSaved()
   }
 
+  // Refused or not, the roster reloads, while the confirm stays busy:
+  // another admin may have unlinked first. It closes on the reloaded row.
+  const unlink = async (user: UserRef) => {
+    const write = async () => {
+      try {
+        await admin.unlink(p.id)
+      } finally {
+        await onSaved()
+      }
+    }
+    await run('unlink', write, t('roster.unlinked', { name: user.name, nickname: p.nickname }))
+    setUnlinking(false)
+  }
+
   return (
     <li className="member">
       <div className="member__who">
         {pending ? (
           <span className="member__name">{p.nickname}</span>
         ) : (
-          <Link className="member__name" to={`${PLAYERS_PATH}/${p.id}-${p.slug}`}>
+          <Link ref={nameLink} className="member__name" to={`${PLAYERS_PATH}/${p.id}-${p.slug}`}>
             {p.nickname}
           </Link>
         )}
@@ -177,6 +203,14 @@ function MemberRow({ mode, team, player: p, position, positionError, onPosition,
             setEditing(false)
             if (saved) await onSaved()
           }}
+        />
+      ) : unlinking && p.user ? (
+        <UnlinkConfirm
+          player={p}
+          user={p.user}
+          busy={action.busy === 'unlink'}
+          onConfirm={unlink}
+          onCancel={() => setUnlinking(false)}
         />
       ) : (
         <div className="member__controls">
@@ -257,6 +291,18 @@ function MemberRow({ mode, team, player: p, position, positionError, onPosition,
                 <button className="btn btn--ghost btn--sm" type="button" onClick={() => setEditing(true)}>
                   {t(mode === 'admin' ? 'roster.edit' : p.riotId ? 'roster.fixRiotId' : 'roster.sendRiotId')}
                 </button>
+                {mode === 'admin' && p.user && (
+                  <button
+                    ref={unlinkButton}
+                    className="btn btn--ghost btn--sm"
+                    type="button"
+                    aria-label={t('roster.unlinkOf', { name: p.user.name, nickname: p.nickname })}
+                    disabled={action.busy !== null}
+                    onClick={() => setUnlinking(true)}
+                  >
+                    {t('roster.unlink')}
+                  </button>
+                )}
                 {mode === 'admin' &&
                   (removing ? (
                     <>
@@ -330,6 +376,53 @@ function EditPlayer({ mode, player, onDone }: { mode: Mode; player: RosterPlayer
         <ActionStatus action={action} />
       </div>
     </form>
+  )
+}
+
+interface UnlinkProps {
+  player: RosterPlayer
+  user: UserRef
+  busy: boolean
+  onConfirm: (user: UserRef) => void
+  onCancel: () => void
+}
+
+// The admin's confirm step before unlinking a player's Discord user: what
+// follows, then the confirm button, which takes the focus
+// (docs/league_rules.md, Linking a Discord account to a player).
+function UnlinkConfirm({ player, user, busy, onConfirm, onCancel }: UnlinkProps) {
+  const { t } = useTranslation('admin')
+  const id = useId()
+  const confirm = useRef<HTMLButtonElement>(null)
+  const names = { name: user.name, nickname: player.nickname }
+
+  useEffect(() => {
+    confirm.current?.focus()
+  }, [])
+
+  return (
+    <div className="panel-form member__edit" role="group" aria-label={t('roster.unlinkOf', names)}>
+      <p id={`${id}what`}>
+        {t('roster.unlinkWhat', names)}
+        {player.president && <> {t('roster.unlinkPresident', names)}</>}
+      </p>
+      <div className="panel-actions">
+        <button
+          ref={confirm}
+          className="btn btn--danger btn--sm"
+          type="button"
+          aria-describedby={`${id}what`}
+          aria-busy={busy}
+          disabled={busy}
+          onClick={() => onConfirm(user)}
+        >
+          {t('roster.unlinkConfirm', { name: user.name })}
+        </button>
+        <button className="btn btn--ghost btn--sm" type="button" onClick={onCancel}>
+          {t('cancel')}
+        </button>
+      </div>
+    </div>
   )
 }
 

@@ -34,8 +34,8 @@ interface Props {
 }
 
 // "Sou eu" (docs/league_rules.md, Linking a Discord account to a player):
-// pick your player from the rosters, then prove it with the profile icon or
-// wait for an admin.
+// pick your player from the rosters or the free agents, then prove it with
+// the profile icon or wait for an admin. Once linked, only an admin unlinks.
 export function ClaimFlow({ me, requests, reload, preselect }: Props) {
   const { t } = useTranslation('join')
   const [verified, setVerified] = useState<Claim | null>(null)
@@ -45,7 +45,10 @@ export function ClaimFlow({ me, requests, reload, preselect }: Props) {
   if (me.player)
     return (
       <div className="join-done">
-        <p className="notice">{t('claim.linked', { nickname: me.player.nickname })}</p>
+        <p className="notice join-linked">
+          <strong className="notice__title">{t('claim.linked', { nickname: me.player.nickname })}</strong>
+          {t('claim.switch')}
+        </p>
         <Link className="btn btn--ghost" to={`${PLAYERS_PATH}/${me.player.id}-${me.player.slug}`}>
           {t('claim.done.page')}
         </Link>
@@ -84,8 +87,9 @@ function ClaimDone({ nickname, playerId }: { nickname: string; playerId: number 
   )
 }
 
-// The rostered players no one has claimed, searchable; picking one asks to
-// confirm before the claim is sent.
+// The players of the season no one has claimed — by team, then the free
+// agents — searchable; picking one asks to confirm before the claim is
+// sent.
 function ClaimPicker({ preselect, onCreated }: { preselect: number | null; onCreated: () => void }) {
   const { t } = useTranslation('join')
   const [state, retry] = usePlayers()
@@ -109,7 +113,7 @@ function ClaimPicker({ preselect, onCreated }: { preselect: number | null; onCre
       </ul>
     )
 
-  const free = state.value.players.filter((p) => p.team && !p.linked)
+  const free = state.value.players.filter((p) => !p.linked)
   const chosen = free.find((p) => p.id === chosenId)
   if (chosen)
     return (
@@ -123,7 +127,20 @@ function ClaimPicker({ preselect, onCreated }: { preselect: number | null; onCre
       />
     )
 
-  const groups = byTeam(state.value.teams, matching(free, query), true)
+  const found = matching(free, query)
+  const freeAgents = found.filter((p) => !p.team)
+  const groups = [
+    ...byTeam(state.value.teams, found, true).map(({ team, players }) => ({
+      key: team.id,
+      tag: team.tag,
+      style: teamStyle(team),
+      title: team.name,
+      players,
+    })),
+    ...(freeAgents.length > 0
+      ? [{ key: 0, tag: t('requests.freeAgentTag'), style: undefined, title: t('claim.freeAgents'), players: freeAgents }]
+      : []),
+  ]
   return (
     <>
       <p className="join-text">{t('claim.intro')}</p>
@@ -141,13 +158,13 @@ function ClaimPicker({ preselect, onCreated }: { preselect: number | null; onCre
       </label>
       {groups.length > 0 ? (
         <div className="claim-pick">
-          {groups.map(({ team, players }) => (
-            <section key={team.id} aria-labelledby={`claim-team-${team.id}`}>
-              <h3 className="claim-pick__team" id={`claim-team-${team.id}`}>
-                <span className="tag" style={teamStyle(team)} aria-hidden="true">
-                  {team.tag}
+          {groups.map(({ key, tag, style, title, players }) => (
+            <section key={key} aria-labelledby={`claim-team-${key}`}>
+              <h3 className="claim-pick__team" id={`claim-team-${key}`}>
+                <span className="tag" style={style} aria-hidden="true">
+                  {tag}
                 </span>
-                {team.name}
+                {title}
               </h3>
               <ul className="players-grid">
                 {players.map((p) => (
@@ -202,15 +219,13 @@ function ClaimConfirm({ player, onCreated, onBack }: { player: PlayerSummary; on
 
   return (
     <div className="card join-card">
-      {player.team && (
-        <PlayerHead
-          tag={player.team.tag}
-          style={teamStyle(player.team)}
-          title={t('claim.confirm.title', { nickname: player.nickname })}
-          meta={`${player.riotId ?? t('claim.noRiotId')} · ${player.team.name}`}
-          titleRef={title}
-        />
-      )}
+      <PlayerHead
+        tag={player.team?.tag ?? t('requests.freeAgentTag')}
+        style={player.team ? teamStyle(player.team) : undefined}
+        title={t('claim.confirm.title', { nickname: player.nickname })}
+        meta={`${player.riotId ?? t('claim.noRiotId')} · ${player.team?.name ?? t('claim.freeAgent')}`}
+        titleRef={title}
+      />
       <p className="join-text">{t('claim.confirm.body')}</p>
       {error && (
         <p className="field__error" role="alert">
@@ -287,10 +302,10 @@ function ClaimPanel({ claim, timeZone, reload, onVerified }: PanelProps) {
   return (
     <div className="card join-card">
       <PlayerHead
-        tag={team?.tag ?? ''}
+        tag={team?.tag ?? t('requests.freeAgentTag')}
         style={team ? tagStyle(team.color) : undefined}
         title={t('claim.pending.title', { nickname: player.nickname })}
-        meta={team ? `${player.riotId ?? t('claim.noRiotId')} · ${team.name}` : (player.riotId ?? t('claim.noRiotId'))}
+        meta={`${player.riotId ?? t('claim.noRiotId')} · ${team?.name ?? t('claim.freeAgent')}`}
       />
       <p className="join-status">
         <StatusChip status={claim.status} />
