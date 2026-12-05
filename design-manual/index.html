@@ -4,10 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Design Manual · Rakuzan League</title>
+    <link rel="icon" href="../web/public/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="fonts.css" />
     <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="components.css" />
     <link rel="stylesheet" href="manual.css" />
+    <script src="data/players.js" defer></script>
+    <script src="team-color.js" defer></script>
     <script src="manual.js" defer></script>
   </head>
   <body>
@@ -16,6 +19,19 @@
       <symbol id="discord-mark" viewBox="0 0 24 24">
         <path d="M20.317 4.3698a19.7913 19.7913 0 0 0-4.8851-1.5152.0741.0741 0 0 0-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 0 0-.0785-.037 19.7363 19.7363 0 0 0-4.8852 1.515.0699.0699 0 0 0-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 0 0 .0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 0 0 .0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 0 0-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 0 1-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 0 1 .0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 0 1 .0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 0 1-.0066.1276 12.2986 12.2986 0 0 1-1.873.8914.0766.0766 0 0 0-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 0 0 .0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 0 0 .0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 0 0-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189z" />
       </symbol>
+      <!-- Line icons: the same drawings as web/src/components/Icon.tsx. -->
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></symbol>
+      <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M8 3v3l4 6-4 6v3M16 3v3l-4 6 4 6v3" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" /></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" /></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 4.2 2.5 18a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z" /><path d="M12 9v4M12 17h.01" /></symbol>
+      <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5" /></symbol>
+      <symbol id="i-cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+      <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></symbol>
+      <!-- Manual only: the swatch copy button. -->
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></symbol>
     </svg>
     <nav class="nav" aria-label="Manual">
       <div class="container nav__inner">
@@ -50,7 +66,9 @@
       </div>
     </header>
 
-    <main class="container">
+    <div class="container manual-layout">
+    <nav class="manual-toc" aria-label="On this page"></nav>
+    <main>
       <!-- Color -->
       <section class="section" id="color">
         <h2 class="section__title">Color</h2>
@@ -177,6 +195,19 @@
             <button class="btn btn--danger btn--sm" type="button">Small danger</button>
           </div>
           <p class="manual-note">Small buttons grow to 44px on touch screens.</p>
+          <p class="t-body" style="margin-top: var(--space-3)">
+            Still no team? <a class="text-link" href="#components">Join as a free agent</a>
+          </p>
+          <div class="manual-dos">
+            <figure class="manual-do">
+              <div class="manual-row"><button class="btn btn--primary" type="button">Save</button><button class="btn btn--ghost" type="button">Cancel</button></div>
+              <figcaption><strong class="manual-do__verdict"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Do</strong>One primary action per area; the others ghost.</figcaption>
+            </figure>
+            <figure class="manual-do manual-do--dont">
+              <div class="manual-row"><button class="btn btn--primary" type="button">Save</button><button class="btn btn--primary" type="button">Cancel</button></div>
+              <figcaption><strong class="manual-do__verdict"><svg class="icon" aria-hidden="true"><use href="#i-cross" /></svg>Don't</strong>Two primaries compete: nothing says which one matters.</figcaption>
+            </figure>
+          </div>
         </div>
 
         <div class="manual-group">
@@ -204,18 +235,46 @@
         <div class="manual-group">
           <h3 class="manual-group__title">Chips</h3>
           <div class="manual-row">
-            <span class="chip">Mandatory weekend</span>
-            <span class="chip chip--gold">Scheduled · Wed 13/01 21:00</span>
-            <span class="chip chip--accent">Awaiting result</span>
-            <span class="chip chip--success">Finished</span>
-            <span class="chip chip--warning">Walkover</span>
-            <span class="chip chip--warning">Walkover overdue</span>
+            <span class="chip"><svg class="icon" aria-hidden="true"><use href="#i-calendar" /></svg>Mandatory weekend</span>
+            <span class="chip chip--gold"><svg class="icon" aria-hidden="true"><use href="#i-clock" /></svg>Scheduled · Wed 13/01 21:00</span>
+            <span class="chip chip--accent"><svg class="icon" aria-hidden="true"><use href="#i-hourglass" /></svg>Awaiting result</span>
+            <span class="chip chip--success"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Finished</span>
+            <span class="chip chip--warning"><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg>Walkover</span>
+            <span class="chip chip--warning"><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg>Walkover overdue</span>
           </div>
           <div class="manual-row" style="margin-top: var(--space-3)">
-            <span class="chip chip--gold">Final</span>
-            <span class="chip chip--accent">Semifinal</span>
-            <span class="chip">Eliminated</span>
+            <span class="chip chip--gold"><svg class="icon" aria-hidden="true"><use href="#i-flag" /></svg>Final</span>
+            <span class="chip chip--accent"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Semifinal</span>
+            <span class="chip"><svg class="icon" aria-hidden="true"><use href="#i-cross" /></svg>Eliminated</span>
           </div>
+          <p class="manual-note">Every status chip opens with its icon. Icon + label, never one alone.</p>
+          <div class="manual-dos">
+            <figure class="manual-do">
+              <div class="manual-row"><span class="chip chip--success"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Finished</span><span class="chip chip--warning"><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg>Walkover</span></div>
+              <figcaption><strong class="manual-do__verdict"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Do</strong>Icon and label: the state reads without color.</figcaption>
+            </figure>
+            <figure class="manual-do manual-do--dont">
+              <div class="manual-row" aria-hidden="true"><span class="chip chip--success"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg></span><span class="chip chip--warning">&nbsp;</span></div>
+              <figcaption><strong class="manual-do__verdict"><svg class="icon" aria-hidden="true"><use href="#i-cross" /></svg>Don't</strong>An icon or a color alone: lost on color-blind eyes and screen readers.</figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Icons</h3>
+          <ul class="manual-icons">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-calendar" /></svg><code>calendar</code></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-clock" /></svg><code>clock</code></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-hourglass" /></svg><code>hourglass</code></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg><code>check</code></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg><code>alert</code></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-flag" /></svg><code>flag</code></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-cross" /></svg><code>cross</code></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-list" /></svg><code>list</code></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-chevron-left" /></svg><code>chevron-left</code></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg><code>chevron-right</code></li>
+          </ul>
+          <p class="manual-note">Our own line set (<code>Icon.tsx</code>): 24-unit grid, 2px round strokes in currentColor. Always beside a label.</p>
         </div>
 
         <div class="manual-group">
@@ -223,6 +282,21 @@
           <div class="manual-row">
             <span class="tag" data-team="MKOI">MKOI</span>
             <span class="tag tag--lg" data-team="MKOI">MKOI</span>
+            <a class="team-link manual-row" href="#team-tags"><span class="tag" data-team="MKOI" aria-hidden="true">MKOI</span><span class="team-link__name">Muxxi e Koitados</span></a>
+          </div>
+          <p class="manual-note">
+            Team link: tag and name as one link to the team on the players page (<code>/jogadores#mkoi</code>). Hover
+            underlines the name and rings the tag.
+          </p>
+          <div class="manual-dos">
+            <figure class="manual-do">
+              <div class="manual-row"><span class="tag" data-team="MDP" aria-hidden="true">MDP</span><span>Mandioquinha Palha</span></div>
+              <figcaption><strong class="manual-do__verdict"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Do</strong>Derive the tag text color from the team color.</figcaption>
+            </figure>
+            <figure class="manual-do manual-do--dont">
+              <div class="manual-row"><span class="tag" data-team="MDP" style="color: #ffffff" aria-hidden="true">MDP</span><span>Mandioquinha Palha</span></div>
+              <figcaption><strong class="manual-do__verdict"><svg class="icon" aria-hidden="true"><use href="#i-cross" /></svg>Don't</strong>Pick it by hand: white on MDP's yellow measured 1.96:1.</figcaption>
+            </figure>
           </div>
         </div>
 
@@ -288,30 +362,88 @@
 
         <div class="manual-group">
           <h3 class="manual-group__title">Series</h3>
-          <article class="series">
-            <div class="series__team"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span>Já Deu Gala</div>
-            <div class="series__center"><span class="sr-only">Já Deu Gala won</span>2 – <span class="is-loser">1</span></div>
-            <div class="series__team series__team--b series__team--loser"><span class="tag" data-team="MKOI" aria-hidden="true">MKOI</span>Muxxi e Koitados</div>
-            <div class="series__meta"><span class="chip chip--success">Finished</span></div>
-          </article>
-          <article class="series">
-            <div class="series__team series__team--loser"><span class="tag" data-team="KONO" aria-hidden="true">KONO</span>Kono</div>
-            <div class="series__center"><span class="sr-only">Mandioquinha Palha won by walkover</span><span class="is-loser">0</span> – 2</div>
-            <div class="series__team series__team--b"><span class="tag" data-team="MDP" aria-hidden="true">MDP</span>Mandioquinha Palha</div>
-            <div class="series__meta"><span class="chip chip--warning">Walkover</span></div>
-          </article>
-          <article class="series">
-            <div class="series__team"><span class="tag" data-team="GEN" aria-hidden="true">GEN</span>Geralmente é Noob</div>
-            <div class="series__center series__center--pending">BO3</div>
-            <div class="series__team series__team--b"><span class="tag" data-team="ACC" aria-hidden="true">ACC</span>Acchetta</div>
-            <div class="series__meta"><span class="chip chip--gold">Scheduled · Wed 13/01 21:00</span></div>
-          </article>
-          <article class="series">
-            <div class="series__team"><span class="tag" data-team="MKOI" aria-hidden="true">MKOI</span>Muxxi e Koitados</div>
-            <div class="series__center series__center--pending">BO5</div>
-            <div class="series__team series__team--b"><span class="tag" data-team="GEN" aria-hidden="true">GEN</span>Geralmente é Noob</div>
-            <div class="series__meta"><span class="chip chip--accent">Awaiting result</span></div>
-          </article>
+          <div id="series-demo" data-reveal="shown">
+            <article class="series series--won-a" data-team="JDG" style="--i: 0">
+              <a class="team-link series__team series__team--winner" href="#team-tags"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span><span class="team-link__name">Já Deu Gala</span></a>
+              <div class="series__center"><span class="sr-only">Já Deu Gala won</span><span>2</span> – <span class="is-loser">1</span></div>
+              <a class="team-link series__team series__team--b series__team--loser" href="#team-tags"><span class="tag" data-team="MKOI" aria-hidden="true">MKOI</span><span class="team-link__name">Muxxi e Koitados</span></a>
+              <div class="series__meta"><span class="chip chip--success"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Finished</span></div>
+            </article>
+            <article class="series series--won-b" data-team="MDP" style="--i: 1">
+              <a class="team-link series__team series__team--loser" href="#team-tags"><span class="tag" data-team="KONO" aria-hidden="true">KONO</span><span class="team-link__name">Kono</span></a>
+              <div class="series__center"><span class="sr-only">Mandioquinha Palha won by walkover</span><span class="is-loser">0</span> – <span>2</span></div>
+              <a class="team-link series__team series__team--b series__team--winner" href="#team-tags"><span class="tag" data-team="MDP" aria-hidden="true">MDP</span><span class="team-link__name">Mandioquinha Palha</span></a>
+              <div class="series__meta"><span class="chip chip--warning"><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg>Walkover</span></div>
+            </article>
+            <article class="series" style="--i: 2">
+              <a class="team-link series__team" href="#team-tags"><span class="tag" data-team="GEN" aria-hidden="true">GEN</span><span class="team-link__name">Geralmente é Noob</span></a>
+              <div class="series__center series__center--pending">BO3</div>
+              <a class="team-link series__team series__team--b" href="#team-tags"><span class="tag" data-team="ACC" aria-hidden="true">ACC</span><span class="team-link__name">Acchetta</span></a>
+              <div class="series__meta"><span class="chip chip--gold"><svg class="icon" aria-hidden="true"><use href="#i-clock" /></svg>Scheduled · Wed 13/01 21:00</span></div>
+            </article>
+            <article class="series" style="--i: 3">
+              <a class="team-link series__team" href="#team-tags"><span class="tag" data-team="MKOI" aria-hidden="true">MKOI</span><span class="team-link__name">Muxxi e Koitados</span></a>
+              <div class="series__center series__center--pending">BO5</div>
+              <a class="team-link series__team series__team--b" href="#team-tags"><span class="tag" data-team="GEN" aria-hidden="true">GEN</span><span class="team-link__name">Geralmente é Noob</span></a>
+              <div class="series__meta"><span class="chip chip--accent"><svg class="icon" aria-hidden="true"><use href="#i-hourglass" /></svg>Awaiting result</span></div>
+            </article>
+          </div>
+          <div class="manual-row" style="margin-top: var(--space-3)">
+            <button class="btn btn--ghost btn--sm" type="button" data-replay="series-demo">Replay entrance</button>
+          </div>
+          <p class="manual-note">
+            Decided: the winner's color edges its side and rings its tag. Cards rise in one after another the first
+            time their stage is seen; off under reduced motion and in print.
+          </p>
+          <div class="manual-dos">
+            <figure class="manual-do">
+              <div class="series series--won-a" data-team="JDG">
+                <div class="series__team series__team--winner"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span>JDG</div>
+                <div class="series__center"><span>2</span> – <span class="is-loser">1</span></div>
+                <div class="series__team series__team--b series__team--loser"><span class="tag" data-team="MKOI" aria-hidden="true">MKOI</span>MKOI</div>
+              </div>
+              <figcaption><strong class="manual-do__verdict"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Do</strong>Mute the loser's name and digit with the muted text token.</figcaption>
+            </figure>
+            <figure class="manual-do manual-do--dont">
+              <div class="series" aria-hidden="true">
+                <div class="series__team"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span>JDG</div>
+                <div class="series__center">2 – <span style="opacity: 0.4">1</span></div>
+                <div class="series__team series__team--b" style="opacity: 0.4"><span class="tag" data-team="MKOI" aria-hidden="true">MKOI</span>MKOI</div>
+              </div>
+              <figcaption><strong class="manual-do__verdict"><svg class="icon" aria-hidden="true"><use href="#i-cross" /></svg>Don't</strong>Fade it with opacity: text drops below 4.5:1 and the tag fades too.</figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Skeleton</h3>
+          <div class="manual-stack" aria-hidden="true">
+            <div class="t-body-lg manual-measure"><span class="skeleton"></span><span class="skeleton skeleton--short"></span></div>
+            <div class="skeleton-series">
+              <span class="series__team"><span class="skeleton skeleton--tag"></span><span class="skeleton skeleton--name"></span></span>
+              <span class="series__center"><span class="skeleton skeleton--digit"></span></span>
+              <span class="series__team series__team--b"><span class="skeleton skeleton--tag"></span><span class="skeleton skeleton--name"></span></span>
+              <span class="series__meta"><span class="skeleton skeleton--chip"></span></span>
+            </div>
+          </div>
+          <p class="manual-note">
+            Stands in for data while it loads, in the real layout's shape: fixed text (titles, buttons) shows at once,
+            blocks fill the rest. Hidden from screen readers; one status line says it is loading.
+          </p>
+          <div class="manual-dos">
+            <figure class="manual-do">
+              <div class="skeleton-series" aria-hidden="true">
+                <span class="series__team"><span class="skeleton skeleton--tag"></span></span>
+                <span class="series__center"><span class="skeleton skeleton--digit"></span></span>
+                <span class="series__team series__team--b"><span class="skeleton skeleton--tag"></span></span>
+              </div>
+              <figcaption><strong class="manual-do__verdict"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Do</strong>Mirror the layout, so nothing jumps when the data lands.</figcaption>
+            </figure>
+            <figure class="manual-do manual-do--dont">
+              <p class="text-muted">Loading…</p>
+              <figcaption><strong class="manual-do__verdict"><svg class="icon" aria-hidden="true"><use href="#i-cross" /></svg>Don't</strong>A lone "Loading…" line: the page jumps when the data lands.</figcaption>
+            </figure>
+          </div>
         </div>
 
         <div class="manual-group">
@@ -695,133 +827,324 @@
         <div class="manual-group" id="player-card">
           <h3 class="manual-group__title">Player card</h3>
           <p class="manual-note manual-note--lead">
-            Sample data, not real stats. Axes as decided in docs/league_rules.md. Hover
-            to tilt, flip to see the back. Art and icons: Data Dragon.
+            Real cards of four league players, rendered from <code>data/players.js</code> (the JSON of
+            <code>GET /api/players/{id}/card</code>). The jersey number is the position (Top 1, Jungle 2, Mid 3,
+            Bot 4, Support 5); faint half-court lines sit behind the front. Hover to tilt, flip to see the back. Art
+            and icons: Data Dragon.
           </p>
-          <div class="manual-row" style="align-items: flex-start; gap: var(--space-6)">
-            <article class="player-card" data-team="GEN" aria-label="Pitbull">
-              <div class="player-card__tilt">
-                <div class="player-card__inner">
-                  <section class="player-card__face player-card__face--front">
-                    <div class="player-card__top">
-                      <span class="player-card__position">Top</span>
-                      <span class="tag" data-team="GEN">GEN</span>
-                    </div>
-                    <div class="player-card__art">
-                      <span class="player-card__art-initial" aria-hidden="true">P</span>
-                      <img alt="" data-champion-art="Darius" />
-                      <span class="player-card__art-caption">Main · Darius</span>
-                    </div>
-                    <div>
-                      <h4 class="player-card__name">Pitbull</h4>
-                      <p class="player-card__meta">pitbull#cat <span class="chip">Gold II · 54 LP</span></p>
-                    </div>
-                    <dl class="player-card__stats">
-                      <div><dt>KDA</dt><dd>3.1</dd></div>
-                      <div><dt>CS/min</dt><dd>7.4</dd></div>
-                      <div><dt>Win rate</dt><dd>53%</dd></div>
-                    </dl>
-                    <button class="btn btn--ghost btn--sm player-card__flip" type="button" data-flip>Performance</button>
-                  </section>
-                  <section class="player-card__face player-card__face--back">
-                    <div class="player-card__head"><h4>Performance</h4></div>
-                    <div class="radar" data-radar='{"axes":["Fighting","Damage","Survival","Farming","Vision","Early game","Precision","Evasion"],"series":[{"name":"Ranked","values":[72,64,45,68,41,77,38,55]},{"name":"League","values":[80,70,52,60,52,74,44,61]}]}'></div>
-                    <ul class="champ-list">
-                      <li class="champ-row">
-                        <span class="champ-row__icon"><span aria-hidden="true">Da</span><img alt="" data-champion-icon="Darius" /></span>
-                        <span><span class="champ-row__name">Darius</span><span class="champ-row__games">48 games</span></span>
-                        <span class="champ-row__stat">56%<small>win rate</small></span>
-                        <span class="champ-row__stat">3.2<small>KDA</small></span>
-                      </li>
-                      <li class="champ-row">
-                        <span class="champ-row__icon"><span aria-hidden="true">Se</span><img alt="" data-champion-icon="Sett" /></span>
-                        <span><span class="champ-row__name">Sett</span><span class="champ-row__games">31 games</span></span>
-                        <span class="champ-row__stat">52%<small>win rate</small></span>
-                        <span class="champ-row__stat">2.8<small>KDA</small></span>
-                      </li>
-                      <li class="champ-row">
-                        <span class="champ-row__icon"><span aria-hidden="true">Ga</span><img alt="" data-champion-icon="Garen" /></span>
-                        <span><span class="champ-row__name">Garen</span><span class="champ-row__games">22 games</span></span>
-                        <span class="champ-row__stat">59%<small>win rate</small></span>
-                        <span class="champ-row__stat">3.6<small>KDA</small></span>
-                      </li>
-                    </ul>
-                    <ul class="highlights">
-                      <li class="chip chip--accent">Best laner in the league</li>
-                      <li class="chip chip--accent">59% on Garen</li>
-                    </ul>
-                    <button class="btn btn--ghost btn--sm player-card__flip" type="button" data-flip>Back to card</button>
-                  </section>
-                </div>
-              </div>
-            </article>
+          <div class="manual-row manual-cards" data-player-cards></div>
+        </div>
 
-            <article class="player-card" data-team="JDG" aria-label="Gala">
-              <div class="player-card__tilt">
-                <div class="player-card__inner">
-                  <section class="player-card__face player-card__face--front">
-                    <div class="player-card__top">
-                      <span class="player-card__position">Mid</span>
-                      <span class="tag" data-team="JDG">JDG</span>
-                    </div>
-                    <div class="player-card__art">
-                      <span class="player-card__art-initial" aria-hidden="true">G</span>
-                      <img alt="" data-champion-art="Ahri" />
-                      <span class="player-card__art-caption">Main · Ahri</span>
-                    </div>
-                    <div>
-                      <h4 class="player-card__name">Gala</h4>
-                      <p class="player-card__meta">gala#zone <span class="chip">Platinum IV · 12 LP</span></p>
-                    </div>
-                    <dl class="player-card__stats">
-                      <div><dt>KDA</dt><dd>3.8</dd></div>
-                      <div><dt>CS/min</dt><dd>8.1</dd></div>
-                      <div><dt>Win rate</dt><dd>51%</dd></div>
-                    </dl>
-                    <button class="btn btn--ghost btn--sm player-card__flip" type="button" data-flip>Performance</button>
-                  </section>
-                  <section class="player-card__face player-card__face--back">
-                    <div class="player-card__head"><h4>Performance</h4></div>
-                    <div class="radar" data-radar='{"axes":["Fighting","Damage","Survival","Farming","Vision","Early game","Precision","Evasion"],"series":[{"name":"Ranked","values":[64,78,58,81,58,62,83,70]},{"name":"League","values":[70,72,61,76,61,60,79,74]}]}'></div>
-                    <ul class="champ-list">
-                      <li class="champ-row">
-                        <span class="champ-row__icon"><span aria-hidden="true">Ah</span><img alt="" data-champion-icon="Ahri" /></span>
-                        <span><span class="champ-row__name">Ahri</span><span class="champ-row__games">40 games</span></span>
-                        <span class="champ-row__stat">55%<small>win rate</small></span>
-                        <span class="champ-row__stat">4.1<small>KDA</small></span>
-                      </li>
-                      <li class="champ-row">
-                        <span class="champ-row__icon"><span aria-hidden="true">Sy</span><img alt="" data-champion-icon="Syndra" /></span>
-                        <span><span class="champ-row__name">Syndra</span><span class="champ-row__games">25 games</span></span>
-                        <span class="champ-row__stat">48%<small>win rate</small></span>
-                        <span class="champ-row__stat">3.4<small>KDA</small></span>
-                      </li>
-                      <li class="champ-row">
-                        <span class="champ-row__icon"><span aria-hidden="true">Or</span><img alt="" data-champion-icon="Orianna" /></span>
-                        <span><span class="champ-row__name">Orianna</span><span class="champ-row__games">18 games</span></span>
-                        <span class="champ-row__stat">61%<small>win rate</small></span>
-                        <span class="champ-row__stat">4.4<small>KDA</small></span>
-                      </li>
-                    </ul>
-                    <ul class="highlights">
-                      <li class="chip chip--accent">Top farmer in the league</li>
-                      <li class="chip chip--accent">8.1 CS/min</li>
-                    </ul>
-                    <button class="btn btn--ghost btn--sm player-card__flip" type="button" data-flip>Back to card</button>
-                  </section>
+        <div class="manual-group" id="mini-card">
+          <h3 class="manual-group__title">Mini card</h3>
+          <p class="manual-note manual-note--lead">
+            The small front of a card, for lists: art crop, jersey number, team tag (a free agent shows a chip),
+            name, position, rank and three stats. The whole card is one link and tilts slightly on hover. The last
+            one has no Riot account: a silhouette and the state in words.
+          </p>
+          <ul class="players-grid" data-mini-cards></ul>
+        </div>
+
+        <div class="manual-group" id="players-grid">
+          <h3 class="manual-group__title">Players grid</h3>
+          <p class="manual-note manual-note--lead">
+            The players page: two tabs (in the URL) with their counts, a search that filters both, quick links to
+            each team, then one group per team in standings order (anchor: the lowercase tag).
+          </p>
+          <div class="manual-row">
+            <div class="segmented" role="group" aria-label="Show">
+              <button type="button" class="segmented__option" aria-pressed="true">
+                Teams <span class="segmented__count" data-count="teams"></span>
+              </button>
+              <button type="button" class="segmented__option" aria-pressed="false">
+                Free agents <span class="segmented__count" data-count="free-agents"></span>
+              </button>
+            </div>
+            <label class="field">
+              <span class="field__label">Find a player</span>
+              <input class="input" type="search" placeholder="Nickname or Riot ID" />
+            </label>
+          </div>
+          <nav class="players-jump manual-gap" aria-label="Go to team" data-players-jump></nav>
+          <section class="players-group" data-players-group aria-labelledby="manual-players-group">
+            <header class="players-group__head">
+              <div>
+                <h4 class="players-group__title" id="manual-players-group"></h4>
+                <p class="players-group__meta"></p>
+              </div>
+            </header>
+            <ul class="players-grid"></ul>
+          </section>
+          <p class="manual-note">
+            Entry tiles: the two ways into the league, first on the free agents tab. Both wait for an admin.
+          </p>
+          <ul class="players-grid">
+            <li>
+              <a class="entry-tile" href="#players-grid">
+                <span class="entry-tile__mark" aria-hidden="true">+</span>
+                <span class="entry-tile__title">I want to play</span>
+                <span class="entry-tile__body">Join on your own as a free agent: any president can sign you.</span>
+              </a>
+            </li>
+            <li>
+              <a class="entry-tile" href="#players-grid">
+                <span class="entry-tile__mark" aria-hidden="true">+</span>
+                <span class="entry-tile__title">Sign up my team</span>
+                <span class="entry-tile__body">Come in as captain, with your players. An admin approves the application.</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div class="manual-group" id="team-teaser">
+          <h3 class="manual-group__title">Team teaser</h3>
+          <p class="manual-note manual-note--lead">
+            The home page's short take on the players page: a team card whose tag and name link to its group, and
+            its players as links to their pages. A button below leads to the full list.
+          </p>
+          <div class="grid-cards" data-team-teaser></div>
+        </div>
+
+        <div class="manual-group" id="player-page">
+          <h3 class="manual-group__title">Player page</h3>
+          <p class="manual-note manual-note--lead">
+            The big card with previous / next through the list the visitor came from (under the card on phones,
+            beside it from md), and the details beside it from lg: team, ranks with the season record, every
+            champion, highlights and the data note. Opened from the list, the mini card grows into this card (View
+            Transitions); with reduced motion the page just changes. Above them: back to the list (below md it names
+            only the list) and copy link. A team player no one has claimed yet ends with "Is this you?".
+          </p>
+          <div class="player-page__bar manual-gap">
+            <button type="button" class="btn btn--ghost btn--sm" data-back>
+              <svg class="icon" aria-hidden="true"><use href="#i-chevron-left" /></svg>
+              <span class="hide-below-md"></span>
+              <span class="hide-md-up"></span>
+            </button>
+            <button type="button" class="btn btn--ghost btn--sm player-page__copy">Copy link</button>
+          </div>
+          <div class="player-layout" data-player-page>
+            <div class="player-layout__stage">
+              <nav class="player-pager" aria-label="Players of the team">
+                <button type="button" class="btn btn--ghost player-pager__prev" aria-label="Previous">
+                  <svg class="icon" aria-hidden="true"><use href="#i-chevron-left" /></svg>
+                  <span class="player-pager__label">Previous</span>
+                </button>
+                <span class="player-pager__count" data-pager-count></span>
+                <button type="button" class="btn btn--ghost player-pager__next" aria-label="Next">
+                  <span class="player-pager__label">Next</span>
+                  <svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg>
+                </button>
+              </nav>
+            </div>
+            <div class="player-details">
+              <header>
+                <h4 class="player-details__name"></h4>
+                <p class="player-details__riot"></p>
+                <div class="player-details__team">
+                  <a class="team-link" href="#players-grid"><span class="team-link__name"></span></a>
+                </div>
+              </header>
+              <section class="player-details__block">
+                <h5 class="player-details__title">Ranked</h5>
+                <dl class="player-ranks">
+                  <div class="player-ranks__row">
+                    <dt data-rank-queue></dt>
+                    <dd><span class="player-ranks__rank"></span><span class="player-ranks__record"></span></dd>
+                  </div>
+                </dl>
+              </section>
+              <section class="player-details__block" data-champions>
+                <h5 class="player-details__title">Champions</h5>
+              </section>
+              <section class="player-details__block" data-highlights>
+                <h5 class="player-details__title">Highlights</h5>
+              </section>
+              <p class="player-details__note"></p>
+              <p class="player-details__claim">
+                Is this you?
+                <a class="btn btn--ghost btn--sm" href="#player-page">Claim this player</a>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="manual-group" id="join-page">
+          <h3 class="manual-group__title">Join page</h3>
+          <p class="manual-note manual-note--lead">
+            /participar: the user's requests first, then the three ways in as entry tiles (the chosen one is
+            aria-current: solid and tinted), then the chosen flow. Below md each tile is one row.
+          </p>
+          <ul class="request-list">
+            <li class="request">
+              <span class="tag" data-team="GEN" aria-hidden="true">GEN</span>
+              <div class="request__body">
+                <p class="request__title">This is me · Pitbull</p>
+                <p class="request__meta">Decided Fri 04/12, 21:09 · proven by the icon</p>
+              </div>
+              <span class="chip chip--success"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Approved</span>
+              <a class="btn btn--ghost btn--sm request__action" href="#join-page">My page</a>
+            </li>
+            <li class="request">
+              <span class="tag" aria-hidden="true">FA</span>
+              <div class="request__body">
+                <p class="request__title">Free agent · Nova</p>
+                <p class="request__meta">Decided Fri 04/12, 21:09</p>
+              </div>
+              <span class="chip chip--warning"><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg>Rejected</span>
+            </li>
+            <li class="request">
+              <span class="tag" data-team="KONO" aria-hidden="true">NOVA</span>
+              <div class="request__body">
+                <p class="request__title">Team · Nova Era Esports</p>
+                <p class="request__meta">Sent Fri 04/12, 21:09</p>
+              </div>
+              <span class="chip chip--accent"><svg class="icon" aria-hidden="true"><use href="#i-hourglass" /></svg>Awaiting admin</span>
+            </li>
+          </ul>
+          <ul class="join-paths manual-gap">
+            <li>
+              <a class="entry-tile" href="#join-page" aria-current="true">
+                <span class="entry-tile__mark" aria-hidden="true"><svg class="icon"><use href="#i-check" /></svg></span>
+                <span class="entry-tile__title">This is me</span>
+                <span class="entry-tile__body">I'm already on a team: link your account to your player and get your card.</span>
+              </a>
+            </li>
+            <li>
+              <a class="entry-tile" href="#join-page">
+                <span class="entry-tile__mark" aria-hidden="true">+</span>
+                <span class="entry-tile__title">I want to play</span>
+                <span class="entry-tile__body">Join on your own as a free agent: any president can sign you.</span>
+              </a>
+            </li>
+            <li>
+              <a class="entry-tile" href="#join-page">
+                <span class="entry-tile__mark" aria-hidden="true">+</span>
+                <span class="entry-tile__title">Sign up my team</span>
+                <span class="entry-tile__body">Come in as captain, with your players. An admin approves the application.</span>
+              </a>
+            </li>
+          </ul>
+          <p class="manual-note">
+            Claim picker: the players no one has claimed, grouped by team (tag and name over a players grid), each a
+            button with nickname and Riot ID. A search above filters them.
+          </p>
+          <div class="claim-pick">
+            <section aria-labelledby="manual-claim-team">
+              <h4 class="claim-pick__team" id="manual-claim-team"><span class="tag" data-team="GEN" aria-hidden="true">GEN</span>Geralmente é Noob</h4>
+              <ul class="players-grid">
+                <li><button type="button" class="claim-pick__option"><span class="claim-pick__name">Pitbull</span><span class="claim-pick__riot">pitbull#cat</span></button></li>
+                <li><button type="button" class="claim-pick__option"><span class="claim-pick__name">Koba</span><span class="claim-pick__riot">No Riot ID yet</span></button></li>
+                <li><button type="button" class="claim-pick__option"><span class="claim-pick__name">Jovi</span><span class="claim-pick__riot">jovi#peep</span></button></li>
+              </ul>
+            </section>
+          </div>
+          <p class="manual-note">
+            Claim ways: a pending claim's icon check (the starter icon in a --profile-icon frame, its number under
+            the image, the steps, the time left as a gold timer) beside "wait for an admin". Outcomes are notices.
+          </p>
+          <div class="claim-ways">
+            <section class="claim-way" aria-labelledby="manual-way-icon">
+              <h4 class="claim-way__title" id="manual-way-icon">Prove it now with your icon</h4>
+              <div class="icon-check">
+                <div class="icon-check__frame">
+                  <span aria-hidden="true">7</span>
+                  <img src="https://ddragon.leagueoflegends.com/cdn/16.23.1/img/profileicon/7.png" alt="Profile icon #7" onerror="this.remove()" />
+                </div>
+                <div>
+                  <ol class="icon-check__steps">
+                    <li>In the League client, click your profile icon.</li>
+                    <li>Pick this icon (#7) and save.</li>
+                    <li>Come back here and tap Verify.</li>
+                  </ol>
+                  <p class="icon-check__timer" role="timer"><svg class="icon" aria-hidden="true"><use href="#i-clock" /></svg>Expires in 14:31</p>
+                </div>
+                <div class="icon-check__actions">
+                  <p class="notice notice--warning">Your account still shows another icon. Check that you saved it in the client and try again.</p>
+                  <div class="manual-row">
+                    <button type="button" class="btn btn--primary">Verify</button>
+                    <button type="button" class="btn btn--ghost btn--sm">Show another icon</button>
+                  </div>
                 </div>
               </div>
-            </article>
+            </section>
+            <section class="claim-way" aria-labelledby="manual-way-admin">
+              <h4 class="claim-way__title" id="manual-way-admin">Or wait for an admin</h4>
+              <p>Your request is already in the queue. Nothing else to do.</p>
+            </section>
+          </div>
+          <p class="notice notice--success manual-gap">
+            <strong class="notice__title">Done! You are Pitbull.</strong>
+            Your Discord account is now linked to the player.
+          </p>
+          <p class="manual-note">
+            Roster editor: one fieldset per player (position, nickname, Riot ID); only added substitutes can be
+            removed. Color check: the team color rule from team-color.js, live, with both ratios.
+          </p>
+          <ol class="roster">
+            <li>
+              <fieldset class="roster__row">
+                <legend class="sr-only">Player 1</legend>
+                <label class="field roster__position"><span class="field__label">Position</span><select class="input"><option>Top</option></select></label>
+                <label class="field roster__nickname"><span class="field__label">Nickname</span><input class="input" value="Ana" /></label>
+                <div class="field roster__riot">
+                  <label class="field__label" for="manual-roster-riot">Riot ID</label>
+                  <input class="input" id="manual-roster-riot" value="Ana#BR1" aria-invalid="true" aria-describedby="manual-roster-error" />
+                  <span class="field__error" id="manual-roster-error">That Riot ID is already on another row.</span>
+                </div>
+              </fieldset>
+            </li>
+            <li>
+              <fieldset class="roster__row">
+                <legend class="sr-only">Player 6</legend>
+                <label class="field roster__position"><span class="field__label">Position</span><select class="input"><option>Substitute</option></select></label>
+                <label class="field roster__nickname"><span class="field__label">Nickname</span><input class="input" /></label>
+                <label class="field roster__riot"><span class="field__label">Riot ID</span><input class="input" placeholder="Name#TAG" /></label>
+                <button type="button" class="btn btn--ghost btn--sm roster__remove" aria-label="Remove player 6"><svg class="icon" aria-hidden="true"><use href="#i-cross" /></svg></button>
+              </fieldset>
+            </li>
+          </ol>
+          <div class="field manual-gap">
+            <label class="field__label" for="manual-join-color">Team color</label>
+            <div class="color-check">
+              <input class="color-check__input" id="manual-join-color" type="color" value="#1fa97a" aria-describedby="manual-join-verdict" />
+              <span class="tag tag--lg" data-team="KONO">NOVA</span>
+              <code class="color-check__hex">#1fa97a</code>
+            </div>
+            <p class="color-check__verdict color-check__verdict--pass" id="manual-join-verdict"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Good: the tag reads well (6.53:1) and the color stands out from the page (6.53:1).</p>
           </div>
         </div>
 
         <div class="manual-group">
           <h3 class="manual-group__title">Form controls</h3>
-          <div class="grid-cards">
-            <label class="field">
-              <span class="field__label">Agreed time</span>
-              <input class="input" type="datetime-local" value="2027-01-13T21:00" />
-            </label>
+          <div class="grid-cards manual-forms">
+            <div class="field dtp" data-picker data-min="2027-01-11" data-max="2027-01-15" data-today="2027-01-13" data-date="2027-01-13" data-time="21:00">
+              <span class="field__label" id="dtp-label">Agreed time</span>
+              <button class="input dtp__trigger" type="button" aria-expanded="false" aria-controls="dtp-panel" aria-labelledby="dtp-label dtp-value" aria-describedby="dtp-zone">
+                <svg class="icon" aria-hidden="true"><use href="#i-calendar" /></svg><span id="dtp-value"></span>
+              </button>
+              <span class="field__hint" id="dtp-zone">Time zone: Brasilia Standard Time</span>
+              <div class="cal dtp__panel" id="dtp-panel" role="group" aria-labelledby="dtp-label" hidden>
+                <div class="dtp__head">
+                  <button class="btn btn--ghost btn--sm dtp__nav" type="button" aria-label="Previous month" data-month="-1"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left" /></svg></button>
+                  <span class="cal__title" id="dtp-month" aria-live="polite"></span>
+                  <button class="btn btn--ghost btn--sm dtp__nav" type="button" aria-label="Next month" data-month="1"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg></button>
+                </div>
+                <table class="cal__grid" role="grid" aria-labelledby="dtp-month">
+                  <thead><tr><th scope="col" class="cal__weekday"><span aria-hidden="true">Mon</span><span class="sr-only">Monday</span></th><th scope="col" class="cal__weekday"><span aria-hidden="true">Tue</span><span class="sr-only">Tuesday</span></th><th scope="col" class="cal__weekday"><span aria-hidden="true">Wed</span><span class="sr-only">Wednesday</span></th><th scope="col" class="cal__weekday"><span aria-hidden="true">Thu</span><span class="sr-only">Thursday</span></th><th scope="col" class="cal__weekday"><span aria-hidden="true">Fri</span><span class="sr-only">Friday</span></th><th scope="col" class="cal__weekday"><span aria-hidden="true">Sat</span><span class="sr-only">Saturday</span></th><th scope="col" class="cal__weekday"><span aria-hidden="true">Sun</span><span class="sr-only">Sunday</span></th></tr></thead>
+                  <tbody></tbody>
+                </table>
+                <div class="dtp__times">
+                  <span class="field__label" id="dtp-times">Time</span>
+                  <div class="segmented" role="group" aria-labelledby="dtp-times"><button type="button" class="segmented__option" aria-pressed="false">19:00</button><button type="button" class="segmented__option" aria-pressed="false">20:00</button><button type="button" class="segmented__option" aria-pressed="false">21:00</button><button type="button" class="segmented__option" aria-pressed="false">22:00</button></div>
+                  <div class="field">
+                    <label class="field__label" for="dtp-other">Other time</label>
+                    <input class="input" id="dtp-other" inputmode="numeric" autocomplete="off" placeholder="hh:mm" />
+                    <span class="field__error" id="dtp-other-error" hidden>Use hh:mm, for example 21:30.</span>
+                  </div>
+                </div>
+                <button class="btn btn--primary btn--sm dtp__done" type="button">Done</button>
+              </div>
+            </div>
             <label class="field">
               <span class="field__label">Role</span>
               <select class="input">
@@ -838,6 +1161,157 @@
               <span class="field__error" id="riot-id-error">Use the Name#TAG format.</span>
             </div>
           </div>
+          <p class="manual-note">
+            Agreed time: our date-time picker, never the native <code>datetime-local</code>. Sample: round 4's
+            agreeing days (Mon 11 – Fri 15/01) can be picked, today is Wed 13/01. Keyboard: arrows move a day or a
+            week, Home/End to the week's ends, Page Up/Down a month, Enter picks, Esc closes.
+          </p>
+          <div class="manual-dos">
+            <figure class="manual-do">
+              <div class="field dtp" aria-hidden="true">
+                <span class="input dtp__trigger"><svg class="icon"><use href="#i-calendar" /></svg>Wed 13/01 21:00</span>
+                <span class="field__hint">Time zone: Brasilia Standard Time</span>
+              </div>
+              <figcaption><strong class="manual-do__verdict"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Do</strong>Pick dates and times with the picker, in the season's timezone.</figcaption>
+            </figure>
+            <figure class="manual-do manual-do--dont">
+              <input class="input" type="datetime-local" value="2027-01-13T21:00" aria-label="Native date-time input (don't)" />
+              <figcaption><strong class="manual-do__verdict"><svg class="icon" aria-hidden="true"><use href="#i-cross" /></svg>Don't</strong>The native control: its look and keys change per browser, and it ignores the season's timezone.</figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <div class="manual-group">
+          <h3 class="manual-group__title">Panels</h3>
+          <header class="panel-head">
+            <span class="panel-head__role">Admin</span>
+            <h4 class="panel-head__title">Admin panel</h4>
+            <div class="segmented segmented--fill" role="group" aria-label="Panel section">
+              <button type="button" class="segmented__option" aria-pressed="true">Queue <span class="segmented__count">3</span></button>
+              <button type="button" class="segmented__option" aria-pressed="false">Series</button>
+              <button type="button" class="segmented__option" aria-pressed="false">Rosters</button>
+              <button type="button" class="segmented__option" aria-pressed="false">Activity</button>
+            </div>
+          </header>
+          <section class="queue-group" aria-labelledby="manual-queue-claims">
+            <h4 class="queue-group__title" id="manual-queue-claims">Claims <span class="chip">2</span></h4>
+            <ul class="request-list">
+              <li class="request">
+                <span class="tag" data-team="GEN" aria-hidden="true">GEN</span>
+                <div class="request__body">
+                  <p class="request__title">Nelly says she is Pitbull</p>
+                  <p class="request__meta">pitbull#cat · Geralmente é Noob · sent Thu 04/12 21:30</p>
+                </div>
+                <div class="request__action panel-actions">
+                  <button class="btn btn--primary btn--sm" type="button">Approve</button>
+                  <button class="btn btn--danger btn--sm" type="button">Reject</button>
+                </div>
+              </li>
+              <li class="request">
+                <span class="tag" data-team="ACC" aria-hidden="true">ACC</span>
+                <div class="request__body">
+                  <p class="request__title">Leo says he is Leo</p>
+                  <p class="request__meta">eudaimonia#leo · Acchetta · sent Thu 04/12 22:10</p>
+                </div>
+                <span class="chip chip--success"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Approved</span>
+              </li>
+            </ul>
+          </section>
+          <p class="manual-note">Queue: one group per kind; deciding shows the outcome chip at once (optimistic), a failure brings the buttons back with the error.</p>
+
+          <article class="series-edit">
+            <div class="series-edit__head">
+              <span class="fixture"><span class="fixture__teams"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span><span class="fixture__vs" aria-hidden="true">×</span><span class="tag" data-team="MDP" aria-hidden="true">MDP</span><span class="sr-only">Já Deu Gala versus Mandioquinha Palha</span></span><span class="fixture__meta">No time yet</span></span>
+              <span class="chip chip--accent"><svg class="icon" aria-hidden="true"><use href="#i-hourglass" /></svg>Awaiting result</span>
+              <button class="btn btn--ghost btn--sm series-edit__toggle" type="button" aria-expanded="true">Close</button>
+            </div>
+            <div class="series-edit__body">
+              <div class="series-edit__part">
+                <span class="series-edit__label">Agreed time</span>
+                <span class="input dtp__trigger" aria-hidden="true"><svg class="icon"><use href="#i-calendar" /></svg>Wed 09/12 21:00</span>
+                <div class="panel-actions">
+                  <button class="btn btn--primary btn--sm" type="button">Save time</button>
+                  <button class="btn btn--ghost btn--sm" type="button">Clear</button>
+                </div>
+              </div>
+              <div class="series-edit__part">
+                <ul class="series-edit__words" aria-label="Presidents' results">
+                  <li class="series-edit__word"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span>Já Deu Gala: 2–1 <button class="btn btn--ghost btn--sm" type="button">Use</button></li>
+                  <li class="series-edit__word"><span class="tag" data-team="MDP" aria-hidden="true">MDP</span>Mandioquinha Palha: 1–2 <button class="btn btn--ghost btn--sm" type="button">Use</button></li>
+                  <li class="series-edit__word series-edit__word--warning"><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg>The presidents disagree: the admin decides.</li>
+                </ul>
+                <span class="series-edit__label" id="manual-score-label">Result</span>
+                <div class="score-pick">
+                  <span class="tag" data-team="JDG" aria-hidden="true">JDG</span>
+                  <div class="segmented" role="group" aria-labelledby="manual-score-label">
+                    <button type="button" class="segmented__option" aria-pressed="false" aria-label="JDG 2, MDP 0">2–0</button>
+                    <button type="button" class="segmented__option" aria-pressed="true" aria-label="JDG 2, MDP 1">2–1</button>
+                    <button type="button" class="segmented__option" aria-pressed="false" aria-label="JDG 1, MDP 2">1–2</button>
+                    <button type="button" class="segmented__option" aria-pressed="false" aria-label="JDG 0, MDP 2">0–2</button>
+                  </div>
+                  <span class="tag" data-team="MDP" aria-hidden="true">MDP</span>
+                </div>
+                <div class="panel-actions">
+                  <button class="btn btn--primary btn--sm" type="button">Save result</button>
+                  <span class="panel-status"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Saved</span>
+                </div>
+              </div>
+            </div>
+          </article>
+          <p class="manual-note">Series editor: the time (picker limited to the stage week) and the result, each under the presidents' words on it — only valid scores of the best-of can be picked.</p>
+
+          <ul class="member-list">
+            <li class="member">
+              <div class="member__who">
+                <a class="member__name" href="#panels">Pitbull</a>
+                <span class="member__riot">pitbull#cat <svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Data collected</span>
+              </div>
+              <div class="member__chips"><span class="chip chip--gold"><svg class="icon" aria-hidden="true"><use href="#i-flag" /></svg>President</span></div>
+              <div class="member__controls">
+                <select class="input member__position" aria-label="Pitbull's position"><option>Top</option><option selected>Jungle</option><option>Mid</option></select>
+                <button class="btn btn--ghost btn--sm" type="button">Refresh Riot data</button>
+                <button class="btn btn--ghost btn--sm" type="button">Edit</button>
+                <button class="btn btn--danger btn--sm" type="button">Remove</button>
+              </div>
+            </li>
+            <li class="member">
+              <div class="member__who">
+                <a class="member__name" href="#panels">Dante</a>
+                <span class="member__riot">dante#br1 <svg class="icon" aria-hidden="true"><use href="#i-hourglass" /></svg>Account not found yet</span>
+              </div>
+              <div class="member__chips"></div>
+              <div class="member__controls">
+                <select class="input member__position" aria-label="Dante's position"><option>Jungle</option><option selected>Mid</option><option>Substitute</option></select>
+                <button class="btn btn--ghost btn--sm" type="button" aria-label="Make president: Dante">Make president</button>
+                <button class="btn btn--ghost btn--sm" type="button">Refresh Riot data</button>
+                <button class="btn btn--ghost btn--sm" type="button">Edit</button>
+                <button class="btn btn--danger btn--sm" type="button">Remove</button>
+              </div>
+            </li>
+            <li class="member">
+              <div class="member__who">
+                <span class="member__name">Rookie</span>
+                <span class="member__riot">Rookie#BR1 · proposed by Sato</span>
+              </div>
+              <div class="member__chips"><span class="chip chip--accent"><svg class="icon" aria-hidden="true"><use href="#i-hourglass" /></svg>Pending</span></div>
+              <div class="member__controls">
+                <button class="btn btn--primary btn--sm" type="button">Approve</button>
+                <button class="btn btn--danger btn--sm" type="button">Reject</button>
+              </div>
+            </li>
+          </ul>
+          <form class="panel-form" aria-label="Add a player">
+            <label class="field"><span class="field__label">Nickname</span><input class="input" value="Rookie" /></label>
+            <label class="field"><span class="field__label">Riot ID</span><input class="input" value="Rookie#BR1" /></label>
+            <label class="field"><span class="field__label">Position</span><select class="input"><option>Substitute</option></select></label>
+            <button class="btn btn--primary" type="button">Add player</button>
+          </form>
+          <p class="manual-note">Roster editor: the name links to the player page; the controls wrap under it below lg.</p>
+
+          <ol class="audit">
+            <li class="audit__entry"><span class="audit__time">Thu 10/12 22:41</span><span class="audit__what"><span class="audit__who">Nelly</span> recorded the result 2–1 · Round 1 · JDG × MDP</span></li>
+            <li class="audit__entry"><span class="audit__time">Thu 10/12 22:40</span><span class="audit__what"><span class="audit__who">Sato</span> confirmed the time Wed 09/12 21:00 · Round 1 · JDG × MDP</span></li>
+          </ol>
         </div>
 
         <div class="manual-group">
@@ -846,6 +1320,8 @@
         </div>
       </section>
     </main>
+    </div>
+    <p class="sr-only" role="status" id="copy-status"></p>
 
     <dialog class="dialog" id="sign-in" aria-labelledby="sign-in-title">
       <form method="dialog">
@@ -865,6 +1341,7 @@
         anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated
         properties are trademarks or registered trademarks of Riot Games, Inc.
       </p>
+      <p>made by pitbull#cat 2026</p>
     </footer>
   </body>
 </html>

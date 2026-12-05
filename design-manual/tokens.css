@@ -54,6 +54,11 @@
     transparent 1px 6px
   );
 
+  /* Basketball court lines (half court: center circle at the top; key, free
+     throw circle and three-point arc at the bottom), used as a mask so the
+     line color stays a token. Player card front. */
+  --pattern-court: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 340' fill='none' stroke='black' stroke-width='1.5'%3E%3Ccircle cx='100' cy='0' r='24'/%3E%3Ccircle cx='100' cy='263' r='24'/%3E%3Ccircle cx='100' cy='319' r='4'/%3E%3Cpath d='M67 340V263h66v77M12 340v-40a90 90 0 0 1 176 0v40M88 326h24'/%3E%3C/svg%3E");
+
   /* Type — full `font` shorthands. Uppercase and tracking live in the .t-* classes. */
   --family-display: "Barlow Condensed", system-ui, sans-serif;
   --family-body: "Barlow", system-ui, sans-serif;
@@ -62,6 +67,7 @@
   --font-display-xl: italic 800 clamp(64px, 13vw, 168px) / 0.84 var(--family-display);
   --font-display-lg: italic 800 clamp(32px, 6vw, 44px) / 1 var(--family-display);
   --font-display-md: italic 800 30px / 1 var(--family-display);
+  --font-jersey: italic 800 72px / 0.8 var(--family-display); /* the player card's jersey number */
   --font-brand: italic 800 22px / 1 var(--family-display);
   --font-title: 700 24px / 1.1 var(--family-display);
   --font-title-sm: 700 20px / 1.1 var(--family-display);
@@ -101,12 +107,15 @@
   --tag-sm: 28px;
   --tag-md: 36px;
   --tag-lg: 56px;
+  --profile-icon: 96px; /* the claim's icon check */
 
   /* Motion */
   --duration-fast: 150ms;
   --duration-slow: 400ms;
   --duration-flip: 700ms;
   --duration-draw: 900ms;
+  --duration-stagger: 60ms; /* between series cards entering one after another */
+  --duration-shimmer: 1600ms; /* one sweep across a skeleton */
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 }
 

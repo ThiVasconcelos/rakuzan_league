@@ -1,5 +1,122 @@
 /* Layout helpers for the manual page itself — not part of the design system. */
 
+/* Sidebar from lg: every section and component group (built by manual.js
+   from the headings), sticky under the nav; the one being read is marked. */
+
+.manual-toc {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .manual-layout {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+
+  .manual-toc {
+    position: sticky;
+    top: var(--space-14);
+    display: block;
+    align-self: start;
+    max-height: calc(100vh - var(--space-14));
+    overflow-y: auto;
+    padding-block: var(--space-10) var(--space-6);
+  }
+}
+
+.manual-toc ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.manual-toc ol ol {
+  margin: var(--space-1) 0 var(--space-3) var(--space-3);
+  border-left: 1px solid var(--color-line);
+}
+
+.manual-toc a {
+  display: block;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font: var(--font-label);
+  text-decoration: none;
+}
+
+.manual-toc ol ol a {
+  margin-left: -1px;
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  font: var(--font-caption);
+}
+
+.manual-toc a:hover {
+  color: var(--color-text);
+}
+
+.manual-toc a[aria-current] {
+  color: var(--color-text);
+}
+
+.manual-toc ol ol a[aria-current] {
+  border-left-color: var(--color-accent);
+  background: var(--color-surface-1);
+}
+
+/* Do / Don't: a good and a bad use side by side. The verdict is icon +
+   word, the top border only repeats it. */
+
+.manual-dos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.manual-do {
+  display: grid;
+  align-content: space-between;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-4);
+  border-top: 3px solid var(--color-success);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+.manual-do--dont {
+  border-top-color: var(--color-danger);
+}
+
+/* A mini series: no status column, whatever the viewport. */
+.manual-do :is(.series, .skeleton-series) {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+.manual-do .series {
+  background: var(--color-surface-2);
+}
+
+.manual-do figcaption {
+  color: var(--color-text-soft);
+  font: var(--font-small);
+}
+
+.manual-do__verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-right: var(--space-2);
+  color: var(--color-success);
+  font: var(--font-label);
+}
+
+.manual-do--dont .manual-do__verdict {
+  color: var(--color-danger);
+}
+
 code {
   font-family: var(--family-mono);
   font-size: 0.9em;
@@ -23,6 +140,50 @@ code {
 
 .manual-stack > * + * {
   margin-top: var(--space-4);
+}
+
+/* Player cards side by side, tops aligned (heights differ by content). */
+.manual-cards {
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+
+.manual-gap {
+  margin-block: var(--space-4);
+}
+
+/* Text demos keep a reading width. */
+.manual-measure {
+  max-width: 480px;
+}
+
+/* A field that opens (the picker) grows its own cell, not its neighbours. */
+.manual-forms {
+  align-items: start;
+}
+
+.manual-icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.manual-icons li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+  font: var(--font-caption);
+}
+
+.manual-icons .icon {
+  width: var(--space-6);
+  height: var(--space-6);
 }
 
 .manual-note {
@@ -50,7 +211,7 @@ code {
 
 .swatches {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: var(--space-3);
 }
 
@@ -81,6 +242,11 @@ code {
 .swatch__value {
   color: var(--color-text-muted);
   font: var(--font-caption);
+}
+
+.swatch__copy {
+  flex: none;
+  margin-left: auto;
 }
 
 /* Contrast table */

@@ -28,6 +28,8 @@ h1,
 h2,
 h3,
 h4,
+h5,
+h6,
 p,
 ul,
 ol,
@@ -202,13 +204,20 @@ figure {
   min-height: var(--space-14);
 }
 
+/* Brand, language, account and menu share the bar on one line from 360px;
+   narrower, the brand wraps its two words instead. */
 .nav__brand {
   margin-right: auto;
   color: var(--color-text);
   font: var(--font-brand);
   text-decoration: none;
   text-transform: uppercase;
-  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .nav__brand {
+    white-space: nowrap;
+  }
 }
 
 .nav__brand span {
@@ -360,6 +369,7 @@ figure {
   --chip-color: var(--color-text-muted);
   display: inline-flex;
   align-items: center;
+  gap: var(--space-1);
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
   background: var(--color-surface-2);
@@ -388,6 +398,13 @@ figure {
   background: color-mix(in srgb, var(--chip-color) var(--tint-strength), transparent);
 }
 
+/* Status icon before the label: icon + label, never icon only. */
+.chip .icon {
+  width: var(--space-3);
+  height: var(--space-3);
+  stroke-width: 2.5;
+}
+
 /* Team tag — --team comes from data, --team-fg is derived from it. */
 
 .tag {
@@ -410,6 +427,25 @@ figure {
   width: var(--tag-lg);
   height: var(--tag-lg);
   font: var(--font-tag-lg);
+}
+
+/* Team link — tag and name as one link to the team on the players page.
+   :where() keeps it at zero specificity: the place it sits in (series side,
+   standings cell, fixture) sets layout and color, muted losers included. */
+:where(.team-link) {
+  color: inherit;
+  text-decoration: none;
+}
+
+.team-link:hover .team-link__name {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Tag-only links (standings below md) still show the hover. */
+:where(.team-link:hover) .tag {
+  outline: 2px solid var(--color-border-control);
+  outline-offset: 2px;
 }
 
 /* Card */
@@ -560,20 +596,48 @@ figure {
   gap: var(--space-3);
 }
 
+/* Below md the link is only the 36px tag: on touch screens it takes the
+   cell's block padding (.table td's) too, a 44px+ target. */
+@media (pointer: coarse) {
+  .standings__team-cell {
+    margin-block: calc(-1 * var(--space-3));
+    padding-block: var(--space-3);
+  }
+}
+
 /* Series card */
 
-.series {
+/* .skeleton-series is its loading twin: same grid, blocks instead of data. */
+.series,
+.skeleton-series {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
+  border-inline: 3px solid transparent;
   border-radius: var(--radius-md);
   background: var(--color-surface-1);
 }
 
-.series + .series {
+:is(.series, .skeleton-series) + :is(.series, .skeleton-series) {
   margin-top: var(--space-2);
+}
+
+/* Decided: the winner's team color edges the card on the winner's side
+   (--team is the winner's, set on the card). Decoration only — the score,
+   the muted loser and the sr-only sentence already say who won. */
+.series--won-a {
+  border-left-color: var(--team);
+}
+
+.series--won-b {
+  border-right-color: var(--team);
+}
+
+.series__team--winner .tag {
+  outline: 2px solid var(--team);
+  outline-offset: 2px;
 }
 
 /* Below md the tag stacks above the name so long names keep whole words. */
@@ -583,6 +647,7 @@ figure {
   align-items: flex-start;
   gap: var(--space-2);
   min-width: 0;
+  color: var(--color-text);
   font-weight: 600;
   overflow-wrap: break-word;
 }
@@ -624,7 +689,8 @@ figure {
 }
 
 @media (min-width: 768px) {
-  .series {
+  .series,
+  .skeleton-series {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
     gap: var(--space-4);
     padding: var(--space-4);
@@ -646,16 +712,87 @@ figure {
   }
 }
 
+/* Fixed center and status columns, so scores line up down a stage whatever
+   each status says. */
+@media (min-width: 1024px) {
+  .series,
+  .skeleton-series {
+    grid-template-columns: minmax(0, 1fr) 5rem minmax(0, 1fr) minmax(max-content, 15rem);
+  }
+}
+
+/* Skeleton — stands in for data while it loads, in the real layout's
+   shape. A sweep of light crosses it; reduced motion keeps it still. Always
+   aria-hidden: one role="status" line speaks for the page. Inline blocks,
+   so lines stack like text and centered cells stay centered. */
+
+.skeleton {
+  display: inline-block;
+  width: 100%;
+  height: 1em;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+      90deg,
+      var(--color-surface-2) 40%,
+      color-mix(in srgb, var(--color-text) var(--tint-subtle), var(--color-surface-2)) 50%,
+      var(--color-surface-2) 60%
+    )
+    100% 0 / 300% 100%;
+  vertical-align: middle;
+  animation: shimmer var(--duration-shimmer) linear infinite;
+}
+
+.skeleton--short {
+  width: 60%;
+}
+
+.skeleton--title {
+  width: 8rem;
+  height: var(--space-6);
+}
+
+.skeleton--name {
+  width: 9rem;
+  max-width: 100%;
+}
+
+.skeleton--digit {
+  width: var(--space-4);
+}
+
+.skeleton--tag {
+  flex: none;
+  width: var(--tag-md);
+  height: var(--tag-md);
+  border-radius: 50%;
+}
+
+.skeleton--chip {
+  width: 4.5rem;
+  height: var(--space-5);
+  border-radius: var(--radius-pill);
+}
+
+@keyframes shimmer {
+  to {
+    background-position: 0 0;
+  }
+}
+
 /* Progress */
 
-.progress {
+.progress,
+.skeleton--bar {
   display: block;
   width: 100%;
   max-width: 420px;
   height: 6px;
+  border-radius: var(--radius-pill);
+}
+
+.progress {
   overflow: hidden;
   border: 0;
-  border-radius: var(--radius-pill);
   background: var(--color-surface-2);
   -webkit-appearance: none;
   appearance: none;
@@ -694,6 +831,23 @@ figure {
   font-weight: 500;
 }
 
+/* The outcome of something the user did: done, or not yet. The words say
+   which; the border repeats it. */
+.notice--success {
+  border-left-color: var(--color-success);
+}
+
+.notice--warning {
+  border-left-color: var(--color-warning);
+}
+
+.notice__title {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--color-text);
+  font: var(--font-title-sm);
+}
+
 /* Form controls */
 
 .field {
@@ -702,6 +856,11 @@ figure {
 }
 
 .field__label {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.field__hint {
   color: var(--color-text-muted);
   font: var(--font-caption);
 }
@@ -827,6 +986,18 @@ figure {
   }
 }
 
+/* Text link: a link inside a sentence. */
+
+.text-link {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.text-link:hover {
+  color: var(--color-accent-hover);
+}
+
 /* Footer */
 
 .footer {
@@ -884,6 +1055,7 @@ figure {
   background:
     radial-gradient(120% 55% at 50% 0%, color-mix(in srgb, var(--team) 32%, transparent), transparent 70%),
     var(--color-surface-1);
+  isolation: isolate;
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 }
@@ -908,6 +1080,18 @@ figure {
 
 .player-card[data-tilting] .player-card__face--front::after {
   opacity: 1;
+}
+
+/* Rakuzan identity: faint half-court lines behind the front's content. */
+.player-card__face--front::before {
+  content: "";
+  z-index: -1;
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--color-text) 7%, transparent);
+  -webkit-mask: var(--pattern-court) center / 100% 100% no-repeat;
+  mask: var(--pattern-court) center / 100% 100% no-repeat;
+  pointer-events: none;
 }
 
 .player-card__top {
@@ -949,12 +1133,32 @@ figure {
   text-transform: uppercase;
 }
 
-/* Scrim so the caption reads on any art. */
+/* Scrims so the number and the caption read on any art. */
 .player-card__art::after {
   content: "";
   position: absolute;
-  inset: 50% 0 0;
-  background: linear-gradient(transparent, color-mix(in srgb, var(--color-bg) 75%, transparent));
+  inset: 0;
+  background:
+    radial-gradient(circle at 0 0, color-mix(in srgb, var(--color-bg) 70%, transparent), transparent 45%),
+    linear-gradient(transparent 50%, color-mix(in srgb, var(--color-bg) 75%, transparent));
+}
+
+/* The position as a jersey number: Top 1, Jungle 2, Mid 3, Bot 4, Support 5. */
+.player-card__number {
+  z-index: 1;
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-4);
+  color: var(--color-text);
+  font: var(--font-jersey);
+  font-variant-numeric: tabular-nums;
+}
+
+/* No champion to show (no Riot account, no games): a silhouette. */
+.player-card__silhouette {
+  align-self: end;
+  width: 70%;
+  fill: color-mix(in srgb, var(--color-text) 16%, transparent);
 }
 
 .player-card__art-caption {
@@ -1008,8 +1212,14 @@ figure {
   gap: var(--space-2);
 }
 
-.player-card__head h4 {
+.player-card__head > :first-child {
   font: var(--font-title-sm);
+}
+
+/* A state in words: no Riot account, not enough data. */
+.player-card__note {
+  color: var(--color-text-muted);
+  font: var(--font-small);
 }
 
 .player-card__flip {
@@ -1207,6 +1417,535 @@ figure {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Mini card — the small front of a player card, for lists: art crop, jersey
+   number, team tag (or the free agent chip), name, position, rank and three
+   stats. The whole card is one link; it tilts slightly on hover. --team
+   comes from data. */
+
+.mini-card {
+  --team: var(--color-accent);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--team) 40%, var(--color-line));
+  border-radius: var(--radius-md);
+  background:
+    radial-gradient(120% 50% at 50% 100%, color-mix(in srgb, var(--team) 14%, transparent), transparent 70%),
+    var(--color-surface-1);
+  color: var(--color-text);
+  text-decoration: none;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .mini-card:hover {
+    border-color: var(--team);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .mini-card:hover {
+    transform: perspective(600px) rotateX(3deg) rotateY(-4deg) translateY(calc(-1 * var(--space-1)));
+  }
+}
+
+.mini-card__art {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--team) 55%, var(--color-surface-2)), var(--color-surface-2) 80%);
+}
+
+.mini-card__art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+}
+
+.mini-card__art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 0 0, color-mix(in srgb, var(--color-bg) 70%, transparent), transparent 50%),
+    linear-gradient(transparent 60%, color-mix(in srgb, var(--color-surface-1) 85%, transparent));
+}
+
+.mini-card__silhouette {
+  width: 55%;
+  fill: color-mix(in srgb, var(--color-text) 16%, transparent);
+}
+
+.mini-card__number {
+  z-index: 1;
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-3);
+  font: var(--font-display-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-card__team {
+  z-index: 1;
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+}
+
+.mini-card .tag {
+  width: var(--tag-sm);
+  height: var(--tag-sm);
+}
+
+.mini-card__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.mini-card__name {
+  font: var(--font-title-sm);
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+
+.mini-card__position,
+.mini-card__note {
+  margin-top: calc(-1 * var(--space-2));
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.mini-card__note {
+  margin-top: auto;
+}
+
+.mini-card__stats {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  margin: auto 0 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-line);
+}
+
+.mini-card__stats dt {
+  color: var(--color-text-muted);
+  font: var(--font-chip);
+}
+
+.mini-card__stats dd {
+  margin: 0;
+  font: var(--font-title-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Players grid — mini cards in a list; on the players page, one group per
+   team (anchor: the lowercase tag) under a header in the team color, and
+   the tiles that lead into the league. */
+
+.players-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.players-grid > li {
+  display: grid;
+}
+
+.players-group {
+  --team: var(--color-accent);
+  padding-top: var(--space-8);
+}
+
+.players-group__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-3);
+  border-bottom: 2px solid var(--team);
+}
+
+.players-group__title {
+  font: var(--font-title);
+}
+
+.players-group__meta {
+  color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+/* Quick links to each team group: its tag. */
+.players-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.players-jump .tag {
+  text-decoration: none;
+}
+
+@media (pointer: coarse) {
+  .players-jump .tag {
+    width: var(--control-height);
+    height: var(--control-height);
+  }
+}
+
+/* A count inside a segmented option: how many players each tab holds. */
+.segmented__count {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, currentColor var(--tint-strength), transparent);
+  font: var(--font-chip);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Entry tile — a way into the league, first on the free agents board. */
+.entry-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  height: 100%;
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+  color: var(--color-text);
+  text-decoration: none;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.entry-tile:hover {
+  border-color: var(--color-accent);
+  background: var(--color-surface-2);
+}
+
+.entry-tile__mark {
+  display: grid;
+  place-items: center;
+  width: var(--tag-md);
+  height: var(--tag-md);
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: var(--font-title);
+}
+
+.entry-tile__title {
+  margin-top: var(--space-2);
+  font: var(--font-title-sm);
+  text-transform: uppercase;
+}
+
+.entry-tile__body {
+  color: var(--color-text-soft);
+  font: var(--font-small);
+}
+
+@media (min-width: 768px) {
+  .players-grid {
+    gap: var(--space-4);
+  }
+}
+
+/* Team teaser — the home page taste of the players page: each team (tag
+   and name link to its group) with its players as links. */
+
+.team-teaser__title {
+  font: var(--font-title);
+}
+
+.team-teaser__team {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.team-teaser__players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin-top: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.team-teaser__players a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-sm);
+  color: var(--color-text-soft);
+  font: var(--font-label);
+  text-decoration: none;
+}
+
+.team-teaser__players a:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (pointer: coarse) {
+  .team-teaser__players a {
+    min-height: var(--control-height);
+  }
+}
+
+.team-teaser__more {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-6);
+}
+
+/* Player page — the big card with previous / next, and the details beside
+   it from lg (below it before). Below md the pager sits under the card;
+   from md its buttons flank the card and only the count stays below. */
+
+/* Back to the list on the left, copy link on the right. */
+.player-page__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+
+.player-page__copy {
+  margin-left: auto;
+}
+
+.player-layout {
+  display: grid;
+  align-items: start;
+  gap: var(--space-8);
+}
+
+.player-layout__stage {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+}
+
+.player-pager {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  width: min(100%, 340px);
+}
+
+.player-pager .btn {
+  max-width: 100%;
+  padding-inline: var(--space-3);
+}
+
+.player-pager__prev {
+  justify-self: start;
+}
+
+.player-pager__next {
+  justify-self: end;
+}
+
+.player-pager__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.player-pager__count {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.player-details {
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.player-details__name {
+  font: var(--font-display-lg);
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+
+.player-details__riot {
+  color: var(--color-text-muted);
+}
+
+.player-details__team {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.player-details__team .team-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--font-label);
+}
+
+.player-details__block {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.player-details__title {
+  font: var(--font-title-sm);
+  text-transform: uppercase;
+}
+
+.player-details__more {
+  justify-self: start;
+}
+
+.player-details__note {
+  color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+/* "Is this you?" — a way from a team player's page to claiming them. */
+.player-details__claim {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+  color: var(--color-text-soft);
+  font: var(--font-small);
+}
+
+/* Solo and flex rank, each with its season record. */
+.player-ranks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.player-ranks__row {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+.player-ranks dt {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.player-ranks dd {
+  display: grid;
+  margin: 0;
+}
+
+.player-ranks__rank {
+  font: var(--font-title-sm);
+}
+
+.player-ranks__record {
+  color: var(--color-text-soft);
+  font: var(--font-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.player-details .champ-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  column-gap: var(--space-6);
+}
+
+/* The mini card grows into the big card (View Transitions, the same
+   view-transition-name on both pages). Under reduced motion no transition
+   starts: the page just changes. */
+::view-transition-group(*) {
+  animation-duration: var(--duration-slow);
+  animation-timing-function: var(--ease-out);
+}
+
+@media (min-width: 768px) {
+  .player-layout__stage {
+    grid-template-columns: auto minmax(0, 340px) auto;
+    grid-template-areas:
+      "prev card next"
+      ". count .";
+    align-items: center;
+    column-gap: var(--space-4);
+  }
+
+  .player-layout__stage > .player-card {
+    grid-area: card;
+  }
+
+  .player-pager {
+    display: contents;
+  }
+
+  .player-pager .btn {
+    width: var(--control-height);
+    padding: 0;
+  }
+
+  .player-pager__prev {
+    grid-area: prev;
+  }
+
+  .player-pager__next {
+    grid-area: next;
+  }
+
+  .player-pager__count {
+    grid-area: count;
+  }
+
+  .player-pager__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 1024px) {
+  .player-layout {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-10);
+  }
 }
 
 /* Line icon — 24-unit viewBox, drawn in currentColor. */
@@ -1417,6 +2156,11 @@ figure {
   width: var(--tag-sm);
   height: var(--tag-sm);
   letter-spacing: 0;
+}
+
+.fixture__team {
+  display: inline-flex;
+  border-radius: 50%;
 }
 
 .fixture__vs {
@@ -1871,7 +2615,484 @@ button.cal__cell:hover {
   background: var(--color-surface-1);
 }
 
-/* Motion */
+/* Date-time picker — a field that opens its panel below itself, in the
+   flow, so it never covers the form or pushes the page sideways. The panel
+   is a .cal: the month calendar's grid and type, plus quick times. */
+
+.dtp {
+  max-width: 24rem;
+}
+
+.dtp__trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: left;
+  cursor: pointer;
+}
+
+.dtp__trigger[aria-expanded="true"] {
+  border-color: var(--color-accent);
+}
+
+.dtp__panel {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+}
+
+.dtp__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dtp__head .cal__title {
+  flex: 1;
+  padding: 0;
+  text-align: center;
+}
+
+.dtp__nav {
+  min-width: var(--control-height-sm);
+  padding: 0;
+}
+
+@media (pointer: coarse) {
+  .dtp__nav {
+    min-width: var(--control-height);
+  }
+}
+
+/* One row per day: a 44px target. Days in range read as text; days out of
+   range fade like a disabled button and cannot be picked. */
+.dtp .cal__cell {
+  grid-template-rows: var(--control-height);
+  padding: 0;
+}
+
+.dtp .cal__num {
+  width: var(--space-8);
+  height: var(--space-8);
+}
+
+.dtp .cal__day {
+  cursor: pointer;
+}
+
+.dtp .cal__day:not([aria-disabled]) .cal__num {
+  color: var(--color-text);
+}
+
+.dtp .cal__day:not([aria-disabled]):hover {
+  background: var(--color-surface-2);
+}
+
+.dtp .cal__day[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.dtp .cal__day[aria-disabled="true"] .cal__cell {
+  opacity: 0.4;
+}
+
+/* The pick outranks today: today is a ring (the month calendar's light
+   disc would outshine the pick); the picked day takes the accent fill,
+   like a pressed option, and keeps the ring outside it when it is today. */
+.dtp .cal__day--today .cal__num {
+  background: none;
+  color: var(--color-text);
+  outline: 2px solid var(--color-text);
+  outline-offset: -2px;
+}
+
+.dtp .cal__day[aria-selected="true"] .cal__num {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.dtp .cal__day--today[aria-selected="true"] .cal__num {
+  outline-offset: 1px;
+}
+
+.dtp__times {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.dtp .segmented {
+  display: flex;
+}
+
+.dtp .segmented__option {
+  flex: 1;
+  justify-content: center;
+  padding-inline: var(--space-2);
+}
+
+.dtp__done {
+  justify-self: end;
+}
+
+/* Join page (/participar) — the ways into the league. */
+
+/* Join paths: the entry tiles choose the flow shown below them; the chosen
+   one (aria-current) turns solid and tinted. Below md each tile is one row,
+   its mark beside the words. */
+.join-paths {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.join-paths .entry-tile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.join-paths .entry-tile__mark {
+  grid-row: span 2;
+}
+
+.join-paths .entry-tile__title {
+  margin-top: 0;
+}
+
+.entry-tile__mark .icon {
+  width: var(--space-5);
+  height: var(--space-5);
+  stroke-width: 2.5;
+}
+
+.entry-tile[aria-current="true"] {
+  border-style: solid;
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) var(--tint-subtle), var(--color-surface-1));
+}
+
+@media (min-width: 768px) {
+  .join-paths {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .join-paths .entry-tile {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  .join-paths .entry-tile__title {
+    margin-top: var(--space-2);
+  }
+}
+
+/* Request list: the user's own requests, newest first, each with what it
+   is about (a team tag), when, and its status chip. */
+.request-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.request {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+.request__title {
+  font: var(--font-label);
+  overflow-wrap: anywhere;
+}
+
+.request__meta {
+  color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+.request__action {
+  grid-column: 2 / -1;
+  justify-self: start;
+}
+
+@media (min-width: 768px) {
+  .request {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+
+  .request__action {
+    grid-column: auto;
+  }
+}
+
+/* Claim picker: the rostered players no one has claimed, grouped by team
+   (tag and name over a players grid), each a button with nickname and Riot
+   ID; a search above filters them. */
+.claim-pick {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.claim-pick__team {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  font: var(--font-title-sm);
+}
+
+.claim-pick__option {
+  display: grid;
+  align-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.claim-pick__option:hover {
+  border-color: var(--color-accent);
+  background: var(--color-surface-2);
+}
+
+.claim-pick__name {
+  font: var(--font-label);
+  overflow-wrap: anywhere;
+}
+
+.claim-pick__riot {
+  color: var(--color-text-muted);
+  font: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+/* Claim ways: a pending claim's two ways to finish, side by side from md —
+   the icon check first, wider. */
+.claim-ways {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.claim-way {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+.claim-way__title {
+  font: var(--font-title-sm);
+  text-transform: uppercase;
+}
+
+@media (min-width: 768px) {
+  .claim-ways {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+/* Icon check: the profile icon to set in the League client (its number
+   shows when Data Dragon can't be reached), the steps, the time left. */
+.icon-check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.icon-check__frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--profile-icon);
+  height: var(--profile-icon);
+  overflow: hidden;
+  border: 2px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+  color: var(--color-text-muted);
+  font: var(--font-score);
+}
+
+.icon-check__frame img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.icon-check__steps {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--color-text-soft);
+  font: var(--font-small);
+}
+
+.icon-check__timer {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  color: var(--color-gold);
+  font: var(--font-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.icon-check__actions {
+  display: grid;
+  gap: var(--space-3);
+  grid-column: 1 / -1;
+}
+
+/* Roster editor: a team application's players, one row each — position,
+   nickname, Riot ID, and a remove button on the added rows. Below md a row
+   is a small card (position on top, the two fields under it); from md one
+   line. */
+.roster {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.roster__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+.roster__position {
+  grid-area: 1 / 1;
+}
+
+.roster__remove {
+  grid-area: 1 / 2;
+  align-self: end;
+  justify-self: end;
+  width: var(--control-height);
+  padding-inline: 0;
+}
+
+.roster__nickname {
+  grid-area: 2 / 1;
+}
+
+.roster__riot {
+  grid-area: 2 / 2;
+}
+
+@media (min-width: 768px) {
+  .roster__row {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1fr) var(--control-height);
+  }
+
+  .roster__position,
+  .roster__nickname,
+  .roster__riot,
+  .roster__remove {
+    grid-area: auto;
+  }
+}
+
+/* Color check: a team color as it will look — the tag with the typed tag —
+   and the team color rule's verdict, icon and words, with both ratios. */
+.color-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.color-check__input {
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: var(--space-1);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  cursor: pointer;
+}
+
+.color-check__hex {
+  color: var(--color-text-muted);
+  font: var(--font-small);
+  font-family: var(--family-mono);
+}
+
+.color-check__verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font: var(--font-small);
+}
+
+.color-check__verdict .icon {
+  margin-top: var(--space-1);
+}
+
+.color-check__verdict--pass {
+  color: var(--color-success);
+}
+
+.color-check__verdict--fail {
+  color: var(--color-danger);
+}
+
+/* Motion — series cards rise in one after another the first time their
+   stage is seen (the app sets data-reveal). Screen only: a printout has
+   every card, seen or not. */
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-reveal="waiting"] .series {
+    opacity: 0;
+  }
+
+  [data-reveal="shown"] .series {
+    animation: rise var(--duration-slow) var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * var(--duration-stagger));
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-3));
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -1884,5 +3105,330 @@ button.cal__cell:hover {
 
   .btn {
     transform: none !important;
+  }
+}
+
+/* Panels — the admin and president pages (README → Panels). */
+
+.panel-head {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-8) var(--space-6);
+}
+
+.panel-head__role {
+  color: var(--color-gold);
+  font: var(--font-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.panel-head__title {
+  font: var(--font-display-lg);
+  text-transform: uppercase;
+}
+
+/* The panel's tabs are a control, not a subtitle: set apart from the title. */
+.panel-head > .segmented {
+  margin-top: var(--space-3);
+}
+
+.panel-head__team {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font: var(--font-title);
+}
+
+/* A segmented control that fills its row: a 2 × 2 grid below md, so four
+   options never scroll sideways. */
+.segmented--fill {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-radius: var(--radius-lg);
+}
+
+.segmented--fill .segmented__option {
+  justify-content: center;
+}
+
+@media (min-width: 768px) {
+  .segmented--fill {
+    display: inline-flex;
+    justify-self: start;
+    border-radius: var(--radius-pill);
+  }
+}
+
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The outcome of a write, where it was made: icon + words. */
+.panel-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-success);
+  font: var(--font-caption);
+}
+
+.panel-status--error {
+  color: var(--color-danger);
+}
+
+/* Queue — groups of .request rows waiting for an admin. */
+.queue-group {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.queue-group__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--font-title-sm);
+  text-transform: uppercase;
+}
+
+.request__more {
+  color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+.request__more summary {
+  min-height: var(--control-height-sm);
+  cursor: pointer;
+}
+
+.request__more ul {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-5);
+}
+
+/* Series editor — a series, its presidents' words, its time and result. */
+.series-edit {
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+.series-edit__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.series-edit__toggle {
+  margin-left: auto;
+}
+
+.series-edit__body {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+
+.series-edit__part {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+.series-edit__label {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+  text-transform: uppercase;
+}
+
+.series-edit__words {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.series-edit__word {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-soft);
+  font: var(--font-small);
+}
+
+.series-edit__word .tag {
+  width: var(--tag-sm);
+  height: var(--tag-sm);
+}
+
+.series-edit__word--warning {
+  color: var(--color-warning);
+}
+
+@media (min-width: 768px) {
+  .series-edit__body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Score pick — the valid scores of a best-of between the two tags. */
+.score-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.score-pick .segmented {
+  flex-wrap: wrap;
+  border-radius: var(--radius-lg);
+}
+
+.score-pick .segmented__option {
+  min-width: var(--control-height);
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Roster editor — one row per player: who, then the controls. */
+.member-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.member {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+.member__who {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.member__name {
+  color: var(--color-text);
+  font: var(--font-label);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+a.member__name:hover {
+  text-decoration: underline;
+}
+
+.member__riot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  color: var(--color-text-muted);
+  font: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+.member__riot .icon {
+  width: var(--space-3);
+  height: var(--space-3);
+}
+
+.member__chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.member__controls {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.member__position {
+  width: auto;
+  min-width: 9rem;
+}
+
+.member__edit {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--space-3);
+}
+
+@media (min-width: 1024px) {
+  .member {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .member__controls {
+    grid-column: auto;
+  }
+}
+
+/* Panel form — a row of fields with its submit; wraps below md. */
+.panel-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  align-items: end;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border-control);
+  border-radius: var(--radius-md);
+}
+
+/* Activity — the audit log, newest first. */
+.audit {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.audit__entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--color-line);
+  font: var(--font-small);
+}
+
+.audit__time {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.audit__what {
+  color: var(--color-text-soft);
+}
+
+.audit__who {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+@media (min-width: 768px) {
+  .audit__entry {
+    grid-template-columns: 10rem minmax(0, 1fr);
+    gap: var(--space-4);
   }
 }
