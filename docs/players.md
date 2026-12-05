@@ -14,7 +14,8 @@ docs/league_rules.md (Player cards); its look: design-manual (Player card).
   them): **Times** and **Free agents** (`?aba=free-agents`).
 - **Times**: one group per team, in standings order — header with tag,
   name and president; each team group has an anchor (`#gen`) that other
-  pages link to.
+  pages link to. A team with no approved player yet keeps its group and
+  anchor, with a line saying so.
 - **Free agents**: approved free agents only (pending ones never show), the
   public board. The first tiles are the two ways into the league, both
   pending until an admin approves: "Quero jogar" (join alone as a free
@@ -24,8 +25,10 @@ docs/league_rules.md (Player cards); its look: design-manual (Player card).
 - Each player is a **mini card** — a small version of the card front: the
   main champion's art crop, the team color glow, the position number,
   nickname, solo rank, and KDA / CS/min / win rate. Free agents show a
-  "Free agent" chip instead of the team tag. The whole mini card is one
-  link; hover tilts it slightly (pointer devices, no reduced motion).
+  "Free agent" chip instead of the team tag; a substitute's position
+  reads "Reserva" (the number still shows the lane they play). The whole
+  mini card is one link; hover tilts it slightly (pointer devices, no
+  reduced motion).
 - Search by nickname or Riot ID filters both tabs as you type.
 
 ## Player page — `/jogadores/:id-:slug`
@@ -63,8 +66,19 @@ docs/league_rules.md (Player cards); its look: design-manual (Player card).
 
 ## API
 
-- `GET /api/players` — every player of the current season with id, slug,
-  nickname, Riot ID, team (or free agent), position, the card front fields
-  (main champion, rank, KDA, CS/min, win rate) — one request for the whole
-  list.
-- `GET /api/players/{id}/card` — the full card (exists).
+- `GET /api/players` — `teams`: every team of the season in standings
+  order, one with no approved player yet too; `players`: every player of
+  the current season with id, slug, nickname, Riot ID, team (or free
+  agent), president, `substitute`, `linked` (a Discord user has claimed
+  the player), position, the card front fields (status, main champion,
+  rank, KDA, CS/min, win rate) — one request for the whole list, in the
+  teams' order, then the free agents.
+- `GET /api/players/{id}` — the player page: slug, president, free agent,
+  substitute, the full card, solo and flex rank, every champion of the
+  card queue, the first game the card counts and `minGames` (the fewest
+  games a queue or an axis needs, which the page's notes state). Pending
+  players and players outside the season: 404 `player_not_found`.
+- `GET /api/players/{id}/card` — the full card alone, under the same 404
+  rule.
+
+Shapes: `internal/api/players.go`, mirrored by `web/src/players/api.ts`.

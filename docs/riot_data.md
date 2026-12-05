@@ -452,7 +452,8 @@ What `internal/cards` builds for `GET /api/players/{id}/card` (spec:
 - **Axes games** (`axesGames`): the card queue's games at the position when
   there are at least 15, else all of them. A player who fills other roles
   is compared on the role the card shows.
-- **Peers** (`axesPeers`): approved players of the current season with a
+- **Peers** (`axesPeers`): approved players of the current season (the
+  players list: approved roster entries and approved free agents) with a
   linked account, at least 15 games in their own card queue and the same
   position — the player included. League players only.
 - **Metric:** the mean of the per-game values over the axes games where it
@@ -524,6 +525,9 @@ player in scope once, newest first.
   serve run due meanwhile fails and waits for the next interval. Each
   process counts only its own requests against the app limits; it honors
   `Retry-After` but does not read `X-App-Rate-Limit-Count`.
+- A run's requests are background work (`riot.Background`): they use at
+  most 90% of each app limit, so the checks a user waits on (claims, free
+  agent registrations, an admin's refresh) never queue behind a run.
 - A Riot error about one player or match is logged and skipped; the next
   run retries it. A rejected key, a 429 that outlasts the retries or a
   stopped server end the run.

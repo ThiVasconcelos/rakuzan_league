@@ -70,6 +70,17 @@ func (f *fixture) player(nickname, puuid, position string) int64 {
 	return id
 }
 
+// freeAgent adds a player with a linked Riot account to the season's free
+// agents, with the registration status given.
+func (f *fixture) freeAgent(nickname, puuid, status string) int64 {
+	f.t.Helper()
+	id := f.insert(`INSERT INTO players (nickname, riot_game_name, riot_tag_line, puuid) VALUES (?, ?, 'BR1', ?)`,
+		nickname, nickname, puuid)
+	f.insert(`INSERT INTO free_agents (season_id, player_id, status, created_at)
+		SELECT season_id, ?, ?, '2026-12-01T00:00:00Z' FROM teams WHERE id = ?`, id, status, f.team)
+	return id
+}
+
 // games stores n matches of puuid in queue; edit, when set, changes game
 // i's participant or, through the match map, the whole detail.
 func (f *fixture) games(puuid string, queue, n int, edit func(i int, p, match map[string]any)) {
@@ -364,6 +375,49 @@ func TestBuildAxesUseGamesAtPosition(t *testing.T) {
 			if deref(c.Player.Position) != "top" || c.AxesGames != tt.games || c.AxesPeers != 3 {
 				t.Errorf("position %v, axes games %d, peers %d; want top, %d, 3",
 					deref(c.Player.Position), c.AxesGames, c.AxesPeers, tt.games)
+			}
+			checkAxes(t, c, all(tt.want))
+		})
+	}
+}
+
+// An approved free agent has a card and is a peer; a pending or rejected
+// registration is neither shown nor compared.
+func TestBuildFreeAgent(t *testing.T) {
+	f := newFixture(t)
+	rostered := f.player("Rostered", "rostered", "mid")
+	f.games("rostered", soloQueue.id, 15, skilled(1, "MIDDLE"))
+	agent := f.freeAgent("Agent", "agent", "approved")
+	f.games("agent", soloQueue.id, 15, skilled(3, "MIDDLE"))
+	for _, status := range []string{"pending", "rejected"} {
+		f.freeAgent(status, status, status)
+		f.games(status, soloQueue.id, 15, skilled(2, "MIDDLE"))
+	}
+	all := func(v int) map[Axis]int {
+		m := map[Axis]int{}
+		for _, a := range Axes {
+			m[a] = v
+		}
+		return m
+	}
+	tests := []struct {
+		name   string
+		player int64
+		team   bool
+		want   int // every axis
+	}{
+		{"rostered player compared with the free agent", rostered, true, 25},
+		{"free agent compared with the rostered player", agent, false, 75},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := f.card(tt.player)
+			if c.Status != StatusOK || (c.Player.Team != nil) != tt.team || deref(c.Player.Position) != "mid" {
+				t.Errorf("status %s, team %+v, position %q; want ok, team %v, mid",
+					c.Status, c.Player.Team, deref(c.Player.Position), tt.team)
+			}
+			if c.AxesGames != 15 || c.AxesPeers != 2 {
+				t.Errorf("axes games %d, peers %d; want 15, 2", c.AxesGames, c.AxesPeers)
 			}
 			checkAxes(t, c, all(tt.want))
 		})

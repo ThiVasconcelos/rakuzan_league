@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/auth"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/db"
@@ -18,10 +19,18 @@ func TestPlayerCard(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	if _, err := conn.Exec(`INSERT INTO players (id, nickname) VALUES (7, 'Koba')`); err != nil {
-		t.Fatal(err)
+	// Koba is on the season's roster; Nobody exists but is on no list.
+	for _, q := range []string{
+		`INSERT INTO seasons (id, slug, name, timezone) VALUES (1, 's', 'Season', 'America/Sao_Paulo')`,
+		`INSERT INTO teams (id, season_id, tag, name, color) VALUES (1, 1, 'GEN', 'Geralmente', '#b8892f')`,
+		`INSERT INTO players (id, nickname) VALUES (7, 'Koba'), (8, 'Nobody')`,
+		`INSERT INTO roster_entries (team_id, player_id, position) VALUES (1, 7, 'jungle')`,
+	} {
+		if _, err := conn.Exec(q); err != nil {
+			t.Fatal(err)
+		}
 	}
-	handler := New(conn, slog.New(slog.DiscardHandler), auth.Config{})
+	handler := New(conn, slog.New(slog.DiscardHandler), auth.Config{}, nil, time.Time{})
 
 	tests := []struct {
 		path       string

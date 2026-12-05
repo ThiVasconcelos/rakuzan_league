@@ -199,26 +199,15 @@ func Build(ctx context.Context, db *sql.DB, playerID int64) (Card, error) {
 	if err != nil {
 		return Card{}, err
 	}
-	card.Queue, card.Games = ptr(self.queue.name), self.queueGames(self.queue)
-	card.Status = StatusNotEnoughData
-	if self.enough {
-		card.Status = StatusOK
-	}
-	if self.position != "" {
-		card.Player.Position = ptr(string(self.position))
-	}
-	if card.Rank, err = latestRank(ctx, db, self.puuid, self.queue); err != nil {
-		return Card{}, err
-	}
-	champs, err := playedChampions(ctx, db, self.puuid, self.queue)
+	f, champs, err := front(ctx, db, self)
 	if err != nil {
 		return Card{}, err
 	}
-	var all totals
-	for _, c := range champs {
-		all.add(c.totals)
+	card.Status, card.Queue, card.Rank, card.Stats, card.MainChampion = f.Status, f.Queue, f.Rank, f.Stats, f.MainChampion
+	card.Games = self.queueGames(self.queue)
+	if f.Position != nil {
+		card.Player.Position = f.Position
 	}
-	card.Stats = all.stats(card.Rank)
 	if self.enough {
 		axes, peers, err := rankedAxes(ctx, db, self, subjects)
 		if err != nil {
@@ -229,13 +218,10 @@ func Build(ctx context.Context, db *sql.DB, playerID int64) (Card, error) {
 		}
 		card.AxesGames, card.AxesPeers = self.axesGames(), peers
 	}
-	if len(champs) > 0 {
-		card.MainChampion = &champs[0].Champion
-	}
 	for _, c := range champs[:min(len(champs), topChampions)] {
 		card.TopChampions = append(card.TopChampions, c.stats())
 	}
-	card.Highlights = highlights(card.Axes.Ranked, champs, all.pentaKills)
+	card.Highlights = highlights(card.Axes.Ranked, champs)
 	return card, nil
 }
 
@@ -358,14 +344,31 @@ func (s *subject) axesGames() int {
 	return s.queueGames(s.queue)
 }
 
-// loadSubjects returns self first, then every other linked player with an
-// approved roster entry in the season, each resolved from their game
-// counts.
+// loadSubjects returns self first, then every other linked player on the
+// season's lists (league.LoadSeasonPlayers: approved roster entries and
+// approved free agents), each resolved from their game counts.
 func loadSubjects(ctx context.Context, db *sql.DB, seasonID int64, self *subject) ([]*subject, error) {
-	subjects, err := rosterSubjects(ctx, db, seasonID, self)
+	players, err := league.LoadSeasonPlayers(ctx, db, seasonID)
 	if err != nil {
 		return nil, err
 	}
+	subjects := []*subject{self}
+	for _, p := range players {
+		if p.PUUID != "" && p.ID != self.playerID {
+			subjects = append(subjects, seasonSubject(p))
+		}
+	}
+	return subjects, resolveSubjects(ctx, db, subjects)
+}
+
+// seasonSubject is a linked player of the season's lists, not resolved yet.
+func seasonSubject(p league.SeasonPlayer) *subject {
+	return &subject{playerID: p.ID, puuid: p.PUUID, rosterPosition: p.Position}
+}
+
+// resolveSubjects counts each subject's usable games by queue and position,
+// then resolves them.
+func resolveSubjects(ctx context.Context, db *sql.DB, subjects []*subject) error {
 	byPUUID := map[string]*subject{}
 	for _, s := range subjects {
 		s.games = map[int]map[league.Position]int{soloQueue.id: {}, flexQueue.id: {}}
@@ -375,7 +378,7 @@ func loadSubjects(ctx context.Context, db *sql.DB, seasonID int64, self *subject
 		"SELECT puuid, queue_id, COALESCE(position, ''), COUNT(*)"+cardGames+" GROUP BY puuid, queue_id, position",
 		puuidList(subjects))
 	if err != nil {
-		return nil, fmt.Errorf("count card games: %w", err)
+		return fmt.Errorf("count card games: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -386,48 +389,17 @@ func loadSubjects(ctx context.Context, db *sql.DB, seasonID int64, self *subject
 			games    int
 		)
 		if err := rows.Scan(&puuid, &queueID, &position, &games); err != nil {
-			return nil, err
+			return err
 		}
 		byPUUID[puuid].games[queueID][position] = games
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return err
 	}
 	for _, s := range subjects {
 		s.resolve()
 	}
-	return subjects, nil
-}
-
-// rosterSubjects returns self, then the other linked players with an
-// approved roster entry in the season, on their first team.
-func rosterSubjects(ctx context.Context, db *sql.DB, seasonID int64, self *subject) ([]*subject, error) {
-	rows, err := db.QueryContext(ctx, `
-		SELECT p.id, p.puuid, COALESCE(r.position, '')
-		FROM roster_entries r
-		JOIN teams t ON t.id = r.team_id
-		JOIN players p ON p.id = r.player_id
-		WHERE t.season_id = ? AND r.status = 'approved' AND p.puuid IS NOT NULL AND p.id <> ?
-		ORDER BY p.id, t.id`, seasonID, self.playerID)
-	if err != nil {
-		return nil, fmt.Errorf("load card subjects: %w", err)
-	}
-	defer rows.Close()
-	subjects := []*subject{self}
-	for rows.Next() {
-		var (
-			s        subject
-			position string
-		)
-		if err := rows.Scan(&s.playerID, &s.puuid, &position); err != nil {
-			return nil, err
-		}
-		s.rosterPosition = league.Position(position)
-		if subjects[len(subjects)-1].playerID != s.playerID {
-			subjects = append(subjects, &s)
-		}
-	}
-	return subjects, rows.Err()
+	return nil
 }
 
 // cardGames filters card_games to the usable solo and flex games of the
@@ -549,7 +521,7 @@ func playedChampions(ctx context.Context, db *sql.DB, puuid string, q queue) ([]
 // highlights lists positive facts only: axes at highlightAxis or above,
 // best first; up to topChampions champions with enough games and a high
 // win rate, best first; pentakills.
-func highlights(axes map[Axis]*int, champs []championTotals, pentaKills int) []Highlight {
+func highlights(axes map[Axis]*int, champs []championTotals) []Highlight {
 	out := []Highlight{}
 	for _, a := range Axes {
 		if v := axes[a]; v != nil && *v >= highlightAxis {
@@ -567,6 +539,10 @@ func highlights(axes map[Axis]*int, champs []championTotals, pentaKills int) []H
 	for _, c := range good[:min(len(good), topChampions)] {
 		s := c.stats()
 		out = append(out, Highlight{Kind: "champion", Champion: &s.Champion, Games: s.Games, WinRate: s.WinRate})
+	}
+	pentaKills := 0
+	for _, c := range champs {
+		pentaKills += c.pentaKills
 	}
 	if pentaKills > 0 {
 		out = append(out, Highlight{Kind: "pentakills", Count: pentaKills})

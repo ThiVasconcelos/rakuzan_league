@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -95,7 +96,7 @@ func loadTeams(ctx context.Context, db *sql.DB, seasonID int64) ([]Team, error) 
 	rows, err := db.QueryContext(ctx, `
 		SELECT t.id, t.tag, t.name, t.color, p.id, p.nickname, r.position, r.is_president
 		FROM teams t
-		LEFT JOIN roster_entries r ON r.team_id = t.id
+		LEFT JOIN roster_entries r ON r.team_id = t.id AND r.status = 'approved' -- a proposal is not on the team yet
 		LEFT JOIN players p ON p.id = r.player_id
 		WHERE t.season_id = ?
 		ORDER BY t.id`, seasonID)
@@ -131,11 +132,19 @@ func loadTeams(ctx context.Context, db *sql.DB, seasonID int64) ([]Team, error) 
 	}
 	for i := range teams {
 		slices.SortFunc(teams[i].Roster, func(a, b RosterEntry) int {
-			return cmp.Or(cmp.Compare(positionOrder(a.Position), positionOrder(b.Position)),
-				cmp.Compare(a.Nickname, b.Nickname))
+			return rosterOrder(a.Position, a.Nickname, b.Position, b.Nickname)
 		})
 	}
 	return teams, rows.Err()
+}
+
+// rosterOrder is the order of a team's players wherever they are listed:
+// by position, then by nickname ignoring case.
+func rosterOrder(aPosition Position, aNickname string, bPosition Position, bNickname string) int {
+	return cmp.Or(
+		cmp.Compare(positionOrder(aPosition), positionOrder(bPosition)),
+		cmp.Compare(strings.ToLower(aNickname), strings.ToLower(bNickname)),
+	)
 }
 
 // positionOrder sorts unset positions last.
