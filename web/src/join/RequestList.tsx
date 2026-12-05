@@ -38,7 +38,7 @@ interface Row {
 // status. Nothing at all before the first one.
 export function RequestList({ requests }: { requests: Requests }) {
   const { t } = useTranslation('join')
-  const when = useWhen()
+  const when = useWhen(requests.timezone)
   const meta = (r: { createdAt: string; decidedAt: string | null }) =>
     r.decidedAt ? t('requests.decided', { date: when(r.decidedAt) }) : t('requests.sent', { date: when(r.createdAt) })
   // An approved claim or free agent has a player, and their card.

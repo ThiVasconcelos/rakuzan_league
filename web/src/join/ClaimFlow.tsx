@@ -46,7 +46,7 @@ export function ClaimFlow({ me, requests, reload, preselect }: Props) {
     return (
       <div className="join-done">
         <p className="notice">{t('claim.linked', { nickname: me.player.nickname })}</p>
-        <Link className="btn btn--ghost" to={`${PLAYERS_PATH}/${me.player.id}`}>
+        <Link className="btn btn--ghost" to={`${PLAYERS_PATH}/${me.player.id}-${me.player.slug}`}>
           {t('claim.done.page')}
         </Link>
       </div>
@@ -56,6 +56,7 @@ export function ClaimFlow({ me, requests, reload, preselect }: Props) {
       <ClaimPanel
         key={pending.id}
         claim={pending}
+        timeZone={requests.timezone}
         reload={reload}
         onVerified={(claim) => {
           setVerified(claim)
@@ -255,9 +256,16 @@ function PlayerHead({ tag, style, title, meta, titleRef }: HeadProps) {
 }
 
 // A pending claim: the two ways to finish it, and a way out.
-function ClaimPanel({ claim, reload, onVerified }: { claim: Claim; reload: () => void; onVerified: (claim: Claim) => void }) {
+interface PanelProps {
+  claim: Claim
+  timeZone: string
+  reload: () => void
+  onVerified: (claim: Claim) => void
+}
+
+function ClaimPanel({ claim, timeZone, reload, onVerified }: PanelProps) {
   const { t } = useTranslation('join')
-  const when = useWhen()
+  const when = useWhen(timeZone)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ErrorCode | null>(null)
   const iconTitle = useId()

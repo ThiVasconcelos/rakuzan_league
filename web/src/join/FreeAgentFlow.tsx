@@ -26,7 +26,7 @@ export function FreeAgentFlow({ me, requests, reload }: { me: Me; requests: Requ
   const registration = requests.freeAgent
 
   if (registration && registration.status !== 'rejected' && registration.status !== 'cancelled')
-    return <Registration registration={registration} />
+    return <Registration registration={registration} timeZone={requests.timezone} />
   if (me.player) return <p className="notice">{t('freeAgent.linked', { nickname: me.player.nickname })}</p>
   if (requests.claims.some((c) => c.status === 'pending'))
     return (
@@ -41,9 +41,9 @@ export function FreeAgentFlow({ me, requests, reload }: { me: Me; requests: Requ
 }
 
 // The registration as the admin sees it, and what happens next.
-function Registration({ registration }: { registration: FreeAgent }) {
+function Registration({ registration, timeZone }: { registration: FreeAgent; timeZone: string }) {
   const { t } = useTranslation('join')
-  const when = useWhen()
+  const when = useWhen(timeZone)
   const { player, status } = registration
   return (
     <div className="card join-card">

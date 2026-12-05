@@ -37,14 +37,14 @@ interface Row {
 // name, color and players, pending an admin; then its status.
 export function TeamFlow({ requests, reload }: { requests: Requests; reload: () => void }) {
   const open = requests.teamApplications.find((a) => a.status === 'pending' || a.status === 'approved')
-  if (open) return <Application application={open} />
+  if (open) return <Application application={open} timeZone={requests.timezone} />
   return <TeamForm again={requests.teamApplications.length > 0} onSent={reload} />
 }
 
 // The application as sent: the team card with its players.
-function Application({ application }: { application: TeamApplication }) {
+function Application({ application, timeZone }: { application: TeamApplication; timeZone: string }) {
   const { t } = useTranslation(['join', 'translation'])
-  const when = useWhen()
+  const when = useWhen(timeZone)
   const style = tagStyle(application.color)
   return (
     <article className="card card--team join-card" style={style}>

@@ -9,7 +9,10 @@ import { type APIRequestContext, expect, type Page, type Route, test } from '@pl
 const AVATAR = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
 const USER = { id: 1, discordId: '1', name: 'Tester', avatarUrl: AVATAR }
 const NOW = '2026-12-04T21:00:00Z'
-const NO_REQUESTS = { claims: [], freeAgent: null, teamApplications: [] }
+const NO_REQUESTS = { claims: [], freeAgent: null, teamApplications: [], timezone: 'America/Sao_Paulo' }
+
+// The viewer is abroad: request times still show in the season's timezone.
+test.use({ timezoneId: 'Asia/Tokyo' })
 
 interface Player {
   id: number
@@ -21,7 +24,7 @@ interface Player {
 // The fake account: who is signed in and what they asked for. Tests change
 // it as the faked server would.
 interface Account {
-  player: { id: number; nickname: string; riotId: string | null } | null
+  player: { id: number; slug: string; nickname: string; riotId: string | null } | null
   requests: Record<string, unknown>
 }
 
@@ -123,7 +126,7 @@ test('claims a player and proves it with the profile icon', async ({ page, reque
   await page.route('**/api/claims/41/verify', on('POST', async (route) => {
     if (verifies++ === 0) return route.fulfill({ status: 409, json: { error: 'icon_mismatch' } })
     const approved = claimOf(claimed, { status: 'approved', method: 'icon', icon: null, decidedAt: NOW })
-    account.player = { id: pitbull.id, nickname: 'Pitbull', riotId: 'pitbull#cat' }
+    account.player = { id: pitbull.id, slug: 'pitbull', nickname: 'Pitbull', riotId: 'pitbull#cat' }
     account.requests = { ...NO_REQUESTS, claims: [approved] }
     await route.fulfill({ json: approved })
   }))
@@ -161,7 +164,7 @@ test('claims a player and proves it with the profile icon', async ({ page, reque
   await page.getByRole('button', { name: 'Tester, sua conta' }).click()
   const dialog = page.getByRole('dialog', { name: 'Sua conta' })
   await expect(dialog.getByRole('region', { name: 'Seu jogador' })).toContainText('Pitbull')
-  await expect(dialog.getByRole('link', { name: 'Ver minha página' })).toHaveAttribute('href', `/jogadores/${pitbull.id}`)
+  await expect(dialog.getByRole('link', { name: 'Ver minha página' })).toHaveAttribute('href', `/jogadores/${pitbull.id}-pitbull`)
 })
 
 test('explains an expired icon, Riot being down, and a claim without a Riot ID', async ({ page, request }) => {
@@ -275,6 +278,7 @@ test('registers a free agent and shows the request', async ({ page }) => {
   const requests = page.getByRole('region', { name: 'Meus pedidos' })
   await expect(requests).toContainText('Free agent · Nova')
   await expect(requests).toContainText('Aguardando admin')
+  await expect(requests).toContainText('04/12, 18:00') // NOW in São Paulo; Tokyo reads 05/12, 06:00
 
   // Approved: their page and the board.
   account.requests = { ...NO_REQUESTS, freeAgent: { ...registration, status: 'approved', decidedAt: NOW } }
@@ -385,9 +389,11 @@ test('sends a linked user to their page and a new one to join', async ({ page, r
   await expect(page.getByText('Escolha um caminho acima para começar.')).toBeVisible()
 
   // Linked: the claim flow says so, and no flow asks for a player again.
-  account.player = { id: pitbull.id, nickname: 'Pitbull', riotId: null }
+  account.player = { id: pitbull.id, slug: 'pitbull', nickname: 'Pitbull', riotId: null }
   await page.goto('/participar?via=sou-eu')
-  await expect(page.getByRole('region', { name: 'Sou eu' })).toContainText('Sua conta já está ligada a Pitbull.')
+  const claim = page.getByRole('region', { name: 'Sou eu' })
+  await expect(claim).toContainText('Sua conta já está ligada a Pitbull.')
+  await expect(claim.getByRole('link')).toHaveAttribute('href', `/jogadores/${pitbull.id}-pitbull`)
   await page.goto('/participar?via=free-agent')
   await expect(page.getByRole('region', { name: 'Quero jogar' })).toContainText('free agent é para quem ainda não tem jogador')
 })

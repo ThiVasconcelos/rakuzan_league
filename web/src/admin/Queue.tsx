@@ -23,7 +23,7 @@ export function Queue({ queue, season, teams, seriesLink, reload }: Props) {
   const { t } = useTranslation('admin')
   const [last, setLast] = useState<string | null>(null) // the latest decision, said once the item left
   const { t: tc } = useTranslation()
-  const when = useWhen()
+  const when = useWhen(season.timezone)
   const sent = (iso: string) => t('queue.sent', { date: when(iso) })
   const disputes = disputed(queue.confirmations)
   const groups: { key: string; title: string; items: Item[] }[] = [

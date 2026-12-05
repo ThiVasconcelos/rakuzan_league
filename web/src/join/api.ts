@@ -68,6 +68,7 @@ export interface Requests {
   claims: Claim[] // newest first
   freeAgent: FreeAgent | null
   teamApplications: TeamApplication[] // newest first
+  timezone: string // the season's: request times show in it
 }
 
 // The codes the join page explains (docs/auth.md); any other is 'internal',
@@ -150,10 +151,9 @@ export function useRequests(): [RequestsState, () => void] {
   return [state, reload]
 }
 
-// When a request was sent or decided, in the viewer's own timezone: it is
-// their own action.
-export function useWhen(): (iso: string) => string {
+// When a request was sent or decided, in the season's timezone, like every
+// time on the site.
+export function useWhen(timeZone: string): (iso: string) => string {
   const { i18n } = useTranslation()
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  return (iso) => formatDateTime(iso, i18n.language, zone)
+  return (iso) => formatDateTime(iso, i18n.language, timeZone)
 }
