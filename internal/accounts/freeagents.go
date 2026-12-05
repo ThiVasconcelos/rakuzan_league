@@ -196,7 +196,11 @@ func newPlayer(ctx context.Context, tx *sql.Tx, nickname string, acc riot.Accoun
 // public board, which starts their Riot data collection, and links the user
 // who registered to the player.
 func (s *Service) ApproveFreeAgent(ctx context.Context, playerID int64) error {
-	return s.decideFreeAgent(ctx, playerID, StatusApproved)
+	if err := s.decideFreeAgent(ctx, playerID, StatusApproved); err != nil {
+		return err
+	}
+	s.counts(playerID)
+	return nil
 }
 
 // RejectFreeAgent turns a pending free agent of the current season down. A

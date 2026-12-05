@@ -86,7 +86,11 @@ type Signing struct {
 // nickname kept; otherwise a new player named nickname is created. With
 // Riot on, the Riot ID must exist and play on BR.
 func (s *Service) AddPlayer(ctx context.Context, adminID, teamID int64, nickname, riotID string, position league.Position) (RosterPlayer, error) {
-	return s.addPlayer(ctx, adminID, teamID, nickname, riotID, position, StatusApproved)
+	p, err := s.addPlayer(ctx, adminID, teamID, nickname, riotID, position, StatusApproved)
+	if err == nil {
+		s.counts(p.ID)
+	}
+	return p, err
 }
 
 // ProposePlayer is a president's AddPlayer: the entry stays pending until
@@ -284,7 +288,11 @@ func (s *Service) ApproveProposal(ctx context.Context, teamID, playerID int64) e
 	if err := markSigned(ctx, tx, season, playerID); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.counts(playerID)
+	return nil
 }
 
 // RejectProposal drops a president's pending player: an admin turning it
@@ -504,7 +512,13 @@ func (s *Service) EditPlayer(ctx context.Context, adminID, playerID int64, nickn
 			return err
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if newAccount && riotID != "" {
+		s.counts(playerID)
+	}
+	return nil
 }
 
 // RequestRiotID records a president's Riot ID for a player on their roster,
@@ -600,7 +614,11 @@ func (s *Service) ApproveRiotID(ctx context.Context, adminID, id int64) error {
 		instant(s.now()), adminID, id); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.counts(playerID)
+	return nil
 }
 
 // RejectRiotID turns a pending Riot ID request down.

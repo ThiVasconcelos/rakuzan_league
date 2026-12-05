@@ -242,3 +242,92 @@ func TestCheckRiotWindow(t *testing.T) {
 		t.Errorf("check without Riot = %v, want ErrRiotUnavailable", err)
 	}
 }
+
+// TestCollect checks which writes hand a player to Collect: those that make
+// them start to count for Riot data collection, and no other.
+func TestCollect(t *testing.T) {
+	tests := []struct {
+		name string
+		// act makes the writes and returns the players they must hand over.
+		act func(f *fixture, must func(error)) []int64
+	}{
+		{"free agent approved", func(f *fixture, must func(error)) []int64 {
+			fa := register(f, nelly, "Nova", "nova#br1")
+			must(f.s.ApproveFreeAgent(f.t.Context(), fa.Player.ID))
+			return []int64{fa.Player.ID}
+		}},
+		{"free agent rejected", func(f *fixture, must func(error)) []int64 {
+			must(f.s.RejectFreeAgent(f.t.Context(), register(f, nelly, "Nova", "nova#br1").Player.ID))
+			return nil
+		}},
+		{"player added by an admin", func(f *fixture, must func(error)) []int64 {
+			p, err := f.s.AddPlayer(f.t.Context(), admin, teamGEN, "Newcomer", "newcomer#new", "substitute")
+			must(err)
+			return []int64{p.ID}
+		}},
+		{"president's player approved", func(f *fixture, must func(error)) []int64 {
+			p, err := f.s.ProposePlayer(f.t.Context(), nelly, teamGEN, "Newcomer", "newcomer#new", "substitute")
+			must(err)
+			must(f.s.ApproveProposal(f.t.Context(), teamGEN, p.ID))
+			return []int64{p.ID}
+		}},
+		{"president's player rejected", func(f *fixture, must func(error)) []int64 {
+			p, err := f.s.ProposePlayer(f.t.Context(), nelly, teamGEN, "Newcomer", "newcomer#new", "substitute")
+			must(err)
+			must(f.s.RejectProposal(f.t.Context(), teamGEN, p.ID))
+			return nil
+		}},
+		{"president's Riot ID approved", func(f *fixture, must func(error)) []int64 {
+			koba := f.player("Koba")
+			r, err := f.s.RequestRiotID(f.t.Context(), nelly, teamGEN, koba, "newcomer#new")
+			must(err)
+			must(f.s.ApproveRiotID(f.t.Context(), admin, r.ID))
+			return []int64{koba}
+		}},
+		{"president's Riot ID rejected", func(f *fixture, must func(error)) []int64 {
+			r, err := f.s.RequestRiotID(f.t.Context(), nelly, teamGEN, f.player("Koba"), "newcomer#new")
+			must(err)
+			must(f.s.RejectRiotID(f.t.Context(), admin, r.ID))
+			return nil
+		}},
+		{"new Riot ID set by an admin", func(f *fixture, must func(error)) []int64 {
+			pitbull := f.player("Pitbull")
+			must(f.s.EditPlayer(f.t.Context(), admin, pitbull, "Pitbull", "newcomer#new"))
+			return []int64{pitbull}
+		}},
+		{"rename keeping the Riot ID", func(f *fixture, must func(error)) []int64 {
+			must(f.s.EditPlayer(f.t.Context(), admin, f.player("Pitbull"), "Pit Bull", "PITBULL#CAT"))
+			return nil
+		}},
+		{"Riot ID removed", func(f *fixture, must func(error)) []int64 {
+			must(f.s.EditPlayer(f.t.Context(), admin, f.player("Pitbull"), "Pitbull", ""))
+			return nil
+		}},
+		{"refused edit", func(f *fixture, _ func(error)) []int64 {
+			if err := f.s.EditPlayer(f.t.Context(), admin, f.player("Pitbull"), "koba", "newcomer#new"); err != ErrNicknameTaken {
+				f.t.Fatalf("EditPlayer() = %v, want ErrNicknameTaken", err)
+			}
+			return nil
+		}},
+		{"team application approved: no team yet", func(f *fixture, must func(error)) []int64 {
+			must(f.s.ApproveTeamApplication(f.t.Context(), admin, apply(f, nelly, "NEW").ID))
+			return nil
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t, true)
+			var got []int64
+			f.s.Collect = func(playerID int64) { got = append(got, playerID) }
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			if want := tt.act(f, must); fmt.Sprint(got) != fmt.Sprint(want) {
+				t.Errorf("Collect got players %v, want %v", got, want)
+			}
+		})
+	}
+}

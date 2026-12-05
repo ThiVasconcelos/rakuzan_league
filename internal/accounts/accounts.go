@@ -108,6 +108,13 @@ const (
 
 // Service runs the account flows over the league database.
 type Service struct {
+	// Collect, when set, gets each player a write made start to count for
+	// Riot data collection, once the write commits: an approved free agent
+	// or president's player, a player an admin adds, and a Riot ID an admin
+	// sets or approves (docs/riot_data.md, Collection). The request waits on
+	// it, so it must not block.
+	Collect func(playerID int64)
+
 	db   *sql.DB
 	riot Riot // nil: RIOT_API is not set
 	now  func() time.Time
@@ -121,6 +128,13 @@ type Service struct {
 // them once approved.
 func New(db *sql.DB, client Riot) *Service {
 	return &Service{db: db, riot: client, now: time.Now, checks: map[int64][]time.Time{}}
+}
+
+// counts hands Collect a player who now counts for Riot data collection.
+func (s *Service) counts(playerID int64) {
+	if s.Collect != nil {
+		s.Collect(playerID)
+	}
 }
 
 // PlayerRef names a player.

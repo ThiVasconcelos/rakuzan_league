@@ -195,7 +195,8 @@ func validRoster(players []ApplicationPlayer) ([]ApplicationPlayer, error) {
 
 // ApproveTeamApplication records an admin's approval. It does not create the
 // team yet: whether it joins the running season is an open question
-// (docs/league_rules.md, Open questions).
+// (docs/league_rules.md, Open questions). The write that creates it hands
+// its players to Collect.
 func (s *Service) ApproveTeamApplication(ctx context.Context, adminID, id int64) error {
 	return s.decide(ctx, "team_applications", id, StatusApproved, valid(adminID), ErrApplicationNotFound)
 }
