@@ -9,7 +9,8 @@ docs/league_rules.md (Player cards); its look: design-manual (Player card).
 
 - Replaces "Times" in the nav: Tabela · Jogos · Calendário · Playoffs ·
   Jogadores · Regras. The home "Equipes" section becomes a short teaser
-  that links here.
+  that links here, its teams in standings order like the Times tab
+  (`GET /api/season` lists teams in that order too).
 - Two tabs (a segmented control, in the URL so links and Back restore
   them): **Times** and **Free agents** (`?aba=free-agents`).
 - **Times**: one group per team, in standings order — header with tag,

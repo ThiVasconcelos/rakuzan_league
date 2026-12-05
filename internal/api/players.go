@@ -73,12 +73,13 @@ func (s *server) players(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, "load season players", err)
 		return
 	}
+	standings := league.Standings(season.Teams, season.Stages)
 	rank := map[int64]int{}
-	for _, st := range league.Standings(season.Teams, season.Stages) {
+	for _, st := range standings {
 		rank[st.TeamID] = st.Rank
 	}
 	teams := make([]cards.Team, 0, len(season.Teams))
-	for _, t := range season.Teams {
+	for _, t := range league.InStandings(season.Teams, standings) {
 		text, err := league.TagTextColor(t.Color)
 		if err != nil {
 			s.fail(w, "team text color", err)
@@ -86,7 +87,6 @@ func (s *server) players(w http.ResponseWriter, r *http.Request) {
 		}
 		teams = append(teams, cards.Team{ID: t.ID, Tag: t.Tag, Name: t.Name, Color: t.Color, TextColor: text})
 	}
-	slices.SortStableFunc(teams, func(a, b cards.Team) int { return cmp.Compare(rank[a.ID], rank[b.ID]) })
 	byID := make(map[int64]*cards.Team, len(teams))
 	for i := range teams {
 		byID[teams[i].ID] = &teams[i]

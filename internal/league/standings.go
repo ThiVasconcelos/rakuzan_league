@@ -112,6 +112,20 @@ func Standings(teams []Team, stages []Stage) []Standing {
 	return out
 }
 
+// InStandings returns the teams in the order of standings, the order every
+// list of the season's teams follows (GET /api/season, GET /api/players).
+func InStandings(teams []Team, standings []Standing) []Team {
+	byID := make(map[int64]Team, len(teams))
+	for _, t := range teams {
+		byID[t.ID] = t
+	}
+	out := make([]Team, 0, len(standings))
+	for _, st := range standings {
+		out = append(out, byID[st.TeamID])
+	}
+	return out
+}
+
 // RegularSeasonProgress counts closed and total regular season series.
 func RegularSeasonProgress(stages []Stage) (closed, total int) {
 	for _, st := range stages {

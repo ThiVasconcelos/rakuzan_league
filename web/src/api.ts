@@ -24,7 +24,7 @@ export interface Season {
   reserveDay?: string
   breaks: Break[]
   progress: { closed: number; total: number }
-  teams: Team[]
+  teams: Team[] // in standings order
   standings: Standing[]
   stages: Stage[]
 }

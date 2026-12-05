@@ -6,8 +6,9 @@ import { teamStyle } from '../season'
 import { TeamLink } from './TeamTag'
 
 // The home teaser of the players page (design-manual → Team teaser): each
-// team with its players as links, then the way into the full list. A
-// player's link has no slug; the player page adds it.
+// team, in standings order as the API lists them, with its players as
+// links, then the way into the full list. A player's link has no slug; the
+// player page adds it.
 export function Teams({ teams }: { teams: Team[] }) {
   const { t } = useTranslation()
 

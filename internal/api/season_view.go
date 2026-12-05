@@ -15,7 +15,7 @@ type seasonView struct {
 	ReserveDay string         `json:"reserveDay,omitempty"`
 	Breaks     []breakView    `json:"breaks"`
 	Progress   progressView   `json:"progress"`
-	Teams      []teamView     `json:"teams"`
+	Teams      []teamView     `json:"teams"` // in standings order
 	Standings  []standingView `json:"standings"`
 	Stages     []stageView    `json:"stages"`
 }
@@ -105,7 +105,7 @@ func newSeasonView(s league.Season, now time.Time) (seasonView, error) {
 	for _, b := range s.Breaks {
 		v.Breaks = append(v.Breaks, breakView{StartsOn: date(b.StartsOn), EndsOn: date(b.EndsOn)})
 	}
-	for _, t := range s.Teams {
+	for _, t := range league.InStandings(s.Teams, standings) {
 		text, err := league.TagTextColor(t.Color)
 		if err != nil {
 			return seasonView{}, err

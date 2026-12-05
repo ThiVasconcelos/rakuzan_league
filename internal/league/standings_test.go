@@ -65,6 +65,16 @@ func TestStandingsOrder(t *testing.T) {
 			if !slices.Equal(ids, tt.want) {
 				t.Errorf("order = %v, want %v", ids, tt.want)
 			}
+			teams := InStandings(fourTeams, got)
+			for i, team := range teams {
+				ids[i] = team.ID
+				if team.Tag == "" {
+					t.Errorf("InStandings lost team %d", team.ID)
+				}
+			}
+			if !slices.Equal(ids, tt.want) || len(teams) != len(tt.want) {
+				t.Errorf("InStandings order = %v, want %v", ids, tt.want)
+			}
 		})
 	}
 }
