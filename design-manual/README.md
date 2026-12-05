@@ -123,7 +123,7 @@ and tracking where the style needs it.
 | `--font-small` | Footer, secondary lines |
 | `--font-caption` | Form labels, table headers, hints |
 | `--font-chip` | Chips |
-| `--font-jersey` | The player card's jersey number |
+| `--font-jersey` | The player card's overall rating (the big number) |
 
 Every number in a table or score uses `font-variant-numeric:
 tabular-nums` (the prototype's columns jittered).
@@ -343,13 +343,22 @@ only shows them, and only once one exists.
 
 ### Player card
 
-A collectible card that flips. Width up to 340px; both faces share one
-grid cell, so the card takes the taller face's height.
+A collectible card that flips. **One fixed size** (decided 2026-12-05):
+width up to 340px and a trading-card ratio (63:88), the same for every
+card and for both faces, so flipping never changes the card's size and
+cards side by side line up. A face whose content is taller than the card
+scrolls inside itself (thin scrollbar in the surface tokens, a fade at the
+cut edge, keyboard-scrollable, scroll back to the top on each flip); the
+front is laid out to fit without scrolling.
 
 - **Front:** position, team tag (or a "Free agent" chip), champion art
-  (main champion's loading art) with the position as a jersey number in
-  its corner (`--font-jersey`: Top 1, Jungle 2, Mid 3, Bot 4, Support 5 —
-  decorative, the position is also written), nickname, Riot ID, solo/duo
+  (main champion's loading art) with the **overall rating 0–99** in its
+  corner (`--font-jersey`) — the card's one big number, FIFA style, from
+  championship games only (docs/riot_data.md, "Card scoring v2"), labelled
+  as the championship rating. Before the player has enough championship
+  games the corner shows a muted "–" whose label says the rating comes
+  after the first championship games. No jersey number (decided
+  2026-12-05: a small number in that corner read as a rating), nickname, Riot ID, solo/duo
   rank as Riot reports it ("Flex" added when the card fell back to flex),
   three season stats, flip button. Background glows in the team color;
   `--pattern-court` draws faint half-court lines behind it — the Rakuzan
@@ -365,9 +374,10 @@ grid cell, so the card takes the taller face's height.
   reduced motion.
 - **Accessibility:** the hidden face is `inert`; focus moves to the other
   face's flip button.
-- **Policy:** stats are shown as measured; there is no overall rating
-  (Riot forbids MMR/ELO-style alternatives) and highlights are positive
-  only (no shaming).
+- **Policy:** stats are shown as measured; the overall rating comes only
+  from the league's own championship games, never from ranked (Riot
+  forbids MMR/ELO-style alternatives to its ladder; wording in
+  docs/riot_data.md), and highlights are positive only (no shaming).
 - **In the manual:** real cards of four league players, from
   `data/players.js` — the JSON of `GET /api/players/{id}/card`, generated
   from a copy of the league database, never edited by hand. A classic
@@ -378,11 +388,11 @@ grid cell, so the card takes the taller face's height.
 ### Mini card
 
 The small front of a player card, for lists (docs/players.md): the main
-champion's art cropped to the top, the jersey number over it, the team tag
+champion's art cropped to the top, the overall rating over it (the same
+number and "–" rule as the big card), the team tag
 (or the "Free agent" chip) in the corner, then nickname, position (or
 "position to be set"), the rank chip and three stats. A substitute's
-position reads "Substitute" — on the big card and the player page too —
-while the jersey number still shows the lane they play. A player with no
+position reads "Substitute" — on the big card and the player page too. A player with no
 Riot account shows the silhouette and the "no Riot account" line instead.
 
 - The whole card is one link to the player's page; its accessible name is
@@ -396,7 +406,10 @@ Riot account shows the silhouette and the "no Riot account" line instead.
 ### Players grid
 
 The players page (`/jogadores`): mini cards in a
-`repeat(auto-fill, minmax(…))` grid, two columns on a 360px phone.
+`repeat(auto-fill, minmax(…))` grid, two columns on a 360px phone. Every
+mini card in a grid has the same size (the rows stretch them; nickname
+and stats never grow a card — long text truncates with its full value in
+the accessible name).
 
 - **Tabs:** a segmented control, Teams / Free agents, each option with its
   count (`.segmented__count`); the tab lives in the URL
