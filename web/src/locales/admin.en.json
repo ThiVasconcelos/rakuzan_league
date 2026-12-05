@@ -209,9 +209,9 @@
         "confirm_schedule": "confirmed the time",
         "confirm_result": "confirmed the result",
         "game": {
-          "scoreboard": "saved a game of",
-          "match": "attached a Riot match to",
-          "delete": "removed a game of"
+          "scoreboard": "saved game",
+          "match": "attached a Riot match to game",
+          "delete": "removed game"
         }
       },
       "roster": {
@@ -378,6 +378,8 @@
     "remove": "Remove",
     "removeConfirm": "Remove game {{n}}",
     "removed": "Game {{n}} removed",
+    "ignored_one": "Game {{n}} is saved but no longer counts: the result now has {{count}} game. Remove it, or correct the result back.",
+    "ignored_other": "Game {{n}} is saved but no longer counts: the result now has {{count}} games. Remove it, or correct the result back.",
     "matchId": "Attach a Riot match",
     "matchIdHint": "BR1_ and the digits, or the digits alone. Tournament-code games only: Riot's API cannot read plain custom games.",
     "attach": "Attach",

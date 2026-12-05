@@ -81,6 +81,7 @@ export function Activity({ entries, season, teams, rosters }: Props) {
   function detail(entry: AuditEntry): string | null {
     const d = entry.detail ?? {}
     const n = (x: unknown) => formatNumber(Number(x), lng)
+    if (typeof d.game === 'number') return typeof d.matchId === 'string' ? `${n(d.game)} · ${d.matchId}` : n(d.game)
     if (typeof d.forfeit === 'number') return t('score.noShow', { team: teams.get(d.forfeit)?.tag ?? '?' })
     if (d.doubleWalkover === true) return t('score.bothNoShow')
     if (d.scoreA !== undefined && d.scoreB !== undefined) return `${n(d.scoreA)}–${n(d.scoreB)}`

@@ -209,9 +209,9 @@
         "confirm_schedule": "confirmou o horário",
         "confirm_result": "confirmou o resultado",
         "game": {
-          "scoreboard": "salvou um jogo da",
-          "match": "anexou uma partida da Riot à",
-          "delete": "removeu um jogo da"
+          "scoreboard": "salvou o jogo",
+          "match": "anexou uma partida da Riot ao jogo",
+          "delete": "removeu o jogo"
         }
       },
       "roster": {
@@ -378,6 +378,8 @@
     "remove": "Remover",
     "removeConfirm": "Remover jogo {{n}}",
     "removed": "Jogo {{n}} removido",
+    "ignored_one": "O jogo {{n}} está salvo, mas não conta mais: o resultado agora tem {{count}} jogo. Remova-o ou corrija o resultado de volta.",
+    "ignored_other": "O jogo {{n}} está salvo, mas não conta mais: o resultado agora tem {{count}} jogos. Remova-o ou corrija o resultado de volta.",
     "matchId": "Anexar partida da Riot",
     "matchIdHint": "BR1_ e os números, ou só os números. Só jogos com código de torneio: a API da Riot não lê jogos personalizados comuns.",
     "attach": "Anexar",

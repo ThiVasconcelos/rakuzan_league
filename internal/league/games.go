@@ -421,11 +421,15 @@ func (l located) mapMatch(ctx context.Context, tx *sql.Tx, number int, m MatchGa
 	return g, nil
 }
 
-// writeGame replaces game g.Number of the series, refusing a match already
-// on another game and more game wins than a team's series score.
+// writeGame replaces game g.Number of the series, refusing more game wins
+// than a team's series score. Only the games the result counts are
+// counted: one stored beyond them (left by a correction to fewer games) is
+// ignored, as the cards ignore it.
 func (l located) writeGame(ctx context.Context, tx *sql.Tx, g SeriesGame) error {
+	r := l.series.Result // gameSlot checked it
 	rows, err := tx.QueryContext(ctx, `
-		SELECT winner_team_id FROM series_games WHERE series_id = ? AND number <> ?`, l.series.ID, g.Number)
+		SELECT winner_team_id FROM series_games WHERE series_id = ? AND number <> ? AND number <= ?`,
+		l.series.ID, g.Number, r.ScoreA+r.ScoreB)
 	if err != nil {
 		return err
 	}
@@ -442,7 +446,7 @@ func (l located) writeGame(ctx context.Context, tx *sql.Tx, g SeriesGame) error 
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	if wins[l.series.TeamA] > l.series.Result.ScoreA || wins[l.series.TeamB] > l.series.Result.ScoreB {
+	if wins[l.series.TeamA] > r.ScoreA || wins[l.series.TeamB] > r.ScoreB {
 		return ErrWinnerMismatch
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM series_games WHERE series_id = ? AND number = ?`, l.series.ID, g.Number); err != nil {

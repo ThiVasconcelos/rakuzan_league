@@ -74,6 +74,18 @@ func (h *accountsHarness) scoreboardJSON(champion int) string {
 
 func TestAdminGamesAccess(t *testing.T) {
 	h := newAdminHarness(t)
+	if status, _ := h.send(http.MethodPut, jdgVsMDP+"/result", `{"scoreA": 2, "scoreB": 1}`, h.nelly); status != http.StatusNoContent {
+		t.Fatal("result not recorded")
+	}
+	if status, body := h.send(http.MethodPut, jdgVsMDPGames+"/1/scoreboard", h.scoreboardJSON(1), h.nelly); status != http.StatusOK {
+		t.Fatalf("game 1 = %d %v", status, body)
+	}
+	// Every game write, each refused below without touching game 1.
+	writes := []struct{ method, path, body string }{
+		{http.MethodPut, jdgVsMDPGames + "/2/scoreboard", h.scoreboardJSON(1)},
+		{http.MethodPut, jdgVsMDPGames + "/1/match", `{"matchId": "BR1_77"}`},
+		{http.MethodDelete, jdgVsMDPGames + "/1", ""},
+	}
 	for _, tt := range []struct {
 		name    string
 		session *http.Cookie
@@ -90,22 +102,32 @@ func TestAdminGamesAccess(t *testing.T) {
 				t.Errorf("%s: GET %s = %d %v, want %d %s", tt.name, path, status, body, tt.status, tt.code)
 			}
 		}
-		status, _ := h.send(http.MethodPut, jdgVsMDPGames+"/1/scoreboard", h.scoreboardJSON(1), tt.session)
-		if tt.code != "" && status != tt.status {
-			t.Errorf("%s: PUT scoreboard = %d, want %d", tt.name, status, tt.status)
+		if tt.code == "" {
+			continue
+		}
+		for _, w := range writes {
+			if status, body := h.send(w.method, w.path, w.body, tt.session); status != tt.status || body["error"] != tt.code {
+				t.Errorf("%s: %s %s = %d %v, want %d %s", tt.name, w.method, w.path, status, body, tt.status, tt.code)
+			}
 		}
 	}
 	// A write from another site, or not as JSON, is refused before anything else.
 	for _, tt := range []struct{ site, contentType string }{{"cross-site", "application/json"}, {"same-origin", "text/plain"}} {
-		req := httptest.NewRequest(http.MethodPut, jdgVsMDPGames+"/1/scoreboard", strings.NewReader(h.scoreboardJSON(1)))
-		req.Header.Set("Content-Type", tt.contentType)
-		req.Header.Set("Sec-Fetch-Site", tt.site)
-		if resp := h.do(req, h.nelly); resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusUnsupportedMediaType {
-			t.Errorf("%s %s write = %d", tt.site, tt.contentType, resp.StatusCode)
+		for _, w := range writes {
+			req := httptest.NewRequest(w.method, w.path, strings.NewReader(w.body))
+			req.Header.Set("Content-Type", tt.contentType)
+			req.Header.Set("Sec-Fetch-Site", tt.site)
+			if resp := h.do(req, h.nelly); resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusUnsupportedMediaType {
+				t.Errorf("%s %s: %s %s = %d", tt.site, tt.contentType, w.method, w.path, resp.StatusCode)
+			}
 		}
 	}
-	if n := h.count(`SELECT COUNT(*) FROM series_games`); n != 0 {
-		t.Errorf("%d games written by refused requests", n)
+	if n := h.count(`SELECT COUNT(*) FROM series_games WHERE number = 1 AND match_id IS NULL`); n != 1 ||
+		h.count(`SELECT COUNT(*) FROM series_games`) != 1 {
+		t.Error("refused requests changed the games")
+	}
+	if n := h.count(`SELECT COUNT(*) FROM audit_log WHERE action LIKE 'series.game.%'`); n != 1 {
+		t.Errorf("%d game audit entries, want the one write that went through", n)
 	}
 }
 

@@ -7,6 +7,7 @@ import { type APIRequestContext, expect, type Page, type Route, test } from '@pl
 
 const AVATAR = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
 const ADMIN = { user: { id: 1, discordId: '1', name: 'Admin', avatarUrl: AVATAR }, roles: ['admin'], player: null }
+const QUEUE = { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [] }
 const CHAMPIONS = ['Annie', 'Olaf', 'Galio', 'Twisted Fate', 'Xin Zhao', 'Urgot', 'LeBlanc', 'Vladimir', 'Fiddlesticks', 'Kayle']
 
 interface SeasonSeries {
@@ -29,31 +30,38 @@ test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
+interface Options {
+  scoreB?: number // the series is won 2–scoreB by team A
+  stored?: (series: SeasonSeries) => unknown[] // the games the API holds
+  failing?: { on: boolean } // game list loads fail while on (dev mode loads twice)
+}
+
 // Opens round 1's first series, played 2–1, in the admin's series editor;
 // returns its id, its teams and the bodies of the game writes.
-async function openPlayedSeries(page: Page, request: APIRequestContext) {
+async function openPlayedSeries(page: Page, request: APIRequestContext, { scoreB = 1, stored, failing }: Options = {}) {
   const sent: { call: string; body: unknown }[] = []
   const season = await (await request.get('/api/season')).json()
   const first = season.stages[0].series[0] as SeasonSeries
-  Object.assign(first, { status: 'finished', scoreA: 2, scoreB: 1, winnerId: first.teamA })
+  Object.assign(first, { status: 'finished', scoreA: 2, scoreB, winnerId: first.teamA })
   await page.route('**/api/me', (route) => answer(route, { json: ADMIN }))
   await page.route('**/api/season', (route) => answer(route, { json: season }))
   await page.route('**/api/admin/**', (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
     if (request.method() === 'GET') {
-      if (path.endsWith('/games')) return answer(route, { json: { games: [] } })
+      if (path.endsWith('/games'))
+        return failing?.on
+          ? answer(route, { status: 500, json: { error: 'internal' } })
+          : answer(route, { json: { games: stored?.(first) ?? [] } })
       if (path === '/api/admin/champions')
         return answer(route, {
           json: { champions: CHAMPIONS.map((name, i) => ({ key: i + 1, id: name.replace(' ', ''), name })) },
         })
-      if (path === '/api/admin/queue')
-        return answer(route, {
-          json: { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [] },
-        })
+      if (path === '/api/admin/queue') return answer(route, { json: QUEUE })
       return answer(route, { json: { rosters: [], entries: [], users: [] } })
     }
     sent.push({ call: `${request.method()} ${path}`, body: request.postDataJSON() })
+    if (request.method() === 'DELETE') return answer(route, { status: 204 })
     if (path.endsWith('/match')) return answer(route, { status: 404, json: { error: 'match_not_found' } })
     const body = request.postDataJSON()
     return answer(route, {
@@ -82,6 +90,7 @@ async function openPlayedSeries(page: Page, request: APIRequestContext) {
 }
 
 test('types a game from the post-game screen', async ({ page, request }) => {
+  test.slow() // 70 fields to fill
   const { card, series, sent } = await openPlayedSeries(page, request)
   const games = card.getByRole('group', { name: 'Jogos do campeonato' })
   await expect(games.getByRole('button', { name: /^Jogo \d$/ })).toHaveCount(3)
@@ -143,5 +152,74 @@ test('explains a match the Riot API cannot read', async ({ page, request }) => {
   await expect(card.getByRole('alert')).toHaveText(/A Riot não tem essa partida/)
   expect(sent.map((s) => s.call)).toEqual([expect.stringMatching(/\/games\/1\/match$/)])
   expect(sent[0].body).toEqual({ matchId: 'BR1_3310192592' })
+  expect(await overflow(page)).toBe(0)
+})
+
+test('lists a game left beyond a corrected score and removes it', async ({ page, request }) => {
+  // Played 2–1 with three games typed, then corrected to 2–0: game 3 stays
+  // stored, uncounted.
+  const { card, series, sent } = await openPlayedSeries(page, request, {
+    scoreB: 0,
+    stored: (s) => [
+      { number: 3, source: 'manual', matchId: null, blueTeamId: s.teamA, winnerTeamId: s.teamA, duration: 1800, playedAt: '2026-12-12T22:00:00Z', players: [] },
+    ],
+  })
+  const games = card.getByRole('group', { name: 'Jogos do campeonato' })
+  await expect(games.getByRole('button', { name: /^Jogo \d/ })).toHaveCount(2)
+  const ignored = card.getByRole('group', { name: 'Jogo 3' })
+  await expect(ignored).toContainText('não conta mais: o resultado agora tem 2 jogos')
+  expect(await overflow(page)).toBe(0)
+
+  await ignored.getByRole('button', { name: 'Remover' }).click()
+  await ignored.getByRole('button', { name: 'Remover jogo 3' }).click()
+  await expect(card.getByRole('status').filter({ hasText: 'Jogo 3 removido' })).toBeVisible()
+  await expect(ignored).toHaveCount(0)
+  expect(sent.map((s) => s.call)).toEqual([`DELETE /api/admin/series/${series.id}/games/3`])
+})
+
+test('says a failed load and retries', async ({ page, request }) => {
+  const failing = { on: true }
+  const { card } = await openPlayedSeries(page, request, { failing })
+  await expect(card.getByRole('alert')).toHaveText('Algo deu errado no servidor.')
+  await expect(card.getByRole('form', { name: 'Jogo 1' })).toHaveCount(0)
+  failing.on = false
+  await card.getByRole('button', { name: 'Tentar de novo' }).click()
+  await expect(card.getByRole('form', { name: 'Jogo 1' })).toBeVisible()
+  expect(await overflow(page)).toBe(0)
+})
+
+test('names the game in the activity log', async ({ page, request }) => {
+  const season = await (await request.get('/api/season')).json()
+  const first = season.stages[0].series[0] as SeasonSeries
+  const entry = (id: number, action: string, detail: unknown) => ({
+    id,
+    user: { id: 1, name: 'Admin' },
+    action,
+    subject: `series:${first.id}`,
+    detail,
+    createdAt: '2026-12-12T23:00:00Z',
+  })
+  await page.route('**/api/me', (route) => answer(route, { json: ADMIN }))
+  await page.route('**/api/admin/**', (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/admin/audit')
+      return answer(route, {
+        json: {
+          entries: [
+            entry(3, 'series.game.delete', { game: 3 }),
+            entry(2, 'series.game.match', { game: 1, matchId: 'BR1_3310192592' }),
+            entry(1, 'series.game.scoreboard', { game: 2, scoreboard: {} }),
+          ],
+        },
+      })
+    if (path === '/api/admin/queue') return answer(route, { json: QUEUE })
+    return answer(route, { json: { rosters: [] } })
+  })
+  await page.goto('/admin?aba=atividade')
+  const lines = page.locator('.audit__what')
+  await expect(lines).toHaveCount(3)
+  await expect(lines.nth(0)).toContainText('removeu o jogo 3 ·')
+  await expect(lines.nth(1)).toContainText('anexou uma partida da Riot ao jogo 1 · BR1_3310192592 ·')
+  await expect(lines.nth(2)).toContainText('salvou o jogo 2 ·')
   expect(await overflow(page)).toBe(0)
 })

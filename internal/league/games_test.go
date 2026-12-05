@@ -175,6 +175,33 @@ func TestSaveScoreboardRefuses(t *testing.T) {
 	}
 }
 
+// A result corrected to fewer games leaves the games beyond it stored but
+// uncounted: the games it still counts can be retyped to match it.
+func TestSaveScoreboardAfterCorrection(t *testing.T) {
+	conn := played(t) // 2–1 JDG
+	for number, winner := range map[int]int64{1: jdg, 2: mdp, 3: jdg} {
+		if _, err := league.SaveScoreboard(t.Context(), conn, jdgMDP, number, scoreboard(t, conn, winner), gameNow); err != nil {
+			t.Fatalf("game %d: %v", number, err)
+		}
+	}
+	if err := league.RecordResult(t.Context(), conn, jdgMDP, 2, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := league.SaveScoreboard(t.Context(), conn, jdgMDP, 2, scoreboard(t, conn, mdp), gameNow); !errors.Is(err, league.ErrWinnerMismatch) {
+		t.Errorf("game 2 to MDP at 2–0: %v", err)
+	}
+	if _, err := league.SaveScoreboard(t.Context(), conn, jdgMDP, 2, scoreboard(t, conn, jdg), gameNow); err != nil {
+		t.Errorf("game 2 to JDG at 2–0, game 3 stored beyond it: %v", err)
+	}
+	games, err := league.Games(t.Context(), conn, jdgMDP)
+	if err != nil || len(games) != 3 || games[1].WinnerTeamID != jdg {
+		t.Fatalf("%d games, game 2 not JDG's, err %v", len(games), err)
+	}
+	if err := league.DeleteGame(t.Context(), conn, jdgMDP, 3); err != nil {
+		t.Errorf("delete the ignored game: %v", err)
+	}
+}
+
 func countGames(t *testing.T, conn *sql.DB) int {
 	t.Helper()
 	var n int

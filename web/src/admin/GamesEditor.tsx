@@ -4,9 +4,9 @@ import type { Position, Series, Team } from '../api'
 import { Icon } from '../components/Icon'
 import { TeamTag } from '../components/TeamTag'
 import { formatNumber } from '../format'
-import { admin, type ChampionKey, type GameStats, type ScoreboardInput, type SeriesGame } from './api'
-import { useAction } from './action'
-import { ActionStatus } from './Panel'
+import { admin, type ChampionKey, codeOf, type ErrorCode, type GameStats, type ScoreboardInput, type SeriesGame } from './api'
+import { type Action, type Run, useAction } from './action'
+import { ActionStatus, LoadError } from './Panel'
 
 // A played series' championship games for the player cards, typed from the
 // post-game screen or attached from a Riot match (design-manual → Panels,
@@ -141,17 +141,21 @@ export function GamesEditor({ series, teamA, teamB }: Props) {
   const numbers = Array.from({ length: played }, (_, i) => i + 1)
 
   const [games, setGames] = useState<SeriesGame[] | null>(null)
+  const [loadError, setLoadError] = useState<ErrorCode | null>(null)
+  const [attempt, setAttempt] = useState(0) // a retry after a failed load
   const [champions, setChampions] = useState<ChampionKey[]>([])
   const [number, setNumber] = useState(1)
   const [draft, setDraft] = useState<Draft>(() => newDraft(teamA, teamB))
   const [problems, setProblems] = useState<Problems | null>(null)
-  const [confirming, setConfirming] = useState(false)
+  const [confirming, setConfirming] = useState<number | null>(null) // the game whose removal awaits a yes
   const [matchId, setMatchId] = useState('')
   const [action, run] = useAction()
   const [attachAction, runAttach] = useAction()
+  const [ignoredAction, runIgnored] = useAction()
 
   // Loads the games and opens the first one not stored yet. A new result
-  // or rosters (the season reloaded) start over.
+  // or rosters (the season reloaded) start over. Nothing shows until both
+  // the games and the champions are in: a failed load is said, with a retry.
   useEffect(() => {
     let live = true
     void Promise.all([admin.games(series.id), loadChampions()])
@@ -166,22 +170,30 @@ export function GamesEditor({ series, teamA, teamB }: Props) {
         setDraft(g ? draftOf(g, teamA, teamB) : newDraft(teamA, teamB))
         setMatchId(g?.matchId ?? '')
       })
-      .catch(() => live && setGames([]))
+      .catch((err: unknown) => live && setLoadError(codeOf(err)))
     return () => {
       live = false
     }
-  }, [series.id, played, teamA, teamB])
+  }, [series.id, played, teamA, teamB, attempt])
+
+  function retry() {
+    setLoadError(null)
+    setAttempt((a) => a + 1)
+  }
 
   function pick(n: number, list = games ?? []) {
     const g = list.find((x) => x.number === n)
     setNumber(n)
     setDraft(g ? draftOf(g, teamA, teamB) : newDraft(teamA, teamB))
     setProblems(null)
-    setConfirming(false)
+    setConfirming(null)
     setMatchId(g?.matchId ?? '')
   }
 
   const stored = games?.find((g) => g.number === number)
+  // Games stored beyond the played count, left by a correction to fewer
+  // games: the cards ignore them until they are removed.
+  const ignored = games?.filter((g) => g.number > played) ?? []
   const teams = draft.blue === teamB.id ? [teamB, teamA] : [teamA, teamB]
   const n = (x: number) => formatNumber(x, i18n.language)
 
@@ -216,14 +228,37 @@ export function GamesEditor({ series, teamA, teamB }: Props) {
     if (ok && saved) landed(saved)
   }
 
-  async function remove() {
-    if (await run('remove', () => admin.deleteGame(series.id, number), t('games.removed', { n: n(number) }))) {
-      const list = (games ?? []).filter((g) => g.number !== number)
-      setGames(list)
-      setDraft(newDraft(teamA, teamB))
-      setConfirming(false)
+  async function remove(x: number, runRemove: Run) {
+    if (await runRemove('remove', () => admin.deleteGame(series.id, x), t('games.removed', { n: n(x) }))) {
+      setGames((list) => (list ?? []).filter((g) => g.number !== x))
+      if (x === number) setDraft(newDraft(teamA, teamB))
+      setConfirming(null)
     }
   }
+
+  // Remove, confirmed in place.
+  const removeButtons = (x: number, busy: Action, runRemove: Run) =>
+    confirming === x ? (
+      <>
+        <button
+          className="btn btn--danger btn--sm"
+          type="button"
+          autoFocus
+          disabled={busy.busy !== null}
+          aria-busy={busy.busy === 'remove'}
+          onClick={() => remove(x, runRemove)}
+        >
+          {t('games.removeConfirm', { n: n(x) })}
+        </button>
+        <button className="btn btn--ghost btn--sm" type="button" onClick={() => setConfirming(null)}>
+          {t('cancel')}
+        </button>
+      </>
+    ) : (
+      <button className="btn btn--danger btn--sm" type="button" onClick={() => setConfirming(x)}>
+        {t('games.remove')}
+      </button>
+    )
 
   async function attach(e: FormEvent) {
     e.preventDefault()
@@ -265,7 +300,9 @@ export function GamesEditor({ series, teamA, teamB }: Props) {
         {t('games.title')}
       </span>
       <p className="text-muted">{t('games.note')}</p>
-      {games === null ? (
+      {loadError ? (
+        <LoadError code={loadError} retry={retry} />
+      ) : games === null ? (
         <p className="text-muted" role="status">
           {t('games.loading')}
         </p>
@@ -289,6 +326,13 @@ export function GamesEditor({ series, teamA, teamB }: Props) {
               )
             })}
           </div>
+          {ignored.map((g) => (
+            <div key={g.number} className="notice notice--warning games-edit__ignored" role="group" aria-label={t('games.game', { n: n(g.number) })}>
+              <p>{t('games.ignored', { n: n(g.number), count: played })}</p>
+              <div className="panel-actions">{removeButtons(g.number, ignoredAction, runIgnored)}</div>
+            </div>
+          ))}
+          {(ignored.length > 0 || ignoredAction.done || ignoredAction.error) && <ActionStatus action={ignoredAction} />}
           {stored && (
             <p className="text-muted">
               {t(stored.source === 'riot' ? 'games.fromRiot' : 'games.typed', { match: stored.matchId ?? '' })}
@@ -304,7 +348,6 @@ export function GamesEditor({ series, teamA, teamB }: Props) {
               <input
                 id={`${id}durationInput`}
                 className="input"
-                inputMode="numeric"
                 placeholder="32:15"
                 value={draft.duration}
                 aria-invalid={problems?.duration || undefined}
@@ -381,28 +424,7 @@ export function GamesEditor({ series, teamA, teamB }: Props) {
               <button className="btn btn--primary btn--sm" type="submit" disabled={action.busy !== null} aria-busy={action.busy === 'save'}>
                 {t('games.save')}
               </button>
-              {stored &&
-                (confirming ? (
-                  <>
-                    <button
-                      className="btn btn--danger btn--sm"
-                      type="button"
-                      autoFocus
-                      disabled={action.busy !== null}
-                      aria-busy={action.busy === 'remove'}
-                      onClick={remove}
-                    >
-                      {t('games.removeConfirm', { n: n(number) })}
-                    </button>
-                    <button className="btn btn--ghost btn--sm" type="button" onClick={() => setConfirming(false)}>
-                      {t('cancel')}
-                    </button>
-                  </>
-                ) : (
-                  <button className="btn btn--danger btn--sm" type="button" onClick={() => setConfirming(true)}>
-                    {t('games.remove')}
-                  </button>
-                ))}
+              {stored && removeButtons(number, action, run)}
               <ActionStatus action={action} />
             </div>
           </form>
