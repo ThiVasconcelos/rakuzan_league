@@ -20,6 +20,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"os"
 	"slices"
@@ -103,14 +104,17 @@ func run(args []string, report io.Writer) error {
 	return nil
 }
 
-// anchorsFile is tools/benchmarks/anchors.json: per metric its kind and a
-// source note; per position every knot for a standard metric, the
-// excellence only for a curated league-referenced one.
+// anchorsFile is tools/benchmarks/anchors.json: per metric its kind, a
+// source note and whether each game is scaled to a typical game length
+// (lengthCurve); per position every knot for a standard metric — floor,
+// typical and excellence, or knots alone up to 99 — the excellence only for
+// a curated league-referenced one.
 type anchorsFile struct {
 	Metrics map[string]struct {
-		Kind      cards.AxisKind                   `json:"kind"`
-		Source    string                           `json:"source"`
-		Positions map[league.Position]*cards.Scale `json:"positions"`
+		Kind        cards.AxisKind                   `json:"kind"`
+		Source      string                           `json:"source"`
+		LengthCurve bool                             `json:"lengthCurve"`
+		Positions   map[league.Position]*cards.Scale `json:"positions"`
 	} `json:"metrics"`
 }
 
@@ -321,6 +325,7 @@ func generate(pop *population, anchors *anchorsFile, old *cards.Benchmarks, vers
 		}
 	}
 	rhos := map[string]float64{}
+	typicalMinutes := medianMinutes(pop.rows)
 	for i, m := range cards.Metrics {
 		if m.Axis == "" {
 			continue
@@ -343,12 +348,16 @@ func generate(pop *population, anchors *anchorsFile, old *cards.Benchmarks, vers
 				continue
 			}
 			pb := mb.Positions[p]
+			if anchor.LengthCurve {
+				pb.Length = lengthCurve(pop.rows[p], i, typicalMinutes)
+			}
 			fixed := anchor.Positions[p]
 			if m.Axis.Kind() == cards.KindStandard {
-				if fixed == nil {
-					return nil, nil, fmt.Errorf("anchors: %s %s has no knots", m.Column, p)
+				s, err := standardScale(fixed)
+				if err != nil {
+					return nil, nil, fmt.Errorf("anchors: %s %s: %w", m.Column, p, err)
 				}
-				pb.Scale = fixed
+				pb.Scale = s
 				continue
 			}
 			pb.Scale = leagueScale(m, pb, rhos[m.Column], fixed, oldScale(old, m.Column, p))
@@ -366,17 +375,69 @@ func positions() []league.Position {
 	return []league.Position{"top", "jungle", "mid", "bot", "support"}
 }
 
-// known returns metric i's known values in rows, and by account.
+// known returns metric i's counting values in rows (Metric.Counts:
+// precision's reference holds games with a hit only), and by account.
 func known(rows []cards.Row, i int) ([]float64, map[string][]float64) {
 	var values []float64
 	byAccount := map[string][]float64{}
 	for _, r := range rows {
-		if v := r.Values[i]; v.Valid {
+		if v := r.Values[i]; cards.Metrics[i].Counts(v) {
 			values = append(values, v.Float64)
 			byAccount[r.PUUID] = append(byAccount[r.PUUID], v.Float64)
 		}
 	}
 	return values, byAccount
+}
+
+// standardScale is a standard metric's hand-set scale: floor, typical and
+// excellence as given, or knots alone (no excellence) read by
+// cards.ScaleFromKnots.
+func standardScale(fixed *cards.Scale) (*cards.Scale, error) {
+	switch {
+	case fixed == nil:
+		return nil, errors.New("no knots")
+	case fixed.Excellence == 0 && len(fixed.Knots) > 0:
+		return cards.ScaleFromKnots(fixed.Knots)
+	}
+	return fixed, nil
+}
+
+// Length curve (docs/riot_data.md, Game length).
+const (
+	lengthBucket  = 5   // minutes per bucket
+	minBucketRows = 100 // reference rows a bucket needs to be a point of the curve
+)
+
+// lengthCurve is metric i's expected value by game length over one
+// position's rows: per 5-minute bucket of minutes with minBucketRows rows,
+// the median at the bucket's midpoint; typical is the reference's median
+// game length.
+func lengthCurve(rows []cards.Row, i int, typical float64) *cards.LengthCurve {
+	byBucket := map[int][]float64{}
+	for _, r := range rows {
+		if v := r.Values[i]; cards.Metrics[i].Counts(v) {
+			bucket := int(r.Minutes / lengthBucket)
+			byBucket[bucket] = append(byBucket[bucket], v.Float64)
+		}
+	}
+	c := &cards.LengthCurve{TypicalMinutes: typical}
+	for _, bucket := range slices.Sorted(maps.Keys(byBucket)) {
+		if values := byBucket[bucket]; len(values) >= minBucketRows {
+			c.Points = append(c.Points, [2]float64{(float64(bucket) + 0.5) * lengthBucket, median(values)})
+		}
+	}
+	return c
+}
+
+// medianMinutes is the median game length over every position's rows.
+func medianMinutes(byPosition map[league.Position][]cards.Row) float64 {
+	var minutes []float64
+	for _, rows := range byPosition {
+		for _, r := range rows {
+			minutes = append(minutes, r.Minutes)
+		}
+	}
+	return median(minutes)
 }
 
 // distribution summarizes values: n, quantiles (linear interpolation), mean
@@ -545,6 +606,12 @@ func roundAll(mb *cards.MetricBenchmark) {
 			s.Floor, s.Typical, s.Excellence = sig4(s.Floor), sig4(s.Typical), sig4(s.Excellence)
 			pb.Scale = &s
 		}
+		if c := pb.Length; c != nil {
+			c.TypicalMinutes = sig4(c.TypicalMinutes)
+			for i := range c.Points {
+				c.Points[i][1] = sig4(c.Points[i][1])
+			}
+		}
 	}
 }
 
@@ -589,6 +656,9 @@ func writeReport(w io.Writer, pop *population, b, old *cards.Benchmarks, rhos ma
 				change(was, s, func(s *cards.Scale) float64 { return s.Floor }),
 				change(was, s, func(s *cards.Scale) float64 { return s.Typical }),
 				change(was, s, func(s *cards.Scale) float64 { return s.Excellence }))
+			if c := mb.Positions[p].Length; c != nil {
+				fmt.Fprintf(w, "  %-8s by game length (typical %v min): %v\n", "", c.TypicalMinutes, c.Points)
+			}
 		}
 	}
 

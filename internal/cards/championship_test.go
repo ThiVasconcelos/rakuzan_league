@@ -36,34 +36,78 @@ func TestScoreboardRow(t *testing.T) {
 }
 
 func TestLeagueMean(t *testing.T) {
-	pb := &PositionBenchmark{P01: 0, P99: 50}
+	pb := &PositionBenchmark{P01: 0, P99: 50, Scale: &Scale{Floor: 10, Typical: 20, Excellence: 40}}
+	// The scale reaches past the reference: excellence above p99, floor
+	// below p01; for a lower-is-better metric, the floor is the high end.
+	wide := &PositionBenchmark{P01: 5, P99: 30, Scale: &Scale{Floor: 2, Typical: 20, Excellence: 40}}
+	wideLow := &PositionBenchmark{P01: 5, P99: 30, Scale: &Scale{Floor: 40, Typical: 20, Excellence: 2}}
+	// Expects 10 at 20 minutes, 20 at its typical 30.
+	curve := &PositionBenchmark{P01: 0, P99: 100, Scale: pb.Scale, Length: &LengthCurve{TypicalMinutes: 30, Points: [][2]float64{{20, 10}, {30, 20}}}}
 	perMin, share := metricIndex(t, "damage_per_min"), metricIndex(t, "kill_participation")
+	precision, cs := metricIndex(t, "skillshots_hit_per_min"), metricIndex(t, "cs_per_min")
 	value := func(i int, minutes, v float64) Row {
 		r := Row{Minutes: minutes, Values: make([]sql.NullFloat64, len(Metrics))}
 		r.Values[i] = sql.NullFloat64{Float64: v, Valid: true}
 		return r
 	}
 	tests := []struct {
-		name    string
-		i       int
-		rows    []Row
-		pb      *PositionBenchmark
-		want    float64
-		n, hits int
+		name     string
+		i        int
+		rows     []Row
+		pb       *PositionBenchmark
+		want     float64
+		n, known int
 	}{
 		{"per minute: total over total minutes", perMin, []Row{value(perMin, 30, 10), value(perMin, 10, 30)}, nil, 15, 2, 2},
 		{"one stomp is winsorized", perMin, []Row{value(perMin, 30, 10), value(perMin, 10, 100)}, pb, 20, 2, 2},
+		{"winsorized at excellence, not at a lower p99", share, []Row{value(share, 30, 100)}, wide, 40, 1, 1},
+		{"between p99 and excellence: kept", share, []Row{value(share, 30, 35)}, wide, 35, 1, 1},
+		{"down to the floor below p01", share, []Row{value(share, 30, 3), value(share, 30, 0)}, wide, 2.5, 2, 2},
+		{"lower is better: the floor is the high end", share, []Row{value(share, 30, 50), value(share, 30, 1)}, wideLow, 21, 2, 2},
 		{"a share is a plain mean", share, []Row{value(share, 30, 10), value(share, 10, 30)}, nil, 20, 2, 2},
-		{"unknown values are left out", share, []Row{value(share, 30, 0), value(perMin, 10, 30)}, nil, 0, 1, 0},
+		{"unknown values are left out", share, []Row{value(share, 30, 0), value(perMin, 10, 30)}, nil, 0, 1, 1},
 		{"no game", share, nil, nil, 0, 0, 0},
+		{"precision: a game without a hit is left out, though known", precision,
+			[]Row{value(precision, 30, 2), value(precision, 30, 0), value(perMin, 30, 5)}, nil, 2, 1, 2},
+		{"precision: no hit at all", precision, []Row{value(precision, 30, 0)}, nil, 0, 0, 1},
+		// 10 CS/min in 20 minutes reads 20, in 30 minutes 20: weighted by minutes.
+		{"CS/min at typical length when scored", cs, []Row{value(cs, 20, 10), value(cs, 30, 20)}, curve, 20, 2, 2},
+		{"CS/min as played when shown", cs, []Row{value(cs, 20, 10), value(cs, 30, 20)}, nil, 16, 2, 2},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, n, hits := leagueMean(tt.rows, tt.i, tt.pb)
-			if math.Abs(got-tt.want) > 1e-9 || n != tt.n || hits != tt.hits {
-				t.Errorf("leagueMean = %v, %d, %d; want %v, %d, %d", got, n, hits, tt.want, tt.n, tt.hits)
+			got, n, known := leagueMean(tt.rows, tt.i, tt.pb)
+			if math.Abs(got-tt.want) > 1e-9 || n != tt.n || known != tt.known {
+				t.Errorf("leagueMean = %v, %d, %d; want %v, %d, %d", got, n, known, tt.want, tt.n, tt.known)
 			}
 		})
+	}
+}
+
+// The championship prior μ = (N·L + 10·typical) / (N + 10): the mean of
+// every counting line at the position, pulled toward typical (20 in
+// testBench) while lines are few.
+func TestPrior(t *testing.T) {
+	set := map[string]func(int) float64{
+		"damage_per_min":         func(int) float64 { return 32 },
+		"skillshots_hit_per_min": func(i int) float64 { return float64(i%2) * 40 }, // a hit every other game
+	}
+	c := &championship{b: testBench(), lines: map[int64][]Row{
+		1: rows(4, "mid", set),
+		2: append(rows(1, "mid", set), rows(5, "top", every(90))...), // top lines are not mid's
+	}}
+	mu := c.prior("mid")
+	for _, tt := range []struct {
+		column string
+		want   float64
+	}{
+		{"damage_per_min", (5*32.0 + 10*20) / 15},         // 5 mid lines
+		{"skillshots_hit_per_min", (2*40.0 + 10*20) / 12}, // only the 2 with a hit
+		{"cs_at_10", 20}, // no line knows it: typical
+	} {
+		if got := mu[metricIndex(t, tt.column)]; math.Abs(got-tt.want) > 1e-9 {
+			t.Errorf("%s: μ = %v, want %v", tt.column, got, tt.want)
+		}
 	}
 }
 
@@ -101,7 +145,7 @@ func TestNotaPoints(t *testing.T) {
 		want  float64
 	}{
 		// The spec's worked example: six mid peers, the lowest at 48.
-		{"worked example", 64, []int{48, 55, 60, 64, 70, 80}, 55 + 44*(64-46.8)/(99-46.8)},
+		{"worked example", 70, []int{48, 55, 60, 64, 70, 80}, 55 + 44*(70-46.8)/(99-46.8)},
 		{"the league's lowest reads about 55", 48, []int{48, 55, 60, 64, 70, 80}, 55 + 44*(48-46.8)/(99-46.8)},
 		{"excellence reads 99", 99, []int{48, 99}, 99},
 		{"below the floor clamps at 55", 30, []int{30, 60, 70}, 55},
@@ -165,6 +209,86 @@ func TestOverall(t *testing.T) {
 	// The league's lowest at the position reads about 55, never far below.
 	if v := *c.overall(2).Value; v < 55 || v > 58 {
 		t.Errorf("lowest = %d", v)
+	}
+}
+
+// An excellence average over many championship games (of typical length)
+// scores 99 at every scored metric and position, as in the ranked view:
+// winsorizing never cuts below the excellence anchor (support vision's 4.2
+// sits above its p99).
+func TestChampionshipExcellence(t *testing.T) {
+	b := Bench()
+	for i, m := range Metrics {
+		for _, l := range lanes {
+			pb := b.position(m, l.position)
+			if pb == nil {
+				continue
+			}
+			lines := rows(200, l.position, map[string]func(int) float64{m.Column: func(int) float64 { return pb.Excellence }})
+			for j := range lines {
+				if pb.Length != nil {
+					lines[j].Minutes = pb.Length.TypicalMinutes
+				}
+			}
+			c := &championship{b: b, lines: map[int64][]Row{1: lines}}
+			c.priors = map[league.Position][]float64{l.position: c.prior(l.position)}
+			if got := roundScore(c.aggregates(lines, l.position)[i].score); got != scoreExcellence {
+				t.Errorf("%s %s: %v every game scores %d, want 99", m.Column, l.position, pb.Excellence, got)
+			}
+		}
+	}
+}
+
+// Each axis weighs as the position's Nota weights say: a player at
+// excellence on one metric alone, at the league's lowest elsewhere, reads
+// 55 + 44 · W / 100. Farming (CS) and gold weigh apart.
+func TestNotaWeights(t *testing.T) {
+	tests := []struct {
+		pos    league.Position
+		column string
+		weight float64
+	}{
+		{"top", "cs_per_min", 15},
+		{"top", "gold_per_min", 10},
+		{"jungle", "cs_per_min", 10},
+		{"jungle", "gold_per_min", 5},
+		{"mid", "cs_per_min", 10},
+		{"mid", "gold_per_min", 10},
+		{"bot", "cs_per_min", 20},
+		{"bot", "gold_per_min", 10},
+		{"support", "gold_per_min", 0},
+		{"support", "vision_per_min", 35 * 2.0 / 2}, // vision's only scoreboard metric
+		{"mid", "kill_participation", 20 * 2.0 / 3}, // weight 2 of fighting's 3
+	}
+	for _, tt := range tests {
+		c := &championship{b: testBench(), positions: map[int64]league.Position{}, series: map[int64]*AxisSeries{},
+			aggs: map[int64][]*aggregate{}}
+		for id := int64(1); id <= 3; id++ {
+			c.positions[id] = tt.pos
+			c.series[id] = &AxisSeries{Games: 6}
+			c.aggs[id] = make([]*aggregate, len(Metrics))
+			for i, m := range Metrics {
+				if m.ScoredAt(tt.pos) {
+					c.aggs[id][i] = &aggregate{n: 6, score: 30}
+					if id == 1 && m.Column == tt.column {
+						c.aggs[id][i].score = 99
+					}
+				}
+			}
+		}
+		o := c.overall(1)
+		if want := int(math.Round(55 + 44*tt.weight/100)); o.Value == nil || *o.Value != want {
+			t.Errorf("%s %s: %+v, want %d", tt.pos, tt.column, o, want)
+		}
+	}
+	for pos, w := range notaWeights {
+		sum := 0.0
+		for _, x := range w {
+			sum += x
+		}
+		if sum != 100 {
+			t.Errorf("%s weights sum to %v", pos, sum)
+		}
 	}
 }
 

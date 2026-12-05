@@ -39,11 +39,11 @@ var leagueRules = rules{
 // notaWeights are the Nota Rakuzan's axis weights per position; early
 // game, precision and evasion weigh 0.
 var notaWeights = map[league.Position]map[Axis]float64{
-	"top":     {Fighting: 20, Damage: 25, Survival: 20, Farming: 25, Vision: 10},
-	"jungle":  {Fighting: 30, Damage: 15, Survival: 20, Farming: 15, Vision: 20},
-	"mid":     {Fighting: 20, Damage: 30, Survival: 20, Farming: 20, Vision: 10},
-	"bot":     {Fighting: 15, Damage: 30, Survival: 20, Farming: 30, Vision: 5},
-	"support": {Fighting: 30, Damage: 10, Survival: 25, Farming: 0, Vision: 35},
+	"top":     {Fighting: 20, Damage: 25, Survival: 20, Farming: 15, Gold: 10, Vision: 10},
+	"jungle":  {Fighting: 30, Damage: 15, Survival: 20, Farming: 10, Gold: 5, Vision: 20},
+	"mid":     {Fighting: 20, Damage: 30, Survival: 20, Farming: 10, Gold: 10, Vision: 10},
+	"bot":     {Fighting: 15, Damage: 30, Survival: 20, Farming: 20, Gold: 10, Vision: 5},
+	"support": {Fighting: 30, Damage: 10, Survival: 25, Farming: 0, Gold: 0, Vision: 35},
 }
 
 // OverallStatus says whether the Nota Rakuzan shows.
@@ -243,25 +243,26 @@ func rowsAt(rows []Row, p league.Position) []Row {
 	return out
 }
 
-// leagueMean is metric i's championship mean over rows: each value
-// winsorized to the reference [p01, p99] when pb is set; per-minute
+// leagueMean is metric i's championship mean over the rows' counting
+// values (Metric.Counts): when pb is set, each value scaled to a game of
+// typical length (a length curve) and winsorized, as scored; per-minute
 // metrics as total over total minutes, the rest plain means. It returns
-// the mean, the games where the metric is known and those above 0.
-func leagueMean(rows []Row, i int, pb *PositionBenchmark) (x float64, n, hits int) {
+// the mean, the games that count and those where the metric is known.
+func leagueMean(rows []Row, i int, pb *PositionBenchmark) (x float64, n, known int) {
 	m := Metrics[i]
 	var sum, weights float64
 	for _, r := range rows {
 		v := r.Values[i]
-		if !v.Valid {
+		if v.Valid {
+			known++
+		}
+		if !m.Counts(v) {
 			continue
 		}
 		n++
-		if v.Float64 > 0 {
-			hits++
-		}
 		value, w := v.Float64, 1.0
 		if pb != nil {
-			value = pb.winsorize(value)
+			value = pb.winsorize(pb.Length.adjust(value, r.Minutes))
 		}
 		if m.Unit == UnitPerMin {
 			w = r.Minutes
@@ -270,9 +271,9 @@ func leagueMean(rows []Row, i int, pb *PositionBenchmark) (x float64, n, hits in
 		weights += w
 	}
 	if n == 0 || weights == 0 {
-		return 0, n, hits
+		return 0, n, known
 	}
-	return sum / weights, n, hits
+	return sum / weights, n, known
 }
 
 // prior is μ per metric at p: the mean of every line there this season,
@@ -303,10 +304,10 @@ func (c *championship) aggregates(rows []Row, p league.Position) []*aggregate {
 		if pb == nil {
 			continue
 		}
-		x, n, hits := leagueMean(rows, i, pb)
-		g := &aggregate{n: n, hits: hits}
+		x, n, known := leagueMean(rows, i, pb)
+		g := &aggregate{n: n, known: known}
 		if n > 0 {
-			g.real, _, _ = leagueMean(rows, i, nil) // what the player did, not winsorized
+			g.real, _, _ = leagueMean(rows, i, nil) // as played: neither length-adjusted nor winsorized
 			g.score = pb.score(shrink(x, c.priors[p][i], n, c.b.Metrics[m.Column].K, AggMean), m.LowerIsBetter)
 		}
 		aggs[i] = g

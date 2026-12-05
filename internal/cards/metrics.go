@@ -17,6 +17,7 @@ const (
 	Damage    Axis = "damage"
 	Survival  Axis = "survival"
 	Farming   Axis = "farming"
+	Gold      Axis = "gold"
 	Vision    Axis = "vision"
 	EarlyGame Axis = "earlyGame"
 	Precision Axis = "precision"
@@ -24,7 +25,7 @@ const (
 )
 
 // Axes in radar order.
-var Axes = []Axis{Fighting, Damage, Survival, Farming, Vision, EarlyGame, Precision, Evasion}
+var Axes = []Axis{Fighting, Damage, Survival, Farming, Gold, Vision, EarlyGame, Precision, Evasion}
 
 // AxisKind is where an axis takes its low end from (docs/riot_data.md,
 // The axis scale): standard axes have every knot fixed by hand;
@@ -37,11 +38,11 @@ const (
 	KindLeague   AxisKind = "league"
 )
 
-// Kind is the axis's kind: Damage, Survival, Farming and Vision are
+// Kind is the axis's kind: Damage, Survival, Farming, Gold and Vision are
 // standard, the rest league-referenced.
 func (a Axis) Kind() AxisKind {
 	switch a {
-	case Damage, Survival, Farming, Vision:
+	case Damage, Survival, Farming, Gold, Vision:
 		return KindStandard
 	}
 	return KindLeague
@@ -99,9 +100,9 @@ var Metrics = []Metric{
 		func(p participant) (float64, bool) {
 			return float64(p.TotalTimeSpentDead) / float64(p.TimePlayed), true
 		}},
-	{"cs_per_min", "csPerMin", Farming, false, UnitPerMin, AggMedian, 2, true, true,
+	{"cs_per_min", "csPerMin", Farming, false, UnitPerMin, AggMedian, 1, true, true,
 		func(p participant) (float64, bool) { return p.perMin(float64(p.cs())), true }},
-	{"gold_per_min", "goldPerMin", Farming, false, UnitPerMin, AggMedian, 1, true, false,
+	{"gold_per_min", "goldPerMin", Gold, false, UnitPerMin, AggMedian, 1, true, false,
 		func(p participant) (float64, bool) { return p.perMin(float64(p.GoldEarned)), true }},
 	{"vision_per_min", "visionPerMin", Vision, false, UnitPerMin, AggMedian, 2, true, false,
 		func(p participant) (float64, bool) { return p.perMin(float64(p.VisionScore)), true }},
@@ -134,6 +135,13 @@ var Metrics = []Metric{
 // ScoredAt reports whether the metric scores an axis at position p.
 func (m Metric) ScoredAt(p league.Position) bool {
 	return m.Axis != "" && laneIndex(p) >= 0 && !(m.NotSupport && p == "support")
+}
+
+// Counts reports whether a game's value enters the metric: it is known
+// and, for precision, above 0 — a game without a skillshot hit is left out,
+// the champion had none to land (docs/league_rules.md, Player cards).
+func (m Metric) Counts(v sql.NullFloat64) bool {
+	return v.Valid && (m.Axis != Precision || v.Float64 > 0)
 }
 
 // matchDetail is the part of a match-v5 detail the cards read. Behavior

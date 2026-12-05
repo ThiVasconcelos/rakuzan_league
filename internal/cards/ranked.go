@@ -11,7 +11,9 @@ import (
 
 // The ranked view (docs/riot_data.md, Ranked view): the median of the card
 // queue's games per metric, shrunk toward the position's typical value
-// (score 60), never compared with league players.
+// (score 60), never compared with league players. A metric with a length
+// curve (CS/min) scores each game as one of typical length; the card shows
+// the value as played.
 
 // smallRanked marks a ranked axis resting on fewer games than this.
 const smallRanked = 30
@@ -37,22 +39,24 @@ func RankedAxes(b *Benchmarks, rows []Row, cardPosition league.Position) *AxisSe
 			continue
 		}
 		g := &aggregate{}
-		var xs []float64
+		var real, xs []float64 // as played; scored (CS/min at typical length)
 		for _, r := range games {
-			if v := r.Values[i]; v.Valid {
-				xs = append(xs, v.Float64)
-				if v.Float64 > 0 {
-					g.hits++
-				}
+			v := r.Values[i]
+			if v.Valid {
+				g.known++
+			}
+			if m.Counts(v) {
+				real = append(real, v.Float64)
+				xs = append(xs, pb.Length.adjust(v.Float64, r.Minutes))
 			}
 		}
 		if g.n = len(xs); g.n > 0 {
+			agg := mean
 			if m.Agg == AggMedian {
-				g.real = median(xs)
-			} else {
-				g.real = mean(xs)
+				agg = median
 			}
-			g.score = pb.score(shrink(g.real, pb.Typical, g.n, b.Metrics[m.Column].K, m.Agg), m.LowerIsBetter)
+			g.real = agg(real)
+			g.score = pb.score(shrink(agg(xs), pb.Typical, g.n, b.Metrics[m.Column].K, m.Agg), m.LowerIsBetter)
 		}
 		aggs[i] = g
 	}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"math"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
@@ -13,6 +14,8 @@ import (
 // testBench is a benchmarks file where every scored metric has the same
 // scale at every position: floor 10, typical 20, excellence 40 (40, 20, 10
 // when lower is better), k 4, and a reference [p01, p99] of [0, 100].
+// CS/min expects 10 at 20 minutes and 20 at its typical 30: a 30-minute
+// game (rows) is unchanged.
 func testBench() *Benchmarks {
 	b := &Benchmarks{Version: "test", Metrics: map[string]*MetricBenchmark{}}
 	for _, m := range Metrics {
@@ -29,6 +32,9 @@ func testBench() *Benchmarks {
 				s = &Scale{Floor: 40, Typical: 20, Excellence: 10}
 			}
 			mb.Positions[l.position] = &PositionBenchmark{N: 1000, P01: 0, P10: 10, P50: 20, Mean: 20, P90: 30, P99: 100, Scale: s}
+			if m.Column == "cs_per_min" {
+				mb.Positions[l.position].Length = &LengthCurve{TypicalMinutes: 30, Points: [][2]float64{{20, 10}, {30, 20}}}
+			}
 		}
 		b.Metrics[m.Column] = mb
 	}
@@ -44,7 +50,9 @@ func useBench(t *testing.T, b *Benchmarks) {
 }
 
 func TestScaleScore(t *testing.T) {
-	cs := &Scale{Floor: 5.5, Typical: 7.1, Excellence: 11, Knots: [][2]float64{{10, 95}, {10.5, 97}}}
+	damage := &Scale{Floor: 485, Typical: 840, Excellence: 1040}
+	// Knots on both sides of floor and typical (a farming scale).
+	knots := &Scale{Floor: 6, Typical: 7.5, Excellence: 10, Knots: [][2]float64{{3, 1}, {5, 20}, {9, 90}}}
 	deaths := &Scale{Floor: 0.36, Typical: 0.21, Excellence: 0.13}
 	zeroLow := &Scale{Floor: 0, Typical: 0, Excellence: 0.15}
 	tests := []struct {
@@ -54,16 +62,20 @@ func TestScaleScore(t *testing.T) {
 		x             float64
 		want          float64
 	}{
-		{"floor", cs, false, 5.5, 30},
-		{"typical", cs, false, 7.1, 60},
-		{"between typical and the first knot", cs, false, 8.3, 60 + 1.2*35/2.9},
-		{"10 CS/min, the excellence standard", cs, false, 10, 95},
-		{"between knots", cs, false, 10.25, 96},
-		{"10.5 CS/min", cs, false, 10.5, 97},
-		{"11 CS/min: 99", cs, false, 11, 99},
-		{"above excellence clamps", cs, false, 13, 99},
-		{"below floor: the lower slope goes on", cs, false, 4.7, 15},
-		{"far below floor clamps at 1", cs, false, 0, 1},
+		{"floor", damage, false, 485, 30},
+		{"typical", damage, false, 840, 60},
+		{"between typical and excellence", damage, false, 940, 79.5},
+		{"excellence: 99", damage, false, 1040, 99},
+		{"above excellence clamps", damage, false, 1300, 99},
+		{"below floor: the lower slope goes on", damage, false, 485 - 355.0/3, 20},
+		{"far below floor clamps at 1", damage, false, 0, 1},
+		{"a knot below floor", knots, false, 5, 20},
+		{"between that knot and floor", knots, false, 5.5, 25},
+		{"the lowest knot", knots, false, 3, 1},
+		{"below the lowest knot: 1", knots, false, 2, 1},
+		{"between the lowest knots", knots, false, 4, 10.5},
+		{"a knot between typical and excellence", knots, false, 9, 90},
+		{"between it and excellence", knots, false, 9.5, 94.5},
 		{"lower is better: typical", deaths, true, 0.21, 60},
 		{"lower is better: better than typical", deaths, true, 0.17, 60 + 0.04*39/0.08},
 		{"lower is better: excellence", deaths, true, 0.10, 99},
@@ -167,22 +179,118 @@ func TestEmbeddedBenchmarks(t *testing.T) {
 			switch {
 			case pb == nil:
 			case m.Axis.Kind() == KindStandard:
-				if s := *pb.Scale; s.Floor != want.Floor || s.Typical != want.Typical || s.Excellence != want.Excellence ||
-					len(s.Knots) != len(want.Knots) {
+				if want.Excellence == 0 { // knots alone
+					fixed, err := ScaleFromKnots(want.Knots)
+					if err != nil {
+						t.Fatalf("%s %s: %v", m.Column, l.position, err)
+					}
+					want = *fixed
+				}
+				if s := *pb.Scale; math.Abs(s.Floor-want.Floor) > 1e-3 || math.Abs(s.Typical-want.Typical) > 1e-3 ||
+					s.Excellence != want.Excellence || !slices.Equal(s.Knots, want.Knots) {
 					t.Errorf("%s %s: %+v, anchors %+v", m.Column, l.position, s, want)
 				}
 			case ok && pb.Excellence != want.Excellence:
 				t.Errorf("%s %s: excellence %v, anchors %v", m.Column, l.position, pb.Excellence, want.Excellence)
 			}
+			// Only CS/min scales each game to a typical game length.
+			if (pb != nil && pb.Length != nil) != (pb != nil && m.Column == "cs_per_min") {
+				t.Errorf("%s %s: length curve %+v", m.Column, l.position, pb.Length)
+			}
 		}
 	}
-	// The user's CS/min anchors, at every farming position.
-	for _, p := range []league.Position{"top", "jungle", "mid", "bot"} {
-		s := b.Metrics["cs_per_min"].Positions[p].Scale
-		for _, tt := range []struct{ x, want float64 }{{10, 95}, {10.5, 97}, {11, 99}, {10.75, 98}} {
-			if got := roundScore(s.score(tt.x, false)); float64(got) != tt.want {
-				t.Errorf("%s: %v CS/min scores %d, want %v", p, tt.x, got, tt.want)
-			}
+}
+
+// The user's per-role CS/min table (docs/league_rules.md, Player cards):
+// every knot, the bands between them, and the same CS/min reading lower
+// at bot than at jungle.
+func TestFarmingKnots(t *testing.T) {
+	b := Bench()
+	tests := []struct {
+		pos  league.Position
+		cs   float64
+		want int
+	}{
+		{"bot", 2.9, 1}, {"bot", 5.8, 25}, {"bot", 7.2, 50}, {"bot", 8.5, 80}, {"bot", 9.5, 95}, {"bot", 10, 99},
+		{"mid", 2.6, 1}, {"mid", 5.2, 25}, {"mid", 6.5, 50}, {"mid", 7.8, 80}, {"mid", 8.8, 95}, {"mid", 9.2, 99},
+		{"top", 2.6, 1}, {"top", 5.2, 25}, {"top", 6.5, 50}, {"top", 7.8, 80}, {"top", 8.8, 95}, {"top", 9.2, 99},
+		{"jungle", 2.4, 1}, {"jungle", 4.8, 25}, {"jungle", 5.8, 50}, {"jungle", 6.8, 80}, {"jungle", 7.5, 95}, {"jungle", 8.2, 99},
+		{"bot", 9, 88},   // "80–94 very good": 8.5–9.4
+		{"bot", 6.5, 38}, // "25–49 below average": 5.8–7.1
+		{"mid", 7.2, 66}, // "50–79 solid": 6.5–7.7
+		{"jungle", 7, 84},
+		{"bot", 7, 46},     // a jungler's 84 is a bot's 46
+		{"jungle", 12, 99}, // clamps
+		{"bot", 1, 1},
+		{"mid", 4, 14}, // "1–24 critical": under 5.2
+	}
+	for _, tt := range tests {
+		pb := b.position(Metrics[metricIndex(t, "cs_per_min")], tt.pos)
+		if got := roundScore(pb.score(tt.cs, false)); got != tt.want {
+			t.Errorf("%s at %v CS/min scores %d, want %d", tt.pos, tt.cs, got, tt.want)
+		}
+	}
+	// Support does not enter the CS curve.
+	if pb := b.position(Metrics[metricIndex(t, "cs_per_min")], "support"); pb != nil {
+		t.Errorf("support CS/min scored: %+v", pb)
+	}
+	// The Nota's worked example (docs/riot_data.md): a mid with 4 games at
+	// 7.8, 24 mid lines at 7.0 this season, scores 70.
+	pb := b.position(Metrics[metricIndex(t, "cs_per_min")], "mid")
+	mu := (24*7.0 + priorLines*pb.Typical) / (24 + priorLines)
+	if s := roundScore(pb.score(shrink(7.8, mu, 4, b.Metrics["cs_per_min"].K, AggMean), false)); s != 70 {
+		t.Errorf("worked example: s = %d, want 70", s)
+	}
+}
+
+func TestScaleFromKnots(t *testing.T) {
+	bot := [][2]float64{{2.9, 1}, {5.8, 25}, {7.2, 50}, {8.5, 80}, {9.5, 95}, {10, 99}}
+	tests := []struct {
+		name  string
+		knots [][2]float64
+		want  *Scale // nil: refused
+	}{
+		// Floor at 30: 5.8 + 5/25 · 1.4; typical at 60: 7.2 + 10/30 · 1.3.
+		{"the user's bot knots", bot, &Scale{Floor: 6.08, Typical: 7.2 + 1.3/3, Excellence: 10,
+			Knots: [][2]float64{{2.9, 1}, {5.8, 25}, {7.2, 50}, {8.5, 80}, {9.5, 95}}}},
+		{"knots at 30 and 60 become floor and typical", [][2]float64{{1, 30}, {2, 60}, {3, 99}}, &Scale{Floor: 1, Typical: 2, Excellence: 3}},
+		{"no 99", bot[:5], nil},
+		{"starting above 30", bot[2:], nil},
+		{"one knot", [][2]float64{{10, 99}}, nil},
+		{"none", nil, nil},
+	}
+	for _, tt := range tests {
+		got, err := ScaleFromKnots(tt.knots)
+		switch {
+		case tt.want == nil && err == nil:
+			t.Errorf("%s: %+v, want refused", tt.name, got)
+		case tt.want != nil && (err != nil || math.Abs(got.Floor-tt.want.Floor) > 1e-9 ||
+			math.Abs(got.Typical-tt.want.Typical) > 1e-9 || got.Excellence != tt.want.Excellence || !slices.Equal(got.Knots, tt.want.Knots)):
+			t.Errorf("%s: %+v, %v; want %+v", tt.name, got, err, tt.want)
+		}
+	}
+}
+
+func TestLengthCurve(t *testing.T) {
+	// Expected 7 at 17.5 minutes, 6 at 27.5 and 5 at 37.5; typical 27.5.
+	c := &LengthCurve{TypicalMinutes: 27.5, Points: [][2]float64{{17.5, 7}, {27.5, 6}, {37.5, 5}}}
+	tests := []struct {
+		name       string
+		curve      *LengthCurve
+		x, minutes float64
+		want       float64
+	}{
+		{"a game of typical length is unchanged", c, 8, 27.5, 8},
+		{"a short game that reads high scales down", c, 7, 17.5, 6},
+		{"a long game that reads low scales up", c, 5, 37.5, 6},
+		{"between midpoints: linear", c, 6.5, 22.5, 6},
+		{"shorter than the first bucket: its value", c, 7, 12, 6},
+		{"longer than the last bucket: its value", c, 5, 50, 6},
+		{"no curve: unchanged", nil, 8, 15, 8},
+	}
+	for _, tt := range tests {
+		if got := tt.curve.adjust(tt.x, tt.minutes); math.Abs(got-tt.want) > 1e-9 {
+			t.Errorf("%s: %v, want %v", tt.name, got, tt.want)
 		}
 	}
 }
@@ -203,7 +311,28 @@ func TestCheckRefuses(t *testing.T) {
 			b.Metrics["deaths_per_min"].Positions["top"].Scale = &Scale{Floor: 10, Typical: 20, Excellence: 40}
 		}},
 		{"knots out of order", func(b *Benchmarks) {
-			b.Metrics["cs_per_min"].Positions["top"].Scale.Knots = [][2]float64{{30, 97}, {25, 95}}
+			b.Metrics["cs_per_min"].Positions["top"].Scale.Knots = [][2]float64{{30, 95}, {25, 97}}
+		}},
+		{"a knot below floor above it", func(b *Benchmarks) {
+			b.Metrics["cs_per_min"].Positions["top"].Scale.Knots = [][2]float64{{12, 20}}
+		}},
+		{"two knots on one score", func(b *Benchmarks) {
+			b.Metrics["cs_per_min"].Positions["top"].Scale.Knots = [][2]float64{{25, 95}, {30, 95}}
+		}},
+		{"a knot above 99", func(b *Benchmarks) {
+			b.Metrics["cs_per_min"].Positions["top"].Scale.Knots = [][2]float64{{50, 100}}
+		}},
+		{"a knot below 1", func(b *Benchmarks) {
+			b.Metrics["cs_per_min"].Positions["top"].Scale.Knots = [][2]float64{{1, 0}}
+		}},
+		{"an empty length curve", func(b *Benchmarks) {
+			b.Metrics["cs_per_min"].Positions["top"].Length = &LengthCurve{TypicalMinutes: 28}
+		}},
+		{"a length curve not rising in minutes", func(b *Benchmarks) {
+			b.Metrics["cs_per_min"].Positions["top"].Length = &LengthCurve{TypicalMinutes: 28, Points: [][2]float64{{22.5, 7}, {17.5, 7}}}
+		}},
+		{"a length curve expecting 0", func(b *Benchmarks) {
+			b.Metrics["cs_per_min"].Positions["top"].Length = &LengthCurve{TypicalMinutes: 28, Points: [][2]float64{{17.5, 0}}}
 		}},
 		{"quantiles out of order", func(b *Benchmarks) { b.Metrics["gold_per_min"].Positions["bot"].P01 = 50 }},
 	}
@@ -270,7 +399,8 @@ func TestRankedAxes(t *testing.T) {
 			}
 			// Headline first, real values in their unit, the view's agg.
 			f := s.Values[Farming].Metrics
-			if len(f) != 2 || f[0].Key != "csPerMin" || f[0].Value != 20 || f[0].Agg != AggMedian ||
+			if len(f) != 1 || f[0].Key != "csPerMin" || f[0].Value != 20 || f[0].Agg != AggMedian ||
+				s.Values[Gold].Metrics[0].Key != "goldPerMin" ||
 				s.Values[Fighting].Metrics[0] != (MetricValue{"killParticipation", 2000, UnitPercent, AggMedian, 60}) ||
 				s.Values[Vision].Metrics[1].Agg != AggMean {
 				t.Errorf("metrics = %+v / %+v / %+v", f, s.Values[Fighting].Metrics, s.Values[Vision].Metrics)
@@ -318,16 +448,44 @@ func TestRankedAxes(t *testing.T) {
 					t.Errorf("deaths = %+v", d)
 				}
 			}},
-		{"precision gate: 35% of games with a hit", rows(20, "mid", with(every(20), "skillshots_hit_per_min",
-			func(i int) float64 { return float64(i % 20 / 13 * 5) })), "mid", func(t *testing.T, s *AxisSeries) {
-			if s.Values[Precision] != nil || s.Missing[Precision] != MissingFewSkillshots {
+		// Precision leaves out the games without a hit, and counts the rest
+		// however few (the user, 2026-12-05).
+		{"precision: games without a hit are left out", rows(20, "mid", with(every(20), "skillshots_hit_per_min",
+			func(i int) float64 { return float64(i % 4 / 3 * 40) })), "mid", func(t *testing.T, s *AxisSeries) {
+			// 5 games at 40, 15 at 0: the median of the 5, x̃ = 20 + 20 · 5 / (5 + 1.57 · 4) = 28.9 → 77.
+			p := s.Values[Precision]
+			if p == nil || p.Games != 5 || !p.Small || p.Metrics[0].Value != 40 || p.Score != 77 {
+				t.Errorf("precision = %+v, missing %q", p, s.Missing[Precision])
+			}
+		}},
+		{"precision: one game with a hit is enough", rows(20, "mid", with(every(20), "skillshots_hit_per_min",
+			func(i int) float64 { return float64(i / 19 * 20) })), "mid", func(t *testing.T, s *AxisSeries) {
+			if p := s.Values[Precision]; p == nil || p.Games != 1 || p.Score != 60 {
+				t.Errorf("precision = %+v, missing %q", p, s.Missing[Precision])
+			}
+		}},
+		{"precision: no game with a hit", rows(20, "mid", with(every(20), "skillshots_hit_per_min", func(int) float64 { return 0 })), "mid",
+			func(t *testing.T, s *AxisSeries) {
+				if s.Values[Precision] != nil || s.Missing[Precision] != MissingFewSkillshots {
+					t.Errorf("precision = %+v, missing %q", s.Values[Precision], s.Missing[Precision])
+				}
+			}},
+		{"precision: too few games in the view, hits or not", rows(14, "mid", every(20)), "mid", func(t *testing.T, s *AxisSeries) {
+			if s.Values[Precision] != nil || s.Missing[Precision] != MissingNotEnoughGames {
 				t.Errorf("precision = %+v, missing %q", s.Values[Precision], s.Missing[Precision])
 			}
 		}},
-		{"precision gate: 40% shows", rows(20, "mid", with(every(20), "skillshots_hit_per_min",
-			func(i int) float64 { return float64(i / 12 * 5) })), "mid", func(t *testing.T, s *AxisSeries) {
-			if s.Values[Precision] == nil {
-				t.Errorf("precision missing %q", s.Missing[Precision])
+		{"farming scores each game at typical length, shows it as played", func() []Row {
+			out := rows(15, "mid", with(every(20), "cs_per_min", func(int) float64 { return 10 }))
+			for i := range out {
+				out[i].Minutes = 20
+			}
+			return out
+		}(), "mid", func(t *testing.T, s *AxisSeries) {
+			// testBench expects 10 CS/min at 20 minutes, 20 at its typical
+			// 30: 15 such games at 10 read as 20, typical, so 60.
+			if f := s.Values[Farming]; f == nil || f.Score != 60 || f.Metrics[0].Value != 10 {
+				t.Errorf("farming = %+v", f)
 			}
 		}},
 		{"no such stat in any game", rows(20, "mid", map[string]func(int) float64{"damage_per_min": func(int) float64 { return 20 }}), "mid",
@@ -336,10 +494,18 @@ func TestRankedAxes(t *testing.T) {
 					t.Errorf("damage %+v, precision missing %q", s.Values[Damage], s.Missing[Precision])
 				}
 			}},
-		{"support: farming is gold alone, no CS at 10", rows(20, "support", every(20)), "support", func(t *testing.T, s *AxisSeries) {
-			f, e := s.Values[Farming].Metrics, s.Values[EarlyGame].Metrics
-			if len(f) != 1 || f[0].Key != "goldPerMin" || len(e) != 2 || e[0].Key != "maxCsLead" {
-				t.Errorf("farming %+v, early game %+v", f, e)
+		{"support: farming does not apply, gold scores, no CS at 10", rows(20, "support", every(20)), "support", func(t *testing.T, s *AxisSeries) {
+			g, e := s.Values[Gold], s.Values[EarlyGame].Metrics
+			if s.Values[Farming] != nil || s.Missing[Farming] != MissingNotApplicable {
+				t.Errorf("farming %+v, missing %q", s.Values[Farming], s.Missing[Farming])
+			}
+			if g == nil || len(g.Metrics) != 1 || g.Metrics[0].Key != "goldPerMin" || len(e) != 2 || e[0].Key != "maxCsLead" {
+				t.Errorf("gold %+v, early game %+v", g, e)
+			}
+		}},
+		{"support with too few games: farming still does not apply", rows(5, "support", every(20)), "support", func(t *testing.T, s *AxisSeries) {
+			if s.Missing[Farming] != MissingNotApplicable || s.Missing[Gold] != MissingNotEnoughGames {
+				t.Errorf("missing %v", s.Missing)
 			}
 		}},
 		{"too few at the card position: the lane with the most", append(rows(5, "top", every(20)), rows(15, "jungle", every(20))...), "top",
@@ -380,7 +546,7 @@ func TestAxisValuesJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := `{"fighting":null,"damage":{"score":70,"kind":"standard","games":3,"small":false,"metrics":[]},` +
-		`"survival":null,"farming":null,"vision":null,"earlyGame":null,"precision":null,"evasion":null}`
+		`"survival":null,"farming":null,"gold":null,"vision":null,"earlyGame":null,"precision":null,"evasion":null}`
 	if string(got) != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}

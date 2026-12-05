@@ -325,8 +325,9 @@ func TestBuildRankedAxes(t *testing.T) {
 	if sum(mid) >= sum(high) {
 		t.Errorf("sums %d, %d", sum(mid), sum(high))
 	}
-	if high.Axes.Ranked.Values[Precision] != nil || high.Axes.Ranked.Missing[Precision] != MissingNotEnoughGames {
-		t.Errorf("precision on 10 known games = %+v", high.Axes.Ranked.Values[Precision])
+	// Precision counts the 10 games that know it, however few.
+	if p := high.Axes.Ranked.Values[Precision]; p == nil || p.Games != 10 || !p.Small {
+		t.Errorf("precision on 10 known games = %+v, missing %q", p, high.Axes.Ranked.Missing[Precision])
 	}
 	// Another player's games change nothing.
 	f.games("few", soloQueue.id, 30, skilled(1, "MIDDLE"))
@@ -374,22 +375,24 @@ func TestBuildRankedAxesPosition(t *testing.T) {
 	}
 }
 
-// Precision shows only when 40% or more of its games have a hit.
-func TestBuildPrecisionGate(t *testing.T) {
-	for _, tt := range []struct {
-		hits int // of 20 games
-		want bool
-	}{{7, false}, {8, true}} {
+// Precision leaves out the games without a hit and counts every other one,
+// however few; with no hit at all it is few_skillshots.
+func TestBuildPrecision(t *testing.T) {
+	for _, hits := range []int{0, 1, 7, 20} { // of 20 games
 		f := newFixture(t)
 		id := f.player("P", "p", "mid")
 		f.games("p", soloQueue.id, 20, func(i int, p, match map[string]any) {
-			if i >= tt.hits {
+			if i >= hits {
 				withChallenges(p, map[string]any{"skillshotsHit": 0})
 			}
 		})
 		r := f.card(id).Axes.Ranked
-		if (r.Values[Precision] != nil) != tt.want || !tt.want && r.Missing[Precision] != MissingFewSkillshots {
-			t.Errorf("%d hits: precision %+v, missing %q", tt.hits, r.Values[Precision], r.Missing[Precision])
+		p := r.Values[Precision]
+		switch {
+		case hits == 0 && (p != nil || r.Missing[Precision] != MissingFewSkillshots):
+			t.Errorf("no hit: precision %+v, missing %q", p, r.Missing[Precision])
+		case hits > 0 && (p == nil || p.Games != hits || p.Metrics[0].Value == 0):
+			t.Errorf("%d hits: precision %+v, missing %q", hits, p, r.Missing[Precision])
 		}
 	}
 }

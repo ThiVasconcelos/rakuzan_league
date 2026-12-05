@@ -1,6 +1,7 @@
 package cards
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -62,25 +63,79 @@ type MetricBenchmark struct {
 // position, per game, and its axis scale. Quantiles interpolate linearly;
 // SD is of the values winsorized to [P01, P99].
 type PositionBenchmark struct {
-	N      int     `json:"n"`
-	P01    float64 `json:"p01"`
-	P10    float64 `json:"p10"`
-	P50    float64 `json:"p50"`
-	Mean   float64 `json:"mean"`
-	P90    float64 `json:"p90"`
-	P99    float64 `json:"p99"`
-	SD     float64 `json:"sd"`
-	*Scale         // nil where the metric is not scored (support CS)
+	N      int          `json:"n"`
+	P01    float64      `json:"p01"`
+	P10    float64      `json:"p10"`
+	P50    float64      `json:"p50"`
+	Mean   float64      `json:"mean"`
+	P90    float64      `json:"p90"`
+	P99    float64      `json:"p99"`
+	SD     float64      `json:"sd"`
+	Length *LengthCurve `json:"length,omitempty"` // CS/min: each game scores as one of typical length
+	*Scale              // nil where the metric is not scored (support CS)
 }
 
 // Scale is a metric's axis scale at a position: floor scores 30, typical
-// 60, excellence 99, and Knots adds [value, score] points between typical
-// and excellence (CS/min).
+// 60, excellence 99, and Knots adds [value, score] points at other scores
+// (CS/min: the user's per-role knots, from 1 to 95).
 type Scale struct {
 	Floor      float64      `json:"floor"`
 	Typical    float64      `json:"typical"`
 	Excellence float64      `json:"excellence"`
 	Knots      [][2]float64 `json:"knots,omitempty"`
+}
+
+// LengthCurve is a metric's expected per-game value by game length at a
+// position: Points are [bucket midpoint, the reference median] per
+// 5-minute bucket of game length, in minutes. Short games read low on
+// CS/min (the first minutes have no minions), so each game's value is
+// scaled to a game of TypicalMinutes, the reference's median length
+// (docs/riot_data.md, Game length).
+type LengthCurve struct {
+	TypicalMinutes float64      `json:"typicalMinutes"`
+	Points         [][2]float64 `json:"points"`
+}
+
+// adjust scales x, from a game of minutes, to a game of typical length:
+// x · expected(typical) / expected(minutes). A nil curve leaves x as is.
+func (c *LengthCurve) adjust(x, minutes float64) float64 {
+	if c == nil {
+		return x
+	}
+	return x * c.expected(c.TypicalMinutes) / c.expected(minutes)
+}
+
+// expected is the curve at minutes: linear between bucket midpoints, the
+// end bucket's value beyond them. The curve has a point.
+func (c *LengthCurve) expected(minutes float64) float64 {
+	p := c.Points
+	if minutes <= p[0][0] {
+		return p[0][1]
+	}
+	for i := 1; i < len(p); i++ {
+		if minutes <= p[i][0] {
+			a, b := p[i-1], p[i]
+			return a[1] + (minutes-a[0])*(b[1]-a[1])/(b[0]-a[0])
+		}
+	}
+	return p[len(p)-1][1]
+}
+
+// check verifies a curve rises in minutes and expects more than 0
+// everywhere; no curve is fine.
+func (c *LengthCurve) check() error {
+	if c == nil {
+		return nil
+	}
+	if len(c.Points) == 0 || c.TypicalMinutes <= 0 {
+		return errors.New("an empty length curve")
+	}
+	for i, p := range c.Points {
+		if p[1] <= 0 || i > 0 && p[0] <= c.Points[i-1][0] {
+			return fmt.Errorf("length curve %v not rising in minutes, or not above 0", c.Points)
+		}
+	}
+	return nil
 }
 
 // Scale scores.
@@ -101,8 +156,8 @@ func ParseBenchmarks(data []byte) (*Benchmarks, error) {
 }
 
 // Check validates the file: a version; every scored metric and position
-// has its scale, its knots run from floor to excellence in the metric's
-// direction and k is within [2, 8]; p01 ≤ p50 ≤ p99.
+// has its scale, its knots rise in the metric's direction and k is within
+// [2, 8]; p01 ≤ p50 ≤ p99; a length curve is well formed.
 func (b *Benchmarks) Check() error {
 	if b.Version == "" {
 		return errors.New("no version")
@@ -133,59 +188,95 @@ func (b *Benchmarks) Check() error {
 				if pb.P01 > pb.P50 || pb.P50 > pb.P99 {
 					errs = append(errs, fmt.Errorf("%s %s: p01 %v, p50 %v, p99 %v out of order", m.Column, l.position, pb.P01, pb.P50, pb.P99))
 				}
+				if err := pb.Length.check(); err != nil {
+					errs = append(errs, fmt.Errorf("%s %s: %w", m.Column, l.position, err))
+				}
 			}
 		}
 	}
 	return errors.Join(errs...)
 }
 
-// check verifies floor ≤ typical < excellence in the metric's direction,
-// with every knot strictly between typical and excellence and scores rising.
+// check verifies that, in the metric's direction, the values rise with the
+// scores, knots included: each knot has its own score within [1, 99), and
+// only floor may equal typical.
 func (s *Scale) check(lowerIsBetter bool) error {
 	points := s.points(lowerIsBetter)
-	if points[0].x > points[1].x {
-		return fmt.Errorf("floor %v above typical %v", s.Floor, s.Typical)
-	}
-	for i := 2; i < len(points); i++ {
-		if points[i].x <= points[i-1].x || points[i].score <= points[i-1].score {
+	for i := 1; i < len(points); i++ {
+		a, b := points[i-1], points[i]
+		flat := a.score == scoreFloor && b.score == scoreTypical
+		if a.score < scoreMin || b.score == a.score || b.x < a.x || b.x == a.x && !flat {
 			return fmt.Errorf("scale %+v not monotonic", s)
 		}
 	}
+	if last := points[len(points)-1]; last.score != scoreExcellence {
+		return fmt.Errorf("a knot scores %v, above excellence", last.score)
+	}
 	return nil
+}
+
+// ScaleFromKnots is a scale given by its knots alone, [value, score] by
+// rising score up to 99 (the user's CS/min knots): floor and typical are
+// read off the line at 30 and 60, excellence is the 99 knot, and the other
+// knots stay.
+func ScaleFromKnots(knots [][2]float64) (*Scale, error) {
+	at := func(score float64) (float64, bool) {
+		for i := 1; i < len(knots); i++ {
+			if a, b := knots[i-1], knots[i]; a[1] <= score && score <= b[1] && a[1] < b[1] {
+				return a[0] + (score-a[1])*(b[0]-a[0])/(b[1]-a[1]), true
+			}
+		}
+		return 0, false
+	}
+	floor, okFloor := at(scoreFloor)
+	typical, okTypical := at(scoreTypical)
+	if !okFloor || !okTypical || knots[len(knots)-1][1] != scoreExcellence {
+		return nil, fmt.Errorf("knots %v do not run through 30 and 60 up to 99", knots)
+	}
+	s := &Scale{Floor: floor, Typical: typical, Excellence: knots[len(knots)-1][0]}
+	for _, k := range knots[:len(knots)-1] {
+		if k[1] != scoreFloor && k[1] != scoreTypical {
+			s.Knots = append(s.Knots, k)
+		}
+	}
+	return s, nil
 }
 
 // point is a knot of the scale, in the metric's direction: values of a
 // lower-is-better metric are negated, so a higher x is always better.
 type point struct{ x, score float64 }
 
+// points are the scale's knots by score.
 func (s *Scale) points(lowerIsBetter bool) []point {
 	sign := 1.0
 	if lowerIsBetter {
 		sign = -1
 	}
-	out := []point{{sign * s.Floor, scoreFloor}, {sign * s.Typical, scoreTypical}}
+	out := []point{{sign * s.Floor, scoreFloor}, {sign * s.Typical, scoreTypical}, {sign * s.Excellence, scoreExcellence}}
 	for _, k := range s.Knots {
 		out = append(out, point{sign * k[0], k[1]})
 	}
-	return append(out, point{sign * s.Excellence, scoreExcellence})
+	slices.SortStableFunc(out, func(a, b point) int { return cmp.Compare(a.score, b.score) })
+	return out
 }
 
 // score is x on the scale: linear between knots, 99 from excellence on;
-// below floor the lower segment's slope goes on down to 1, and when floor
-// equals typical anything below it is 30. Unrounded, within [1, 99].
+// below the lowest knot its segment's slope goes on down to 1, and when
+// the lowest two knots are equal (floor = typical) anything below them
+// scores the lowest's score. Unrounded, within [1, 99].
 func (s *Scale) score(x float64, lowerIsBetter bool) float64 {
 	points := s.points(lowerIsBetter)
 	if lowerIsBetter {
 		x = -x
 	}
-	floor, typical := points[0], points[1]
+	low, next := points[0], points[1]
 	switch {
 	case x >= points[len(points)-1].x:
 		return scoreExcellence
-	case x < floor.x && floor.x == typical.x:
-		return scoreFloor
-	case x < floor.x:
-		return max(scoreMin, scoreFloor-(floor.x-x)*(scoreTypical-scoreFloor)/(typical.x-floor.x))
+	case x < low.x && low.x == next.x:
+		return low.score
+	case x < low.x:
+		return max(scoreMin, low.score-(low.x-x)*(next.score-low.score)/(next.x-low.x))
 	}
 	i := len(points) - 2
 	for i > 0 && x < points[i].x {
@@ -199,9 +290,16 @@ func (s *Scale) score(x float64, lowerIsBetter bool) float64 {
 }
 
 // winsorize clamps x to the reference [p01, p99] at the position, so one
-// stomp cannot carry a mean of a few games.
+// stomp cannot carry a mean of a few games, widened to the scale's knots
+// so a player at excellence game after game still reaches 99 (support
+// vision's 4.2 sits above its p99), and one at the lowest knot still
+// scores it. pb has a scale.
 func (pb *PositionBenchmark) winsorize(x float64) float64 {
-	return min(max(x, pb.P01), pb.P99)
+	lo, hi := pb.P01, pb.P99
+	for _, p := range pb.points(false) {
+		lo, hi = min(lo, p.x), max(hi, p.x)
+	}
+	return min(max(x, lo), hi)
 }
 
 // position returns the benchmark of metric m at p, nil when m is not

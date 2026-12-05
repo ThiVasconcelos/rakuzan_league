@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"math"
+	"slices"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
 )
@@ -76,18 +77,15 @@ type Missing string
 
 const (
 	MissingNotEnoughGames Missing = "not_enough_games" // no metric has the view's minimum
-	MissingFewSkillshots  Missing = "few_skillshots"   // precision: under 40% of games with a hit
+	MissingFewSkillshots  Missing = "few_skillshots"   // precision: no game with a hit
 	MissingNoData         Missing = "no_data"          // the games hold no such stat (typed scoreboards)
+	MissingNotApplicable  Missing = "not_applicable"   // no metric of the axis is scored at the position (support farming)
 )
-
-// precisionGate is the share of games that must have a skillshot hit for
-// precision to show: many champions have no skillshot at all.
-const precisionGate = 0.4
 
 // aggregate is one metric over a view's games.
 type aggregate struct {
-	n     int     // games where the metric is known
-	hits  int     // games where it is above 0 (the precision gate)
+	n     int     // games that count (Metric.Counts)
+	known int     // games where the metric is known, a precision 0 included
 	real  float64 // the median or mean, unshrunk: what the player did
 	score float64 // on the axis scale, after shrinkage; unrounded
 }
@@ -108,7 +106,11 @@ func assemble(pos league.Position, games int, aggs []*aggregate, r rules) *AxisS
 		s.Position = ptr(string(pos))
 	}
 	for _, a := range Axes {
-		v, missing := axisValue(a, aggs, games, r)
+		var v *AxisValue
+		missing := MissingNotApplicable
+		if a.appliesAt(pos) {
+			v, missing = axisValue(a, aggs, games, r)
+		}
 		s.Values[a] = v
 		if v == nil {
 			s.Missing[a] = missing
@@ -117,21 +119,30 @@ func assemble(pos league.Position, games int, aggs []*aggregate, r rules) *AxisS
 	return s
 }
 
+// appliesAt reports whether some metric of a scores at the lane p; any
+// axis applies where p is no lane.
+func (a Axis) appliesAt(p league.Position) bool {
+	return laneIndex(p) < 0 || slices.ContainsFunc(Metrics, func(m Metric) bool { return m.Axis == a && m.ScoredAt(p) })
+}
+
+// axisValue is axis a over a view's games. Precision counts only the games
+// with a hit, however few once the view has its minimum games: shrinkage
+// and the small flag handle a short list (the user, 2026-12-05).
 func axisValue(a Axis, aggs []*aggregate, games int, r rules) (*AxisValue, Missing) {
 	v := &AxisValue{Kind: a.Kind(), Metrics: []MetricValue{}}
 	var sum, weights float64
-	known, gated := false, false
+	known := false
+	minMetric, minAxis := r.minMetricGames, r.minAxisGames
+	if a == Precision {
+		minMetric, minAxis = 1, 1
+	}
 	for i, m := range Metrics {
 		g := aggs[i]
 		if m.Axis != a || g == nil {
 			continue
 		}
-		known = known || g.n > 0
-		if g.n < r.minMetricGames {
-			continue
-		}
-		if a == Precision && float64(g.hits) < precisionGate*float64(g.n) {
-			gated = true
+		known = known || g.known > 0
+		if g.n < minMetric {
 			continue
 		}
 		score := roundScore(g.score)
@@ -143,9 +154,11 @@ func axisValue(a Axis, aggs []*aggregate, games int, r rules) (*AxisValue, Missi
 	switch {
 	case !known && games >= r.minAxisGames:
 		return nil, MissingNoData
-	case gated:
+	case games < r.minAxisGames:
+		return nil, MissingNotEnoughGames
+	case a == Precision && weights == 0:
 		return nil, MissingFewSkillshots
-	case weights == 0 || v.Games < r.minAxisGames:
+	case weights == 0 || v.Games < minAxis:
 		return nil, MissingNotEnoughGames
 	}
 	v.Score = int(math.Round(sum / weights))

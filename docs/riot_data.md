@@ -596,11 +596,11 @@ the radar label shows beside the score.
 | `fighting` | league-referenced | kill participation `c.killParticipation` (typed: `(K + A) / team kills`) **S** [2, median]; takedowns/min `(kills + assists) / min` **S** [1, median] |
 | `damage` | standard | damage/min `totalDamageDealtToChampions / min` **S** [1, median]; damage share `c.teamDamagePercentage` (typed: `damage / team damage`) **S** [2, median] |
 | `survival` | standard | deaths/min ↓ `deaths / min` **S** [1, median]; dead share ↓ `totalTimeSpentDead / timePlayed` [1, median] |
-| `farming` | standard | CS/min `(totalMinionsKilled + neutralMinionsKilled) / min` **S** [1, median; does not apply to support] |
+| `farming` | standard | CS/min `(totalMinionsKilled + neutralMinionsKilled) / min`, adjusted to a game of typical length by the role curve **S** [1, median; does not apply to support] — per-role knots from the user's table (docs/league_rules.md, Player cards) |
 | `gold` | standard | gold/min `goldEarned / min` **S** [1, median] — its own axis (the user, 2026-12-05: "vamos adicionar um eixo de ouro e deixar ouro separado") |
 | `vision` | standard | vision/min `visionScore / min` **S** [2, median]; control wards/min `detectorWardsPlaced / min` [1, mean]; wards killed/min `wardsKilled / min` [1, median] |
 | `earlyGame` | league-referenced | CS at 10 `c.laneMinionsFirst10Minutes + c.jungleCsBefore10Minutes` [1, median; not scored for support]; max CS lead `c.maxCsAdvantageOnLaneOpponent` [1, median]; laning lead `c.laningPhaseGoldExpAdvantage`, 0/1 [1, mean = share of games ahead] |
-| `precision` | league-referenced | skillshots hit/min `c.skillshotsHit / min` [1, median] |
+| `precision` | league-referenced | skillshots hit/min `c.skillshotsHit / min` [1, median] — only games with at least one hit count (a 0 means the champion had no skillshot to land; the user, 2026-12-05); no share-of-games threshold; the reference counts games with hits only |
 | `evasion` | league-referenced | skillshots dodged/min `c.skillshotsDodged / min` [1, median]; quick dodges/min `c.dodgeSkillShotsSmallWindow / min` [1, mean] |
 
 - `min` = `timePlayed / 60` in a Riot game, the game's duration / 60 in a
@@ -618,9 +618,13 @@ the radar label shows beside the score.
   junglers spend cheap spells on camps and minions, and casts say nothing
   about aim. Early skillshots hit (`c.landSkillShotsEarlyGame`, a count,
   not per minute) moved to the details panel. Skillshot counts depend on
-  the champion (many have none; Zeri and Mel make the top values), so the
-  axis shows only when 40% or more of its games have a hit; else it is
-  null with the reason `few_skillshots`.
+  the champion (many have none; Zeri and Mel make the top values), so a
+  game with no hit is left out — the champion had none to land (the user,
+  2026-12-05) — and every game with a hit counts, however few: once the
+  view has its minimum games (15 ranked, 3 championship), precision shows
+  from one game with a hit, shrunk and flagged `small`. It is null with
+  `few_skillshots` only when no game has a hit. Its reference (floor,
+  typical, excellence, `k`) is computed over games with a hit too.
 - **Evasion** stays (the user's axis list), but players barely differ on
   it: the share of its variance that belongs to the player (ρ) is 0.04–0.07,
   against 0.2–0.6 elsewhere, so shrinkage keeps most players near 60. It
@@ -630,8 +634,9 @@ the radar label shows beside the score.
 
 ### The axis scale
 
-Per (metric, position), `benchmarks.json` holds three knots, and the score
-is the piecewise-linear line through them:
+Per (metric, position), `benchmarks.json` holds three knots (plus extra
+`knots` [value, score] where a scale needs them: CS/min), and the score is
+the piecewise-linear line through them:
 
 | Knot | Score |
 |---|---|
@@ -639,16 +644,30 @@ is the piecewise-linear line through them:
 | `typical` | 60 |
 | `excellence` | 99 |
 
-- Linear between knots; 99 at and above `excellence`; below `floor` the
-  lower segment's slope continues down to 1. Scores are rounded and
+- Linear between knots; 99 at and above `excellence`; below the lowest
+  knot its segment's slope continues down to 1. Scores are rounded and
   clamped to 1–99. ↓ metrics compare on the negated value (their `floor`
   is the high end). When `floor` = `typical` (a metric whose low end is 0
   at the position), anything below `typical` scores 30.
-- **CS/min carries extra knots** — the user's anchors, in both views and
-  for every farming position, jungle camps included: 10.0 → 95, 10.5 → 97,
-  11.0 → 99. 99 only at an average of 11 CS/min; 10 CS/min, the excellence
-  standard, one step below the 96–98 band. Mid example: 5.5 → 30,
-  7.1 → 60, 8.3 → 74, 10.0 → 95, 10.5 → 97, 11.0 → 99.
+- **CS/min is calibrated per role** — the user's table (docs/league_rules.md,
+  Player cards), the same knots in both views, hand-set in `anchors.json`
+  as knots alone: bot 2.9 → 1, 5.8 → 25, 7.2 → 50, 8.5 → 80, 9.5 → 95,
+  10.0 → 99; mid and top 2.6, 5.2, 6.5, 7.8, 8.8, 9.2; jungle 2.4, 4.8,
+  5.8, 6.8, 7.5, 8.2. The generator reads `floor` (30) and `typical` (60)
+  off the line (bot 6.08 and 7.63; mid/top 5.46 and 6.93; jungle 5.0 and
+  6.13). Support does not enter it (the farming axis does not apply).
+- **Game length (CS/min):** each game's CS/min is scaled to a game of
+  typical length before it is scored: `x · E(T) / E(t)`, where `E` is the
+  role's reference curve (the median CS/min of the reference games per
+  5-minute bucket of game length, buckets with 100+ games, linear between
+  bucket midpoints and flat beyond the ends), `t` the game's minutes and
+  `T` the reference's median game length (28.8 minutes in 2026.1). The
+  curve is in `benchmarks.json` (`length`). The card still shows CS/min
+  as played; only the score uses the scaled value. In 2026.1 the curve is
+  flat from 15 to 30 minutes and falls about 5–10% by 40+ minutes (bot
+  7.60 at 15–20, 7.32 at 40–45; mid 7.47 and 6.78): long games are scaled
+  up a little, short ones down a little. Games under 15 minutes are too
+  few (under 100 per role) to have a bucket of their own.
 
 **Kinds of axis** (the user's rule, 2026-12-05):
 
@@ -669,10 +688,11 @@ is the piecewise-linear line through them:
 
 **Reference population** ("the league's distribution"): every anonymous
 participant of the league players' stored ranked solo/duo games — the
-lobbies the league plays in. Benchmark 2026.1: 2,232 games, 19,997
-player-games (TOP 3,887, JUNGLE 3,832, MIDDLE 4,149, BOTTOM 3,854,
-UTILITY 4,272) from 16,926 accounts, patches 16.1–16.23, 2026-01-11 to
-2026-12-04, mostly Emerald to Master lobbies. League players' own rows are
+lobbies the league plays in. Benchmark 2026.1 (regenerated 2026-12-05
+with the per-role CS/min knots and the precision rule): 2,237 games,
+20,035 player-games (TOP 3,895, JUNGLE 3,840, MIDDLE 4,158, BOTTOM 3,861,
+UTILITY 4,281), patches 16.1–16.23, 2026-01-11 to 2026-12-05, mostly
+Emerald to Master lobbies. League players' own rows are
 excluded, so no league player moves another's scale. `floor` = the
 reference per-game p10 at the position (p90 for ↓), `typical` = its p50
 (the mean for a mean-agg metric). A per-game p10 sits far below any
@@ -711,9 +731,9 @@ position's typical value until their games add up.
   `k` is the number of games at which the player's own data weighs as
   much as the prior. Benchmark 2026.1 (as generated; values winsorized
   before the variance split): vision/min and control wards/min 2;
-  skillshots hit/min 2.7; CS/min 4.2; dead share 6.0; deaths/min 6.0;
-  damage share 6.3; wards killed/min 6.7; CS at 10 7.6; every other metric
-  8. The generated file is the source of truth.
+  CS/min 4.2; skillshots hit/min 5.3 (games with a hit only); deaths/min
+  5.6; dead share 5.9; damage share 6.3; wards killed/min 6.7; CS at 10
+  7.3; every other metric 8. The generated file is the source of truth.
 - Weight of the player's own value: `r = n / (n + k)` for a mean,
   `r = n / (n + 1.57·k)` for a median (a median is ~64% as efficient);
   `n` = the games where the metric is known.
@@ -730,13 +750,16 @@ position's typical value until their games add up.
   tooltip says so.
 - **Per metric:** the median of the per-game values (the mean for a
   mean-agg metric) over the axes games where it is known; it counts with
-  15+ known games. Prior: the position's `typical` (score 60).
+  15+ known games (precision: from one game with a hit, once there are 15+
+  axes games). Prior: the position's `typical` (score 60).
 - **Axis:** the rounded weighted mean of its counting metrics' scores;
   null when none counts (`not_enough_games`; `few_skillshots` for
   precision). An axis resting on fewer than 30 games is `small`: the card
   says the sample is small.
 - Real values: the unshrunk median (or mean) of each metric, so the label
-  shows what the player actually did.
+  shows what the player actually did — CS/min as played, before the
+  game-length scaling that only the score uses; precision over the games
+  with a hit.
 - No league player is compared: v1's `axesPeers` is gone.
 
 ### Championship view
@@ -751,7 +774,11 @@ position's typical value until their games add up.
 - **Per game:** a Riot game reads its `card_games` row; a typed scoreboard
   gives the **S** metrics only, everything else unknown. Each value is
   winsorized to the position's reference [p01, p99], so one stomp cannot
-  carry a mean of six.
+  carry a mean of six — widened to the scale's knots where they lie
+  outside it (support vision's 4.2 sits above its p99 of 3.95), so a
+  player at excellence game after game reaches 99, as in the ranked view.
+  A CS/min value is first scaled to a game of typical length (Game
+  length, above). Precision leaves out the games without a hit.
 - **Mean:** per-minute metrics are total over total minutes (Σ count /
   Σ min: a short game weighs less); shares and 0/1 flags are plain means.
 - **Prior — the position's league mean:** `L` = the mean of every line at
@@ -760,7 +787,8 @@ position's typical value until their games add up.
   position with one or two players is never its own prior.
 - **Per metric:** `x̃ = μ + r · (x − μ)` with `r = n / (n + k)`, scored on
   the axis scale.
-- **Axis:** shows with 3+ games where one of its metrics is known; `small`
+- **Axis:** shows with 3+ games where one of its metrics is known
+  (precision: 3+ games at the position and one with a hit); `small`
   below 6. Early game, precision and evasion are null (`no_data`) while
   every championship game is a typed scoreboard.
 - The league enters only through the prior: no player is ranked against
@@ -803,16 +831,19 @@ position (the user's design).
   `provisional` (3–5 games: the value with a "provisional" tag), `ok` (6+
   games). Only `provisional` and `ok` carry a value; the others show the
   muted "–".
-- **Worked example** (mid, CS/min): 4 games averaging 7.8; 24 mid lines
-  this season averaging 7.0, so μ = (24·7.0 + 10·7.1) / 34 = 7.03; k = 4.3
-  gives r = 0.48, x̃ = 7.40 and s = 64. The six mid peers' lowest s is 48,
-  so F = (6·48 + 4·45) / 10 = 46.8 and o = 55 + 44 · 17.2 / 52.2 = 69.5.
+- **Worked example** (mid, CS/min, games of typical length): 4 games
+  averaging 7.8; 24 mid lines this season averaging 7.0, so μ = (24·7.0 +
+  10·6.93) / 34 = 6.98; k = 4.2 gives r = 0.49, x̃ = 7.38 and s = 70 (mid
+  knots 6.93 → 60, 7.8 → 80). The six mid peers' lowest s is 48, so F =
+  (6·48 + 4·45) / 10 = 46.8 and o = 55 + 44 · 23.2 / 52.2 = 74.6.
 - Simulated on reference data (6 players per position, 2–12 games each):
   the weakest reads about 56–58, the middle 64–71, the best 73–82 — "um 55
   e outros de 70 e poucos". Rank agreement with the full-data truth is
   only 0.4 at 3 games and 0.7 at 15, hence "provisional".
 
 ### Per-axis summary (for the user's review)
+
+Farming was recalibrated per role by the user (2026-12-05): the knots and the game-length adjustment in docs/league_rules.md (Player cards) override the CS/min anchors anywhere below.
 
 Min games: ranked 15 known games per metric (`small` below 30);
 championship 3 games per axis (`small` below 6). Prior: ranked, the
@@ -829,11 +860,11 @@ Locale files hold the pt-BR and en wording.
 | Fighting | league-referenced | kill participation, takedowns/min | pro-average kill participation (51/72/65/65/74%) | league reference p10 | How much you take part in your team's kills. 99 = pro-level kill participation. |
 | Damage | standard | **damage/min**, damage share | 980/930/1040/1090/540 per min; share 26/24/27/30/15% | 455/365/485/475/190 per min | Damage to champions per minute and your share of the team's. Fixed scale: 60 = typical, 99 = top of solo queue. |
 | Survival | standard | **deaths/min** ↓, share of the game spent dead ↓ | 0.13/0.13/0.13/0.14/0.15 deaths/min | 0.36/0.34/0.36/0.37/0.37 deaths/min | How rarely you die and how little of the game you spend dead. Fixed scale. |
-| Farming | standard | **CS/min** (not for support) | 11.0 CS/min (10.5 → 97, 10.0 → 95) | 5.5/5.3/5.5/6.0 CS/min | Minions and monsters per minute. 99 only at 11 CS/min; 10 CS/min, the excellence standard, is 95. Support: does not apply. |
+| Farming | standard | **CS/min**, game-length adjusted (not for support) | bot 10.0, mid/top 9.2, jungle 8.2 (95 at 9.5 / 8.8 / 7.5) | 25 at 5.8 / 5.2 / 4.8 | Minions and monsters per minute, adjusted for game length, on your role's scale (a jungler at 7.5 equals a bot at 9.5). Support: does not apply. |
 | Gold | standard | **gold/min** | 460/505/470/535/350 per min | 325/360/340/375/260 per min | Gold earned per minute. Fixed scale: 99 = top of solo queue. |
 | Vision | standard | **vision/min**, control wards/min, wards killed/min | pro average: 1.35/1.8/1.35/1.35/4.2 vision/min | 0.47/0.51/0.39/0.36/1.65 | Vision score per minute, control wards placed and wards cleared. Fixed scale: 99 = pro-level vision. |
 | Early game | league-referenced | CS at 10, max CS lead, laning lead | pro-average CS at 10 (91/78/96/91); leads derived | league reference p10 | CS at 10 minutes, your biggest CS lead over your lane opponent, and how often you leave lane ahead. |
-| Precision | league-referenced | skillshots hit/min (40% of games with a hit) | derived (≈ 1.1/1.4/2.4/4.3/2.0) | league reference p10 | Skillshots that hit enemy champions, per minute. Only hits count, never abilities cast; depends on your champions. |
+| Precision | league-referenced | skillshots hit/min (games with a hit only) | derived (≈ 1.33/1.34/2.16/2.88/1.58) | league reference p10 | Skillshots that hit enemy champions, per minute. Only hits count, never abilities cast; depends on your champions. |
 | Evasion | league-referenced | skillshots dodged/min, quick dodges/min | derived (≈ 1.2/1.4/1.5/1.7/1.7 dodged/min) | league reference p10 | Enemy skillshots you dodged per minute, close calls included. |
 | **Nota Rakuzan** | league players at the position | the **S** metrics, position weights | excellence (s = 99) | the league's lowest at the position = 55 | Rakuzan League games only: your averages at your position, weighed against the league's players there. 55 = the lowest level at the position, 99 = excellence. Not a Riot ranking or MMR. Provisional until 6 games. |
 
@@ -844,25 +875,26 @@ Values are top/jungle/mid/bot/support. Bold metrics are headlines.
 Standard metrics (S): every knot fixed by hand. League-referenced (L):
 `floor` and `typical` are the 2026.1 reference and move at a
 regeneration; `excellence` as listed (≈ = derived, final value from the
-generator).
+generator). `k` as generated for 2026.1, rounded; `benchmarks.json` holds
+the exact values.
 
 | Metric | Kind | floor → 30 | typical → 60 | excellence → 99 | k | 99 source |
 |---|---|---|---|---|---|---|
 | kill participation | L | .17/.32/.24/.30/.38 | .34/.50/.43/.49/.55 | .51/.72/.65/.65/.74 | 8 | pro average |
 | takedowns/min | L | .15/.26/.20/.23/.28 | .37/.53/.46/.53/.61 | ≈ .52/.71/.63/.71/.80 | 8 | derived |
 | damage/min | S | 455/365/485/475/190 | 785/685/840/865/350 | 980/930/1040/1090/540 | 8 | top of solo queue |
-| damage share | S | 14/12/15/15/5.6% | 21.5/18.6/22.8/23.5/9.8% | 26/24/27/30/15% | 5.5 | top of solo queue; bot: pro average |
-| deaths/min ↓ | S | .36/.34/.36/.37/.37 | .21/.21/.22/.23/.22 | .13/.13/.13/.14/.15 | 6.0 | top of solo queue |
-| dead share ↓ | S | 19/18/19/17/15% | 11.7/10.4/11.4/10.6/8.9% | 6.5/6.0/6.5/6.5/5.5% | 6.1 | top of solo queue |
-| CS/min | S | 5.5/5.3/5.5/6.0/– | 7.1/6.7/7.1/7.5/– | 11.0 (+ 10.0 → 95, 10.5 → 97) | 4.3 | the user |
+| damage share | S | 14/12/15/15/5.6% | 21.5/18.6/22.8/23.5/9.8% | 26/24/27/30/15% | 6.3 | top of solo queue; bot: pro average |
+| deaths/min ↓ | S | .36/.34/.36/.37/.37 | .21/.21/.22/.23/.22 | .13/.13/.13/.14/.15 | 5.6 | top of solo queue |
+| dead share ↓ | S | 19/18/19/17/15% | 11.7/10.4/11.4/10.6/8.9% | 6.5/6.0/6.5/6.5/5.5% | 5.9 | top of solo queue |
+| CS/min (game-length scaled) | S | 5.46/5.0/5.46/6.08/– | 6.93/6.13/6.93/7.63/– | 9.2/8.2/9.2/10.0/– (+ 1, 25, 50, 80, 95: The axis scale) | 4.2 | the user's per-role table |
 | gold/min | S | 325/360/340/375/260 | 410/450/425/480/315 | 460/505/470/535/350 | 8 | BR mean × top-of-solo-queue ratio (1.10) |
 | vision/min | S | .47/.51/.39/.36/1.65 | .76/.87/.69/.62/2.56 | 1.35/1.8/1.35/1.35/4.2 | 2 | pro average |
 | control wards/min (mean) | S | 0/0/0/0/.03 | .018/.055/.031/.024/.162 | .15/.29/.18/.15/.57 | 2 | pro average |
-| wards killed/min | S | 0/0/0/0/.09 | .036/.113/.046/.068/.231 | .18/.39/.24/.35/.48 | 6.6 | pro average |
-| CS at 10 | L | 51/54/57/48/– | 70/67.5/74/63/– | 91/78/96/91/– | 7.8 | pro average |
+| wards killed/min | S | 0/0/0/0/.09 | .036/.113/.046/.068/.231 | .18/.39/.24/.35/.48 | 6.7 | pro average |
+| CS at 10 | L | 51/54/57/48/– | 70/67.5/74/63/– | 91/78/96/91/– | 7.3 | pro average |
 | max CS lead | L | 1/4/2/1/1 | 21/19/20/20/6 | ≈ 42/40/39/38/14 | 8 | derived |
 | laning lead (share of games, mean) | L | 0 | .19/.11/.12/.12/.09 | ≈ .49/.41/.42/.42/.21 | 8 | derived |
-| skillshots hit/min | L | 0/0/0/.32/.25 | .12/.44/.82/1.11/.85 | ≈ 1.1/1.4/2.4/4.3/2.0 | 2 | derived |
+| skillshots hit/min (games with a hit) | L | .22/.28/.29/.44/.43 | .74/.74/1.2/1.18/.90 | ≈ 1.33/1.34/2.16/2.88/1.58 | 5.3 | derived |
 | skillshots dodged/min | L | .12/.21/.22/.31/.28 | .61/.75/.82/.89/.88 | ≈ 1.24/1.38/1.45/1.72/1.70 | 8 | derived |
 | quick dodges/min (mean) | L | 0 | .069/.078/.067/.087/.089 | ≈ .135/.152/.122/.178/.176 | 8 | derived |
 
@@ -887,10 +919,16 @@ rule sets it.
     `p90`, `p99`, `sd` (winsorized) and the knots; per metric `k`; and
     `details`, the reference value per detail stat and position (see
     [Details](#details-mais-detalhes)). Quantiles interpolate linearly.
-  - Standard metrics' knots are copied from `anchors.json`. A
-    league-referenced metric's `floor` and `typical` come from the
-    population; its `excellence` from `anchors.json` when present, else
-    derived.
+  - Standard metrics' knots are copied from `anchors.json`; given as
+    knots alone (CS/min), `floor` and `typical` are read off them at 30
+    and 60. A league-referenced metric's `floor` and `typical` come from
+    the population; its `excellence` from `anchors.json` when present,
+    else derived. Precision's population is its games with a hit.
+  - For a metric marked `lengthCurve` (CS/min), per scored position the
+    `length` curve: the reference's median game length and, per 5-minute
+    bucket of game length with 100+ games, the median value at the
+    bucket's midpoint ([Game length](#the-axis-scale)). The quantiles stay
+    those of the values as played.
   - It refuses fewer than 1,000 rows at a position, keeps a generated knot
     whose move is under 3% of |excellence − typical| (data growth alone
     never churns the file), and writes sorted keys with 4 significant
@@ -899,10 +937,11 @@ rule sets it.
     with the old and the new file, and a fairness check — the reference's
     top-10% player per position, flagged when positions differ by more
     than 2×.
-- `tools/benchmarks/anchors.json`, hand-set: per metric its `kind` and a
-  `source` note; per position `floor`, `typical` and `excellence` for
-  standard metrics, `excellence` only for curated league-referenced ones;
-  `knots` for CS/min.
+- `tools/benchmarks/anchors.json`, hand-set: per metric its `kind`, a
+  `source` note and `lengthCurve` (CS/min); per position `floor`,
+  `typical` and `excellence` for standard metrics (CS/min: the user's
+  `knots` alone, 1 to 99), `excellence` only for curated
+  league-referenced ones.
 - Shape (values illustrative):
 
 ```json
@@ -910,9 +949,11 @@ rule sets it.
  "reference": {"queue": 420, "from": "2026-01-11", "to": "2026-12-04",
                "games": 2232, "playerGames": 19997, "patches": "16.1-16.23"},
  "metrics": {
-   "cs_per_min": {"k": 4.3, "positions": {
-     "mid": {"n": 4149, "p01": 3.9, "p10": 5.51, "p50": 7.11, "mean": 7.11, "p90": 8.71, "p99": 10.1, "sd": 1.27,
-             "floor": 5.5, "typical": 7.1, "excellence": 11.0, "knots": [[10.0, 95], [10.5, 97]]}}}},
+   "cs_per_min": {"k": 4.18, "positions": {
+     "mid": {"n": 4158, "p01": 4.177, "p10": 5.516, "p50": 7.107, "mean": 7.114, "p90": 8.713, "p99": 10.11, "sd": 1.234,
+             "length": {"typicalMinutes": 28.78, "points": [[17.5, 7.468], [22.5, 7.385], [27.5, 7.191], [32.5, 6.978], [37.5, 6.704], [42.5, 6.778]]},
+             "floor": 5.46, "typical": 6.933, "excellence": 9.2,
+             "knots": [[2.6, 1], [5.2, 25], [6.5, 50], [7.8, 80], [8.8, 95]]}}}},
  "details": {"soloKills": {"mid": 2.25}}}
 ```
 
@@ -922,7 +963,8 @@ rule sets it.
   position) has its knots (support CS and CS at 10 exempt); `floor` <
   `typical` < `excellence` in the metric's direction and the knots are
   monotonic; `k` within [2, 8]; `p01` ≤ `p50` ≤ `p99`; a version; standard
-  knots equal `anchors.json`.
+  knots equal `anchors.json`; only CS/min has a `length` curve, rising in
+  minutes and above 0.
 - **When:** between seasons, before round 1 — never between round 1 and
   the final — and once the Production key brings more linked players. A
   regeneration commit carries the report. The card echoes the version
@@ -1204,8 +1246,10 @@ better one won and the other's best part was grafted.
    laning lead, quick dodges).
 2. **Championship statistic:** plain mean / time-weighted and winsorized
    → per-minute metrics as total over total minutes, every value
-   winsorized to the reference [p01, p99]: a short game weighs less and
-   one stomp cannot carry the mean.
+   winsorized to the reference [p01, p99] widened to the scale's knots: a
+   short game weighs less, one stomp cannot carry the mean, and the
+   excellence anchor stays reachable (a plain [p01, p99] capped a support
+   at 4.2 vision/min, its excellence, at 93).
 3. **Scale map:** percentile of the median among per-game values
    (everyone near 50) / 0 at p10 and 99 at excellence (real players got
    0, 14, 18) / 50 at typical, linear to 99 (a weak player reads in the
@@ -1267,7 +1311,9 @@ better one won and the other's best part was grafted.
     details; the swap is the user's call.
 19. **Precision inputs:** hits per minute plus early hits / hits per
     minute only → hits per minute only (the user: hits per minute, never
-    casts), with the 40% gate.
+    casts). Games without a hit: a 40%-of-games gate / left out → left
+    out, every game with a hit counting however few (the user,
+    2026-12-05: the champion had no skillshot to land).
 20. **Radar:** overlay (design manual) / a toggle → the overlay, now that
     both series share one scale; a null axis is a gap, never 0. The toggle
     is the fallback if testers read gaps as zeros.

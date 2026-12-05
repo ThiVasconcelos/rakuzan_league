@@ -112,6 +112,21 @@ awaiting_schedule ──► scheduled ──► awaiting_result ──► finish
 Teams, rosters and the round pairings from the prototype are the seed
 data for this season.
 
+**Changing a round's pairings** (asked by the user, 2026-12-05: "no
+painel de admin deixa trocar os times da rodada que vão se enfrentar"):
+an admin can change which teams face each other in a regular season
+round, from the Series tab ("Editar confrontos" per round).
+
+- Every team plays exactly once in the round, and never itself; a
+  matchup that another round already holds is warned about, and the
+  admin may still confirm it.
+- Only series without a result: remove the result first. Playoff sides
+  stay automatic (from the standings).
+- Changing a series' teams clears its agreed time and the presidents'
+  confirmations (they were about another matchup), refunds the tavern
+  bets placed on it (the engine already refunds a bet on a team that no
+  longer plays the series), and every change goes to the audit log.
+
 ## Roles
 
 Everyone signs in with Discord. Admins are the root allowlist
@@ -500,16 +515,61 @@ every number below).
   The v1 line below is superseded.
 - **What a 99 is in practice — the user's anchors (2026-12-05, binding;
   the spec maps each axis between its floor and these values):**
-  - **CS per minute (Farming):** 10 CS/min is the excellence standard; a
-    99 takes more than that — 10.5 to 12+ CS/min — which means going
-    beyond the lane's natural minion count and taking extra resources
-    from the map. Exact anchors (the user, 2026-12-05): **99 only at an
-    average of 11 CS/min**, **10.5 CS/min → 97** (the 96–98 band), and
-    10 CS/min, the excellence standard, a step below that; the scale is
-    monotonic between them and clamps at 99. Same anchors in both views
-    (championship mean, ranked median). For the positions that farm (top,
-    jungle counting camps, mid, bot); support keeps its own anchors from
-    the research.
+  - **Farming (CS per minute) — calibrated per role, the user 2026-12-05
+    (supersedes the earlier "99 only at 11 CS/min" lane anchors):** mixing
+    roles without normalization squeezes junglers into the middle and
+    supports to the bottom, so each 1–99 reads like the share of players
+    of the same role you outfarmed. The user's table (ranked aggregates):
+
+    | Score | Bot (ADC) | Mid / Top | Jungle |
+    |---|---|---|---|
+    | 95–99 elite | 9.5+ CS/min | 8.8–9.2+ | 7.5–8.2+ |
+    | 80–94 very good | 8.5–9.4 | 7.8–8.7 | 6.8–7.4 |
+    | 50–79 solid | 7.2–8.4 | 6.5–7.7 | 5.8–6.7 |
+    | 25–49 below average | 5.8–7.1 | 5.2–6.4 | 4.8–5.7 |
+    | 1–24 critical | < 5.8 | < 5.2 | < 4.8 |
+
+    Knots (score ← CS/min), piecewise linear, clamped: bot 1 ← 2.9, 25 ←
+    5.8, 50 ← 7.2, 80 ← 8.5, 95 ← 9.5, 99 ← 10.0; mid and top 1 ← 2.6,
+    25 ← 5.2, 50 ← 6.5, 80 ← 7.8, 95 ← 8.8, 99 ← 9.2; jungle 1 ← 2.4,
+    25 ← 4.8, 50 ← 5.8, 80 ← 6.8, 95 ← 7.5, 99 ← 8.2 (a jungler at 7.5
+    equals a bot at 9.5: camps give fixed CS on fixed respawns). The 99
+    knot of the open "9.5+" / "9.2+" / "8.2+" bands is the band's top end,
+    chosen by the main session. Same knots in both views (ranked median,
+    championship mean). **Support does not enter the CS curve:** its
+    farming axis does not apply; a support's economy is the Gold axis
+    (gold per minute).
+  - **Precision ignores games without a hit** (the user, 2026-12-05: "se
+    tiver 0 em um game é porque o champ não teve, então desconsidera para o
+    cálculo da métrica de precisão, considere só os jogos que têm, mesmo que
+    sejam poucos"): a game with zero skillshots hit is left out — the
+    champion had none to land — and every game with at least one hit
+    counts, however few; the shrinkage and the small-sample flag handle a
+    short list. No share-of-games threshold. The league reference for
+    precision counts games with hits only, too.
+  - **Per-role views** (the user, 2026-12-05): the players page can group
+    the cards by the role played in championship games instead of by
+    team, and a player's metrics can be filtered by role — ranked: roles
+    with 15+ games (the user, 2026-12-05); championship: any role — each role on its own anchors
+    (docs/players.md, Per-role views).
+  - **Game length:** short games (under ~18 minutes) lower everyone's
+    CS/min (the first minutes have no minions, then the first clear), so
+    each game's CS/min is first adjusted to a game of typical length with
+    the role's reference curve (expected CS/min by game length, 5-minute
+    buckets, from the reference population, kept in the benchmarks file),
+    then scored on the knots above. The ideal the user cited — each
+    champion's own history at that role and minute — needs far more games
+    per champion than we have; it is a later refinement.
+  - **Per-champion view** (the user, 2026-12-05: "deixa a pessoa ver a
+    performance do jogador na ranked por champion mas aí só os que têm 10
+    games ou mais, e no camp pode ver anyway, não precisa de 10 games com
+    o champ"): "Mais detalhes" can be filtered to one champion, counted
+    and measured at the position the player played it most at. Ranked:
+    only champions with 10 or more of the player's ranked games (the card
+    queue) at that position are offered. Championship: every champion the
+    player played, whatever the count. The filtered view recomputes the
+    groups from that champion's games at that position only, against
+    that position's reference (docs/players.md, Per-champion view).
 - **Scale (v1), superseded by v2:** each axis is 0–100, the player's
   percentile among league players at the same position. With ~6 players
   per position the scale is coarse by design.
@@ -530,9 +590,9 @@ every number below).
 - **Decisions of 2026-12-05 for v2** (each with the options it beat:
   docs/riot_data.md, Card scoring v2 → Decisions):
   - **One scale, two radar series.** Per metric and position, three knots
-    — floor = 30, typical = 60, excellence = 99 (CS/min also 10.0 → 95,
-    10.5 → 97, 11.0 → 99) — the same for the ranked and the championship
-    series, so they overlay. Neither series is compared with league
+    — floor = 30, typical = 60, excellence = 99 (CS/min: the per-role
+    knots above) — the same for the ranked and the championship series,
+    so they overlay. Neither series is compared with league
     players, and neither moves when another player plays.
   - **Standard axes:** Damage, Survival, Farming, Gold and Vision — every knot
     fixed by hand. **League-referenced axes:** Fighting, Early game,
