@@ -94,7 +94,7 @@
 
 /* The system window: a glowing, translucent panel over the scene. */
 .system-window {
-  width: min(460px, 100vw - 2 * var(--gutter));
+  width: min(600px, 100vw - 2 * var(--gutter));
   max-height: calc(100dvh - 2 * var(--space-6));
   overflow-y: auto;
   padding: var(--space-6);
@@ -152,7 +152,9 @@
   content: " ]";
 }
 
+/* The title takes the focus when the window opens: a target, not a control. */
 .system-window__title {
+  outline: none;
   margin-top: var(--space-2);
   font: var(--font-display-md);
   text-transform: uppercase;
@@ -174,38 +176,12 @@
   font: var(--font-small);
 }
 
-.system-window__stat {
-  display: grid;
-  gap: var(--space-1);
-  margin-top: var(--space-6);
-}
-
-.system-window__stat dt,
-.system-window__section h3 {
+.bet-wallet dt,
+.bet-screen__title {
   color: var(--color-accent);
   font: var(--font-caption);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.system-window__stat dd {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  color: var(--color-text-soft);
-}
-
-.system-window__value {
-  color: var(--color-gold);
-  font: var(--font-score);
-  font-variant-numeric: tabular-nums;
-}
-
-.system-window__soon {
-  margin-left: auto;
-  color: var(--color-text-muted);
-  font: var(--font-small);
 }
 
 .system-window__section {
@@ -250,4 +226,436 @@
   color: var(--color-text-muted);
   font: var(--font-caption);
   font-weight: 400;
+}
+
+/* The bet screen inside the system window (design-manual → System window):
+   the wallet, Sivir's news, the views, then series cards. Panels inside the
+   window keep its glass: accent-tinted, never opaque. */
+
+.bet-screen,
+.bet-screen__gate,
+.bet-screen__loading {
+  display: grid;
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+}
+
+.bet-screen__gate {
+  justify-items: start;
+  gap: var(--space-4);
+  color: var(--color-text-soft);
+}
+
+.bet-screen__loading {
+  gap: var(--space-3);
+}
+
+.bet-screen__aside {
+  color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+.bet-screen__empty {
+  color: var(--color-text-soft);
+  font: var(--font-small);
+}
+
+.bet-screen__section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.bet-screen__tabs {
+  justify-self: start;
+}
+
+/* Wallet: the balance large in gold, then the debt and the pot. */
+.bet-wallet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-accent) var(--tint-bold), transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-accent) var(--tint-subtle), transparent);
+}
+
+.bet-wallet__item {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.bet-wallet__item--main {
+  flex: 1 1 auto;
+}
+
+.bet-wallet dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--color-text-soft);
+  font: var(--font-small);
+}
+
+.bet-wallet__value {
+  color: var(--color-gold);
+  font: var(--font-display-md);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 var(--space-3) color-mix(in srgb, var(--color-gold) var(--tint-bold), transparent);
+}
+
+.bet-wallet__value--sm {
+  font: var(--font-score);
+  text-shadow: none;
+}
+
+.bet-wallet .chip {
+  align-self: center;
+}
+
+/* A claim's outcome, on its own line under the balance it lifted. */
+.bet-wallet .bet-status {
+  flex-basis: 100%;
+}
+
+.bet-fines__list {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: var(--space-5);
+  font: var(--font-small);
+}
+
+/* Series card: head, sides, stake, payout, action. */
+.bet-list {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.bet-series {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-accent) var(--tint-bold), transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-accent) var(--tint-subtle), transparent);
+}
+
+/* The stage over the fixture, the closing time under it; the player's bet
+   sits beside them from md, under them below it. */
+.bet-series__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+}
+
+.bet-series__stage {
+  color: var(--color-accent);
+  font: var(--font-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bet-series__title {
+  font: var(--font-title);
+  text-transform: uppercase;
+}
+
+.bet-series__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.bet-series__mine {
+  justify-self: start;
+}
+
+@media (min-width: 768px) {
+  .bet-series__head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .bet-series__head > :not(.bet-series__mine) {
+    grid-column: 1;
+  }
+
+  .bet-series__mine {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+}
+
+/* Sides: two radio tiles. The radio fills its tile, invisible, so the tile
+   is the control; the check mark and the border say which is picked. */
+.bet-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bet-sides legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+}
+
+.bet-sides__hint {
+  grid-column: 1 / -1;
+}
+
+/* Below md: the tag over the name. From md: the tag beside it. */
+.bet-side {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-backdrop);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.bet-side .tag {
+  margin-bottom: var(--space-1);
+}
+
+@media (min-width: 768px) {
+  .bet-side {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-3);
+  }
+
+  .bet-side .tag {
+    grid-row: span 2;
+    margin-bottom: 0;
+  }
+}
+
+.bet-side__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.bet-side__name {
+  max-width: 100%;
+  color: var(--color-text);
+  font: var(--font-label);
+  overflow-wrap: anywhere;
+}
+
+.bet-side__pool {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.bet-side__mark {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: none;
+  color: var(--color-accent);
+}
+
+.bet-side:hover:not(:has(:disabled)) {
+  border-color: var(--color-accent);
+}
+
+.bet-side:has(:checked) {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) var(--tint-strength), var(--color-bg));
+  box-shadow: 0 0 var(--space-2) color-mix(in srgb, var(--color-accent) var(--tint-bold), transparent);
+}
+
+.bet-side:has(:checked) .bet-side__mark {
+  display: block;
+}
+
+.bet-side:has(:focus-visible) {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+.bet-side:has(:disabled) {
+  border-style: dashed;
+  border-color: var(--color-line);
+  cursor: not-allowed;
+}
+
+.bet-side:has(:disabled) :is(.tag, .bet-side__name) {
+  opacity: 0.4;
+}
+
+/* Stake: the number field, a slider beside it, quick picks below. */
+.bet-stake__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.bet-stake__input {
+  flex: none;
+  width: 7.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bet-stake__range {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.bet-stake__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.bet-stake__quick .btn[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) var(--tint-strength), transparent);
+  color: var(--color-accent);
+}
+
+.bet-series__payout {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--color-gold);
+  font: var(--font-label);
+}
+
+.bet-series__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.bet-status:empty {
+  display: none;
+}
+
+/* Broke: Samira and Vel'Koz, each with a line and a button. */
+.bet-broke {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-left: 3px solid var(--color-warning);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-warning) var(--tint-subtle), transparent);
+}
+
+.bet-broke__list {
+  display: grid;
+  gap: var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.bet-broke__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.bet-broke__item > div {
+  display: grid;
+  flex: 1 1 14rem;
+  gap: var(--space-1);
+}
+
+.bet-broke__item .bet-status {
+  flex-basis: 100%;
+}
+
+.bet-broke__name {
+  color: var(--color-text);
+  font: var(--font-label);
+}
+
+/* History: one row per closed bet; the outcome chip states it in words. */
+.bet-history {
+  display: grid;
+  padding: 0;
+  list-style: none;
+}
+
+.bet-history__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-3);
+  border-top: 1px solid color-mix(in srgb, var(--color-accent) var(--tint-bold), transparent);
+}
+
+.bet-history__fixture {
+  color: var(--color-text);
+  font: var(--font-label);
+}
+
+.bet-history__bet {
+  color: var(--color-text-muted);
+  font: var(--font-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.bet-history__row .chip {
+  margin-left: auto;
+}
+
+/* The alley's rich. */
+.bet-rich :is(th, td) {
+  border-color: color-mix(in srgb, var(--color-accent) var(--tint-bold), transparent);
+}
+
+.bet-rich tbody th {
+  font-weight: 600;
+  text-align: left;
+}
+
+.bet-rich__rank {
+  width: var(--space-10);
+  color: var(--color-text-muted);
+}
+
+.bet-rich .bet-rich__balance {
+  text-align: right;
+}
+
+.bet-rich td.bet-rich__balance {
+  color: var(--color-gold);
+}
+
+.bet-rich__name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.bet-rich__me {
+  background: color-mix(in srgb, var(--color-accent) var(--tint-subtle), transparent);
 }

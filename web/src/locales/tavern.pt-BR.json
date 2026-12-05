@@ -31,19 +31,130 @@
   "system": {
     "tag": "Sistema",
     "title": "Mesa do Garen",
-    "greeting": "Você chegou à mesa. Aqui ficam seu saldo, as séries abertas e suas apostas.",
-    "balance": "Saldo",
-    "unknown": "???",
-    "currency": "Krakens Dourados",
-    "soon": "Em breve",
-    "bets": "Apostas",
-    "betsSoon": "Em breve: as séries abertas e as suas apostas aparecem aqui.",
-    "notifications": "Avisos",
-    "noNotifications": "Nada por enquanto.",
+    "greeting": "Senta aí. Toda série, todo mundo aposta — e quem não aposta, a Sivir rouba.",
+    "loading": "Lendo o sistema…",
     "skip": "Pular a caminhada da próxima vez",
     "skipHint": "Por enquanto vale só neste aparelho.",
     "close": "Fechar",
     "reopen": "Abrir a janela do sistema"
+  },
+  "gate": {
+    "signedOut": "Só jogador da liga senta na mesa do Garen. Entre com o Discord para pegar seu lugar.",
+    "notParticipant": "Sua conta do Discord não está ligada a um jogador de algum elenco desta temporada, e o Garen só joga com quem é da liga.",
+    "notYet": "Ainda não está na liga?",
+    "join": "Entrar na liga"
+  },
+  "wallet": {
+    "balance": "Saldo",
+    "currency": "Krakens Dourados",
+    "broke": "Quebrado",
+    "debt": "Devendo ao Vel'Koz",
+    "pot": "Pote do beco"
+  },
+  "fixture": "{{a}} × {{b}}",
+  "fines": {
+    "title_one": "A Sivir roubou {{n}} Kraken",
+    "title_other": "A Sivir roubou {{n}} Krakens",
+    "one": "Você não apostou em {{series}}, e quem não aposta paga.",
+    "item": "{{series}}: {{n}}"
+  },
+  "tabs": {
+    "label": "Telas",
+    "bets": "Apostas",
+    "rich": "Os ricos do beco"
+  },
+  "open": {
+    "title": "Séries abertas",
+    "none": "Nenhuma série aceitando apostas agora.",
+    "next": "A próxima janela abre {{when}}.",
+    "over": "Não sobrou série para apostar nesta temporada.",
+    "closes": "Apostas fecham {{when}}",
+    "current": "Sua aposta: {{n}} no {{team}}",
+    "side": "Seu lado",
+    "pool": "{{n}} no pote",
+    "bettors_zero": "ninguém apostou ainda",
+    "bettors_one": "{{n}} apostador",
+    "bettors_other": "{{n}} apostadores",
+    "ownTeam": "Você joga esta série: aposta no seu time.",
+    "stake": "Valor (Krakens)",
+    "stakeHint": "De {{min}} a {{max}}.",
+    "raiseHint": "Aposta muda de lado ou sobe, nunca desce: de {{min}} a {{max}}.",
+    "quick": {
+      "label": "Valor rápido",
+      "min": "Mínimo",
+      "half": "Metade",
+      "all": "Tudo"
+    },
+    "brokeHint": "Sem Krakens, sem aposta. A Samira ou o Vel'Koz podem ajudar.",
+    "payout": "Se o {{team}} ganhar: {{n}} Krakens de volta.",
+    "payoutHint": "Os potes mudam até a janela fechar.",
+    "pick": "Escolha um lado para ver quanto volta.",
+    "place": "Apostar",
+    "change": "Mudar aposta",
+    "placed": "Aposta feita: {{n}} no {{team}}."
+  },
+  "mine": {
+    "title": "Suas apostas",
+    "bet": "{{n}} no {{team}}",
+    "pending": "Aguardando resultado",
+    "won": "Ganhou: {{n}} de volta",
+    "lost": "Perdeu",
+    "lostRefund": "Perdeu · {{n}} devolvidos",
+    "refunded": "Devolvido: {{n}}"
+  },
+  "broke": {
+    "title": "Quebrado",
+    "lead": "Zero Krakens. O beco tem remédio pra isso — dois, na verdade.",
+    "alms": {
+      "title": "Esmola da Samira",
+      "body_one": "{{n}} Kraken, uma vez por rodada, para quem zerou.",
+      "body_other": "{{n}} Krakens, uma vez por rodada, para quem zerou.",
+      "used": "A Samira já te ajudou nesta rodada.",
+      "take": "Pedir à Samira",
+      "done_one": "A Samira te jogou {{n}} Kraken.",
+      "done_other": "A Samira te jogou {{n}} Krakens."
+    },
+    "loan": {
+      "title": "O fiado do Vel'Koz",
+      "body_one": "{{amount}} agora, {{repayment}} de volta dos seus próximos ganhos. Uma vez por temporada.",
+      "body_other": "{{amount}} agora, {{repayment}} de volta dos seus próximos ganhos. Até {{n}} vezes por temporada.",
+      "used": "O Vel'Koz já te emprestou nesta temporada.",
+      "take": "Pegar com o Vel'Koz",
+      "done_one": "O Vel'Koz te emprestou {{n}} Kraken. Ele está de olho.",
+      "done_other": "O Vel'Koz te emprestou {{n}} Krakens. Ele está de olho."
+    }
+  },
+  "rich": {
+    "title": "Os ricos do beco",
+    "caption": "Saldos da temporada, do mais rico ao mais pobre",
+    "rank": "#",
+    "rankLong": "Posição",
+    "player": "Jogador",
+    "balance": "Krakens",
+    "you": "Você",
+    "baron": "Barão de Águas de Sentina, por enquanto",
+    "pot_one": "O pote do beco guarda {{n}} Kraken — multas da Sivir e potes sem dono — para quem acertar a final.",
+    "pot_other": "O pote do beco guarda {{n}} Krakens — multas da Sivir e potes sem dono — para quem acertar a final."
+  },
+  "errors": {
+    "unauthorized": "Sua sessão acabou. Entre de novo.",
+    "auth_disabled": "O login está desligado agora, e o Garen não joga com estranhos. Volte mais tarde.",
+    "not_participant": "Só jogador da liga aposta na mesa do Garen.",
+    "season_not_found": "Ainda não há temporada: nada para apostar.",
+    "series_not_found": "Essa série não existe.",
+    "window_closed": "As apostas desta série fecharam.",
+    "sides_undecided": "Os times desta série ainda não estão definidos.",
+    "not_a_side": "Esse time não joga esta série.",
+    "own_team": "Você joga esta série: aposte no seu time.",
+    "broke": "Sem Krakens, sem aposta.",
+    "stake_too_low": "O valor está abaixo do mínimo.",
+    "stake_too_high": "Você não tem tudo isso de Krakens.",
+    "not_broke": "Ajuda no beco é só para quem está quebrado.",
+    "no_stage": "A Samira dá esmola quando a temporada começar.",
+    "alms_taken": "A Samira já te ajudou nesta rodada.",
+    "loan_limit": "O Vel'Koz não te empresta mais nada nesta temporada.",
+    "internal": "O sistema bugou. Tente de novo.",
+    "network": "O sistema não respondeu. Tente de novo."
   },
   "fallback": {
     "note": "A caminhada pelo beco é só no computador, com WebGL. Daqui você vai direto para a mesa."

@@ -774,34 +774,6 @@ func TestCorrections(t *testing.T) {
 	}
 }
 
-// TestStaleSeason opens a poll while a sync holds the season it loaded
-// before the result: that sync loads the season again instead of voiding
-// the new poll.
-func TestStaleSeason(t *testing.T) {
-	f := newFixture(t)
-	entered := false
-	mvp.OnSeasonLoaded(t, func() {
-		if entered {
-			return
-		}
-		entered = true
-		f.play("JDG", "MDP", 2, 1)
-		f.sync(round1Sat) // another request opens the poll
-	})
-	f.sync(round1Sat.Add(time.Hour)) // loaded the season without the result
-
-	if !entered {
-		t.Fatal("the hook never ran")
-	}
-	polls := f.polls(0, round1Sat.Add(time.Hour))
-	if len(polls) != 1 || !polls[0].OpenedAt.Equal(round1Sat) {
-		t.Errorf("polls = %+v, want the one opened at %s", polls, round1Sat)
-	}
-	if n := f.scalar(`SELECT COUNT(*) FROM mvp_polls WHERE voided_at IS NOT NULL`); n != 0 {
-		t.Errorf("%d polls voided", n)
-	}
-}
-
 func TestSeedReplaceWipesPolls(t *testing.T) {
 	f := newFixture(t)
 	f.finishSeason()

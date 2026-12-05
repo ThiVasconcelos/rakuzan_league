@@ -60,7 +60,7 @@ more providers or passwords.
 | `GET /api/auth/discord/login` | 302 to Discord; 503 `auth_disabled` when sign-in is off |
 | `GET /api/auth/discord/callback` | 302 to the site (above) |
 | `POST /api/auth/logout` | 204 and clears the cookie, with or without a session |
-| `GET /api/me` | 200 `{user: {id, discordId, name, avatarUrl}, roles: [...], player, presides}`, `player` being `{id, nickname, riotId}` once linked, else `null`, and `presides` the id of the team the user presides this season, else `null`; 401 `unauthorized` when signed out or the session is unknown or expired (the cookie is cleared); 401 `auth_disabled` when sign-in is off, so the site hides its button |
+| `GET /api/me` | 200 `{user: {id, discordId, name, avatarUrl}, roles: [...], player, presides}`, `player` being `{id, nickname, riotId, slug}` once linked (`slug`: the player page's, `/jogadores/:id-:slug`), else `null`, and `presides` the id of the team the user presides this season, else `null`; 401 `unauthorized` when signed out or the session is unknown or expired (the cookie is cleared); 401 `auth_disabled` when sign-in is off, so the site hides its button |
 
 `discordId` is a string: snowflakes overflow JavaScript numbers.
 
@@ -91,7 +91,10 @@ checks on top of the `SameSite=Lax` cookie; logout runs them too:
    a CORS preflight, and the API grants no CORS.
 
 So the frontend sends `Content-Type: application/json` on every POST, PUT,
-PATCH and DELETE, even with an empty body. GET handlers never change state.
+PATCH and DELETE, even with an empty body. GET handlers never change state,
+but one: `GET /api/tavern` marks the tavern's notifications seen, so it
+answers only the site's own fetch — a navigation or another site's request
+gets 403 `cross_origin` ([tavern.md](tavern.md), API).
 
 ## Configuration
 
@@ -135,7 +138,7 @@ The public free agent board is the players list (`GET /api/players`,
 | `POST /api/claims/{id}/verify` | 200 the approved claim, the user now linked; 409 `icon_mismatch` while the account shows another icon |
 | `POST /api/free-agents` `{nickname, riotId}` | 201 the registration: `{player: {id, nickname, riotId}, status, createdAt, decidedAt}` |
 | `POST /api/team-applications` `{tag, name, color, players: [{nickname, riotId, position}]}` | 201 the application: `{id, tag, name, color, players, status, createdAt, decidedAt}`, normalized (tag upper case, color lower case, Riot IDs trimmed) |
-| `GET /api/me/requests` | 200 `{claims, freeAgent, teamApplications}`: the user's claims (newest first), and this season's free agent registration (or `null`) and team applications |
+| `GET /api/me/requests` | 200 `{claims, freeAgent, teamApplications, timezone}`: the user's claims (newest first), and this season's free agent registration (or `null`) and team applications; `timezone` is the season's, which the join page shows request times in (empty without a season) |
 
 Statuses: `pending`, `approved`, `rejected`, `cancelled` (by the user),
 and `signed` for a free agent a team signed. Times are RFC 3339 UTC.

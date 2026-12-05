@@ -166,6 +166,58 @@ does; deleting the season removes everything.
 - **Conservation:** grants + alms + loans = balances + pot + repaid debt +
   stakes on unsettled series.
 
+## API
+
+`internal/api/tavern.go`. Every route needs a signed-in user linked to a
+player (`players.user_id`) who is a participant this season; anyone else
+gets 403 `not_participant`. Every call brings the bets up to now first
+(Sync, in the same transaction), and serve also runs Sync every minute, so
+windows close and fines land on time without visitors.
+
+| Endpoint | Answer |
+|---|---|
+| `GET /api/tavern` | 200 the table; marks the notifications it returns seen (reading them is seeing them). Since that changes state, only the site's own fetch reads it: a navigation (a link, a redirect, a typed address) or another site's request gets 403 `cross_origin`, by fetch metadata (`Sec-Fetch-Mode`, `Sec-Fetch-Site`) |
+| `POST /api/tavern/bets` `{seriesId, teamId, amount}` | 200 the table: the bet placed, moved or raised |
+| `POST /api/tavern/alms` | 200 the table: Samira's alms taken |
+| `POST /api/tavern/loan` | 200 the table: Vel'Koz's loan taken |
+
+The table (`bets.Table`):
+
+- `wallet`: `{balance, debt, broke, loansLeft}`; `almsReady`: broke, a
+  stage started and no alms taken for it.
+- `series`: the ones taking bets, in calendar order — `{seriesId,
+  closesAt, sides, myBet, ownTeam, minStake, maxStake}`. `sides` is team A
+  then team B, each `{teamId, pool, bettors}`; `myBet` a bet (below) or
+  null; `ownTeam` the player's team in the series, the only side they may
+  back, omitted when they play neither; `minStake`..`maxStake` what they
+  may stake now (a change starts at the stake placed; `minStake` 0: broke).
+- `nextOpens`: when the next window opens while none is open, else null.
+- `bets`: the player's this season, in calendar order — `{seriesId,
+  teamId, stake, outcome, returned}`. `outcome` is `pending` (not settled),
+  `won`, `lost` (what was raised after the close came back) or `refunded`
+  (all of it came back: placed after the close, or on a team that left the
+  series), judged on the bet as it stood at the close; `returned` is what
+  settling paid back (stake and winnings, refunds, pot share) before
+  Vel'Koz's cut.
+- `notifications`: this season's, `{kind, amount, seriesId, at}`, the
+  amount signed (a fine is negative). Any an earlier season left unseen
+  are marked seen without being shown.
+- `leaderboard`: `{playerId, nickname, balance}`, richest first.
+- `pot`, and `rules` (`bets.Rules`), so the screen states the numbers
+  without repeating them.
+
+Teams and series are ids: the screen names them from `GET /api/season`.
+Times are RFC 3339 UTC.
+
+Errors, on top of the auth ones ([auth.md](auth.md)):
+
+| Status | Codes |
+|---|---|
+| 400 | `invalid_body`, `not_a_side`, `own_team` (a player in the series backs their team), `stake_too_low`, `stake_too_high` |
+| 403 | `not_participant` |
+| 404 | `series_not_found`, `season_not_found` |
+| 409 | `window_closed`, `sides_undecided`, `broke` (no bet without Krakens), `not_broke` (alms and loans are for the broke), `no_stage` (alms before the first stage), `alms_taken` (once per stage), `loan_limit` |
+
 ## Spike results
 
 Built 2026-12-04: `web/src/tavern/`, `tools/tavern/skn2glb.mjs`.

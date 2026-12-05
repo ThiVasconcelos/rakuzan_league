@@ -23,7 +23,7 @@ const (
 	KindGrant         Kind = "grant"          // starting balance, once per season
 	KindStake         Kind = "stake"          // a bet placed or changed
 	KindPayout        Kind = "payout"         // stake plus share; for the pot, a series' leftover
-	KindRefund        Kind = "refund"         // a bet on a team that no longer plays the series
+	KindRefund        Kind = "refund"         // bet after the close, or on a team that left the series
 	KindFine          Kind = "fine"           // Sivir: the player's loss and the pot's gain
 	KindPotPayout     Kind = "pot_payout"     // the pot shared by the final's winners
 	KindLoan          Kind = "loan"           // Vel'Koz lends
@@ -111,14 +111,13 @@ func (e *Engine) PlaceBet(ctx context.Context, playerID, seriesID, teamID, stake
 		if err != nil {
 			return err
 		}
-		available := balance + old
-		minimum := max(old, o.rules.MinimumStake(available))
+		minimum, maximum := o.rules.stakeRange(balance, old)
 		switch {
 		case minimum == 0:
 			return ErrBroke
 		case stake < minimum:
 			return ErrStakeTooLow
-		case stake > available:
+		case stake > maximum:
 			return ErrStakeTooHigh
 		}
 
@@ -136,28 +135,21 @@ func (e *Engine) PlaceBet(ctx context.Context, playerID, seriesID, teamID, stake
 // the latest one that started, so a break counts as the stage before it.
 func (e *Engine) TakeAlms(ctx context.Context, playerID int64, now time.Time) error {
 	return e.run(ctx, now, func(o *op) error {
-		var stage int64
-		for _, st := range o.season.Stages {
-			if !now.Before(st.StartsOn) {
-				stage = st.ID
-			}
-		}
+		stage := o.startedStage()
 		if stage == 0 {
 			return ErrNoStage
 		}
 		if err := o.broke(playerID); err != nil {
 			return err
 		}
-		var taken bool
-		if err := o.tx.QueryRowContext(o.ctx,
-			`SELECT EXISTS (SELECT 1 FROM ledger WHERE player_id = ? AND stage_id = ? AND kind = ?)`,
-			playerID, stage, KindAlms).Scan(&taken); err != nil {
+		taken, err := o.almsTaken(playerID, stage)
+		if err != nil {
 			return err
 		}
 		if taken {
 			return ErrAlmsTaken
 		}
-		_, err := o.add(entry{player: playerID, stage: stage, kind: KindAlms, amount: o.rules.AlmsPerRound})
+		_, err = o.add(entry{player: playerID, stage: stage, kind: KindAlms, amount: o.rules.AlmsPerRound})
 		return err
 	})
 }
@@ -188,45 +180,18 @@ func (e *Engine) TakeLoan(ctx context.Context, playerID int64, now time.Time) er
 
 // Notification is a ledger row the player has not seen yet.
 type Notification struct {
-	Kind     Kind
-	Amount   int64 // signed, as in the ledger: a fine is negative
-	SeriesID int64
-	At       time.Time
+	Kind     Kind      `json:"kind"`
+	Amount   int64     `json:"amount"` // signed, as in the ledger: a fine is negative
+	SeriesID int64     `json:"seriesId,omitempty"`
+	At       time.Time `json:"at"`
 }
 
-// Notifications returns the player's unseen notifications, oldest first,
-// and marks them seen.
+// Notifications returns the player's unseen notifications this season,
+// oldest first, and marks them seen.
 func (e *Engine) Notifications(ctx context.Context, playerID int64, now time.Time) ([]Notification, error) {
 	var out []Notification
-	err := e.run(ctx, now, func(o *op) error {
-		rows, err := o.tx.QueryContext(o.ctx, `
-			SELECT l.kind, l.amount, COALESCE(l.series_id, 0), l.created_at
-			FROM notifications n JOIN ledger l ON l.id = n.ledger_id
-			WHERE l.player_id = ? AND n.seen_at IS NULL
-			ORDER BY l.id`, playerID)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var (
-				n  Notification
-				at string
-			)
-			if err := rows.Scan(&n.Kind, &n.Amount, &n.SeriesID, &at); err != nil {
-				return err
-			}
-			if n.At, err = time.Parse(time.RFC3339, at); err != nil {
-				return err
-			}
-			out = append(out, n)
-		}
-		if err := rows.Err(); err != nil {
-			return err
-		}
-		_, err = o.tx.ExecContext(o.ctx, `
-			UPDATE notifications SET seen_at = ?
-			WHERE seen_at IS NULL AND ledger_id IN (SELECT id FROM ledger WHERE player_id = ?)`, o.at, playerID)
+	err := e.run(ctx, now, func(o *op) (err error) {
+		out, err = o.notifications(playerID)
 		return err
 	})
 	return out, err
@@ -234,9 +199,10 @@ func (e *Engine) Notifications(ctx context.Context, playerID int64, now time.Tim
 
 // Wallet is a player's standing in the current season.
 type Wallet struct {
-	Balance   int64
-	Debt      int64 // owed to Vel'Koz
-	LoansLeft int
+	Balance   int64 `json:"balance"`
+	Debt      int64 `json:"debt"`  // owed to Vel'Koz
+	Broke     bool  `json:"broke"` // nothing left: may ask Samira or Vel'Koz
+	LoansLeft int   `json:"loansLeft"`
 }
 
 // Wallet reads the player's wallet as stored; Sync first to bring it up to now.
@@ -245,23 +211,34 @@ func (e *Engine) Wallet(ctx context.Context, playerID int64) (Wallet, error) {
 	if err != nil {
 		return Wallet{}, err
 	}
-	var (
-		w     Wallet
-		loans int
-	)
-	if err := e.db.QueryRowContext(ctx, "SELECT "+balanceSQL+", "+debtSQL+", "+loansSQL,
-		playerID, season).Scan(&w.Balance, &w.Debt, &loans); err != nil {
-		return Wallet{}, fmt.Errorf("load wallet: %w", err)
-	}
-	w.LoansLeft = max(0, e.rules.LoansPerSeason-loans)
-	return w, nil
+	return e.rules.wallet(ctx, e.db, playerID, season)
 }
 
+// Bet is a player's bet on a series, as it stands.
 type Bet struct {
-	SeriesID int64
-	TeamID   int64
-	Stake    int64
+	SeriesID int64   `json:"seriesId"`
+	TeamID   int64   `json:"teamId"`
+	Stake    int64   `json:"stake"`
+	Outcome  Outcome `json:"outcome"`
+	// Returned is what settling paid back: the stake and winnings, refunds
+	// and a share of the pot, before Vel'Koz takes his part.
+	Returned int64 `json:"returned"`
 }
+
+// Outcome is how settling went for a bet, which counts as it stood when the
+// window closed.
+type Outcome string
+
+const (
+	OutcomePending Outcome = "pending" // not settled
+	OutcomeWon     Outcome = "won"     // it backed the winner
+	// OutcomeLost: it backed the loser; what it was raised by after the
+	// close came back.
+	OutcomeLost Outcome = "lost"
+	// OutcomeRefunded: all of it came back — placed only after the close, or
+	// on a team that no longer plays the series.
+	OutcomeRefunded Outcome = "refunded"
+)
 
 // Bets lists the player's bets in the current season, in calendar order.
 func (e *Engine) Bets(ctx context.Context, playerID int64) ([]Bet, error) {
@@ -269,32 +246,14 @@ func (e *Engine) Bets(ctx context.Context, playerID int64) ([]Bet, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := e.db.QueryContext(ctx, `
-		SELECT b.series_id, b.team_id, b.stake
-		FROM bets b JOIN series se ON se.id = b.series_id JOIN stages st ON st.id = se.stage_id
-		WHERE b.player_id = ?1 AND st.season_id = ?2
-			AND b.id = (SELECT MAX(id) FROM bets WHERE player_id = ?1 AND series_id = b.series_id)
-		ORDER BY st.starts_on, b.series_id`, playerID, season)
-	if err != nil {
-		return nil, fmt.Errorf("load bets: %w", err)
-	}
-	defer rows.Close()
-	var out []Bet
-	for rows.Next() {
-		var b Bet
-		if err := rows.Scan(&b.SeriesID, &b.TeamID, &b.Stake); err != nil {
-			return nil, err
-		}
-		out = append(out, b)
-	}
-	return out, rows.Err()
+	return playerBets(ctx, e.db, playerID, season)
 }
 
 // Rich is a row of the alley's rich: the balance leaderboard.
 type Rich struct {
-	PlayerID int64
-	Nickname string
-	Balance  int64
+	PlayerID int64  `json:"playerId"`
+	Nickname string `json:"nickname"`
+	Balance  int64  `json:"balance"`
 }
 
 // Leaderboard ranks the current season's players by balance, richest
@@ -304,7 +263,85 @@ func (e *Engine) Leaderboard(ctx context.Context) ([]Rich, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := e.db.QueryContext(ctx, `
+	return leaderboard(ctx, e.db, season)
+}
+
+// Pot is the alley pot: what fines and unclaimed pools put in, minus what
+// finals paid out. Nobody winning a final carries it to the next season.
+func (e *Engine) Pot(ctx context.Context) (int64, error) {
+	var pot int64
+	err := e.db.QueryRowContext(ctx, potSQL).Scan(&pot)
+	return pot, err
+}
+
+// querier is the database or a transaction.
+type querier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+func (r Rules) wallet(ctx context.Context, q querier, player, season int64) (Wallet, error) {
+	var (
+		w     Wallet
+		loans int
+	)
+	if err := q.QueryRowContext(ctx, "SELECT "+balanceSQL+", "+debtSQL+", "+loansSQL,
+		player, season).Scan(&w.Balance, &w.Debt, &loans); err != nil {
+		return Wallet{}, fmt.Errorf("load wallet: %w", err)
+	}
+	w.Broke = w.Balance <= 0
+	w.LoansLeft = max(0, r.LoansPerSeason-loans)
+	return w, nil
+}
+
+func playerBets(ctx context.Context, q querier, player, season int64) ([]Bet, error) {
+	rows, err := q.QueryContext(ctx, `
+		SELECT b.series_id, b.team_id, b.stake, COALESCE(bs.settled_at IS NOT NULL, 0),
+			(SELECT COALESCE(SUM(amount), 0) FROM ledger
+			 WHERE player_id = ?1 AND series_id = b.series_id AND kind IN (?3, ?5)),
+			(SELECT COALESCE(SUM(amount), 0) FROM ledger
+			 WHERE player_id = ?1 AND series_id = b.series_id AND kind = ?4)
+		FROM bets b JOIN series se ON se.id = b.series_id JOIN stages st ON st.id = se.stage_id
+			LEFT JOIN bet_series bs ON bs.series_id = b.series_id
+		WHERE b.player_id = ?1 AND st.season_id = ?2
+			AND b.id = (SELECT MAX(id) FROM bets WHERE player_id = ?1 AND series_id = b.series_id)
+		ORDER BY st.starts_on, b.series_id`, player, season, KindPayout, KindRefund, KindPotPayout)
+	if err != nil {
+		return nil, fmt.Errorf("load bets: %w", err)
+	}
+	defer rows.Close()
+	out := []Bet{}
+	for rows.Next() {
+		var (
+			b             Bet
+			settled       bool
+			won, refunded int64
+		)
+		if err := rows.Scan(&b.SeriesID, &b.TeamID, &b.Stake, &settled, &won, &refunded); err != nil {
+			return nil, err
+		}
+		b.Returned = won + refunded
+		// Only a winning bet is paid, so a payout means it won. Refunds
+		// cover what was bet after the close, or the whole bet on a team
+		// that left the series: they reach the stake only when none of it
+		// counted.
+		switch {
+		case !settled:
+			b.Outcome = OutcomePending
+		case won > 0:
+			b.Outcome = OutcomeWon
+		case refunded >= b.Stake:
+			b.Outcome = OutcomeRefunded
+		default:
+			b.Outcome = OutcomeLost
+		}
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}
+
+func leaderboard(ctx context.Context, q querier, season int64) ([]Rich, error) {
+	rows, err := q.QueryContext(ctx, `
 		SELECT p.id, p.nickname, SUM(l.amount) AS balance
 		FROM ledger l JOIN players p ON p.id = l.player_id
 		WHERE l.season_id = ?
@@ -314,7 +351,7 @@ func (e *Engine) Leaderboard(ctx context.Context) ([]Rich, error) {
 		return nil, fmt.Errorf("load leaderboard: %w", err)
 	}
 	defer rows.Close()
-	var out []Rich
+	out := []Rich{}
 	for rows.Next() {
 		var r Rich
 		if err := rows.Scan(&r.PlayerID, &r.Nickname, &r.Balance); err != nil {
@@ -323,12 +360,4 @@ func (e *Engine) Leaderboard(ctx context.Context) ([]Rich, error) {
 		out = append(out, r)
 	}
 	return out, rows.Err()
-}
-
-// Pot is the alley pot: what fines and unclaimed pools put in, minus what
-// finals paid out. Nobody winning a final carries it to the next season.
-func (e *Engine) Pot(ctx context.Context) (int64, error) {
-	var pot int64
-	err := e.db.QueryRowContext(ctx, potSQL).Scan(&pot)
-	return pot, err
 }

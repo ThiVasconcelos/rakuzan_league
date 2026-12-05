@@ -1,6 +1,130 @@
 package api
 
-import "net/http"
+import (
+	"errors"
+	"net/http"
 
-// tavernRoutes registers the routes for the tavern's bets (docs/tavern.md).
-func (s *server) tavernRoutes(mux *http.ServeMux) {}
+	"github.com/ThiVasconcelos/rakuzan_league/internal/auth"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/bets"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
+)
+
+// The tavern's API (docs/tavern.md, API): Garen's table, where league
+// players bet Golden Krakens on every series. Every engine call brings the
+// bets up to now first (bets.Sync), in the same transaction.
+
+const codeNotParticipant = "not_participant"
+
+// tavernErrors maps the engine's refusals to a status and a stable code.
+var tavernErrors = []struct {
+	err    error
+	status int
+	code   string
+}{
+	{league.ErrNoSeason, http.StatusNotFound, codeSeasonNotFound},
+	{bets.ErrNotParticipant, http.StatusForbidden, codeNotParticipant},
+	{bets.ErrUnknownSeries, http.StatusNotFound, "series_not_found"},
+	{bets.ErrWindowClosed, http.StatusConflict, "window_closed"},
+	{bets.ErrSidesUndecided, http.StatusConflict, "sides_undecided"},
+	{bets.ErrNotASide, http.StatusBadRequest, "not_a_side"},
+	{bets.ErrOwnTeam, http.StatusBadRequest, "own_team"},
+	{bets.ErrBroke, http.StatusConflict, "broke"},
+	{bets.ErrStakeTooLow, http.StatusBadRequest, "stake_too_low"},
+	{bets.ErrStakeTooHigh, http.StatusBadRequest, "stake_too_high"},
+	{bets.ErrNotBroke, http.StatusConflict, "not_broke"},
+	{bets.ErrNoStage, http.StatusConflict, "no_stage"},
+	{bets.ErrAlmsTaken, http.StatusConflict, "alms_taken"},
+	{bets.ErrLoanLimit, http.StatusConflict, "loan_limit"},
+}
+
+// tavernRoutes registers the routes for the tavern's bets. Every answer is
+// the player's table, bets.Table.
+func (s *server) tavernRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/tavern", s.requireParticipant(s.tavernTable))
+	mux.HandleFunc("POST /api/tavern/bets", s.requireParticipant(s.tavernBet))
+	mux.HandleFunc("POST /api/tavern/alms", s.requireParticipant(s.tavernAlms))
+	mux.HandleFunc("POST /api/tavern/loan", s.requireParticipant(s.tavernLoan))
+}
+
+// participantHandler is a tavern handler: playerID is the player the
+// signed-in user is linked to.
+type participantHandler func(w http.ResponseWriter, r *http.Request, playerID int64)
+
+// requireParticipant is requireUser for users linked to a player: others
+// get 403 not_participant. The engine checks the player is on a roster.
+func (s *server) requireParticipant(next participantHandler) http.HandlerFunc {
+	return s.requireUser(func(w http.ResponseWriter, r *http.Request) {
+		u, _ := auth.UserFrom(r.Context())
+		player, err := s.accounts.LinkedPlayer(r.Context(), u.ID)
+		switch {
+		case err != nil:
+			s.fail(w, "load linked player", err)
+		case player == nil:
+			writeError(w, http.StatusForbidden, codeNotParticipant)
+		default:
+			next(w, r, player.ID)
+		}
+	})
+}
+
+// tavernTable returns the player's table and marks their notifications
+// seen. Since that changes state, only the site's own fetch reads it: a
+// navigation (a link posted anywhere, a redirect, a typed address) or
+// another site's request gets 403 cross_origin, so Sivir's news cannot be
+// marked seen behind the player's back. Like sameOrigin, a request without
+// fetch metadata (not a browser, or an old one) passes.
+func (s *server) tavernTable(w http.ResponseWriter, r *http.Request, playerID int64) {
+	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" ||
+		r.Header.Get("Sec-Fetch-Mode") == "navigate" {
+		writeError(w, http.StatusForbidden, codeCrossOrigin)
+		return
+	}
+	s.writeTable(w, r, playerID, nil)
+}
+
+// tavernBet places or changes the player's bet,
+// {"seriesId": 1, "teamId": 6, "amount": 40}.
+func (s *server) tavernBet(w http.ResponseWriter, r *http.Request, playerID int64) {
+	var body struct {
+		SeriesID int64 `json:"seriesId"`
+		TeamID   int64 `json:"teamId"`
+		Amount   int64 `json:"amount"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	err := s.bets.PlaceBet(r.Context(), playerID, body.SeriesID, body.TeamID, body.Amount, s.now())
+	s.writeTable(w, r, playerID, err)
+}
+
+// tavernAlms takes Samira's alms for a broke player.
+func (s *server) tavernAlms(w http.ResponseWriter, r *http.Request, playerID int64) {
+	s.writeTable(w, r, playerID, s.bets.TakeAlms(r.Context(), playerID, s.now()))
+}
+
+// tavernLoan takes Vel'Koz's loan for a broke player.
+func (s *server) tavernLoan(w http.ResponseWriter, r *http.Request, playerID int64) {
+	s.writeTable(w, r, playerID, s.bets.TakeLoan(r.Context(), playerID, s.now()))
+}
+
+// writeTable answers a tavern request: the write's refusal as its code, or
+// else the player's table as it stands after the write (nil for a read).
+func (s *server) writeTable(w http.ResponseWriter, r *http.Request, playerID int64, refused error) {
+	err := refused
+	var table bets.Table
+	if err == nil {
+		table, err = s.bets.Table(r.Context(), playerID, s.now())
+	}
+	for _, e := range tavernErrors {
+		if errors.Is(err, e.err) {
+			writeError(w, e.status, e.code)
+			return
+		}
+	}
+	if err != nil {
+		s.fail(w, "tavern", err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, table)
+}

@@ -59,7 +59,7 @@ func TestIngestFailsWhileAnotherCollectorRuns(t *testing.T) {
 	}
 }
 
-func TestIngestEvery(t *testing.T) {
+func TestEvery(t *testing.T) {
 	// Each run takes 1 h and the interval is 6 h, so runs start at 0 and 7 h.
 	for _, tc := range []struct {
 		name     string
@@ -87,7 +87,7 @@ func TestIngestEvery(t *testing.T) {
 					return nil
 				}
 				var log bytes.Buffer
-				ingestEvery(ctx, collect, 6*time.Hour, slog.New(slog.NewTextHandler(&log, nil)))
+				every(ctx, "ingest", collect, 6*time.Hour, slog.New(slog.NewTextHandler(&log, nil)))
 
 				if want := []time.Duration{0, 7 * time.Hour}; !slices.Equal(starts, want) {
 					t.Errorf("runs started at %v, want %v", starts, want)

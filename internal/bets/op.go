@@ -3,7 +3,6 @@ package bets
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -60,79 +59,21 @@ type entry struct {
 	amount                int64
 }
 
-// seasonStateSQL is what an operation takes from the league loader about a
-// season (?1): its teams, stages and series, as one string.
-const seasonStateSQL = `
-	SELECT (SELECT COALESCE(group_concat(id, ',' ORDER BY id), '') FROM teams WHERE season_id = ?1) || '|' ||
-		COALESCE(group_concat(concat_ws(',', st.id, st.kind, st.best_of, st.starts_on, quote(se.id),
-			quote(se.team_a_id), quote(se.team_b_id), quote(se.scheduled_at), quote(se.score_a),
-			quote(se.score_b), quote(se.walkover)), ';' ORDER BY st.id, se.id), '')
-	FROM stages st LEFT JOIN series se ON se.stage_id = st.id
-	WHERE st.season_id = ?1`
-
-// errSeasonChanged means the league changed between loading the season and
-// starting the transaction.
-var errSeasonChanged = errors.New("bets: season changed while loading")
-
-// testHookSeasonLoaded, when set, runs between loading the season and
-// starting the transaction.
-var testHookSeasonLoaded func()
-
-// run loads the current season, then syncs it and applies fn in one
-// transaction. The league loader needs the pool's only connection, so the
-// season is read just before the transaction; if the league changed in
-// between, the attempt rolls back and the season is loaded again.
+// run syncs the current season and applies fn in one transaction
+// (league.SeasonTx: the season is loaded just before it, and again if the
+// league changed in between).
 func (e *Engine) run(ctx context.Context, now time.Time, fn func(*op) error) error {
-	const attempts = 3
-	for i := 1; ; i++ {
-		err := e.attempt(ctx, now, fn)
-		if i == attempts || !errors.Is(err, errSeasonChanged) {
+	return league.SeasonTx(ctx, e.db, func(tx *sql.Tx, season league.Season) error {
+		league.ResolveBracket(season.Stages, league.Standings(season.Teams, season.Stages))
+		o := &op{ctx: ctx, tx: tx, rules: e.rules, season: season, now: now, at: stamp(now)}
+		if err := o.sync(); err != nil {
 			return err
 		}
-	}
-}
-
-func (e *Engine) attempt(ctx context.Context, now time.Time, fn func(*op) error) error {
-	id, err := league.CurrentSeasonID(ctx, e.db)
-	if err != nil {
-		return err
-	}
-	var loaded string
-	if err := e.db.QueryRowContext(ctx, seasonStateSQL, id).Scan(&loaded); err != nil {
-		return fmt.Errorf("read season state: %w", err)
-	}
-	season, err := league.LoadCurrentSeason(ctx, e.db)
-	if err != nil {
-		return err
-	}
-	if testHookSeasonLoaded != nil {
-		testHookSeasonLoaded()
-	}
-
-	tx, err := e.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var current string
-	if err := tx.QueryRowContext(ctx, seasonStateSQL, id).Scan(&current); err != nil {
-		return fmt.Errorf("read season state: %w", err)
-	}
-	if season.ID != id || current != loaded {
-		return errSeasonChanged
-	}
-	league.ResolveBracket(season.Stages, league.Standings(season.Teams, season.Stages))
-
-	o := &op{ctx: ctx, tx: tx, rules: e.rules, season: season, now: now, at: stamp(now)}
-	if err := o.sync(); err != nil {
-		return err
-	}
-	if fn != nil {
-		if err := fn(o); err != nil {
-			return err
+		if fn == nil {
+			return nil
 		}
-	}
-	return tx.Commit()
+		return fn(o)
+	})
 }
 
 // stamp is an instant as stored.
@@ -572,6 +513,62 @@ func (o *op) broke(player int64) error {
 		return ErrNotBroke
 	}
 	return nil
+}
+
+// startedStage is the latest stage that started, 0 before the first: the
+// one Samira's alms count for, so a break counts as the stage before it.
+func (o *op) startedStage() int64 {
+	var stage int64
+	for _, st := range o.season.Stages {
+		if !o.now.Before(st.StartsOn) {
+			stage = st.ID
+		}
+	}
+	return stage
+}
+
+func (o *op) almsTaken(player, stage int64) (bool, error) {
+	var taken bool
+	err := o.tx.QueryRowContext(o.ctx,
+		`SELECT EXISTS (SELECT 1 FROM ledger WHERE player_id = ? AND stage_id = ? AND kind = ?)`,
+		player, stage, KindAlms).Scan(&taken)
+	return taken, err
+}
+
+// notifications returns the player's unseen notifications this season,
+// oldest first, and marks them seen, along with any an earlier season left
+// unseen: their series and balance are gone.
+func (o *op) notifications(player int64) ([]Notification, error) {
+	rows, err := o.tx.QueryContext(o.ctx, `
+		SELECT l.kind, l.amount, COALESCE(l.series_id, 0), l.created_at
+		FROM notifications n JOIN ledger l ON l.id = n.ledger_id
+		WHERE l.player_id = ? AND l.season_id = ? AND n.seen_at IS NULL
+		ORDER BY l.id`, player, o.season.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Notification{}
+	for rows.Next() {
+		var (
+			n  Notification
+			at string
+		)
+		if err := rows.Scan(&n.Kind, &n.Amount, &n.SeriesID, &at); err != nil {
+			return nil, err
+		}
+		if n.At, err = time.Parse(time.RFC3339, at); err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	_, err = o.tx.ExecContext(o.ctx, `
+		UPDATE notifications SET seen_at = ?
+		WHERE seen_at IS NULL AND ledger_id IN (SELECT id FROM ledger WHERE player_id = ?)`, o.at, player)
+	return out, err
 }
 
 // bets returns the bets on series as they stood before until, by player.

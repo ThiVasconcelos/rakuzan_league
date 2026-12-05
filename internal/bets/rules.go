@@ -9,13 +9,13 @@ import (
 // Rules holds every tunable value of the tavern. docs/tavern.md marks most
 // of them as proposed.
 type Rules struct {
-	StartingBalance int64 // granted once per season
-	MinStakePercent int64 // of the balance, rounded up
-	MinStake        int64 // floor of the minimum stake
-	AlmsPerRound    int64 // Samira's alms, once per stage while broke
-	LoanAmount      int64 // what Vel'Koz lends
-	LoanRepayment   int64 // what Vel'Koz takes back from the next payouts
-	LoansPerSeason  int
+	StartingBalance int64 `json:"startingBalance"` // granted once per season
+	MinStakePercent int64 `json:"minStakePercent"` // of the balance, rounded up
+	MinStake        int64 `json:"minStake"`        // floor of the minimum stake
+	AlmsPerRound    int64 `json:"almsPerRound"`    // Samira's alms, once per stage while broke
+	LoanAmount      int64 `json:"loanAmount"`      // what Vel'Koz lends
+	LoanRepayment   int64 `json:"loanRepayment"`   // what Vel'Koz takes back from the next payouts
+	LoansPerSeason  int   `json:"loansPerSeason"`
 }
 
 func DefaultRules() Rules {
@@ -39,6 +39,16 @@ func (r Rules) MinimumStake(balance int64) int64 {
 	}
 	percent := (balance*r.MinStakePercent + 99) / 100
 	return min(balance, max(r.MinStake, percent))
+}
+
+// stakeRange is what a player holding balance, with old already staked on
+// a series, may stake on it now. A bet is raised or moved, never lowered,
+// and its minimum is taken on the balance before the bet: at least
+// MinimumStake(balance + old), and never below old. A zero minimum means
+// the player is broke and has no bet to change.
+func (r Rules) stakeRange(balance, old int64) (minimum, maximum int64) {
+	maximum = balance + old
+	return max(old, r.MinimumStake(maximum)), maximum
 }
 
 // Window is when bets on s are taken: from the stage's Monday 00:00 until

@@ -4,9 +4,11 @@
 //	server [serve]
 //	server seed [-replace] FILE
 //	server ingest
+//	server backup FILE
 //
 // When RIOT_API is set, serve also collects Riot data at startup and then
-// every INGEST_INTERVAL.
+// every INGEST_INTERVAL. Serve brings the tavern's bets up to date every
+// minute, so betting windows close and fines land on time.
 package main
 
 import (
@@ -24,6 +26,7 @@ import (
 	_ "time/tzdata" // season timezones must load on hosts without tzdata
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/api"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/bets"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/cards"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/config"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/db"
@@ -114,7 +117,7 @@ func collector(cfg config.Config, conn *sql.DB, client *riot.Client, logger *slo
 func serve(ctx context.Context, cfg config.Config, conn *sql.DB, logger *slog.Logger) error {
 	ctx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
-	defer wg.Wait() // after cancel: the database closes once collection and card sync stop
+	defer wg.Wait() // after cancel: the database closes once the background jobs stop
 	defer cancel()
 	// Games stored before this start that player cards still lack: all of
 	// them on a new database or after a card formula change.
@@ -137,8 +140,17 @@ func serve(ctx context.Context, cfg config.Config, conn *sql.DB, logger *slog.Lo
 	default:
 		logger.Info("riot collection on", "every", cfg.IngestInterval, "since", cfg.RankedSince.Format(time.DateOnly))
 		collect := collector(cfg, conn, client, logger)
-		wg.Go(func() { ingestEvery(ctx, collect, cfg.IngestInterval, logger) })
+		wg.Go(func() { every(ctx, "ingest", collect, cfg.IngestInterval, logger) })
 	}
+	tavern := bets.New(conn, bets.DefaultRules())
+	wg.Go(func() {
+		every(ctx, "bets sync", func(ctx context.Context) error {
+			if err := tavern.Sync(ctx, time.Now()); !errors.Is(err, league.ErrNoSeason) {
+				return err
+			}
+			return nil // nothing to bet on before a season is seeded
+		}, betsSyncInterval, logger)
+	})
 
 	if cfg.Auth.ClientID == "" {
 		logger.Info("discord sign-in off: DISCORD_CLIENT_ID is not set")
@@ -168,13 +180,16 @@ func serve(ctx context.Context, cfg config.Config, conn *sql.DB, logger *slog.Lo
 	return srv.Shutdown(shutdown)
 }
 
-// ingestEvery calls collect now and then interval after each call returns,
-// so runs never overlap, until ctx is done. A failed run is logged; the next
-// one retries.
-func ingestEvery(ctx context.Context, collect func(context.Context) error, interval time.Duration, logger *slog.Logger) {
+// betsSyncInterval is how late a betting window may close or a fine land.
+const betsSyncInterval = time.Minute
+
+// every calls job now and then interval after each call returns, so runs
+// never overlap, until ctx is done. A failed run is logged as "<name>
+// failed"; the next one retries.
+func every(ctx context.Context, name string, job func(context.Context) error, interval time.Duration, logger *slog.Logger) {
 	for {
-		if err := collect(ctx); err != nil && ctx.Err() == nil {
-			logger.Error("ingest failed", "err", err)
+		if err := job(ctx); err != nil && ctx.Err() == nil {
+			logger.Error(name+" failed", "err", err)
 		}
 		select {
 		case <-ctx.Done():

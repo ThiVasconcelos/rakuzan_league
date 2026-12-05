@@ -95,23 +95,6 @@ type livePoll struct {
 	closesAt time.Time
 }
 
-// leagueStateSQL is what Sync takes from the league about a season (?1),
-// as one string: its teams, and every series' sides and result.
-const leagueStateSQL = `
-	SELECT (SELECT COALESCE(group_concat(id, ',' ORDER BY id), '') FROM teams WHERE season_id = ?1) || '|' ||
-		COALESCE(group_concat(concat_ws(',', st.id, st.kind, quote(se.id), quote(se.team_a_id),
-			quote(se.team_b_id), quote(se.score_a), quote(se.score_b), quote(se.walkover)), ';' ORDER BY st.id, se.id), '')
-	FROM stages st LEFT JOIN series se ON se.stage_id = st.id
-	WHERE st.season_id = ?1`
-
-// errLeagueChanged means the league changed between loading the season and
-// starting the transaction.
-var errLeagueChanged = errors.New("mvp: league changed while loading")
-
-// testHookSeasonLoaded, when set, runs between loading the season and
-// starting the transaction.
-var testHookSeasonLoaded func()
-
 // Sync brings the current season's polls up to now. Repeating it changes
 // nothing.
 //
@@ -129,91 +112,59 @@ var testHookSeasonLoaded func()
 // subject loses its result: the result removed or turned into a walkover.
 // Then it is void too, and the subject gets a new poll once it qualifies
 // again.
+//
+// Without changes to make, it takes no write lock: it plans on the season
+// as loaded first, outside any transaction.
 func Sync(ctx context.Context, db *sql.DB, now time.Time) error {
-	const attempts = 3
-	for i := 1; ; i++ {
-		err := syncOnce(ctx, db, now)
-		if i == attempts || !errors.Is(err, errLeagueChanged) {
-			return err
-		}
-	}
-}
-
-// syncOnce loads the season before its transaction, since the league loader
-// needs the pool's only connection; if the league changed in between, it
-// rolls back with errLeagueChanged. Without changes to make, it takes no
-// write lock.
-func syncOnce(ctx context.Context, db *sql.DB, now time.Time) error {
-	seasonID, err := league.CurrentSeasonID(ctx, db)
+	season, err := league.LoadCurrentSeason(ctx, db)
 	if errors.Is(err, league.ErrNoSeason) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	var loaded string
-	if err := db.QueryRowContext(ctx, leagueStateSQL, seasonID).Scan(&loaded); err != nil {
-		return fmt.Errorf("read league state: %w", err)
-	}
-	season, err := league.LoadCurrentSeason(ctx, db)
+	live, err := livePolls(ctx, db, season.ID)
 	if err != nil {
 		return err
 	}
-	if season.ID != seasonID {
-		return errLeagueChanged
-	}
-	if testHookSeasonLoaded != nil {
-		testHookSeasonLoaded()
-	}
-	want := qualifying(season)
-	live, err := livePolls(ctx, db, seasonID)
-	if err != nil {
-		return err
-	}
-	if void, open := plan(want, live, now); len(void) == 0 && len(open) == 0 {
+	if void, open := plan(qualifying(season), live, now); len(void) == 0 && len(open) == 0 {
 		return nil
 	}
-
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var current string
-	if err := tx.QueryRowContext(ctx, leagueStateSQL, seasonID).Scan(&current); err != nil {
-		return fmt.Errorf("read league state: %w", err)
-	}
-	if current != loaded {
-		return errLeagueChanged
-	}
-	if live, err = livePolls(ctx, tx, seasonID); err != nil { // another sync may have written since
-		return err
-	}
-	void, open := plan(want, live, now)
-	for _, id := range void {
-		if _, err := tx.ExecContext(ctx, `UPDATE mvp_polls SET voided_at = ? WHERE id = ?`, stamp(now), id); err != nil {
-			return fmt.Errorf("void poll %d: %w", id, err)
+	err = league.SeasonTx(ctx, db, func(tx *sql.Tx, season league.Season) error {
+		live, err := livePolls(ctx, tx, season.ID) // another sync may have written since
+		if err != nil {
+			return err
 		}
-	}
-	for _, b := range open {
-		var id int64
-		if err := tx.QueryRowContext(ctx, `
-			INSERT INTO mvp_polls (season_id, scope, series_id, stage_id, teams, opened_at, closes_at)
-			VALUES (?, ?, NULLIF(?, 0), NULLIF(?, 0), ?, ?, ?) RETURNING id`,
-			seasonID, b.scope, b.series, b.stage, b.teams, stamp(now), stamp(now.Add(Duration)),
-		).Scan(&id); err != nil {
-			return fmt.Errorf("open %s poll: %w", b.scope, err)
+		void, open := plan(qualifying(season), live, now)
+		for _, id := range void {
+			if _, err := tx.ExecContext(ctx, `UPDATE mvp_polls SET voided_at = ? WHERE id = ?`, stamp(now), id); err != nil {
+				return fmt.Errorf("void poll %d: %w", id, err)
+			}
 		}
-		// A player on two of the teams is listed once, with the first.
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO mvp_candidates (poll_id, player_id, team_id)
-			SELECT ?, player_id, MIN(team_id) FROM roster_entries
-			WHERE status = 'approved' AND team_id IN (SELECT value FROM json_each(?))
-			GROUP BY player_id`, id, b.teams); err != nil {
-			return fmt.Errorf("list candidates of poll %d: %w", id, err)
+		for _, b := range open {
+			var id int64
+			if err := tx.QueryRowContext(ctx, `
+				INSERT INTO mvp_polls (season_id, scope, series_id, stage_id, teams, opened_at, closes_at)
+				VALUES (?, ?, NULLIF(?, 0), NULLIF(?, 0), ?, ?, ?) RETURNING id`,
+				season.ID, b.scope, b.series, b.stage, b.teams, stamp(now), stamp(now.Add(Duration)),
+			).Scan(&id); err != nil {
+				return fmt.Errorf("open %s poll: %w", b.scope, err)
+			}
+			// A player on two of the teams is listed once, with the first.
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO mvp_candidates (poll_id, player_id, team_id)
+				SELECT ?, player_id, MIN(team_id) FROM roster_entries
+				WHERE status = 'approved' AND team_id IN (SELECT value FROM json_each(?))
+				GROUP BY player_id`, id, b.teams); err != nil {
+				return fmt.Errorf("list candidates of poll %d: %w", id, err)
+			}
 		}
+		return nil
+	})
+	if errors.Is(err, league.ErrNoSeason) { // deleted meanwhile
+		return nil
 	}
-	return tx.Commit()
+	return err
 }
 
 // qualifying lists the subjects of season that have their result, in

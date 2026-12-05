@@ -14,6 +14,7 @@ import (
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/accounts"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/auth"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/bets"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/ingest"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
@@ -36,6 +37,7 @@ type server struct {
 
 	accounts *accounts.Service // claims, free agents, team applications
 	ingest   *ingest.Ingester  // the admin's Riot refresh of one player; nil: Riot off
+	bets     *bets.Engine      // the tavern
 }
 
 // New returns the API handler. Discord sign-in is on when signIn has a
@@ -60,6 +62,7 @@ func newServer(db *sql.DB, log *slog.Logger, signIn auth.Config) *server {
 		secure:    strings.HasPrefix(signIn.PublicURL, "https://"),
 		origins:   http.NewCrossOriginProtection(),
 		accounts:  accounts.New(db, nil),
+		bets:      bets.New(db, bets.DefaultRules()),
 	}
 	if signIn.ClientID != "" {
 		s.auth = auth.New(db, signIn)

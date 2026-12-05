@@ -31,19 +31,130 @@
   "system": {
     "tag": "System",
     "title": "Garen's table",
-    "greeting": "You reached the table. Your balance, the open series and your bets live here.",
-    "balance": "Balance",
-    "unknown": "???",
-    "currency": "Golden Krakens",
-    "soon": "Coming soon",
-    "bets": "Bets",
-    "betsSoon": "Coming soon: the open series and your bets show up here.",
-    "notifications": "Notifications",
-    "noNotifications": "Nothing yet.",
+    "greeting": "Sit down. Every series, everyone bets — and whoever doesn't, Sivir robs.",
+    "loading": "Reading the system…",
     "skip": "Skip the walk next time",
     "skipHint": "For now it only applies on this device.",
     "close": "Close",
     "reopen": "Open the system window"
+  },
+  "gate": {
+    "signedOut": "Only league players sit at Garen's table. Sign in with Discord to take your seat.",
+    "notParticipant": "Your Discord account isn't linked to a player on a roster this season, and Garen only deals with league players.",
+    "notYet": "Not in the league yet?",
+    "join": "Join the league"
+  },
+  "wallet": {
+    "balance": "Balance",
+    "currency": "Golden Krakens",
+    "broke": "Broke",
+    "debt": "Owed to Vel'Koz",
+    "pot": "Alley pot"
+  },
+  "fixture": "{{a}} × {{b}}",
+  "fines": {
+    "title_one": "Sivir stole {{n}} Kraken",
+    "title_other": "Sivir stole {{n}} Krakens",
+    "one": "You didn't bet on {{series}}, and whoever doesn't bet pays.",
+    "item": "{{series}}: {{n}}"
+  },
+  "tabs": {
+    "label": "Views",
+    "bets": "Bets",
+    "rich": "The alley's rich"
+  },
+  "open": {
+    "title": "Open series",
+    "none": "No series is taking bets right now.",
+    "next": "The next window opens {{when}}.",
+    "over": "No series left to bet on this season.",
+    "closes": "Bets close {{when}}",
+    "current": "Your bet: {{n}} on {{team}}",
+    "side": "Your side",
+    "pool": "{{n}} in the pool",
+    "bettors_zero": "no bettors yet",
+    "bettors_one": "{{n}} bettor",
+    "bettors_other": "{{n}} bettors",
+    "ownTeam": "You play this series: you back your own team.",
+    "stake": "Stake (Krakens)",
+    "stakeHint": "From {{min}} to {{max}}.",
+    "raiseHint": "A bet is moved or raised, never lowered: from {{min}} to {{max}}.",
+    "quick": {
+      "label": "Quick stake",
+      "min": "Minimum",
+      "half": "Half",
+      "all": "All in"
+    },
+    "brokeHint": "No Krakens, no bet. Samira or Vel'Koz can help.",
+    "payout": "If {{team}} wins: {{n}} Krakens back.",
+    "payoutHint": "The pools move until the window closes.",
+    "pick": "Pick a side to see what it pays back.",
+    "place": "Place bet",
+    "change": "Change bet",
+    "placed": "Bet placed: {{n}} on {{team}}."
+  },
+  "mine": {
+    "title": "Your bets",
+    "bet": "{{n}} on {{team}}",
+    "pending": "Awaiting result",
+    "won": "Won: {{n}} back",
+    "lost": "Lost",
+    "lostRefund": "Lost · {{n}} refunded",
+    "refunded": "Refunded: {{n}}"
+  },
+  "broke": {
+    "title": "Broke",
+    "lead": "Zero Krakens. The alley has a cure for that — two, in fact.",
+    "alms": {
+      "title": "Samira's alms",
+      "body_one": "{{n}} Kraken, once per round, for whoever hit zero.",
+      "body_other": "{{n}} Krakens, once per round, for whoever hit zero.",
+      "used": "Samira already helped you this round.",
+      "take": "Ask Samira",
+      "done_one": "Samira tossed you {{n}} Kraken.",
+      "done_other": "Samira tossed you {{n}} Krakens."
+    },
+    "loan": {
+      "title": "Vel'Koz's tab",
+      "body_one": "{{amount}} now, {{repayment}} back from your next winnings. Once per season.",
+      "body_other": "{{amount}} now, {{repayment}} back from your next winnings. Up to {{n}} times per season.",
+      "used": "Vel'Koz already lent you money this season.",
+      "take": "Borrow from Vel'Koz",
+      "done_one": "Vel'Koz lent you {{n}} Kraken. He's watching.",
+      "done_other": "Vel'Koz lent you {{n}} Krakens. He's watching."
+    }
+  },
+  "rich": {
+    "title": "The alley's rich",
+    "caption": "Balances this season, richest first",
+    "rank": "#",
+    "rankLong": "Rank",
+    "player": "Player",
+    "balance": "Krakens",
+    "you": "You",
+    "baron": "Baron of Bilgewater, for now",
+    "pot_one": "The alley pot holds {{n}} Kraken — Sivir's fines and unclaimed pools — for the final's winners.",
+    "pot_other": "The alley pot holds {{n}} Krakens — Sivir's fines and unclaimed pools — for the final's winners."
+  },
+  "errors": {
+    "unauthorized": "Your session ended. Sign in again.",
+    "auth_disabled": "Sign-in is off right now, and Garen doesn't deal with strangers. Come back later.",
+    "not_participant": "Only league players bet at Garen's table.",
+    "season_not_found": "No season yet: nothing to bet on.",
+    "series_not_found": "That series doesn't exist.",
+    "window_closed": "Bets on this series are closed.",
+    "sides_undecided": "This series' teams aren't decided yet.",
+    "not_a_side": "That team doesn't play this series.",
+    "own_team": "You play this series: back your own team.",
+    "broke": "No Krakens, no bet.",
+    "stake_too_low": "The stake is below the minimum.",
+    "stake_too_high": "You don't have that many Krakens.",
+    "not_broke": "Help in the alley is for the broke only.",
+    "no_stage": "Samira hands out alms once the season starts.",
+    "alms_taken": "Samira already helped you this round.",
+    "loan_limit": "Vel'Koz won't lend you any more this season.",
+    "internal": "The system glitched. Try again.",
+    "network": "The system didn't answer. Try again."
   },
   "fallback": {
     "note": "The walk through the alley needs a desktop browser with WebGL. From here you go straight to the table."
