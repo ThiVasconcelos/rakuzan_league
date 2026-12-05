@@ -3,8 +3,9 @@
     "label": "Principal",
     "standings": "Tabela",
     "schedule": "Jogos",
+    "calendar": "Calendário",
     "playoffs": "Playoffs",
-    "teams": "Times",
+    "players": "Jogadores",
     "rules": "Regras",
     "menu": "Menu",
     "otherLanguage": "EN",
@@ -81,8 +82,8 @@
   },
   "teams": {
     "title": "Equipes",
-    "sub": "Elencos confirmados.",
-    "president": "Presidente"
+    "sub": "Elencos confirmados. Cada jogador tem sua carta.",
+    "cta": "Ver jogadores e cartas"
   },
   "position": {
     "top": "Top",
@@ -122,6 +123,7 @@
   },
   "calendar": {
     "title": "Calendário",
+    "sub": "Cada etapa da temporada, semana a semana, com os horários combinados.",
     "view": "Mostrar calendário como",
     "list": "Lista",
     "month": "Calendário",
@@ -137,6 +139,7 @@
     "agreed": "Série marcada",
     "noTime": "Sem horário",
     "versus": "{{a}} contra {{b}}",
+    "vs": "contra",
     "legend": "Legenda do calendário",
     "state": {
       "done": "Já passou",
@@ -145,8 +148,22 @@
       "next": "A seguir"
     }
   },
+  "picker": {
+    "empty": "Escolha dia e horário",
+    "pickTime": "{{day}} · falta o horário",
+    "pickDay": "{{time}} · falta o dia",
+    "prevMonth": "Mês anterior",
+    "nextMonth": "Próximo mês",
+    "time": "Horário",
+    "otherTime": "Outro horário",
+    "timePlaceholder": "hh:mm",
+    "invalidTime": "Use hh:mm, por exemplo 21:30.",
+    "timeZone": "Fuso: {{zone}}",
+    "done": "Pronto"
+  },
   "footer": {
-    "legal": "Rakuzan League isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc."
+    "legal": "Rakuzan League isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.",
+    "signature": "made by {{author}} {{year}}"
   },
   "state": {
     "loading": "Carregando…",

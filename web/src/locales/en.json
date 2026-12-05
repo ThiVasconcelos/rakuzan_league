@@ -3,8 +3,9 @@
     "label": "Main",
     "standings": "Standings",
     "schedule": "Schedule",
+    "calendar": "Calendar",
     "playoffs": "Playoffs",
-    "teams": "Teams",
+    "players": "Players",
     "rules": "Rules",
     "menu": "Menu",
     "otherLanguage": "PT",
@@ -81,8 +82,8 @@
   },
   "teams": {
     "title": "Teams",
-    "sub": "Confirmed rosters.",
-    "president": "President"
+    "sub": "Confirmed rosters. Every player has a card.",
+    "cta": "See players and cards"
   },
   "position": {
     "top": "Top",
@@ -122,6 +123,7 @@
   },
   "calendar": {
     "title": "Calendar",
+    "sub": "Every stretch of the season, week by week, with the agreed times.",
     "view": "Show calendar as",
     "list": "List",
     "month": "Calendar",
@@ -137,6 +139,7 @@
     "agreed": "Series scheduled",
     "noTime": "No time yet",
     "versus": "{{a}} versus {{b}}",
+    "vs": "versus",
     "legend": "Calendar legend",
     "state": {
       "done": "Past",
@@ -145,8 +148,22 @@
       "next": "Up next"
     }
   },
+  "picker": {
+    "empty": "Pick a day and time",
+    "pickTime": "{{day}} · time missing",
+    "pickDay": "{{time}} · day missing",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "time": "Time",
+    "otherTime": "Other time",
+    "timePlaceholder": "hh:mm",
+    "invalidTime": "Use hh:mm, for example 21:30.",
+    "timeZone": "Time zone: {{zone}}",
+    "done": "Done"
+  },
   "footer": {
-    "legal": "Rakuzan League isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc."
+    "legal": "Rakuzan League isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.",
+    "signature": "made by {{author}} {{year}}"
   },
   "state": {
     "loading": "Loading…",

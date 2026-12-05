@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- The Basketball component (web/src/components/Basketball.tsx) as the
+       site icon. A favicon cannot read CSS: the colors are the ball tokens
+       of design-manual/tokens.css (color-ball, color-ball-seam). -->
+  <circle cx="12" cy="12" r="11" fill="#e8772e" />
+  <g fill="none" stroke="#1c0e06" stroke-width="1.6" stroke-linecap="round">
+    <path d="M12 1v22M1 12h22M4.2 4.2c4 3.8 4 11.8 0 15.6M19.8 4.2c-4 3.8-4 11.8 0 15.6" />
+    <circle cx="12" cy="12" r="11" />
+  </g>
+</svg>
