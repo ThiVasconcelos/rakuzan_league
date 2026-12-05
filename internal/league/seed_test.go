@@ -61,12 +61,19 @@ func TestSeedRiotID(t *testing.T) {
 		{"joão bigode#garen", true},
 		{"Gio Sahip#BR1", true},
 		{"Pikachu Dormindo#1234", true},
+		{"abc#BR1", true},              // shortest name
+		{"abcdefghijklmnop#BR1", true}, // longest name, 16
+		{"pitbull#abcde", true},        // longest tag, 5
 		{"sato", false},
 		{"sato#", false},
 		{"#TAG", false},
 		{"#", false},
 		{"a#b#c", false},
 		{"pitbull#cat#br", false},
+		{"ab#BR1", false},                // name under 3
+		{"abcdefghijklmnopq#BR1", false}, // name over 16
+		{"pitbull#br", false},            // tag under 3
+		{"pitbull#abcdef", false},        // tag over 5
 	}
 	for _, tt := range tests {
 		t.Run(tt.riotID, func(t *testing.T) {

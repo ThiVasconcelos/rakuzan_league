@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
 )
 
 // SeedFile describes a season to bootstrap: teams, rosters, calendar and
@@ -44,13 +46,14 @@ type seedPlayer struct {
 	President bool     `json:"president"`
 }
 
-// riotName splits the optional Riot ID into game name and tag line.
+// riotName splits the optional Riot ID into game name and tag line, by the
+// rule every Riot ID in the app follows (riot.ParseRiotID).
 func (p seedPlayer) riotName() (gameName, tagLine string, err error) {
 	if p.RiotID == "" {
 		return "", "", nil
 	}
-	gameName, tagLine, ok := strings.Cut(p.RiotID, "#")
-	if !ok || gameName == "" || tagLine == "" || strings.Contains(tagLine, "#") {
+	gameName, tagLine, ok := riot.ParseRiotID(p.RiotID)
+	if !ok {
 		return "", "", fmt.Errorf("player %s: riotId %q: want Name#TAG", p.Nickname, p.RiotID)
 	}
 	return gameName, tagLine, nil
