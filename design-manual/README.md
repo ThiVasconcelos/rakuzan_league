@@ -652,8 +652,19 @@ here, never inline on public pages.
   holds swaps the two), and small text buttons — Make president (admin, on
   the other approved players; its accessible name names the player),
   Refresh Riot data, Edit, Remove (danger). Below `md`
-  the controls wrap under the name; from `lg` it is one line. An add form
-  (nickname, Riot ID, position) closes the roster.
+  the controls wrap under the name; from `lg` it is one line, and the rows
+  share their columns (the list is the grid, each row a subgrid): name,
+  chips, position, actions — so the position select stands in one column
+  down the roster whatever buttons a row has, and the actions end on the
+  same edge. The select is `input--sm`, the height of the `sm` buttons
+  beside it. Edit opens the row's form (nickname and Riot ID for the
+  admin, the Riot ID for a president) under the row; an add form
+  (nickname, Riot ID, position) closes the roster. Both are panel forms.
+- **Panel form (`.panel-form`):** a dashed box of fields that wrap
+  (`auto-fit`, one column on phones); fields align at the top, so labels
+  and inputs line up whatever hint a field carries; the actions (`sm`
+  buttons, submit first, then Cancel and the status line) take their own
+  row below the fields.
 - **Activity (`.audit`):** the latest panel writes, newest first: when
   (tabular), who, what in a sentence, and on what.
 - **President:** the same pieces stacked: the team's series with the
@@ -675,7 +686,9 @@ here, never inline on public pages.
   challenge expired, Riot is down). The words lead with what happened,
   optionally under a `.notice__title`; the border only repeats it.
 - **Form controls:** 44px tall, label above, a hint (`.field__hint`) and
-  the error below, linked with `aria-describedby`. Dates are entered (with
+  the error below, linked with `aria-describedby`. `input--sm` is the
+  compact control for dense rows (a roster row's position select): 36px
+  like `btn--sm`, 44px on touch screens. Dates are entered (with
   the date-time picker) and shown in `America/Sao_Paulo`, formatted with
   `Intl` for the active locale.
 - **Dialog:** native `<dialog>`, title in `--font-display-md`.

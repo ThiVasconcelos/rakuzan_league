@@ -1223,6 +1223,18 @@ dialog.ballot:not([open]) {
   border-color: var(--color-danger);
 }
 
+/* Compact control for dense rows: the height of btn--sm beside it. */
+.input--sm {
+  min-height: var(--control-height-sm);
+  font: var(--font-label);
+}
+
+@media (pointer: coarse) {
+  .input--sm {
+    min-height: var(--control-height);
+  }
+}
+
 /* Dialog */
 
 .dialog {
@@ -3706,31 +3718,61 @@ a.member__name:hover {
   min-width: 9rem;
 }
 
-.member__edit {
-  display: grid;
-  grid-column: 1 / -1;
-  gap: var(--space-3);
+.member__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
+.member__edit {
+  grid-column: 1 / -1;
+}
+
+/* From lg the list is the grid and each row a subgrid, so name, chips,
+   position and actions keep one column each down the whole roster. */
 @media (min-width: 1024px) {
+  .member-list {
+    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  }
+
   .member {
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
   }
 
   .member__controls {
-    grid-column: auto;
+    display: grid;
+    grid-column: 3 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .member__position {
+    grid-column: 1;
+  }
+
+  .member__actions {
+    grid-column: 2;
+    justify-content: flex-end;
   }
 }
 
-/* Panel form — a row of fields with its submit; wraps below md. */
+/* Panel form — a dashed box of fields that wrap, actions on a row below. */
 .panel-form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
-  align-items: end;
+  align-items: start;
   gap: var(--space-3);
   padding: var(--space-4);
   border: 1px dashed var(--color-border-control);
   border-radius: var(--radius-md);
+}
+
+/* Fields line up at the top whatever hint they carry; the actions take
+   their own row below them. */
+.panel-form > .panel-actions,
+.panel-form > .panel-status {
+  grid-column: 1 / -1;
 }
 
 /* Activity — the audit log, newest first. */

@@ -181,7 +181,7 @@ function MemberRow({ mode, team, player: p, position, positionError, onPosition,
       ) : (
         <div className="member__controls">
           <select
-            className="input member__position"
+            className="input input--sm member__position"
             aria-label={t('roster.positionOf', { nickname: p.nickname })}
             aria-invalid={positionError ? true : undefined}
             aria-describedby={positionError ? `${id}position` : undefined}
@@ -195,90 +195,92 @@ function MemberRow({ mode, team, player: p, position, positionError, onPosition,
               </option>
             ))}
           </select>
-          {mode === 'admin' && !pending && !p.president && (
-            <button
-              className="btn btn--ghost btn--sm"
-              type="button"
-              aria-label={t('roster.makePresidentOf', { nickname: p.nickname })}
-              aria-busy={action.busy === 'president'}
-              disabled={action.busy !== null}
-              onClick={() => write('president', () => admin.president(team.id, p.id), t('roster.presidentSaved', { nickname: p.nickname }))}
-            >
-              {t('roster.makePresident')}
-            </button>
-          )}
-          {pending ? (
-            mode === 'admin' ? (
-              <>
-                <button
-                  className="btn btn--primary btn--sm"
-                  type="button"
-                  aria-busy={action.busy === 'approve'}
-                  disabled={action.busy !== null}
-                  onClick={() => write('approve', () => admin.decideProposal(team.id, p.id, 'approve'), t('decided.approved'))}
-                >
-                  {t('decide.approve')}
-                </button>
-                <button
-                  className="btn btn--danger btn--sm"
-                  type="button"
-                  aria-busy={action.busy === 'reject'}
-                  disabled={action.busy !== null}
-                  onClick={() => write('reject', () => admin.decideProposal(team.id, p.id, 'reject'), t('decided.rejected'))}
-                >
-                  {t('decide.reject')}
-                </button>
-              </>
-            ) : (
+          <div className="member__actions">
+            {mode === 'admin' && !pending && !p.president && (
               <button
                 className="btn btn--ghost btn--sm"
                 type="button"
-                aria-busy={action.busy === 'withdraw'}
+                aria-label={t('roster.makePresidentOf', { nickname: p.nickname })}
+                aria-busy={action.busy === 'president'}
                 disabled={action.busy !== null}
-                onClick={() => write('withdraw', () => president.withdraw(p.id), t('roster.withdrawn'))}
+                onClick={() => write('president', () => admin.president(team.id, p.id), t('roster.presidentSaved', { nickname: p.nickname }))}
               >
-                {t('roster.withdraw')}
+                {t('roster.makePresident')}
               </button>
-            )
-          ) : (
-            <>
-              {mode === 'admin' && p.riotId && (
+            )}
+            {pending ? (
+              mode === 'admin' ? (
+                <>
+                  <button
+                    className="btn btn--primary btn--sm"
+                    type="button"
+                    aria-busy={action.busy === 'approve'}
+                    disabled={action.busy !== null}
+                    onClick={() => write('approve', () => admin.decideProposal(team.id, p.id, 'approve'), t('decided.approved'))}
+                  >
+                    {t('decide.approve')}
+                  </button>
+                  <button
+                    className="btn btn--danger btn--sm"
+                    type="button"
+                    aria-busy={action.busy === 'reject'}
+                    disabled={action.busy !== null}
+                    onClick={() => write('reject', () => admin.decideProposal(team.id, p.id, 'reject'), t('decided.rejected'))}
+                  >
+                    {t('decide.reject')}
+                  </button>
+                </>
+              ) : (
                 <button
                   className="btn btn--ghost btn--sm"
                   type="button"
-                  aria-busy={action.busy === 'refresh'}
+                  aria-busy={action.busy === 'withdraw'}
                   disabled={action.busy !== null}
-                  onClick={() => run('refresh', () => admin.refresh(p.id), refreshed)}
+                  onClick={() => write('withdraw', () => president.withdraw(p.id), t('roster.withdrawn'))}
                 >
-                  {t('roster.refresh.button')}
+                  {t('roster.withdraw')}
                 </button>
-              )}
-              <button className="btn btn--ghost btn--sm" type="button" onClick={() => setEditing(true)}>
-                {t(mode === 'admin' ? 'roster.edit' : p.riotId ? 'roster.fixRiotId' : 'roster.sendRiotId')}
-              </button>
-              {mode === 'admin' &&
-                (removing ? (
-                  <>
-                    <button
-                      className="btn btn--danger btn--sm"
-                      type="button"
-                      aria-busy={action.busy === 'remove'}
-                      disabled={action.busy !== null}
-                      onClick={() => write('remove', () => admin.removePlayer(team.id, p.id), t('roster.removed', { nickname: p.nickname }))}
-                    >
-                      {t('roster.removeConfirm', { nickname: p.nickname })}
-                    </button>
-                    <button className="btn btn--ghost btn--sm" type="button" onClick={() => setRemoving(false)}>
-                      {t('cancel')}
-                    </button>
-                  </>
-                ) : (
-                  <button className="btn btn--danger btn--sm" type="button" onClick={() => setRemoving(true)}>
-                    {t('roster.remove')}
+              )
+            ) : (
+              <>
+                {mode === 'admin' && p.riotId && (
+                  <button
+                    className="btn btn--ghost btn--sm"
+                    type="button"
+                    aria-busy={action.busy === 'refresh'}
+                    disabled={action.busy !== null}
+                    onClick={() => run('refresh', () => admin.refresh(p.id), refreshed)}
+                  >
+                    {t('roster.refresh.button')}
                   </button>
-                ))}
-            </>
-          )}
+                )}
+                <button className="btn btn--ghost btn--sm" type="button" onClick={() => setEditing(true)}>
+                  {t(mode === 'admin' ? 'roster.edit' : p.riotId ? 'roster.fixRiotId' : 'roster.sendRiotId')}
+                </button>
+                {mode === 'admin' &&
+                  (removing ? (
+                    <>
+                      <button
+                        className="btn btn--danger btn--sm"
+                        type="button"
+                        aria-busy={action.busy === 'remove'}
+                        disabled={action.busy !== null}
+                        onClick={() => write('remove', () => admin.removePlayer(team.id, p.id), t('roster.removed', { nickname: p.nickname }))}
+                      >
+                        {t('roster.removeConfirm', { nickname: p.nickname })}
+                      </button>
+                      <button className="btn btn--ghost btn--sm" type="button" onClick={() => setRemoving(false)}>
+                        {t('cancel')}
+                      </button>
+                    </>
+                  ) : (
+                    <button className="btn btn--danger btn--sm" type="button" onClick={() => setRemoving(true)}>
+                      {t('roster.remove')}
+                    </button>
+                  ))}
+              </>
+            )}
+          </div>
         </div>
       )}
     </li>
@@ -304,22 +306,20 @@ function EditPlayer({ mode, player, onDone }: { mode: Mode; player: RosterPlayer
   }
 
   return (
-    <form className="member__edit" onSubmit={submit}>
-      <div className="panel-form">
-        {mode === 'admin' && (
-          <TextField id={`${id}nickname`} label={t('form.nickname')} value={nickname} onChange={setNickname} required maxLength={24} />
-        )}
-        <TextField
-          id={`${id}riot`}
-          label={t('form.riotId')}
-          value={riotId}
-          onChange={setRiotId}
-          hint={t(mode === 'admin' ? 'form.riotIdAdminHint' : 'form.riotIdPresidentHint')}
-          required={mode === 'president'}
-          autoComplete="off"
-          spellCheck={false}
-        />
-      </div>
+    <form className="panel-form member__edit" onSubmit={submit}>
+      {mode === 'admin' && (
+        <TextField id={`${id}nickname`} label={t('form.nickname')} value={nickname} onChange={setNickname} required maxLength={24} />
+      )}
+      <TextField
+        id={`${id}riot`}
+        label={t('form.riotId')}
+        value={riotId}
+        onChange={setRiotId}
+        hint={t(mode === 'admin' ? 'form.riotIdAdminHint' : 'form.riotIdPresidentHint')}
+        required={mode === 'president'}
+        autoComplete="off"
+        spellCheck={false}
+      />
       <div className="panel-actions">
         <button className="btn btn--primary btn--sm" type="submit" aria-busy={action.busy !== null} disabled={action.busy !== null}>
           {t(mode === 'admin' ? 'roster.save' : 'roster.send')}
@@ -403,10 +403,10 @@ function AddPlayer({ mode, team, onSaved }: { mode: Mode; team: Team; onSaved: (
         </select>
       </label>
       <div className="panel-actions">
-        <button className="btn btn--primary" type="submit" aria-busy={action.busy !== null} disabled={action.busy !== null}>
+        <button className="btn btn--primary btn--sm" type="submit" aria-busy={action.busy !== null} disabled={action.busy !== null}>
           {t(mode === 'admin' ? 'add.submit' : 'add.submitPropose')}
         </button>
-        <button className="btn btn--ghost" type="button" onClick={() => setOpen(false)}>
+        <button className="btn btn--ghost btn--sm" type="button" onClick={() => setOpen(false)}>
           {t('cancel')}
         </button>
       </div>

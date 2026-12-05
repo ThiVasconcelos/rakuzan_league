@@ -1415,10 +1415,12 @@
               </div>
               <div class="member__chips"><span class="chip chip--gold"><svg class="icon" aria-hidden="true"><use href="#i-flag" /></svg>President</span></div>
               <div class="member__controls">
-                <select class="input member__position" aria-label="Pitbull's position"><option>Top</option><option selected>Jungle</option><option>Mid</option></select>
-                <button class="btn btn--ghost btn--sm" type="button">Refresh Riot data</button>
-                <button class="btn btn--ghost btn--sm" type="button">Edit</button>
-                <button class="btn btn--danger btn--sm" type="button">Remove</button>
+                <select class="input input--sm member__position" aria-label="Pitbull's position"><option>Top</option><option selected>Jungle</option><option>Mid</option></select>
+                <div class="member__actions">
+                  <button class="btn btn--ghost btn--sm" type="button">Refresh Riot data</button>
+                  <button class="btn btn--ghost btn--sm" type="button">Edit</button>
+                  <button class="btn btn--danger btn--sm" type="button">Remove</button>
+                </div>
               </div>
             </li>
             <li class="member">
@@ -1428,11 +1430,13 @@
               </div>
               <div class="member__chips"></div>
               <div class="member__controls">
-                <select class="input member__position" aria-label="Dante's position"><option>Jungle</option><option selected>Mid</option><option>Substitute</option></select>
-                <button class="btn btn--ghost btn--sm" type="button" aria-label="Make president: Dante">Make president</button>
-                <button class="btn btn--ghost btn--sm" type="button">Refresh Riot data</button>
-                <button class="btn btn--ghost btn--sm" type="button">Edit</button>
-                <button class="btn btn--danger btn--sm" type="button">Remove</button>
+                <select class="input input--sm member__position" aria-label="Dante's position"><option>Jungle</option><option selected>Mid</option><option>Substitute</option></select>
+                <div class="member__actions">
+                  <button class="btn btn--ghost btn--sm" type="button" aria-label="Make president: Dante">Make president</button>
+                  <button class="btn btn--ghost btn--sm" type="button">Refresh Riot data</button>
+                  <button class="btn btn--ghost btn--sm" type="button">Edit</button>
+                  <button class="btn btn--danger btn--sm" type="button">Remove</button>
+                </div>
               </div>
             </li>
             <li class="member">
@@ -1442,18 +1446,23 @@
               </div>
               <div class="member__chips"><span class="chip chip--accent"><svg class="icon" aria-hidden="true"><use href="#i-hourglass" /></svg>Pending</span></div>
               <div class="member__controls">
-                <button class="btn btn--primary btn--sm" type="button">Approve</button>
-                <button class="btn btn--danger btn--sm" type="button">Reject</button>
+                <div class="member__actions">
+                  <button class="btn btn--primary btn--sm" type="button">Approve</button>
+                  <button class="btn btn--danger btn--sm" type="button">Reject</button>
+                </div>
               </div>
             </li>
           </ul>
           <form class="panel-form" aria-label="Add a player">
-            <label class="field"><span class="field__label">Nickname</span><input class="input" value="Rookie" /></label>
+            <label class="field"><span class="field__label">Nickname</span><input class="input" value="Rookie" aria-describedby="manual-nick-hint" /><span class="field__hint" id="manual-nick-hint">How the site shows the player. A player who already exists with that account keeps their nickname.</span></label>
             <label class="field"><span class="field__label">Riot ID</span><input class="input" value="Rookie#BR1" /></label>
             <label class="field"><span class="field__label">Position</span><select class="input"><option>Substitute</option></select></label>
-            <button class="btn btn--primary" type="button">Add player</button>
+            <div class="panel-actions">
+              <button class="btn btn--primary btn--sm" type="submit">Add player</button>
+              <button class="btn btn--ghost btn--sm" type="button">Cancel</button>
+            </div>
           </form>
-          <p class="manual-note">Roster editor: the name links to the player page; the controls wrap under it below lg.</p>
+          <p class="manual-note">Roster editor: the name links to the player page; the controls wrap under it below lg. From lg the rows share columns, so the position select and the actions line up down the roster. Panel form: fields line up at the top whatever hint they carry; the actions take their own row.</p>
 
           <ol class="audit">
             <li class="audit__entry"><span class="audit__time">Thu 10/12 22:41</span><span class="audit__what"><span class="audit__who">Nelly</span> recorded the result 2–1 · Round 1 · JDG × MDP</span></li>
