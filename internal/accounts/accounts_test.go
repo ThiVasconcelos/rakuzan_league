@@ -34,13 +34,15 @@ type fakeRiot struct {
 func newFakeRiot() *fakeRiot {
 	return &fakeRiot{
 		accounts: map[string]riot.Account{
-			"pitbull#cat":  {PUUID: "p-pitbull", GameName: "pitbull", TagLine: "cat"},
-			"nova#br1":     {PUUID: "p-nova", GameName: "Nova", TagLine: "BR1"},
-			"gringo#na1":   {PUUID: "p-gringo", GameName: "gringo", TagLine: "NA1"},
-			"retired#old":  {PUUID: "p-retired", GameName: "Retired", TagLine: "OLD"},
-			"another#br1":  {PUUID: "p-another", GameName: "another", TagLine: "BR1"},
-			"bigode2#gar":  {PUUID: "p-bigode2", GameName: "Bigode2", TagLine: "GAR"},
-			"newcomer#new": {PUUID: "p-newcomer", GameName: "Newcomer", TagLine: "NEW"},
+			"pitbull#cat": {PUUID: "p-pitbull", GameName: "pitbull", TagLine: "cat"},
+			"nova#br1":    {PUUID: "p-nova", GameName: "Nova", TagLine: "BR1"},
+			"gringo#na1":  {PUUID: "p-gringo", GameName: "gringo", TagLine: "NA1"},
+			"retired#old": {PUUID: "p-retired", GameName: "Retired", TagLine: "OLD"},
+			"another#br1": {PUUID: "p-another", GameName: "another", TagLine: "BR1"},
+			"bigode2#gar": {PUUID: "p-bigode2", GameName: "Bigode2", TagLine: "GAR"},
+			// Riot's canonical spelling of the seed's "joão bigode#garen"
+			"joão bigode#garen": {PUUID: "p-bigode", GameName: "JOÃO BIGODE", TagLine: "GAREN"},
+			"newcomer#new":      {PUUID: "p-newcomer", GameName: "Newcomer", TagLine: "NEW"},
 		},
 		regions: map[string]string{"p-gringo": "na1"},
 		icons:   map[string]int{"p-pitbull": 4012},

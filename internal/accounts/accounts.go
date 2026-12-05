@@ -166,6 +166,9 @@ type Requests struct {
 	Claims           []Claim           `json:"claims"`           // newest first
 	FreeAgent        *FreeAgent        `json:"freeAgent"`        // this season's; null: none
 	TeamApplications []TeamApplication `json:"teamApplications"` // this season's, newest first
+	// Timezone is the season's IANA timezone, the one request times show
+	// in, as every time on the site; empty without a season.
+	Timezone string `json:"timezone"`
 }
 
 // MyRequests returns the user's own requests.
@@ -183,6 +186,9 @@ func (s *Service) MyRequests(ctx context.Context, userID int64) (Requests, error
 		return r, nil
 	}
 	if err != nil {
+		return r, err
+	}
+	if err := s.db.QueryRowContext(ctx, `SELECT timezone FROM seasons WHERE id = ?`, season).Scan(&r.Timezone); err != nil {
 		return r, err
 	}
 	fas, err := s.freeAgents(ctx, season, `f.user_id = ? ORDER BY f.created_at DESC, f.rowid DESC LIMIT 1`, userID)

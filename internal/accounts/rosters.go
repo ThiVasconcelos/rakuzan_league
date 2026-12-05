@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
@@ -472,7 +471,7 @@ func (s *Service) EditPlayer(ctx context.Context, adminID, playerID int64, nickn
 		}
 		acc = riot.Account{GameName: gameName, TagLine: tagLine}
 	}
-	newAccount := !strings.EqualFold(acc.GameName, current.GameName) || !strings.EqualFold(acc.TagLine, current.TagLine)
+	newAccount := riot.IDKey(acc.GameName+"#"+acc.TagLine) != riot.IDKey(current.GameName+"#"+current.TagLine)
 	if newAccount && riotID != "" {
 		if acc, err = s.Resolve(ctx, adminID, acc.GameName, acc.TagLine); err != nil {
 			return err

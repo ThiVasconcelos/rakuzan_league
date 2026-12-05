@@ -64,6 +64,8 @@ func TestAddPlayer(t *testing.T) {
 			setup:        func(f *fixture) { f.freePlayer("Retired", "retired", "old") },
 			wantNickname: "Retired", wantRiotID: "Retired#OLD", wantPUUID: "p-retired"},
 		{name: "rostered player", riotOn: true, team: teamJDG, nickname: "Pit", riotID: "pitbull#cat", want: ErrPlayerRostered},
+		{name: "rostered player, accented Riot ID in another case", team: teamJDG, nickname: "JB", riotID: "JOÃO BIGODE#GAREN",
+			want: ErrPlayerRostered},
 		{name: "nickname taken", riotOn: true, team: teamGEN, nickname: "KOBA", riotID: "newcomer#new", want: ErrNicknameTaken},
 		{name: "invalid nickname", team: teamGEN, nickname: " ", riotID: "newcomer#new", want: ErrInvalidNickname},
 		{name: "invalid Riot ID", team: teamGEN, nickname: "Newcomer", riotID: "newcomer", want: ErrInvalidRiotID},
@@ -376,6 +378,7 @@ func TestRiotIDRequests(t *testing.T) {
 		want   error
 	}{
 		{"held by another player", "Hugo", teamGEN, "pitbull#cat", ErrRiotIDTaken},
+		{"held by another player, accented in another case", "Hugo", teamGEN, "JOÃO BIGODE#GAREN", ErrRiotIDTaken},
 		{"player of another team", "Sato", teamGEN, "another#br1", ErrNotOnRoster},
 		{"invalid Riot ID", "Hugo", teamGEN, "hugo", ErrInvalidRiotID},
 		{"not on BR", "Hugo", teamGEN, "gringo#na1", ErrNotBR},

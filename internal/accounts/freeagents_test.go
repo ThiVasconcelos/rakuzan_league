@@ -30,6 +30,8 @@ func TestRegisterFreeAgent(t *testing.T) {
 		{name: "nickname taken", riotOn: true, nickname: "koba", riotID: "nova#br1", want: ErrNicknameTaken},
 		{name: "rostered player", riotOn: true, nickname: "Pit", riotID: "pitbull#cat", want: ErrPlayerRostered},
 		{name: "rostered player, Riot off", nickname: "Pit", riotID: "PITBULL#CAT", want: ErrPlayerRostered},
+		{name: "rostered player, accented Riot ID in another case, Riot off", nickname: "JB", riotID: "JOÃO BIGODE#GAREN",
+			want: ErrPlayerRostered},
 		{name: "player linked to another user", riotOn: true, nickname: "Ret", riotID: "retired#old", want: ErrRiotIDTaken,
 			setup: func(f *fixture) {
 				f.exec(`UPDATE players SET user_id = ? WHERE id = ?`, other, f.freePlayer("Retired", "Retired", "OLD"))

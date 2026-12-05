@@ -116,9 +116,10 @@ func (s *Service) Resolve(ctx context.Context, userID int64, gameName, tagLine s
 
 // sameRiotAccount matches the players p with an account's Riot account,
 // given as ?2 PUUID (empty when Riot is off), ?3 game name and ?4 tag line:
-// by PUUID when known, else by Riot ID, ignoring case as Riot does.
+// by PUUID when known, else by Riot ID, ignoring case as Riot does (the
+// riot_id collation).
 const sameRiotAccount = `((?2 <> '' AND p.puuid = ?2)
-	OR (p.riot_game_name = ?3 COLLATE NOCASE AND p.riot_tag_line = ?4 COLLATE NOCASE
+	OR (p.riot_game_name = ?3 COLLATE riot_id AND p.riot_tag_line = ?4 COLLATE riot_id
 	    AND (?2 = '' OR p.puuid IS NULL)))`
 
 // freeAgentPlayer returns the player a free agent registers as: the one with

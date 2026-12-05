@@ -9,12 +9,24 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
 )
 
 //go:embed migrations/*.sql
 var migrations embed.FS
+
+// The riot_id collation compares Riot IDs as Riot does, ignoring case in
+// every script (riot.IDKey); SQLite's NOCASE folds only A to Z. The driver
+// gives it to every connection it opens.
+func init() {
+	sqlite.MustRegisterCollationUtf8("riot_id", func(left, right string) int {
+		return strings.Compare(riot.IDKey(left), riot.IDKey(right))
+	})
+}
 
 // Open opens the database at path, creating it if needed, and migrates it.
 func Open(ctx context.Context, path string) (*sql.DB, error) {

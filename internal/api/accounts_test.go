@@ -129,7 +129,7 @@ func TestClaimByIconCheck(t *testing.T) {
 	}
 
 	_, me := h.me(h.nelly)
-	want := map[string]any{"id": float64(pitbull), "nickname": "Pitbull", "riotId": "pitbull#cat"}
+	want := map[string]any{"id": float64(pitbull), "nickname": "Pitbull", "riotId": "pitbull#cat", "slug": "pitbull"}
 	if !jsonEqual(me["player"], want) {
 		t.Errorf("GET /api/me player = %v, want %v", me["player"], want)
 	}

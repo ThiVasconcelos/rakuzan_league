@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -51,6 +52,22 @@ func ParseRiotID(id string) (gameName, tagLine string, ok bool) {
 		return "", "", false
 	}
 	return gameName, tagLine, true
+}
+
+// IDKey returns the key of a Riot ID ("Name#TAG", or either half): Riot IDs
+// ignore case, so two of them name the same account exactly when their keys
+// are equal. Case folds in every script, as strings.EqualFold folds it:
+// "JOÃO BIGODE#GAREN" and "joão bigode#garen" share a key. SQLite's NOCASE
+// folds only A to Z; SQL compares Riot IDs with the riot_id collation,
+// built on this key (internal/db).
+func IDKey(id string) string {
+	return strings.Map(func(r rune) rune {
+		key := r // the smallest rune of r's case orbit
+		for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+			key = min(key, f)
+		}
+		return key
+	}, id)
 }
 
 // Summoner is the summoner-v4 profile of an account.

@@ -87,8 +87,7 @@ func (s *Service) ApplyTeam(ctx context.Context, userID int64, tag, name, color 
 	case tagTaken:
 		return TeamApplication{}, ErrTagTaken
 	}
-	// Compared in Go, as validRoster does: Riot IDs ignore case in every
-	// script, and SQLite's NOCASE folds only A to Z.
+	// Compared by riot.IDKey, as validRoster does.
 	rows, err := tx.QueryContext(ctx, `
 		SELECT pl.riot_game_name || '#' || pl.riot_tag_line FROM players pl
 		JOIN roster_entries r ON r.player_id = pl.id
@@ -104,14 +103,14 @@ func (s *Service) ApplyTeam(ctx context.Context, userID int64, tag, name, color 
 			rows.Close()
 			return TeamApplication{}, err
 		}
-		rostered[strings.ToLower(riotID)] = true
+		rostered[riot.IDKey(riotID)] = true
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return TeamApplication{}, err
 	}
 	for i, p := range app.Players {
-		if rostered[strings.ToLower(p.RiotID)] {
+		if rostered[riot.IDKey(p.RiotID)] {
 			return TeamApplication{}, &PlayerError{Index: i, Err: ErrPlayerRostered}
 		}
 	}
@@ -172,7 +171,7 @@ func validRoster(players []ApplicationPlayer) ([]ApplicationPlayer, error) {
 			return fail(ErrInvalidPosition)
 		}
 		riotID := gameName + "#" + tagLine
-		nicknameKey, riotIDKey := strings.ToLower(nickname), strings.ToLower(riotID)
+		nicknameKey, riotIDKey := strings.ToLower(nickname), riot.IDKey(riotID)
 		switch {
 		case nicknames[nicknameKey]:
 			return fail(ErrDuplicateNickname)

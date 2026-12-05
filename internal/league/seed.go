@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
@@ -337,7 +336,7 @@ func upsertPlayer(ctx context.Context, tx *sql.Tx, p seedPlayer) (int64, error) 
 		return id, err
 	case err != nil:
 		return 0, err
-	case gameName == "" || strings.EqualFold(gameName, storedName.String) && strings.EqualFold(tagLine, storedTag.String):
+	case gameName == "" || riot.IDKey(gameName+"#"+tagLine) == riot.IDKey(storedName.String+"#"+storedTag.String):
 		return id, nil
 	}
 	_, err = tx.ExecContext(ctx,

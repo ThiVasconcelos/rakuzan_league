@@ -198,8 +198,8 @@ func TestMyRequests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if empty.Claims == nil || empty.FreeAgent != nil || empty.TeamApplications == nil {
-		t.Errorf("requests of a new user = %#v, want empty lists", empty)
+	if empty.Claims == nil || empty.FreeAgent != nil || empty.TeamApplications == nil || empty.Timezone != "America/Sao_Paulo" {
+		t.Errorf("requests of a new user = %#v, want empty lists in the season's timezone", empty)
 	}
 
 	cancelled := f.claim(nelly, "Hugo")
