@@ -240,7 +240,7 @@ function Fines({ notes, fixtures }: { notes: Notification[]; fixtures: Fixtures 
 function Broke({ table, write }: { table: Table; write: Write }) {
   const { t, i18n } = useTranslation('tavern')
   const n = (value: number) => formatNumber(value, i18n.language)
-  const { rules, wallet } = table
+  const { rules } = table
   // The server says whether alms are left this week (a stage has always
   // started by then: bets open with it).
   const help = [
@@ -250,9 +250,11 @@ function Broke({ table, write }: { table: Table; write: Write }) {
       body: t('broke.alms.body', { count: rules.almsPerRound, n: n(rules.almsPerRound) }),
       take: () => write.run('alms', takeAlms, () => t('broke.alms.done', { count: rules.almsPerRound, n: n(rules.almsPerRound) })),
     },
+    // Vel'Koz lends nothing for now (the user, 2026-12-06: "os Soberanos
+    // não vão dar nada a ninguém por enquanto"); the engine still can.
     {
       key: CLAIMS[1],
-      ready: wallet.loansLeft > 0,
+      ready: false,
       body: t('broke.loan.body', {
         count: rules.loansPerSeason,
         n: n(rules.loansPerSeason),

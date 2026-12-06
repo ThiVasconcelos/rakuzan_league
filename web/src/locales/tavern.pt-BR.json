@@ -53,12 +53,16 @@
     "velkoz": {
       "1": "\"Fiado? Cinquenta agora, setenta e cinco depois. Eu nunca esqueço. Eu nunca esqueci nada, na verdade.\"",
       "2": "\"Seu saldo é um dado interessante. Zero é um dado ainda mais interessante.\"",
-      "3": "\"Toda dívida é conhecimento. Toda dívida comigo é conhecimento meu.\" Os tentáculos balançam."
+      "3": "\"Toda dívida é conhecimento. Toda dívida comigo é conhecimento meu.\" Os tentáculos balançam.",
+      "refuse": "\"Fiado? Não. Os Soberanos não vão dar nada a ninguém por enquanto. Some da minha frente antes que eu te disseque.\""
     },
     "samira": {
       "1": "\"Zerou? Vem cá, uma vez por semana eu salvo quem se afundou. Vinte Krakens. Não gasta tudo de uma vez — ou gasta, eu não sou sua mãe.\"",
       "2": "\"Estilo é apostar tudo e sorrir quando dá errado. Eu dou a esmola, o sorriso é por sua conta.\"",
-      "3": "\"A lareira é de graça. O resto aqui, não.\""
+      "3": "\"A lareira é de graça. O resto aqui, não.\"",
+      "notBroke": "\"Esmola? Com Kraken no bolso? Vai apostar, vai.\" Samira nem levanta.",
+      "taken": "\"Já te dei esta semana. Volta segunda. Ou aprende a apostar.\"",
+      "gave": "\"Toma, {{n}} Krakens. Não gasta tudo de uma vez — ou gasta, eu não sou sua mãe.\""
     },
     "sivir": {
       "1": "\"Não apostou na série? Eu reparei. Eu sempre reparo.\" Ela sorri.",
@@ -67,7 +71,8 @@
     },
     "garen": {
       "1": "\"Senta. Hoje tem série. Você sabe o que acontece com quem não aposta.\""
-    }
+    },
+    "sit": "Sentar com o Garen"
   },
   "door": {
     "knock": "Bater na porta",
@@ -174,7 +179,7 @@
       "title": "O fiado do Vel'Koz",
       "body_one": "{{amount}} agora, {{repayment}} de volta dos seus próximos ganhos. Uma vez por temporada.",
       "body_other": "{{amount}} agora, {{repayment}} de volta dos seus próximos ganhos. Até {{n}} vezes por temporada.",
-      "used": "O Vel'Koz já te emprestou nesta temporada.",
+      "used": "O Vel'Koz não está emprestando pra ninguém por enquanto.",
       "take": "Pegar com o Vel'Koz",
       "done_one": "O Vel'Koz te emprestou {{n}} Kraken. Ele está de olho.",
       "done_other": "O Vel'Koz te emprestou {{n}} Krakens. Ele está de olho."

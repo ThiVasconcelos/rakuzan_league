@@ -64,8 +64,12 @@ Movement is point to point (click or arrow keys), not free WASD.
    and choices inside the bar, no free movement): a "Talk to X" button per
    regular shows one of their lines (random, `talk.<who>.N`) and the model
    hops with a nod; the cat in the alley answers as Neeko would. By the
-   fire, Vel'Koz's loan and Samira's alms open the window straight on the
-   bets view; a **slot machine cabinet** by the right wall (its own stop,
+   fire, "Pedir esmola à Samira" takes the alms right there when it is
+   the week's turn and the player is broke, else she brushes them off;
+   "Pedir fiado ao Vel'Koz" is a rude refusal — **loans are off for now**
+   (the user, 2026-12-06: "os Soberanos não vão dar nada a ninguém por
+   enquanto"; the window's broke panel says so too, the engine keeps
+   `TakeLoan`); "Sentar com o Garen" walks straight to the table; a **slot machine cabinet** by the right wall (its own stop,
    between the floor and the table) opens it on the Rengarzinho view.
    **Sivir's robbery:** the table is read once when the page loads; if it
    carries fines, then on walking in Sivir steps up to the door, the

@@ -1651,7 +1651,8 @@ readable HTML, never part of the 3D render. Styles: `web/src/tavern/tavern.css`.
   picked, a line asking for one. Place or Change (primary `sm`) and the
   panel status line.
 - **Broke:** while broke, a `warning`-edged panel above the series:
-  Samira's alms and Vel'Koz's tab, each a line with its terms and a
+  Samira's alms and Vel'Koz's tab (the tab's button stays disabled while
+  loans are off, 2026-12-06), each a line with its terms and a
   primary `sm` button; spent, the line says so and the button is disabled.
   A claim that lifts the balance closes the panel; its status line moves
   under the balance.

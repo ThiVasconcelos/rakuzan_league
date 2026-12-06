@@ -124,6 +124,17 @@ export class World {
     return true
   }
 
+  // Straight to a stop of the current stage (the floor's "sit with
+  // Garen" walks to the table); false while moving or if it is not here.
+  walkTo(id: StopId): boolean {
+    const index = this.stage.stops.findIndex((s) => s.id === id)
+    if (this.moving || index < 0 || index === this.stopIndex) return false
+    this.stopIndex = index
+    const stop = this.stage.stops[index]
+    void this.travel(stop).then(() => this.options.onStop(stop.id))
+    return true
+  }
+
   // Step up to the door, knock three times, and the slot opens.
   async knock() {
     await this.travel(this.alley.door.peek)

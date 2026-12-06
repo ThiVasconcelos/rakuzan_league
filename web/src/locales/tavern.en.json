@@ -53,12 +53,16 @@
     "velkoz": {
       "1": "\"A loan? Fifty now, seventy-five later. I never forget. I have never forgotten anything, in fact.\"",
       "2": "\"Your balance is an interesting datum. Zero is an even more interesting one.\"",
-      "3": "\"Every debt is knowledge. Every debt to me is my knowledge.\" The tentacles sway."
+      "3": "\"Every debt is knowledge. Every debt to me is my knowledge.\" The tentacles sway.",
+      "refuse": "\"A loan? No. The Sovereigns give nothing to anyone for now. Out of my sight before I dissect you.\""
     },
     "samira": {
       "1": "\"Hit zero? Come here, once a week I save whoever sank. Twenty Krakens. Don't spend it all at once — or do, I'm not your mother.\"",
       "2": "\"Style is betting it all and smiling when it goes wrong. I hand out the alms, the smile is on you.\"",
-      "3": "\"The fire is free. Nothing else here is.\""
+      "3": "\"The fire is free. Nothing else here is.\"",
+      "notBroke": "\"Alms? With Krakens in your pocket? Go bet.\" Samira doesn't even get up.",
+      "taken": "\"I gave you some this week already. Come back Monday. Or learn to bet.\"",
+      "gave": "\"Here, {{n}} Krakens. Don't spend it all at once — or do, I'm not your mother.\""
     },
     "sivir": {
       "1": "\"Didn't bet on the series? I noticed. I always notice.\" She smiles.",
@@ -67,7 +71,8 @@
     },
     "garen": {
       "1": "\"Sit. There's a series today. You know what happens to those who don't bet.\""
-    }
+    },
+    "sit": "Sit with Garen"
   },
   "door": {
     "knock": "Knock on the door",
@@ -174,7 +179,7 @@
       "title": "Vel'Koz's tab",
       "body_one": "{{amount}} now, {{repayment}} back from your next winnings. Once per season.",
       "body_other": "{{amount}} now, {{repayment}} back from your next winnings. Up to {{n}} times per season.",
-      "used": "Vel'Koz already lent you money this season.",
+      "used": "Vel'Koz is lending to nobody for now.",
       "take": "Borrow from Vel'Koz",
       "done_one": "Vel'Koz lent you {{n}} Kraken. He's watching.",
       "done_other": "Vel'Koz lent you {{n}} Krakens. He's watching."

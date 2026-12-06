@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore }
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { formatNumber } from '../format'
-import { type Table, type TableState, useTable } from './bets/api'
+import { errorOf, type Table, type TableState, takeAlms, useTable } from './bets/api'
 import type { Tab } from './bets/BetScreen'
 import { isPassword, readFlag, writeFlag } from './progress'
 import { SystemWindow } from './SystemWindow'
@@ -22,7 +22,7 @@ const FIRST_STOPS: readonly StopId[] = ['mouth', 'inside']
 const COMPANY: Partial<Record<StopId, readonly Who[]>> = {
   lamps: ['cat'],
   bar: ['gragas', 'kaisa'],
-  floor: ['velkoz', 'samira', 'sivir'],
+  floor: ['samira', 'sivir'],
 }
 const LINES: Record<Who, number> = { cat: 4, gragas: 3, kaisa: 3, velkoz: 3, samira: 3, sivir: 3, garen: 1 }
 
@@ -174,6 +174,39 @@ function Walk({ onFail, table }: { onFail: () => void; table: TableHandle }) {
     }
   }
 
+  // Samira's alms from the floor: she gives them only when it is the
+  // week's turn and the player is broke; otherwise a brush-off (the user,
+  // 2026-12-06). Vel'Koz lends nothing for now: a rude refusal.
+  const askSamira = async () => {
+    if (busy) return
+    world.current?.talk('samira')
+    const state = table.state
+    if (state.status !== 'ready') return
+    if (!state.table.wallet.broke) {
+      setSaid(t('talk.samira.notBroke'))
+      return
+    }
+    if (!state.table.almsReady) {
+      setSaid(t('talk.samira.taken'))
+      return
+    }
+    setMoving(true)
+    try {
+      const answer = await takeAlms()
+      table.show(answer)
+      setSaid(t('talk.samira.gave', { n: formatNumber(state.table.rules.almsPerRound, i18n.language) }))
+    } catch (err) {
+      setSaid(t(`errors.${errorOf(err).code}`))
+    } finally {
+      setMoving(false)
+    }
+  }
+  const askVelkoz = () => {
+    if (busy) return
+    world.current?.talk('velkoz')
+    setSaid(t('talk.velkoz.refuse'))
+  }
+
   // Addressing someone: they react, and say one of their lines.
   const talk = (who: Who) => {
     if (busy) return
@@ -227,11 +260,21 @@ function Walk({ onFail, table }: { onFail: () => void; table: TableHandle }) {
             ))}
             {stop === 'floor' && (
               <>
-                <button className="btn btn--ghost btn--sm" type="button" disabled={busy} onClick={() => open('bets')}>
+                <button className="btn btn--ghost btn--sm" type="button" disabled={busy} onClick={askSamira}>
+                  {t('talk.ask.samira')}
+                </button>
+                <button className="btn btn--ghost btn--sm" type="button" disabled={busy} onClick={askVelkoz}>
                   {t('talk.ask.velkoz')}
                 </button>
-                <button className="btn btn--ghost btn--sm" type="button" disabled={busy} onClick={() => open('bets')}>
-                  {t('talk.ask.samira')}
+                <button
+                  className="btn btn--primary btn--sm"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    if (world.current?.walkTo('table')) setMoving(true)
+                  }}
+                >
+                  {t('talk.sit')}
                 </button>
               </>
             )}
