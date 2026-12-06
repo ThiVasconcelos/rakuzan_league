@@ -347,6 +347,7 @@ export interface Profile {
   ranks: { solo: Rank | null; flex: Rank | null }
   firstGame: string | null
   minGames: number // the fewest games a queue, an axis or a ranked role needs
+  pending?: number // the card queue's matches discovered but not fetched yet: the card is still filling in
 }
 
 // GET /api/players/{id}/champions — the champion table at a role and view

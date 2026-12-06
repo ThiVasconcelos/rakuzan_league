@@ -1380,7 +1380,15 @@ ID an admin edits — gets one background refresh at once
 (`accounts.Service.Collect` → `ingest.Refresh`, bounded like the admin's
 refresh), so their card shows up before the next periodic run. The
 approval itself never waits; a failed refresh is logged and the periodic
-run retries.
+run retries. **A refresh that leaves work** (the caps, the deadline) kicks
+the collector (`ingest.Kick`): the periodic run starts at once instead of
+at its next tick, one run at a time, and fetches the rest at the
+background share of the limit — a new account's whole season (hundreds of
+matches) lands within the hour, not after it (the user, 2026-12-06: the
+MDP accounts approved at 19:13–19:55 showed 25 games "since Nov 8" while
+~1,200 details sat in the queue). Meanwhile the player page says the card
+is still filling in and how many matches are left (`extras.pending`),
+never that the API reaches no further.
 
 **PUUIDs are encrypted per application** (found 2026-12-05): the same
 player has a different PUUID under the development key and under the

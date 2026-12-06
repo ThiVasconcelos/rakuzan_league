@@ -11,11 +11,28 @@
   },
   "badge": {
     "game": {
-      "deathless": { "label": "Sem mortes", "tip": "Terminou o jogo sem morrer." },
-      "pentakill": { "label": "Pentakill", "tip_one": "{{count}} pentakill neste jogo.", "tip_other": "{{count}} pentakills neste jogo." },
-      "perfectGame": { "label": "Perfeito", "tip": "Jogo perfeito segundo a Riot: sem mortes e com participação alta." },
-      "objectiveSteal": { "label": "Roubo", "tip_one": "{{count}} objetivo roubado neste jogo.", "tip_other": "{{count}} objetivos roubados neste jogo." },
-      "firstBlood": { "label": "First Blood", "tip": "Participou do First Blood, o primeiro abate do jogo." }
+      "deathless": {
+        "label": "Sem mortes",
+        "tip": "Terminou o jogo sem morrer."
+      },
+      "pentakill": {
+        "label": "Pentakill",
+        "tip_one": "{{count}} pentakill neste jogo.",
+        "tip_other": "{{count}} pentakills neste jogo."
+      },
+      "perfectGame": {
+        "label": "Perfeito",
+        "tip": "Jogo perfeito segundo a Riot: sem mortes e com participação alta."
+      },
+      "objectiveSteal": {
+        "label": "Roubo",
+        "tip_one": "{{count}} objetivo roubado neste jogo.",
+        "tip_other": "{{count}} objetivos roubados neste jogo."
+      },
+      "firstBlood": {
+        "label": "First Blood",
+        "tip": "Participou do First Blood, o primeiro abate do jogo."
+      }
     },
     "tile": {
       "tip": "{{name}}: {{value}} · típico {{reference}}",
@@ -43,56 +60,56 @@
     "games_other": "{{count}} partidas juntos · {{wins}} vitórias",
     "failed": "Não deu para salvar a escolha. Tente de novo."
   },
-    "championship": {
-      "empty": "Nenhum jogo do campeonato registrado ainda.",
-      "kda": "{{kills}} / {{deaths}} / {{assists}}",
-      "recordValue": "{{wins}}V-{{losses}}D",
-      "at": "{{position}} ({{count}})",
-      "roles": {
-        "title": "Campeonato por função",
-        "sub_one": "Médias de cada função em {{count}} jogo do campeonato que conta. Por jogo para abates, mortes e assistências; por minuto para o resto. Nada é ranking.",
-        "sub_other": "Médias de cada função nos {{count}} jogos do campeonato que contam. Por jogo para abates, mortes e assistências; por minuto para o resto. Nada é ranking.",
-        "role": "Função",
-        "lines": "Jogos",
-        "players": "Jogadores",
-        "kdaShort": "A / M / A",
-        "kdaLong": "Abates, mortes e assistências por jogo",
-        "csPerMin": "CS/min",
-        "damagePerMin": "Dano/min",
-        "goldPerMin": "Ouro/min",
-        "visionPerMin": "Visão/min",
-        "kpShort": "PA",
-        "kpLong": "Participação em abates"
+  "championship": {
+    "empty": "Nenhum jogo do campeonato registrado ainda.",
+    "kda": "{{kills}} / {{deaths}} / {{assists}}",
+    "recordValue": "{{wins}}V-{{losses}}D",
+    "at": "{{position}} ({{count}})",
+    "roles": {
+      "title": "Campeonato por função",
+      "sub_one": "Médias de cada função em {{count}} jogo do campeonato que conta. Por jogo para abates, mortes e assistências; por minuto para o resto. Nada é ranking.",
+      "sub_other": "Médias de cada função nos {{count}} jogos do campeonato que contam. Por jogo para abates, mortes e assistências; por minuto para o resto. Nada é ranking.",
+      "role": "Função",
+      "lines": "Jogos",
+      "players": "Jogadores",
+      "kdaShort": "A / M / A",
+      "kdaLong": "Abates, mortes e assistências por jogo",
+      "csPerMin": "CS/min",
+      "damagePerMin": "Dano/min",
+      "goldPerMin": "Ouro/min",
+      "visionPerMin": "Visão/min",
+      "kpShort": "PA",
+      "kpLong": "Participação em abates"
+    },
+    "meta": {
+      "title": "Meta de campeões",
+      "sub": "Todo campeão escolhido no campeonato: jogos, resultado e onde foi jogado. A ordem é por jogos ou por nome — nunca por vitórias.",
+      "order": "Ordem",
+      "by": {
+        "games": "Por jogos",
+        "name": "Por nome"
       },
-      "meta": {
-        "title": "Meta de campeões",
-        "sub": "Todo campeão escolhido no campeonato: jogos, resultado e onde foi jogado. A ordem é por jogos ou por nome — nunca por vitórias.",
-        "order": "Ordem",
-        "by": {
-          "games": "Por jogos",
-          "name": "Por nome"
-        },
-        "champion": "Campeão",
-        "games": "Jogos",
-        "record": "V-D",
-        "rate": "Vitórias",
-        "players": "Jogadores",
-        "where": "Onde"
-      }
-    },
-    "matchups": {
-      "title": "Confrontos de rota como {{position}}",
-      "note_one": "Quem você enfrentou na sua rota em {{count}} ranqueada com oponente conhecido; aparecem campeões com {{min}}+ jogos, por jogos — nunca por vitórias.",
-      "note_other": "Quem você enfrentou na sua rota em {{count}} ranqueadas com oponente conhecido; aparecem campeões com {{min}}+ jogos, por jogos — nunca por vitórias.",
-      "none": "Nenhum campeão enfrentado {{min}}+ vezes na rota ainda ({{count}} ranqueadas com oponente conhecido).",
-      "recordValue": "{{wins}}V-{{losses}}D",
-      "column": {
-        "champion": "Campeão enfrentado",
-        "games": "Jogos",
-        "record": "V-D",
-        "rate": "Vitórias"
-      }
-    },
+      "champion": "Campeão",
+      "games": "Jogos",
+      "record": "V-D",
+      "rate": "Vitórias",
+      "players": "Jogadores",
+      "where": "Onde"
+    }
+  },
+  "matchups": {
+    "title": "Confrontos de rota como {{position}}",
+    "note_one": "Quem você enfrentou na sua rota em {{count}} ranqueada com oponente conhecido; aparecem campeões com {{min}}+ jogos, por jogos — nunca por vitórias.",
+    "note_other": "Quem você enfrentou na sua rota em {{count}} ranqueadas com oponente conhecido; aparecem campeões com {{min}}+ jogos, por jogos — nunca por vitórias.",
+    "none": "Nenhum campeão enfrentado {{min}}+ vezes na rota ainda ({{count}} ranqueadas com oponente conhecido).",
+    "recordValue": "{{wins}}V-{{losses}}D",
+    "column": {
+      "champion": "Campeão enfrentado",
+      "games": "Jogos",
+      "record": "V-D",
+      "rate": "Vitórias"
+    }
+  },
   "records": {
     "title": "Recordes nas ranqueadas",
     "since": "Melhor partida em cada número, nas {{count}} ranqueadas desde {{from}}.",
@@ -636,6 +653,8 @@
     "highlights": "Destaques",
     "games_one": "Carta feita com {{count}} partida ranqueada {{queue}}, de {{from}} até hoje — a API da Riot não alcança partidas mais antigas.",
     "games_other": "Carta feita com {{count}} partidas ranqueadas {{queue}}, de {{from}} até hoje — a API da Riot não alcança partidas mais antigas.",
+    "collecting_one": "Carta feita com {{count}} partida ranqueada {{queue}}, de {{from}} até hoje. Ainda estamos coletando mais {{pending}} partidas: a carta se completa nas próximas horas.",
+    "collecting_other": "Carta feita com {{count}} partidas ranqueadas {{queue}}, de {{from}} até hoje. Ainda estamos coletando mais {{pending}} partidas: a carta se completa nas próximas horas.",
     "noGames": "Nenhuma partida ranqueada desta temporada encontrada ainda.",
     "flexFallback": "Com menos de {{min}} partidas Solo/Duo, a carta usa a Flex.",
     "reference": "Os atributos usam referências fixas (benchmark {{version}}), sem comparar com jogadores da liga.",

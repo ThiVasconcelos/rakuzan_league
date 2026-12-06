@@ -63,6 +63,24 @@ func New(db *sql.DB, client Riot, logger *slog.Logger, since time.Time) *Ingeste
 	return &Ingester{db: db, riot: client, logger: logger, since: since, now: time.Now}
 }
 
+// wake is the process-wide signal that a collection run should start now:
+// a Refresh that left work (an approval's, an admin's) kicks it, and the
+// server's collector loop (cmd/server) runs ahead of its interval. One
+// slot: kicks while a run is pending fold into it.
+var wake = make(chan struct{}, 1)
+
+// Kick asks for a collection run as soon as the collector is free. It
+// never blocks.
+func Kick() {
+	select {
+	case wake <- struct{}{}:
+	default:
+	}
+}
+
+// Woken is the channel Kick signals on, for the collector loop.
+func Woken() <-chan struct{} { return wake }
+
 // Run links accounts, snapshots ranks, discovers match IDs, fetches match
 // details, derives the card rows and fetches timelines, in that order. A Riot error about one player or match is
 // logged and skipped, and the next run retries it. A rejected key, the rate

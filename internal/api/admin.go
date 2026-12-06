@@ -506,8 +506,13 @@ func (s *server) collect(playerID int64) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), refreshTime)
 		defer cancel()
-		if _, err := s.ingest.Refresh(ctx, playerID); err != nil {
+		done, err := s.ingest.Refresh(ctx, playerID)
+		if err != nil {
 			s.log.Error("collection on approval failed", "player", playerID, "err", err)
+			return
+		}
+		if !done.Complete {
+			ingest.Kick() // the rest of their history: the collector runs now, not at its next tick
 		}
 	}()
 }
@@ -533,6 +538,9 @@ func (s *server) adminRefresh(w http.ResponseWriter, r *http.Request) {
 	done, err := s.ingest.Refresh(ctx, id)
 	if err == nil {
 		s.audit(r, "player.refresh", fmt.Sprintf("player:%d", id), done)
+		if !done.Complete {
+			ingest.Kick()
+		}
 	}
 	s.writePanel(w, http.StatusOK, done, err)
 }

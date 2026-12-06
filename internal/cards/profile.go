@@ -169,12 +169,19 @@ func front(ctx context.Context, db *sql.DB, s *subject) (Front, []championTotals
 //	{
 //	  "ranks": {"solo": Rank | null, "flex": Rank | null},
 //	  "firstGame": "2026-02-22T12:34:30Z" | null,
-//	  "minGames": 15
+//	  "minGames": 15,
+//	  "pending": 0
 //	}
+//
+// pending counts the card queue's matches discovered but not fetched yet
+// (a newly approved account's history, still being collected): the page
+// says the card is still filling in rather than that the API reaches no
+// further (the user, 2026-12-06).
 type Extras struct {
 	Ranks     Ranks      `json:"ranks"`
 	FirstGame *time.Time `json:"firstGame"`
 	MinGames  int        `json:"minGames"`
+	Pending   int        `json:"pending"`
 }
 
 type Ranks struct {
@@ -214,6 +221,11 @@ func BuildExtras(ctx context.Context, db *sql.DB, puuid string, cardQueue *strin
 			return Extras{}, fmt.Errorf("first card game: %w", err)
 		}
 		extras.FirstGame = &at
+	}
+	if err := db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM player_matches pm LEFT JOIN riot_matches m ON m.match_id = pm.match_id
+		WHERE pm.puuid = ? AND pm.queue_id = ? AND m.match_id IS NULL`, puuid, q.id).Scan(&extras.Pending); err != nil {
+		return Extras{}, fmt.Errorf("count pending matches: %w", err)
 	}
 	return extras, nil
 }

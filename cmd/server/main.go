@@ -162,7 +162,7 @@ func serve(ctx context.Context, cfg config.Config, conn *sql.DB, logger *slog.Lo
 	default:
 		logger.Info("riot collection on", "every", cfg.IngestInterval, "since", cfg.RankedSince.Format(time.DateOnly))
 		collect := collector(cfg, conn, client, tourney, logger)
-		wg.Go(func() { every(ctx, "ingest", collect, cfg.IngestInterval, logger) })
+		wg.Go(func() { every(ctx, "ingest", collect, cfg.IngestInterval, ingest.Woken(), logger) })
 	}
 	logger.Info("tournament codes", "mode", tourney.Mode())
 	if tourney.Mode() == riot.TournamentReal {
@@ -172,7 +172,7 @@ func serve(ctx context.Context, cfg config.Config, conn *sql.DB, logger *slog.Lo
 			every(ctx, "tournament watch", func(ctx context.Context) error {
 				_, err := tourney.Watch(ctx)
 				return err
-			}, tournament.WatchInterval, logger)
+			}, tournament.WatchInterval, nil, logger)
 		})
 	}
 	tavern := bets.New(conn, bets.DefaultRules())
@@ -182,7 +182,7 @@ func serve(ctx context.Context, cfg config.Config, conn *sql.DB, logger *slog.Lo
 				return err
 			}
 			return nil // nothing to bet on before a season is seeded
-		}, betsSyncInterval, logger)
+		}, betsSyncInterval, nil, logger)
 	})
 
 	if cfg.Auth.ClientID == "" {
@@ -219,7 +219,10 @@ const betsSyncInterval = time.Minute
 // every calls job now and then interval after each call returns, so runs
 // never overlap, until ctx is done. A failed run is logged as "<name>
 // failed"; the next one retries.
-func every(ctx context.Context, name string, job func(context.Context) error, interval time.Duration, logger *slog.Logger) {
+// every runs job now and then every interval, or sooner when wake signals
+// (nil: never) — the collector runs ahead of its interval once an approval
+// or a refresh leaves matches to fetch (ingest.Kick).
+func every(ctx context.Context, name string, job func(context.Context) error, interval time.Duration, wake <-chan struct{}, logger *slog.Logger) {
 	for {
 		if err := job(ctx); err != nil && ctx.Err() == nil {
 			logger.Error(name+" failed", "err", err)
@@ -228,6 +231,8 @@ func every(ctx context.Context, name string, job func(context.Context) error, in
 		case <-ctx.Done():
 			return
 		case <-time.After(interval):
+		case <-wake:
+			logger.Info(name + " woken early")
 		}
 	}
 }

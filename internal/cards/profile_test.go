@@ -84,6 +84,14 @@ func TestBuildExtras(t *testing.T) {
 	if want := time.Date(2026, 11, 1, 20, 0, 0, 0, time.UTC); got.FirstGame == nil || !got.FirstGame.Equal(want) {
 		t.Errorf("first game = %v, want %v", got.FirstGame, want)
 	}
+	if got.Pending != 0 {
+		t.Errorf("pending = %d, want 0", got.Pending)
+	}
+	// A match discovered but not fetched yet counts as pending.
+	f.insert(`INSERT INTO player_matches (puuid, match_id, queue_id) VALUES ('high', 'BR1_pending', 420)`)
+	if again, err := BuildExtras(t.Context(), f.db, "high", c.Queue); err != nil || again.Pending != 1 {
+		t.Errorf("pending after a discovered match = %d, %v; want 1", again.Pending, err)
+	}
 
 	none, err := BuildExtras(t.Context(), f.db, "", nil)
 	if err != nil || none.Ranks.Solo != nil || none.FirstGame != nil {

@@ -600,7 +600,9 @@ function Details({ front, base, profile, claimable, error, retry, onDetails, rol
           {ranked && (
           <p className="player-details__note">
             {card.queue && base.firstGame
-              ? t('details.games', { count: card.games, queue: t(`queue.${card.queue}`), from: day(base.firstGame) })
+              ? (base.pending ?? 0) > 0
+                ? t('details.collecting', { count: card.games, queue: t(`queue.${card.queue}`), from: day(base.firstGame), pending: base.pending })
+                : t('details.games', { count: card.games, queue: t(`queue.${card.queue}`), from: day(base.firstGame) })
               : t('details.noGames')}
             {card.queue === 'flex' && card.status === 'ok' && <> {t('details.flexFallback', { min: base.minGames })}</>}
             {card.axes.ranked && <> {t('details.reference', { version: card.axes.benchmark })}</>}

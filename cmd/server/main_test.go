@@ -87,7 +87,7 @@ func TestEvery(t *testing.T) {
 					return nil
 				}
 				var log bytes.Buffer
-				every(ctx, "ingest", collect, 6*time.Hour, slog.New(slog.NewTextHandler(&log, nil)))
+				every(ctx, "ingest", collect, 6*time.Hour, nil, slog.New(slog.NewTextHandler(&log, nil)))
 
 				if want := []time.Duration{0, 7 * time.Hour}; !slices.Equal(starts, want) {
 					t.Errorf("runs started at %v, want %v", starts, want)
