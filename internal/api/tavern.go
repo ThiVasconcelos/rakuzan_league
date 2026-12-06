@@ -36,6 +36,7 @@ var tavernErrors = []struct {
 	{bets.ErrNoStage, http.StatusConflict, "no_stage"},
 	{bets.ErrAlmsTaken, http.StatusConflict, "alms_taken"},
 	{bets.ErrLoanLimit, http.StatusConflict, "loan_limit"},
+	{bets.ErrSlowDown, http.StatusTooManyRequests, "slow_down"},
 }
 
 // tavernRoutes registers the routes for the tavern's bets. Every answer is
@@ -45,6 +46,7 @@ func (s *server) tavernRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/tavern/bets", s.requireParticipant(s.tavernBet))
 	mux.HandleFunc("POST /api/tavern/alms", s.requireParticipant(s.tavernAlms))
 	mux.HandleFunc("POST /api/tavern/loan", s.requireParticipant(s.tavernLoan))
+	mux.HandleFunc("POST /api/tavern/slot", s.requireParticipant(s.tavernSlot))
 }
 
 // participantHandler is a tavern handler: playerID is the player the
@@ -107,6 +109,25 @@ func (s *server) tavernAlms(w http.ResponseWriter, r *http.Request, playerID int
 // tavernLoan takes Vel'Koz's loan for a broke player.
 func (s *server) tavernLoan(w http.ResponseWriter, r *http.Request, playerID int64) {
 	s.writeTable(w, r, playerID, s.bets.TakeLoan(r.Context(), playerID, s.now()))
+}
+
+// tavernSlot pulls the slot machine's lever once: 200 the spin
+// (bets.Spin); 409 broke without Krakens for it (the day's free spin
+// excepted), 429 slow_down faster than one a second.
+func (s *server) tavernSlot(w http.ResponseWriter, r *http.Request, playerID int64) {
+	spin, err := s.bets.SpinSlot(r.Context(), playerID, s.now())
+	for _, e := range tavernErrors {
+		if errors.Is(err, e.err) {
+			writeError(w, e.status, e.code)
+			return
+		}
+	}
+	if err != nil {
+		s.fail(w, "slot machine", err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, spin)
 }
 
 // writeTable answers a tavern request: the write's refusal as its code, or

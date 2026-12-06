@@ -11,12 +11,15 @@ import { type ErrorCode, errorOf, type Notification, type Outcome, type Table, t
 import { type Fixtures, fixturesOf, useFixtureName } from './fixtures'
 import { Leaderboard } from './Leaderboard'
 import { SeriesBet } from './SeriesBet'
+import { SlotMachine } from './SlotMachine'
 import { type Write, WriteStatus } from './WriteStatus'
 
 // The bet screen inside the system window (docs/tavern.md): the wallet,
-// Sivir's news, the open series, the broke's way out and the alley's rich.
+// Sivir's news, the open series, the broke's way out, the slot machine and
+// the alley's rich.
 
-type Tab = 'bets' | 'rich'
+type Tab = 'bets' | 'slot' | 'rich'
+const TABS: Tab[] = ['bets', 'slot', 'rich']
 
 // The broke's two ways out, each a write of its own.
 const CLAIMS = ['alms', 'loan'] as const
@@ -153,7 +156,7 @@ function Board({ table, season, onTable }: { table: Table; season: Season; onTab
       <Fines notes={table.notifications} fixtures={fixtures} />
 
       <div className="segmented bet-screen__tabs" role="group" aria-label={t('tabs.label')}>
-        {(['bets', 'rich'] as const).map((id) => (
+        {TABS.map((id) => (
           <button key={id} className="segmented__option" type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>
             {t(`tabs.${id}`)}
           </button>
@@ -187,6 +190,8 @@ function Board({ table, season, onTable }: { table: Table; season: Season; onTab
           </section>
           <History table={table} fixtures={fixtures} />
         </>
+      ) : tab === 'slot' ? (
+        <SlotMachine table={table} onTable={onTable} />
       ) : (
         <Leaderboard table={table} />
       )}
@@ -225,7 +230,7 @@ function Broke({ table, write }: { table: Table; write: Write }) {
   const { t, i18n } = useTranslation('tavern')
   const n = (value: number) => formatNumber(value, i18n.language)
   const { rules, wallet } = table
-  // The server says whether alms are left this stage (a stage has always
+  // The server says whether alms are left this week (a stage has always
   // started by then: bets open with it).
   const help = [
     {

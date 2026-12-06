@@ -39,6 +39,11 @@
   --color-ball: #e8772e;
   --color-ball-seam: #1c0e06;
 
+  /* Neon — the tavern's slot machine only (docs/tavern.md): its chasing
+     bulbs and the glow of a win. Never on the site proper. */
+  --color-neon-pink: #ff4fa3;
+  --color-neon-cyan: #3fe0ff;
+
   /* Overlays */
   --color-backdrop: rgb(0 0 0 / 0.72);
   --color-nav-bg: rgb(12 12 14 / 0.88);

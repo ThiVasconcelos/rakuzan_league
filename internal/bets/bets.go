@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"time"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
@@ -28,7 +29,11 @@ const (
 	KindPotPayout     Kind = "pot_payout"     // the pot shared by the final's winners
 	KindLoan          Kind = "loan"           // Vel'Koz lends
 	KindLoanRepayment Kind = "loan_repayment" // Vel'Koz takes it back from a payout
-	KindAlms          Kind = "alms"           // Samira, once per stage while broke
+	KindAlms          Kind = "alms"           // Samira, once a week while broke
+	KindSlotSpin      Kind = "slot_spin"      // the slot machine's cost
+	KindSlotWin       Kind = "slot_win"       // what a spin paid
+	KindSlotLoss      Kind = "slot_loss"      // what a spin took (Teemo, Kai'Sa, Garen's tax, Sivir)
+	KindJackpot       Kind = "jackpot"        // the pool: fed by every spin, emptied by a hit; never the alley pot
 )
 
 var (
@@ -43,7 +48,7 @@ var (
 	ErrStakeTooHigh   = errors.New("bets: stake above the balance")
 	ErrNotBroke       = errors.New("bets: not broke")
 	ErrNoStage        = errors.New("bets: no stage has started")
-	ErrAlmsTaken      = errors.New("bets: alms already taken this stage")
+	ErrAlmsTaken      = errors.New("bets: alms already taken this week")
 	ErrLoanLimit      = errors.New("bets: no loans left this season")
 )
 
@@ -53,15 +58,27 @@ const (
 	debtSQL    = `((SELECT COALESCE(SUM(owed), 0) FROM loans WHERE player_id = ?1 AND season_id = ?2) +
 		(SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE player_id = ?1 AND season_id = ?2 AND kind = 'loan_repayment'))`
 	loansSQL = `(SELECT COUNT(*) FROM loans WHERE player_id = ?1 AND season_id = ?2)`
-	potSQL   = `SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE player_id IS NULL`
+	potSQL   = `SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE player_id IS NULL AND kind <> 'jackpot'`
 )
 
 type Engine struct {
 	db    *sql.DB
 	rules Rules
+	rand  func() *rand.Rand // the slot machine's dice; tests seed it
 }
 
-func New(db *sql.DB, rules Rules) *Engine { return &Engine{db: db, rules: rules} }
+func New(db *sql.DB, rules Rules) *Engine {
+	return &Engine{db: db, rules: rules, rand: func() *rand.Rand { return rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())) }}
+}
+
+// Seed makes the slot machine's dice deterministic, for tests.
+func (e *Engine) Seed(seed uint64) {
+	var n uint64
+	e.rand = func() *rand.Rand {
+		n++
+		return rand.New(rand.NewPCG(seed, n))
+	}
+}
 
 // Sync brings the current season up to now: grants the starting balance to
 // new participants, marks the series taking bets as open, closes the
@@ -129,25 +146,25 @@ func (e *Engine) PlaceBet(ctx context.Context, playerID, seriesID, teamID, stake
 	})
 }
 
-// TakeAlms gives a broke player Samira's alms, once per stage. The stage is
-// the latest one that started, so a break counts as the stage before it.
+// TakeAlms gives a broke player Samira's alms, once a week (Monday 00:00
+// in the season's time zone; the user, 2026-12-06), once the first stage
+// has started.
 func (e *Engine) TakeAlms(ctx context.Context, playerID int64, now time.Time) error {
 	return e.run(ctx, now, func(o *op) error {
-		stage := o.startedStage()
-		if stage == 0 {
+		if o.startedStage() == 0 {
 			return ErrNoStage
 		}
 		if err := o.broke(playerID); err != nil {
 			return err
 		}
-		taken, err := o.almsTaken(playerID, stage)
+		taken, err := o.almsTaken(playerID)
 		if err != nil {
 			return err
 		}
 		if taken {
 			return ErrAlmsTaken
 		}
-		_, err = o.add(entry{player: playerID, stage: stage, kind: KindAlms, amount: o.rules.AlmsPerRound})
+		_, err = o.add(entry{player: playerID, kind: KindAlms, amount: o.rules.AlmsPerRound})
 		return err
 	})
 }

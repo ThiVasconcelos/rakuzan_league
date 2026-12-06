@@ -547,11 +547,12 @@ func (o *op) startedStage() int64 {
 	return stage
 }
 
-func (o *op) almsTaken(player, stage int64) (bool, error) {
+// almsTaken reports that the player took alms this week already.
+func (o *op) almsTaken(player int64) (bool, error) {
 	var taken bool
 	err := o.tx.QueryRowContext(o.ctx,
-		`SELECT EXISTS (SELECT 1 FROM ledger WHERE player_id = ? AND stage_id = ? AND kind = ?)`,
-		player, stage, KindAlms).Scan(&taken)
+		`SELECT EXISTS (SELECT 1 FROM ledger WHERE player_id = ? AND season_id = ? AND kind = ? AND created_at >= ?)`,
+		player, o.season.ID, KindAlms, o.weekStart()).Scan(&taken)
 	return taken, err
 }
 

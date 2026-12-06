@@ -8,6 +8,8 @@ const KEYS = {
   walked: 'tavern.walked',
   // Open the system window straight away next time.
   skip: 'tavern.skip',
+  // The slot machine's sounds, turned on by the player (off by default).
+  sound: 'tavern.sound',
 } as const
 
 export type Flag = keyof typeof KEYS

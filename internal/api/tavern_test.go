@@ -111,7 +111,7 @@ func TestTavern(t *testing.T) {
 		{"alms", http.MethodPost, "/api/tavern/alms", "", h.nelly, tuesday, http.StatusOK, wallet(20, 0, false, false)},
 		{"all in again", http.MethodPost, "/api/tavern/bets", bet(mkoiKONO, mkoi, 20), h.nelly, tuesday, http.StatusOK,
 			wallet(0, 0, true, false)},
-		{"alms twice a stage", http.MethodPost, "/api/tavern/alms", "", h.nelly, tuesday, http.StatusConflict, code("alms_taken")},
+		{"alms twice a week", http.MethodPost, "/api/tavern/alms", "", h.nelly, tuesday, http.StatusConflict, code("alms_taken")},
 		{"loan", http.MethodPost, "/api/tavern/loan", "", h.nelly, tuesday, http.StatusOK, wallet(50, 75, false, false)},
 		{"raise", http.MethodPost, "/api/tavern/bets", bet(mkoiKONO, mkoi, 70), h.nelly, tuesday, http.StatusOK,
 			wallet(0, 75, true, false)},

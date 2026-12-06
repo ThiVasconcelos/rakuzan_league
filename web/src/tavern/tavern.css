@@ -659,3 +659,358 @@
 .bet-rich__me {
   background: color-mix(in srgb, var(--color-accent) var(--tint-subtle), transparent);
 }
+
+/* The slot machine (design-manual → System window, Slot machine): a
+   cabinet in the window's glass, bulbs chasing around its edge, three
+   reels, the result line and the lever. data-mood on the section drives
+   the lights: idle, rolling, win, jackpot, loss, none. */
+
+.slot {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.slot__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.slot__sound {
+  gap: var(--space-1);
+}
+
+.slot__cabinet {
+  --slot-cell: 72px;
+  --slot-glow: transparent;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4) var(--space-5);
+  border: 1px solid color-mix(in srgb, var(--color-accent) var(--tint-bold), transparent);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--color-neon-pink) 18%, transparent), transparent 60%),
+    color-mix(in srgb, var(--color-accent) var(--tint-subtle), transparent);
+  box-shadow: 0 0 var(--space-8) var(--slot-glow);
+  transition: box-shadow var(--duration-slow) var(--ease-out);
+}
+
+.slot[data-mood="win"] .slot__cabinet {
+  --slot-glow: color-mix(in srgb, var(--color-neon-cyan) 55%, transparent);
+}
+
+.slot[data-mood="jackpot"] .slot__cabinet {
+  --slot-glow: var(--color-neon-pink);
+}
+
+.slot[data-mood="loss"] .slot__cabinet {
+  --slot-glow: color-mix(in srgb, var(--color-danger) 40%, transparent);
+}
+
+/* Bulbs: 24 around the cabinet's edge, pink and cyan alternating. While
+   rolling they chase; on a win they all flash; otherwise a slow breath. */
+.slot__bulbs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.slot__bulbs i {
+  --bulb: var(--color-neon-pink);
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bulb);
+  box-shadow: 0 0 6px var(--bulb);
+  opacity: 0.35;
+}
+
+.slot__bulbs i:nth-child(even) {
+  --bulb: var(--color-neon-cyan);
+}
+
+/* Seven along the top and the bottom, five down each side. */
+.slot__bulbs i:nth-child(-n + 7) {
+  top: 6px;
+  left: calc(8% + var(--i) * 14%);
+}
+
+.slot__bulbs i:nth-child(n + 8):nth-child(-n + 12) {
+  top: calc(14% + (var(--i) - 7) * 18%);
+  right: 6px;
+}
+
+.slot__bulbs i:nth-child(n + 13):nth-child(-n + 19) {
+  bottom: 6px;
+  left: calc(92% - (var(--i) - 12) * 14%);
+}
+
+.slot__bulbs i:nth-child(n + 20) {
+  top: calc(86% - (var(--i) - 19) * 18%);
+  left: 6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .slot__bulbs i {
+    animation: slot-breathe 3s ease-in-out infinite;
+    animation-delay: calc(var(--i) * -0.125s);
+  }
+
+  .slot[data-mood="rolling"] .slot__bulbs i {
+    animation: slot-chase 1.2s steps(1) infinite;
+    animation-delay: calc(var(--i) * -50ms);
+  }
+
+  .slot[data-mood="win"] .slot__bulbs i,
+  .slot[data-mood="jackpot"] .slot__bulbs i {
+    animation: slot-flash 0.4s steps(1) infinite;
+    animation-delay: calc(mod(var(--i), 2) * -0.2s);
+  }
+
+  .slot[data-mood="jackpot"] .slot__cabinet {
+    animation: slot-pulse 0.8s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes slot-breathe {
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes slot-chase {
+  0%,
+  20% {
+    opacity: 1;
+  }
+
+  21%,
+  100% {
+    opacity: 0.2;
+  }
+}
+
+@keyframes slot-flash {
+  0%,
+  50% {
+    opacity: 1;
+  }
+
+  51%,
+  100% {
+    opacity: 0.15;
+  }
+}
+
+@keyframes slot-pulse {
+  to {
+    box-shadow: 0 0 var(--space-14) var(--color-neon-cyan);
+  }
+}
+
+.slot__jackpot {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.slot__jackpot-label {
+  color: var(--color-neon-pink);
+  font: var(--font-caption);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.slot__jackpot-value {
+  color: var(--color-gold);
+  font: var(--font-display-md);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 var(--space-3) color-mix(in srgb, var(--color-gold) var(--tint-bold), transparent);
+}
+
+/* Reels: three windows one face tall; the strip inside holds every face
+   and slides to the one landed on (--i). */
+.slot__reels {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.slot__reel {
+  width: var(--slot-cell);
+  height: var(--slot-cell);
+  overflow: hidden;
+  border: 2px solid color-mix(in srgb, var(--color-neon-cyan) 60%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  box-shadow:
+    inset 0 10px 14px -8px rgb(0 0 0 / 0.9),
+    inset 0 -10px 14px -8px rgb(0 0 0 / 0.9);
+}
+
+.slot__strip {
+  display: grid;
+  transform: translateY(calc(var(--i) * var(--slot-cell) * -1));
+  transition: transform var(--duration-slow) cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .slot__reel[data-rolling] .slot__strip {
+    animation: slot-roll 0.5s linear infinite;
+    transition: none;
+  }
+}
+
+@keyframes slot-roll {
+  to {
+    transform: translateY(calc(var(--slot-cell) * -8));
+  }
+}
+
+.slot__face {
+  display: grid;
+  place-items: center;
+  width: var(--slot-cell);
+  height: var(--slot-cell);
+}
+
+.slot__face img,
+.slot__face svg {
+  width: calc(var(--slot-cell) - var(--space-4));
+  height: calc(var(--slot-cell) - var(--space-4));
+  border-radius: var(--radius-sm);
+}
+
+/* Golden Kai'Sa pays; the plain one takes. */
+.slot__face[data-symbol="kaisa"] img {
+  box-shadow:
+    0 0 0 2px var(--color-gold),
+    0 0 8px var(--color-gold);
+  filter: sepia(0.6) saturate(1.6);
+}
+
+.slot__face[data-symbol="kaisax"] img {
+  filter: grayscale(0.7);
+}
+
+.slot__face[data-symbol="velkoz"] img {
+  box-shadow: 0 0 0 2px var(--color-neon-pink);
+}
+
+.slot__face--ball svg {
+  fill: var(--color-ball);
+  stroke: var(--color-ball-seam);
+  stroke-width: 1.5;
+}
+
+.slot__result {
+  min-height: calc(var(--space-6) + var(--space-2));
+  text-align: center;
+}
+
+.slot__result-text {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font: var(--font-caption);
+}
+
+.slot__result-text--muted {
+  color: var(--color-text-muted);
+}
+
+.slot__result-text[data-prize="big"],
+.slot__result-text[data-prize="mid"],
+.slot__result-text[data-prize="refund"] {
+  color: var(--color-neon-cyan);
+}
+
+.slot__result-text[data-prize="lose"],
+.slot__result-text[data-prize="sivir"],
+.slot__result-text[data-prize="tax"] {
+  color: var(--color-danger);
+}
+
+.slot__banner {
+  flex-basis: 100%;
+  color: var(--color-neon-pink);
+  font: var(--font-display-md);
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 var(--space-4) var(--color-neon-pink);
+}
+
+.slot__lever {
+  min-width: 60%;
+}
+
+.slot__error {
+  margin: 0;
+}
+
+/* The paytable: three faces, the name, what it pays, the chance. */
+.slot__paytable summary {
+  color: var(--color-accent);
+  font: var(--font-caption);
+  cursor: pointer;
+}
+
+.slot__paytable ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slot__paytable li {
+  --slot-cell: 28px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  font: var(--font-small);
+}
+
+.slot__paytable-faces {
+  display: flex;
+  gap: 2px;
+}
+
+.slot__paytable-faces .slot__face img,
+.slot__paytable-faces .slot__face svg {
+  width: var(--slot-cell);
+  height: var(--slot-cell);
+  border-radius: 4px;
+}
+
+.slot__paytable-pays {
+  color: var(--color-gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.slot__paytable-chance {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (width < 400px) {
+  .slot__cabinet {
+    --slot-cell: 60px;
+  }
+
+  .slot__paytable li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .slot__paytable-chance {
+    display: none;
+  }
+}

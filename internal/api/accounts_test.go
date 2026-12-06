@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/accounts"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/bets"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
 )
@@ -63,6 +64,11 @@ func newAccountsHarness(t *testing.T, riotOn bool, admins ...string) *accountsHa
 	if riotOn {
 		h.s.accounts = accounts.New(h.db, h.riot)
 	}
+	// The tavern tests were written against a 300 starting balance (the
+	// league plays with 1,000 since 2026-12-06).
+	rules := bets.DefaultRules()
+	rules.StartingBalance = 300
+	h.s.bets = bets.New(h.db, rules)
 	h.nelly = h.signIn()
 	h.discord.user = map[string]any{"id": otherID, "username": "other", "global_name": "Other", "avatar": nil}
 	h.other = h.signIn()

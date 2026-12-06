@@ -9,8 +9,9 @@ import (
 type Table struct {
 	Wallet Wallet `json:"wallet"`
 	// AlmsReady: Samira would give alms now — broke, a stage started, and
-	// none taken for it yet.
+	// none taken this week yet.
 	AlmsReady bool         `json:"almsReady"`
+	Slot      SlotState    `json:"slot"`   // the slot machine
 	Series    []OpenSeries `json:"series"` // taking bets now, in calendar order
 	// NextOpens is when the next window opens, while none is open; null
 	// when no series is left to bet on.
@@ -58,11 +59,14 @@ func (e *Engine) Table(ctx context.Context, playerID int64, now time.Time) (Tabl
 			return err
 		}
 		if stage := o.startedStage(); t.Wallet.Broke && stage != 0 {
-			taken, err := o.almsTaken(playerID, stage)
+			taken, err := o.almsTaken(playerID)
 			if err != nil {
 				return err
 			}
 			t.AlmsReady = !taken
+		}
+		if t.Slot, err = o.slotState(playerID); err != nil {
+			return err
 		}
 		if t.Series, t.NextOpens, err = o.openSeries(p, t.Wallet.Balance); err != nil {
 			return err

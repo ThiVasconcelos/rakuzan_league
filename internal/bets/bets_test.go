@@ -55,6 +55,14 @@ type fixture struct {
 
 // newFixture returns an engine over a fresh database seeded with the
 // 2026/27 season.
+// testRules are the rules the tests were written against: a 300 starting
+// balance (the league plays with 1,000 since 2026-12-06).
+func testRules() bets.Rules {
+	r := bets.DefaultRules()
+	r.StartingBalance = 300
+	return r
+}
+
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	conn, err := db.Open(t.Context(), filepath.Join(t.TempDir(), "league.db"))
@@ -69,7 +77,7 @@ func newFixture(t *testing.T) *fixture {
 	if err := seed.Apply(t.Context(), conn, false); err != nil {
 		t.Fatal(err)
 	}
-	return &fixture{t: t, db: conn, e: bets.New(conn, bets.DefaultRules())}
+	return &fixture{t: t, db: conn, e: bets.New(conn, testRules())}
 }
 
 func (f *fixture) exec(query string, args ...any) {
@@ -217,7 +225,8 @@ func (f *fixture) flows(series int64, kind bets.Kind) map[string]int64 {
 // stakes on series not settled yet.
 func (f *fixture) checkConservation() {
 	f.t.Helper()
-	in := f.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind IN ('grant', 'alms', 'loan')`)
+	in := f.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind IN ('grant', 'alms', 'loan', 'slot_win')`)
+	spent := -f.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind IN ('slot_spin', 'slot_loss')`)
 	repaid := -f.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind = 'loan_repayment'`)
 	open := f.scalar(`
 		SELECT COALESCE(SUM(b.stake), 0) FROM bets b
@@ -229,6 +238,7 @@ func (f *fixture) checkConservation() {
 		balances += r.Balance
 	}
 	pot := f.pot()
+	in -= spent
 	if in != balances+pot+repaid+open {
 		f.t.Errorf("in %d != balances %d + pot %d + repaid %d + open stakes %d", in, balances, pot, repaid, open)
 	}
@@ -532,7 +542,7 @@ func TestFinesOfAnEarlierSeason(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(table.Notifications) != 0 || table.Wallet.Balance != bets.DefaultRules().StartingBalance {
+	if len(table.Notifications) != 0 || table.Wallet.Balance != testRules().StartingBalance {
 		t.Errorf("new season: notifications %+v, wallet %+v; want none and a fresh balance",
 			table.Notifications, table.Wallet)
 	}
@@ -1035,9 +1045,12 @@ func TestAlms(t *testing.T) {
 			f.result(f.series("GEN", "ACC"), &league.Result{ScoreA: 0, ScoreB: 2})
 			f.result(f.series("JDG", "MDP"), &league.Result{ScoreA: 0, ScoreB: 2})
 		}, at(2026, time.December, 14, 12), nil, 20},
-		// Sivir takes the 20 when round 2 closes; the break still counts as round 2.
-		{"during the break", func() {}, at(2026, time.December, 28, 12), bets.ErrAlmsTaken, 0},
-		{"round 3", func() {}, at(2027, time.January, 4, 12), nil, 20},
+		// Sivir takes the 20 when round 2 closes. Alms come once a week, so the
+		// break's week (the user, 2026-12-06) has its own.
+		{"same week again", func() { f.bet("Koba", f.series("MKOI", "GEN"), "GEN", 20, round2Tue) },
+			round2Tue, bets.ErrAlmsTaken, 0},
+		{"during the break", func() {}, at(2026, time.December, 28, 12), nil, 20},
+		{"round 3, the break's alms unspent", func() {}, at(2027, time.January, 4, 12), bets.ErrNotBroke, 20},
 	}
 	for _, s := range steps {
 		s.prepare()
@@ -1109,16 +1122,6 @@ func TestLeagueDeletesKeepTheTavern(t *testing.T) {
 				series := f.series("JDG", "MDP")
 				f.bet("Brandao", series, "MDP", 30, round1Tue)
 				return `DELETE FROM series WHERE id = ?`, series
-			},
-		},
-		{
-			name: "stage with alms",
-			delete: func(f *fixture) (string, int64) {
-				f.bet("Koba", f.series("GEN", "ACC"), "GEN", 300, round1Tue)
-				if err := f.e.TakeAlms(f.t.Context(), f.player("Koba"), round2Tue); err != nil {
-					f.t.Fatalf("alms when all in: %v", err)
-				}
-				return `DELETE FROM stages WHERE id = (SELECT stage_id FROM series WHERE id = ?)`, f.series("MKOI", "GEN")
 			},
 		},
 		{
@@ -1273,7 +1276,7 @@ func TestTable(t *testing.T) {
 
 	before := table("Koba", at(2026, time.December, 1, 12))
 	if before.Wallet != (bets.Wallet{Balance: 300, LoansLeft: 1}) || before.AlmsReady || len(before.Series) != 0 ||
-		before.NextOpens == nil || !before.NextOpens.Equal(round1Mon) || before.Rules != bets.DefaultRules() {
+		before.NextOpens == nil || !before.NextOpens.Equal(round1Mon) || before.Rules != testRules() {
 		t.Errorf("before round 1: %+v, want 300, no series, next opening %s, the default rules", before, round1Mon)
 	}
 

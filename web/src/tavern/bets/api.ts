@@ -51,6 +51,21 @@ export interface Rich {
   balance: number
 }
 
+// The slot machine's numbers (bets.SlotRules; docs/tavern.md, Slot machine).
+export interface SlotRules {
+  spin: number
+  jackpotSeed: number
+  jackpotFeed: number
+  big: number
+  mid: number
+  lose: number
+  taxPercent: number
+  sivir: number
+  pity: number
+  chances: [number, number, number, number, number, number, number] // tenths of a percent, prize order below
+  nearMissPercent: number
+}
+
 export interface Rules {
   startingBalance: number
   minStakePercent: number
@@ -59,6 +74,33 @@ export interface Rules {
   loanAmount: number
   loanRepayment: number
   loansPerSeason: number
+  slot: SlotRules
+}
+
+// One face on a reel.
+export type Symbol = 'velkoz' | 'gragas' | 'kaisa' | 'ball' | 'teemo' | 'kaisax' | 'garen' | 'sivir'
+
+// What a spin paid, in the order of SlotRules.chances; none is the rest.
+export type Prize = 'jackpot' | 'big' | 'mid' | 'refund' | 'lose' | 'tax' | 'sivir' | 'none'
+
+export interface Spin {
+  reels: [Symbol, Symbol, Symbol]
+  prize: Prize
+  delta: number // the balance's change, the spin's cost included
+  credit: number // what the prize paid (positive) or took (negative), before the cost
+  free: boolean // the day's free spin
+  nearMiss: boolean // a losing spin staged as two of a kind
+  jackpot: number // the pool after this spin
+  balance: number
+  at: string
+}
+
+export interface SlotState {
+  jackpot: number
+  freeSpinReady: boolean
+  spins: number
+  net: number // what the machine gave the player this season, costs included
+  last: Spin[] // newest first
 }
 
 export interface Table {
@@ -71,6 +113,7 @@ export interface Table {
   leaderboard: Rich[]
   pot: number
   rules: Rules
+  slot: SlotState
 }
 
 // The codes the tavern explains; any other is 'internal', a failed request
@@ -92,6 +135,7 @@ const CODES = [
   'no_stage',
   'alms_taken',
   'loan_limit',
+  'slow_down',
 ] as const
 
 export type ErrorCode = (typeof CODES)[number] | 'internal' | 'network'
@@ -103,6 +147,25 @@ export const placeBet = (seriesId: number, teamId: number, amount: number) =>
   call<Table>('POST', '/api/tavern/bets', { seriesId, teamId, amount })
 export const takeAlms = () => call<Table>('POST', '/api/tavern/alms')
 export const takeLoan = () => call<Table>('POST', '/api/tavern/loan')
+// One pull of the slot machine's lever: the spin, not the table.
+export const spinSlot = () => call<Spin>('POST', '/api/tavern/slot')
+
+// The table after a spin: the spin says what it changed, so no second
+// request (which would also mark notifications seen).
+export function afterSpin(table: Table, spin: Spin): Table {
+  const { slot, wallet } = table
+  return {
+    ...table,
+    wallet: { ...wallet, balance: spin.balance, broke: spin.balance === 0 },
+    slot: {
+      jackpot: spin.jackpot,
+      freeSpinReady: false,
+      spins: slot.spins + 1,
+      net: slot.net + spin.delta,
+      last: [spin, ...slot.last].slice(0, 10),
+    },
+  }
+}
 
 export type TableState =
   | { status: 'loading' }

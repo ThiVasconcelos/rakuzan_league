@@ -31,7 +31,7 @@
   "system": {
     "tag": "Sistema",
     "title": "Mesa do Garen",
-    "greeting": "Senta aí. Toda série, todo mundo aposta — e quem não aposta, a Sivir rouba.",
+    "greeting": "Senta aí. Toda série, todo mundo aposta — e quem não aposta, a Sivir rouba. Quer tentar a sorte? O jogo do Regarzinho fica ali.",
     "loading": "Lendo o sistema…",
     "skip": "Pular a caminhada da próxima vez",
     "skipHint": "Por enquanto vale só neste aparelho.",
@@ -61,6 +61,7 @@
   "tabs": {
     "label": "Telas",
     "bets": "Apostas",
+    "slot": "Caça-níquel",
     "rich": "Os ricos do beco"
   },
   "open": {
@@ -107,9 +108,9 @@
     "lead": "Zero Krakens. O beco tem remédio pra isso — dois, na verdade.",
     "alms": {
       "title": "Esmola da Samira",
-      "body_one": "{{n}} Kraken, uma vez por rodada, para quem zerou.",
-      "body_other": "{{n}} Krakens, uma vez por rodada, para quem zerou.",
-      "used": "A Samira já te ajudou nesta rodada.",
+      "body_one": "{{n}} Kraken, uma vez por semana, para quem zerou.",
+      "body_other": "{{n}} Krakens, uma vez por semana, para quem zerou.",
+      "used": "A Samira já te ajudou nesta semana.",
       "take": "Pedir à Samira",
       "done_one": "A Samira te jogou {{n}} Kraken.",
       "done_other": "A Samira te jogou {{n}} Krakens."
@@ -136,6 +137,56 @@
     "pot_one": "O pote do beco guarda {{n}} Kraken — multas da Sivir e potes sem dono — para quem acertar a final.",
     "pot_other": "O pote do beco guarda {{n}} Krakens — multas da Sivir e potes sem dono — para quem acertar a final."
   },
+  "machine": {
+    "title": "O jogo do Regarzinho",
+    "lead": "Três rolos, três iguais paga. Cada giro custa {{cost}} Krakens; o primeiro de cada dia é por conta da casa.",
+    "jackpot": "Jackpot",
+    "jackpotBanner": "JACKPOT!",
+    "reelsIdle": "Rolos parados",
+    "rolling": "Rodando…",
+    "idle": "Puxe a alavanca.",
+    "freeToday": "Seu giro grátis de hoje está te esperando.",
+    "pull": "Girar ({{cost}} Krakens)",
+    "pullFree": "Girar de graça",
+    "free": "Grátis",
+    "sound": "Som",
+    "soundOn": "Ligar o som da máquina",
+    "soundOff": "Desligar o som da máquina",
+    "broke": "Sem Krakens, sem giro. Volte amanhã pelo giro grátis.",
+    "symbols": {
+      "velkoz": "Vel'Koz cifrão",
+      "gragas": "Gragas",
+      "kaisa": "Kai'Sa dourada",
+      "ball": "Bola de basquete",
+      "teemo": "Teemo",
+      "kaisax": "Kai'Sa",
+      "garen": "Garen",
+      "sivir": "Sivir"
+    },
+    "prizes": {
+      "jackpot": "Três Vel'Koz! O pote inteiro é seu: +{{n}} Krakens.",
+      "big": "Três Gragas! +{{n}} Krakens.",
+      "mid": "Três Kai'Sa douradas: +{{n}} Krakens.",
+      "refund": "Três bolas: o giro voltou.",
+      "lose": "Três iguais do jeito errado: −{{n}} Krakens.",
+      "tax": "Três Garen. Imposto de Demacia: −{{n}} Krakens do seu saldo.",
+      "sivir": "Três Sivir. Ela levou {{n}} Krakens.",
+      "none": "Nada desta vez.",
+      "noneNear": "Quase! Por um rolo."
+    },
+    "paytable": "Tabela de prêmios",
+    "pays": {
+      "jackpot": "o jackpot",
+      "plus": "+{{n}}",
+      "minus": "−{{n}}",
+      "refund": "o giro de volta",
+      "tax": "−{{n}}% do saldo"
+    },
+    "paytableNote": "O jackpot começa em {{n}} e cresce 1 Kraken por giro de qualquer um. Quem acerta leva tudo e ele recomeça.",
+    "season_zero": "Você ainda não girou nesta temporada.",
+    "season_one": "{{spins}} giro nesta temporada, saldo com a máquina: {{net}}.",
+    "season_other": "{{spins}} giros nesta temporada, saldo com a máquina: {{net}}."
+  },
   "errors": {
     "unauthorized": "Sua sessão acabou. Entre de novo.",
     "auth_disabled": "O login está desligado agora, e o Garen não joga com estranhos. Volte mais tarde.",
@@ -151,8 +202,9 @@
     "stake_too_high": "Você não tem tudo isso de Krakens.",
     "not_broke": "Ajuda no beco é só para quem está quebrado.",
     "no_stage": "A Samira dá esmola quando a temporada começar.",
-    "alms_taken": "A Samira já te ajudou nesta rodada.",
+    "alms_taken": "A Samira já te ajudou nesta semana.",
     "loan_limit": "O Vel'Koz não te empresta mais nada nesta temporada.",
+    "slow_down": "Calma. Um giro por segundo.",
     "internal": "O sistema bugou. Tente de novo.",
     "network": "O sistema não respondeu. Tente de novo."
   },

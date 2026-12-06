@@ -1631,7 +1631,7 @@ readable HTML, never part of the 3D render. Styles: `web/src/tavern/tavern.css`.
   the alley pot in gold `--font-score`. Labels are accent captions.
 - **Sivir's news:** a `warning` notice on top, read as an alert: the total
   stolen as its title, then the series without a bet.
-- **Views:** a segmented control, Bets / The alley's rich.
+- **Views:** a segmented control, Bets / Slot machine / The alley's rich.
 - **Series card:** the stage as an accent caption, the fixture by tags
   ("JDG × MDP") in `--font-title`, the closing time with the clock icon,
   and the player's bet as an `accent` chip. Then the sides: two radio
@@ -1653,6 +1653,24 @@ readable HTML, never part of the 3D render. Styles: `web/src/tavern/tavern.css`.
   under the balance.
 - **Your bets:** the closed ones, newest first: fixture, stake and team,
   then the outcome chip (Chip table), as the server judged it.
+- **Slot machine** (docs/tavern.md → Slot machine): a cabinet panel in the
+  glass with 24 bulbs around its edge in `--color-neon-pink` and
+  `--color-neon-cyan` (the two neon tokens, used nowhere else) — breathing
+  at rest, chasing while the reels roll, flashing on a win; the cabinet's
+  glow (`data-mood`) turns cyan on a win, pink and pulsing on the jackpot,
+  red on a loss. The jackpot in gold `--font-display-md` under a pink caps
+  label. Three reels (72px faces, 60px under 400px) on `--color-bg` with
+  cyan borders, each a strip of champion squares (Data Dragon) and the
+  basketball; they roll and land one by one (0.9 / 1.5 / 2.1 s, the last
+  0.7 s later on a near miss) with a spring; under reduced motion they
+  just show the result. The result line is a live region: cyan for a win,
+  red for a loss, the "JACKPOT!" banner in pink display type. The lever
+  is the primary button, "Spin for free" when the day's free spin is
+  there, disabled while rolling or broke; a sound toggle (ghost `sm`,
+  `aria-pressed`, off by default) in the head. A `<details>` paytable
+  lists three faces, the name, what it pays in gold and the chance; the
+  season line (spins, net) closes the panel. Sounds are synthesized, never
+  Riot's audio.
 - **The alley's rich:** a `.table` — rank (ties share it), player, Krakens
   in gold, right-aligned; the only richest gets a `gold` "Baron of
   Bilgewater, for now" chip, the viewer's row an accent tint and a "You"

@@ -31,7 +31,7 @@
   "system": {
     "tag": "System",
     "title": "Garen's table",
-    "greeting": "Sit down. Every series, everyone bets — and whoever doesn't, Sivir robs.",
+    "greeting": "Sit down. Every series, everyone bets — and whoever doesn't, Sivir robs. Feeling lucky? Regarzinho's game is right there.",
     "loading": "Reading the system…",
     "skip": "Skip the walk next time",
     "skipHint": "For now it only applies on this device.",
@@ -61,6 +61,7 @@
   "tabs": {
     "label": "Views",
     "bets": "Bets",
+    "slot": "Slot machine",
     "rich": "The alley's rich"
   },
   "open": {
@@ -107,9 +108,9 @@
     "lead": "Zero Krakens. The alley has a cure for that — two, in fact.",
     "alms": {
       "title": "Samira's alms",
-      "body_one": "{{n}} Kraken, once per round, for whoever hit zero.",
-      "body_other": "{{n}} Krakens, once per round, for whoever hit zero.",
-      "used": "Samira already helped you this round.",
+      "body_one": "{{n}} Kraken, once a week, for whoever hit zero.",
+      "body_other": "{{n}} Krakens, once a week, for whoever hit zero.",
+      "used": "Samira already helped you this week.",
       "take": "Ask Samira",
       "done_one": "Samira tossed you {{n}} Kraken.",
       "done_other": "Samira tossed you {{n}} Krakens."
@@ -136,6 +137,56 @@
     "pot_one": "The alley pot holds {{n}} Kraken — Sivir's fines and unclaimed pools — for the final's winners.",
     "pot_other": "The alley pot holds {{n}} Krakens — Sivir's fines and unclaimed pools — for the final's winners."
   },
+  "machine": {
+    "title": "Regarzinho's game",
+    "lead": "Three reels, three of a kind pays. A spin costs {{cost}} Krakens; the first one each day is on the house.",
+    "jackpot": "Jackpot",
+    "jackpotBanner": "JACKPOT!",
+    "reelsIdle": "Reels at rest",
+    "rolling": "Rolling…",
+    "idle": "Pull the lever.",
+    "freeToday": "Today's free spin is waiting for you.",
+    "pull": "Spin ({{cost}} Krakens)",
+    "pullFree": "Spin for free",
+    "free": "Free",
+    "sound": "Sound",
+    "soundOn": "Turn the machine's sound on",
+    "soundOff": "Turn the machine's sound off",
+    "broke": "No Krakens, no spin. Come back tomorrow for the free one.",
+    "symbols": {
+      "velkoz": "Money Vel'Koz",
+      "gragas": "Gragas",
+      "kaisa": "Golden Kai'Sa",
+      "ball": "Basketball",
+      "teemo": "Teemo",
+      "kaisax": "Kai'Sa",
+      "garen": "Garen",
+      "sivir": "Sivir"
+    },
+    "prizes": {
+      "jackpot": "Three Vel'Koz! The whole pool is yours: +{{n}} Krakens.",
+      "big": "Three Gragas! +{{n}} Krakens.",
+      "mid": "Three golden Kai'Sa: +{{n}} Krakens.",
+      "refund": "Three balls: the spin came back.",
+      "lose": "Three of a kind, the wrong kind: −{{n}} Krakens.",
+      "tax": "Three Garen. Demacia's tax: −{{n}} Krakens off your balance.",
+      "sivir": "Three Sivir. She took {{n}} Krakens.",
+      "none": "Nothing this time.",
+      "noneNear": "So close! One reel off."
+    },
+    "paytable": "Paytable",
+    "pays": {
+      "jackpot": "the jackpot",
+      "plus": "+{{n}}",
+      "minus": "−{{n}}",
+      "refund": "the spin back",
+      "tax": "−{{n}}% of the balance"
+    },
+    "paytableNote": "The jackpot starts at {{n}} and grows 1 Kraken with anyone's spin. A hit takes it all and it starts over.",
+    "season_zero": "You have not spun this season yet.",
+    "season_one": "{{spins}} spin this season, {{net}} against the machine.",
+    "season_other": "{{spins}} spins this season, {{net}} against the machine."
+  },
   "errors": {
     "unauthorized": "Your session ended. Sign in again.",
     "auth_disabled": "Sign-in is off right now, and Garen doesn't deal with strangers. Come back later.",
@@ -151,8 +202,9 @@
     "stake_too_high": "You don't have that many Krakens.",
     "not_broke": "Help in the alley is for the broke only.",
     "no_stage": "Samira hands out alms once the season starts.",
-    "alms_taken": "Samira already helped you this round.",
+    "alms_taken": "Samira already helped you this week.",
     "loan_limit": "Vel'Koz won't lend you any more this season.",
+    "slow_down": "Easy. One spin a second.",
     "internal": "The system glitched. Try again.",
     "network": "The system didn't answer. Try again."
   },
