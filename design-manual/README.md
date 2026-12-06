@@ -1670,7 +1670,14 @@ readable HTML, never part of the 3D render. Styles: `web/src/tavern/tavern.css`.
   `aria-pressed`, off by default) in the head. A `<details>` paytable
   lists three faces, the name, what it pays in gold and the chance; the
   season line (spins, net) closes the panel. Sounds are synthesized, never
-  Riot's audio.
+  Riot's audio. Casino dressing (2026-12-06): a gold hairline on the
+  cabinet, the week's jackpot under a pink caps label with the queue of
+  closed weeks as a small line, the balance in gold `--font-score` that
+  pops on a win, a coin picker (segmented, 1 / 2 / MAX; MAX fills gold
+  when picked; disabled during Rengar's free spins), a coin shower (20
+  gold coins falling over the cabinet) on a win, "BIG WIN!" in gold and
+  "FREE SPINS!" in `--color-success` as banners; Rengar's free-spin mode
+  turns the bulbs green and gold. The paytable gains a "Two" column.
 - **The alley's rich:** a `.table` — rank (ties share it), player, Krakens
   in gold, right-aligned; the only richest gets a `gold` "Baron of
   Bilgewater, for now" chip, the viewer's row an accent tint and a "You"

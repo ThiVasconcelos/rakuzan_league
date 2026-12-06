@@ -53,19 +53,28 @@ export interface Rich {
 
 // The slot machine's numbers (bets.SlotRules; docs/tavern.md, Slot machine).
 export interface SlotRules {
-  spin: number
+  spin: number // per coin
+  maxCoins: number
   jackpotSeed: number
   jackpotFeed: number
   jackpotLossShare: number // percent of what the machine takes that goes to the pool
-  jackpotDaily: number // the house's growth per full day since the last hit
-  big: number
-  mid: number
+  jackpotDaily: number // the house's growth per full day the week's pot ran
+  big: number // per coin
+  mid: number // per coin
   lose: number
   taxPercent: number
   sivir: number
+  bonusSpins: number // three Rengar
   pity: number
-  chances: [number, number, number, number, number, number, number] // tenths of a percent, prize order below
-  nearMissPercent: number
+  // Tenths of a percent: jackpot (per coin), big, mid, refund, rengar, lose, tax, sivir.
+  chances: [number, number, number, number, number, number, number, number]
+  pairPercent: number
+  pairWeights: [number, number, number, number, number, number]
+  pairVelkozPercent: number
+  pairVelkozMin: number
+  pairBig: number
+  pairMid: number
+  pairLoss: number
 }
 
 export interface Rules {
@@ -80,26 +89,41 @@ export interface Rules {
 }
 
 // One face on a reel.
-export type Symbol = 'velkoz' | 'gragas' | 'kaisa' | 'ball' | 'teemo' | 'kaisax' | 'garen' | 'sivir'
+export type Symbol = 'velkoz' | 'gragas' | 'kaisa' | 'rengar' | 'ball' | 'teemo' | 'kaisax' | 'garen' | 'sivir'
 
-// What a spin paid, in the order of SlotRules.chances; none is the rest.
-export type Prize = 'jackpot' | 'big' | 'mid' | 'refund' | 'lose' | 'tax' | 'sivir' | 'none'
+// What a spin paid: three of a kind, a pair of one symbol, or nothing.
+export type Three = 'jackpot' | 'big' | 'mid' | 'refund' | 'rengar' | 'lose' | 'tax' | 'sivir'
+export type Prize = Three | `pair-${Symbol}` | 'none'
+
+export const pairOf = (prize: Prize): Symbol | null => (prize.startsWith('pair-') ? (prize.slice(5) as Symbol) : null)
 
 export interface Spin {
   reels: [Symbol, Symbol, Symbol]
   prize: Prize
-  delta: number // the balance's change, the spin's cost included
+  coins: number
+  cost: number // what the spin took (0 when free)
+  delta: number // the balance's change, the cost included
   credit: number // what the prize paid (positive) or took (negative), before the cost
   free: boolean // the day's free spin
-  nearMiss: boolean // a losing spin staged as two of a kind
-  jackpot: number // the pool after this spin
+  bonus: boolean // one of Rengar's free spins
+  bonusLeft: number // Rengar's spins still to play after this one
+  jackpot: number // this week's pot after the spin
   balance: number
   at: string
 }
 
+// A closed week's pot waiting in the queue: the next hit takes the oldest.
+export interface Jackpot {
+  week: string // the week's Monday 00:00
+  amount: number
+}
+
 export interface SlotState {
-  jackpot: number
+  jackpot: number // this week's pot
+  queue: Jackpot[] // closed weeks' pots unclaimed, oldest first
   freeSpinReady: boolean
+  bonusLeft: number // Rengar's spins to play
+  bonusCoins: number // at these coins
   spins: number
   net: number // what the machine gave the player this season, costs included
   last: Spin[] // newest first
@@ -138,6 +162,7 @@ const CODES = [
   'alms_taken',
   'loan_limit',
   'slow_down',
+  'invalid_coins',
 ] as const
 
 export type ErrorCode = (typeof CODES)[number] | 'internal' | 'network'
@@ -149,19 +174,28 @@ export const placeBet = (seriesId: number, teamId: number, amount: number) =>
   call<Table>('POST', '/api/tavern/bets', { seriesId, teamId, amount })
 export const takeAlms = () => call<Table>('POST', '/api/tavern/alms')
 export const takeLoan = () => call<Table>('POST', '/api/tavern/loan')
-// One pull of the slot machine's lever: the spin, not the table.
-export const spinSlot = () => call<Spin>('POST', '/api/tavern/slot')
+// One pull of the slot machine's lever with coins in: the spin, not the table.
+export const spinSlot = (coins: number) => call<Spin>('POST', '/api/tavern/slot', { coins })
 
-// The table after a spin: the spin says what it changed, so no second
-// request (which would also mark notifications seen).
-export function afterSpin(table: Table, spin: Spin): Table {
+// The table after a spin: the spin says what it changed (the wallet, the
+// machine, the player's row among the rich), so no second request (which
+// would also mark notifications seen).
+export function afterSpin(table: Table, spin: Spin, playerId: number | undefined): Table {
   const { slot, wallet } = table
+  const leaderboard = table.leaderboard
+    .map((row) => (row.playerId === playerId ? { ...row, balance: spin.balance } : row))
+    .sort((a, b) => b.balance - a.balance)
   return {
     ...table,
     wallet: { ...wallet, balance: spin.balance, broke: spin.balance === 0 },
+    leaderboard,
     slot: {
       jackpot: spin.jackpot,
+      // A hit took the oldest queued pot, if any was queued.
+      queue: spin.prize === 'jackpot' ? slot.queue.slice(1) : slot.queue,
       freeSpinReady: false,
+      bonusLeft: spin.bonusLeft,
+      bonusCoins: spin.coins,
       spins: slot.spins + 1,
       net: slot.net + spin.delta,
       last: [spin, ...slot.last].slice(0, 10),

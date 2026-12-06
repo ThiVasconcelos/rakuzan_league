@@ -37,6 +37,7 @@ var tavernErrors = []struct {
 	{bets.ErrAlmsTaken, http.StatusConflict, "alms_taken"},
 	{bets.ErrLoanLimit, http.StatusConflict, "loan_limit"},
 	{bets.ErrSlowDown, http.StatusTooManyRequests, "slow_down"},
+	{bets.ErrBadCoins, http.StatusBadRequest, "invalid_coins"},
 }
 
 // tavernRoutes registers the routes for the tavern's bets. Every answer is
@@ -111,11 +112,18 @@ func (s *server) tavernLoan(w http.ResponseWriter, r *http.Request, playerID int
 	s.writeTable(w, r, playerID, s.bets.TakeLoan(r.Context(), playerID, s.now()))
 }
 
-// tavernSlot pulls the slot machine's lever once: 200 the spin
-// (bets.Spin); 409 broke without Krakens for it (the day's free spin
-// excepted), 429 slow_down faster than one a second.
+// tavernSlot pulls the slot machine's lever once with `{coins}` in (1 to
+// 3; an empty body plays one): 200 the spin (bets.Spin); 400 invalid_coins;
+// 409 broke without Krakens for it (free spins excepted), 429 slow_down
+// faster than one a second.
 func (s *server) tavernSlot(w http.ResponseWriter, r *http.Request, playerID int64) {
-	spin, err := s.bets.SpinSlot(r.Context(), playerID, s.now())
+	body := struct {
+		Coins int `json:"coins"`
+	}{Coins: 1}
+	if r.ContentLength != 0 && !readJSON(w, r, &body) {
+		return
+	}
+	spin, err := s.bets.SpinSlot(r.Context(), playerID, body.Coins, s.now())
 	for _, e := range tavernErrors {
 		if errors.Is(err, e.err) {
 			writeError(w, e.status, e.code)

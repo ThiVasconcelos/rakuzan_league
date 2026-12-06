@@ -1,28 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useMe } from '../../auth/useMe'
 import { Icon } from '../../components/Icon'
-import { formatNumber } from '../../format'
+import { formatDay, formatNumber } from '../../format'
 import { championIcon } from '../../players/card'
 import { readFlag, writeFlag } from '../progress'
-import { afterSpin, errorOf, type Prize, type Spin, spinSlot, type Symbol, type Table } from './api'
+import { afterSpin, errorOf, pairOf, type Spin, spinSlot, type Symbol, type Table } from './api'
 import { play } from './sounds'
 
-// The slot machine — "o jogo do Regarzinho" (docs/tavern.md, Slot
+// The slot machine — "o jogo do Rengarzinho" (docs/tavern.md, Slot
 // machine; design-manual → System window, Slot machine). The server draws
 // the spin; the screen only shows it: three reels roll and stop one by
-// one on the faces the server sent, a near miss holds the last reel a
-// beat longer, then the lights say what it paid. Sounds are synthesized
-// and off until turned on; under reduced motion the reels just show the
-// result.
+// one on the faces the server sent, a pair holds the last reel a beat
+// longer, then the lights say what it paid. Coins (one to three) scale
+// the wins; Rengar's free spins play in green; the week's jackpot and the
+// queue of closed weeks show on top. Sounds are synthesized and off until
+// turned on; under reduced motion the reels just show the result.
 
 // The faces around a reel, in the order they roll past (bets.reelOrder).
-const ORDER: Symbol[] = ['velkoz', 'teemo', 'gragas', 'ball', 'kaisa', 'sivir', 'kaisax', 'garen']
+const ORDER: Symbol[] = ['velkoz', 'teemo', 'gragas', 'rengar', 'ball', 'kaisa', 'sivir', 'kaisax', 'garen']
 
-// When each reel lands, from the pull (ms); a near miss holds the last one.
+// When each reel lands, from the pull (ms); a pair holds the last one.
 const STOPS = [900, 1500, 2100]
 const TEASE = 700
 
 type Phase = 'idle' | 'rolling' | 'settled'
+type Mood = 'idle' | 'rolling' | 'win' | 'jackpot' | 'loss' | 'none' | 'bonus'
 
 interface Props {
   table: Table
@@ -31,13 +34,17 @@ interface Props {
 
 export function SlotMachine({ table, onTable }: Props) {
   const { t, i18n } = useTranslation('tavern')
+  const [me] = useMe()
+  const mine = me.status === 'signedIn' ? me.me.player?.id : undefined
   const n = (value: number) => formatNumber(value, i18n.language)
   const { slot, rules, wallet } = table
   const [phase, setPhase] = useState<Phase>('idle')
   const [spin, setSpin] = useState<Spin | null>(null)
   const [stopped, setStopped] = useState(0) // reels landed so far
   const [error, setError] = useState<string | null>(null)
+  const [coins, setCoins] = useState(1)
   const [sound, setSound] = useState(() => readFlag('sound'))
+  const [shower, setShower] = useState(0) // a key: each win rains anew
   const reduced = useRef(false)
   const timers = useRef<number[]>([])
 
@@ -57,7 +64,9 @@ export function SlotMachine({ table, onTable }: Props) {
     [sound],
   )
 
-  const canSpin = phase !== 'rolling' && (slot.freeSpinReady || wallet.balance >= rules.slot.spin)
+  const inBonus = slot.bonusLeft > 0
+  const cost = inBonus || slot.freeSpinReady ? 0 : rules.slot.spin * coins
+  const canSpin = phase !== 'rolling' && wallet.balance >= cost
 
   const pull = async () => {
     if (!canSpin) return
@@ -68,7 +77,7 @@ export function SlotMachine({ table, onTable }: Props) {
     cue('tick')
     let result: Spin
     try {
-      result = await spinSlot()
+      result = await spinSlot(coins)
     } catch (err) {
       const code = errorOf(err).code
       setError(t(code === 'broke' ? 'machine.broke' : `errors.${code}`))
@@ -76,7 +85,8 @@ export function SlotMachine({ table, onTable }: Props) {
       return
     }
     setSpin(result)
-    const stops = reduced.current ? [0, 0, 0] : STOPS.map((ms, i) => ms + (result.nearMiss && i === 2 ? TEASE : 0))
+    const pair = pairOf(result.prize) !== null
+    const stops = reduced.current ? [0, 0, 0] : STOPS.map((ms, i) => ms + (pair && i === 2 ? TEASE : 0))
     stops.forEach((ms, i) =>
       later(ms, () => {
         setStopped(i + 1)
@@ -85,27 +95,32 @@ export function SlotMachine({ table, onTable }: Props) {
     )
     later(stops[2] + 150, () => {
       setPhase('settled')
-      onTable(afterSpin(table, result))
+      onTable(afterSpin(table, result, mine))
+      const mood = moodOf(result)
+      if (mood === 'win' || mood === 'jackpot' || mood === 'bonus') setShower((k) => k + 1)
       switch (result.prize) {
         case 'jackpot':
           cue('jackpot')
           break
         case 'big':
-        case 'mid':
+        case 'rengar':
+        case 'pair-velkoz':
           cue('bell')
           break
+        case 'mid':
         case 'refund':
+        case 'pair-gragas':
+        case 'pair-kaisa':
+        case 'pair-rengar':
           cue('coin')
-          break
-        case 'lose':
-        case 'sivir':
-          cue('sad')
           break
         case 'tax':
           cue('tax')
           break
+        case 'none':
+          break
         default:
-          if (result.nearMiss) cue('sad')
+          if (result.credit < 0) cue('sad')
       }
     })
   }
@@ -118,8 +133,9 @@ export function SlotMachine({ table, onTable }: Props) {
   }
 
   const shown = spin ?? slot.last[0] ?? null
-  const mood = phase === 'settled' && spin ? moodOf(spin.prize) : phase === 'rolling' ? 'rolling' : 'idle'
+  const mood: Mood = phase === 'settled' && spin ? moodOf(spin) : phase === 'rolling' ? 'rolling' : inBonus ? 'bonus' : 'idle'
   const faces = phase === 'rolling' ? spin?.reels : shown?.reels
+  const coinsShown = inBonus ? slot.bonusCoins : coins
 
   return (
     <section className="slot" aria-labelledby="slot-title" data-mood={mood}>
@@ -138,7 +154,7 @@ export function SlotMachine({ table, onTable }: Props) {
           {t('machine.sound')}
         </button>
       </div>
-      <p className="bet-screen__aside">{t('machine.lead', { cost: n(rules.slot.spin) })}</p>
+      <p className="bet-screen__aside">{t('machine.lead', { cost: n(rules.slot.spin), loss: n(rules.slot.pairLoss) })}</p>
 
       <div className="slot__cabinet">
         <div className="slot__bulbs" aria-hidden="true">
@@ -146,10 +162,25 @@ export function SlotMachine({ table, onTable }: Props) {
             <i key={i} style={{ '--i': i } as React.CSSProperties} />
           ))}
         </div>
+        {shower > 0 && (
+          <div key={shower} className="slot__shower" aria-hidden="true">
+            {Array.from({ length: 20 }, (_, i) => (
+              <i key={i} style={{ '--x': (i * 37) % 100, '--d': (i * 53) % 700 } as React.CSSProperties} />
+            ))}
+          </div>
+        )}
         <p className="slot__jackpot">
           <span className="slot__jackpot-label">{t('machine.jackpot')}</span>
           <span className="slot__jackpot-value">{n(slot.jackpot)}</span>
         </p>
+        {slot.queue.length > 0 && (
+          <p className="slot__queue">
+            {t('machine.queue', {
+              count: slot.queue.length,
+              list: slot.queue.map((j) => `${formatDay(j.week.slice(0, 10), i18n.language)}: ${n(j.amount)}`).join(' · '),
+            })}
+          </p>
+        )}
         <div className="slot__reels" role="img" aria-label={faces ? faces.map((f) => t(`machine.symbols.${f}`)).join(', ') : t('machine.reelsIdle')}>
           {[0, 1, 2].map((i) => {
             const face = faces?.[i]
@@ -168,17 +199,55 @@ export function SlotMachine({ table, onTable }: Props) {
         </div>
         <div className="slot__result" role="status" aria-live="polite">
           {phase === 'settled' && spin ? (
-            <Result spin={spin} n={n} />
+            <Result spin={spin} n={n} rules={rules.slot} />
           ) : phase === 'rolling' ? (
             <span className="slot__result-text">{t('machine.rolling')}</span>
           ) : (
             <span className="slot__result-text slot__result-text--muted">
-              {slot.freeSpinReady ? t('machine.freeToday') : t('machine.idle')}
+              {inBonus
+                ? t('machine.bonusLeft', { count: slot.bonusLeft, coins: n(slot.bonusCoins) })
+                : slot.freeSpinReady
+                  ? t('machine.freeToday')
+                  : t('machine.idle')}
             </span>
           )}
         </div>
+        <p className="slot__balance">
+          <span>{t('wallet.balance')}</span>
+          <span className="slot__balance-value">{n(wallet.balance)}</span>
+        </p>
+        <div className="slot__coins">
+          <span className="slot__coins-label" id="slot-coins-label">
+            {t('machine.coins')}
+          </span>
+          <div className="segmented" role="group" aria-labelledby="slot-coins-label">
+            {Array.from({ length: rules.slot.maxCoins }, (_, i) => i + 1).map((c) => (
+              <button
+                key={c}
+                className="segmented__option"
+                type="button"
+                aria-pressed={coinsShown === c}
+                disabled={inBonus || phase === 'rolling'}
+                onClick={() => setCoins(c)}
+                aria-label={t('machine.coin', { count: c })}
+              >
+                <span className="slot__coin-icons" aria-hidden="true">
+                  {Array.from({ length: c }, (_, k) => (
+                    <i key={k} />
+                  ))}
+                </span>
+                {c === rules.slot.maxCoins ? t('machine.max') : n(c)}
+              </button>
+            ))}
+          </div>
+          <span className="bet-screen__aside">{t('machine.coinsHint')}</span>
+        </div>
         <button className="btn btn--primary slot__lever" type="button" disabled={!canSpin} aria-busy={phase === 'rolling' || undefined} onClick={pull}>
-          {slot.freeSpinReady && phase !== 'rolling' ? t('machine.pullFree') : t('machine.pull', { cost: n(rules.slot.spin) })}
+          {phase !== 'rolling' && inBonus
+            ? t('machine.pullBonus')
+            : phase !== 'rolling' && slot.freeSpinReady
+              ? t('machine.pullFree')
+              : t('machine.pull', { cost: n(rules.slot.spin * coins) })}
         </button>
         {error && (
           <p className="panel-status panel-status--error slot__error" role="alert">
@@ -197,18 +266,18 @@ export function SlotMachine({ table, onTable }: Props) {
   )
 }
 
-function moodOf(prize: Prize) {
-  switch (prize) {
+function moodOf(spin: Spin): Mood {
+  switch (spin.prize) {
     case 'jackpot':
       return 'jackpot'
-    case 'big':
-    case 'mid':
-    case 'refund':
-      return 'win'
+    case 'rengar':
+    case 'pair-rengar':
+      return 'bonus'
     case 'none':
+    case 'pair-ball':
       return 'none'
     default:
-      return 'loss'
+      return spin.credit > 0 ? 'win' : 'loss'
   }
 }
 
@@ -236,40 +305,55 @@ const CHAMPION: Record<Exclude<Symbol, 'ball'>, string> = {
   gragas: 'Gragas',
   kaisa: 'Kaisa',
   kaisax: 'Kaisa',
+  rengar: 'Rengar',
   teemo: 'Teemo',
   garen: 'Garen',
   sivir: 'Sivir',
 }
 
-function Result({ spin, n }: { spin: Spin; n: (v: number) => string }) {
+function Result({ spin, n, rules }: { spin: Spin; n: (v: number) => string; rules: Table['rules']['slot'] }) {
   const { t } = useTranslation('tavern')
   const amount = n(Math.abs(spin.credit))
+  const big = spin.prize === 'big' || (spin.credit > 0 && spin.cost > 0 && spin.credit >= spin.cost * 10)
   return (
     <span className="slot__result-text" data-prize={spin.prize}>
       {spin.prize === 'jackpot' && <span className="slot__banner">{t('machine.jackpotBanner')}</span>}
-      {spin.prize === 'none' ? t(spin.nearMiss ? 'machine.prizes.noneNear' : 'machine.prizes.none') : t(`machine.prizes.${spin.prize}`, { n: amount })}
+      {spin.prize !== 'jackpot' && big && <span className="slot__banner slot__banner--big">{t('machine.bigWin')}</span>}
+      {(spin.prize === 'rengar' || spin.prize === 'pair-rengar') && (
+        <span className="slot__banner slot__banner--bonus">{t('machine.bonusBanner')}</span>
+      )}
+      {t(`machine.prizes.${spin.prize}`, { n: amount, spins: n(rules.bonusSpins) })}
       {spin.free && <span className="chip chip--accent">{t('machine.free')}</span>}
+      {spin.bonus && <span className="chip chip--success">{t('machine.bonus')}</span>}
     </span>
   )
 }
 
-// What three of a kind pays, with the chance of each.
+// What three of a kind and a pair pay, with the chance of three.
 function Paytable({ table, n }: { table: Table; n: (v: number) => string }) {
   const { t } = useTranslation('tavern')
   const r = table.rules.slot
   const pct = (tenths: number) => n(tenths / 10) + '%'
-  const rows: { symbol: Symbol; pays: string; chance: string }[] = [
-    { symbol: 'velkoz', pays: t('machine.pays.jackpot'), chance: pct(r.chances[0]) },
-    { symbol: 'gragas', pays: t('machine.pays.plus', { n: n(r.big) }), chance: pct(r.chances[1]) },
-    { symbol: 'kaisa', pays: t('machine.pays.plus', { n: n(r.mid) }), chance: pct(r.chances[2]) },
-    { symbol: 'ball', pays: t('machine.pays.refund'), chance: pct(r.chances[3]) },
-    { symbol: 'teemo', pays: t('machine.pays.minus', { n: n(r.lose) }), chance: pct(r.chances[4]) },
-    { symbol: 'garen', pays: t('machine.pays.tax', { n: n(r.taxPercent) }), chance: pct(r.chances[5]) },
-    { symbol: 'sivir', pays: t('machine.pays.minus', { n: n(r.sivir) }), chance: pct(r.chances[6]) },
+  const rows: { symbol: Symbol; three: string; two: string; chance: string }[] = [
+    { symbol: 'velkoz', three: t('machine.pays.jackpot'), two: t('machine.pays.jackpotPair', { n: n(r.pairVelkozPercent) }), chance: pct(r.chances[0]) },
+    { symbol: 'gragas', three: t('machine.pays.plusCoin', { n: n(r.big) }), two: t('machine.pays.plusCoin', { n: n(r.pairBig) }), chance: pct(r.chances[1]) },
+    { symbol: 'kaisa', three: t('machine.pays.plusCoin', { n: n(r.mid) }), two: t('machine.pays.plusCoin', { n: n(r.pairMid) }), chance: pct(r.chances[2]) },
+    { symbol: 'ball', three: t('machine.pays.refund'), two: t('machine.pays.nothing'), chance: pct(r.chances[3]) },
+    { symbol: 'rengar', three: t('machine.pays.spins', { count: r.bonusSpins }), two: t('machine.pays.spins', { count: 1 }), chance: pct(r.chances[4]) },
+    { symbol: 'teemo', three: t('machine.pays.minus', { n: n(r.lose) }), two: t('machine.pays.minus', { n: n(r.pairLoss) }), chance: pct(r.chances[5]) },
+    { symbol: 'garen', three: t('machine.pays.tax', { n: n(r.taxPercent) }), two: t('machine.pays.minus', { n: n(r.pairLoss) }), chance: pct(r.chances[6]) },
+    { symbol: 'sivir', three: t('machine.pays.minus', { n: n(r.sivir) }), two: t('machine.pays.minus', { n: n(r.pairLoss) }), chance: pct(r.chances[7]) },
   ]
   return (
     <details className="slot__paytable">
       <summary>{t('machine.paytable')}</summary>
+      <div className="slot__paytable-head" aria-hidden="true">
+        <span />
+        <span />
+        <span>{t('machine.paytableHead.three')}</span>
+        <span>{t('machine.paytableHead.two')}</span>
+        <span className="slot__paytable-chance">{t('machine.paytableHead.chance')}</span>
+      </div>
       <ul>
         {rows.map((row) => (
           <li key={row.symbol}>
@@ -282,14 +366,13 @@ function Paytable({ table, n }: { table: Table; n: (v: number) => string }) {
               {t(`machine.symbols.${row.symbol}`)}
               {row.symbol === 'teemo' && ` / ${t('machine.symbols.kaisax')}`}
             </span>
-            <span className="slot__paytable-pays">{row.pays}</span>
+            <span className="slot__paytable-pays">{row.three}</span>
+            <span className="slot__paytable-two">{row.two}</span>
             <span className="slot__paytable-chance">{row.chance}</span>
           </li>
         ))}
       </ul>
-      <p className="bet-screen__aside">
-        {t('machine.paytableNote', { n: n(r.jackpotSeed), share: n(r.jackpotLossShare), daily: n(r.jackpotDaily) })}
-      </p>
+      <p className="bet-screen__aside">{t('machine.paytableNote', { n: n(r.jackpotSeed), daily: n(r.jackpotDaily) })}</p>
     </details>
   )
 }

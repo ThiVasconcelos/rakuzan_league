@@ -7,117 +7,168 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"strings"
 	"time"
 )
 
-// The slot machine — "o jogo do Regarzinho" (docs/tavern.md, Slot
-// machine; the user, 2026-12-06: "um algoritmo viciante e divertido").
-// The server draws the outcome from a weighted table, then renders reels
-// that show it: the reels never decide. Losing spins are staged as near
-// misses part of the time, a dry streak forces a win (the pity timer), the
-// first spin of a day is free, and a progressive jackpot grows with every
-// spin. Nothing here is money.
+// The slot machine — "o jogo do Rengarzinho" (docs/tavern.md, Slot
+// machine; the user, 2026-12-06: "um algoritmo viciante e divertido",
+// "dopamina pura"). The server draws the outcome from a weighted table,
+// then renders reels that show it: the reels never decide. The player puts
+// one to three coins in (wins scale, penalties do not), three of a kind
+// pays, a pair pays a share (or takes a little), a dry streak forces a win
+// (the pity timer), the first spin of a day is free, three Rengar give
+// free spins, and a progressive jackpot grows with every spin, with what
+// the machine takes and with the days. Nothing here is money.
 
 // Symbol is one face on a reel.
 type Symbol string
 
 const (
 	SymbolVelkoz Symbol = "velkoz" // money face: the jackpot
-	SymbolGragas Symbol = "gragas" // 100
-	SymbolKaisa  Symbol = "kaisa"  // golden: 25
+	SymbolGragas Symbol = "gragas" // Big
+	SymbolKaisa  Symbol = "kaisa"  // golden: Mid
+	SymbolRengar Symbol = "rengar" // free spins
 	SymbolBall   Symbol = "ball"   // the basketball: the spin back
-	SymbolTeemo  Symbol = "teemo"  // -10
-	SymbolKaisaX Symbol = "kaisax" // plain Kai'Sa: -10
+	SymbolTeemo  Symbol = "teemo"  // -Lose
+	SymbolKaisaX Symbol = "kaisax" // plain Kai'Sa: -Lose
 	SymbolGaren  Symbol = "garen"  // Demacia's tax
-	SymbolSivir  Symbol = "sivir"  // -35
+	SymbolSivir  Symbol = "sivir"  // -Sivir
 )
 
 // reelOrder is how the symbols sit around a reel: a near miss shows the
 // symbol one notch off the matching pair.
-var reelOrder = []Symbol{SymbolVelkoz, SymbolTeemo, SymbolGragas, SymbolBall, SymbolKaisa, SymbolSivir, SymbolKaisaX, SymbolGaren}
+var reelOrder = []Symbol{SymbolVelkoz, SymbolTeemo, SymbolGragas, SymbolRengar, SymbolBall, SymbolKaisa, SymbolSivir, SymbolKaisaX, SymbolGaren}
 
-// Prize is what a spin paid (Outcome is the bets' word).
+// Prize is what a spin paid (Outcome is the bets' word). A pair is
+// "pair-<symbol>", the symbol shown twice.
 type Prize string
 
 const (
 	PrizeJackpot Prize = "jackpot" // three Vel'Koz: the pool
-	PrizeBig     Prize = "big"     // three Gragas: Big
-	PrizeMid     Prize = "mid"     // three golden Kai'Sa: Mid
+	PrizeBig     Prize = "big"     // three Gragas: Big × coins
+	PrizeMid     Prize = "mid"     // three golden Kai'Sa: Mid × coins
 	PrizeRefund  Prize = "refund"  // three balls: the spin back
+	PrizeRengar  Prize = "rengar"  // three Rengar: BonusSpins free spins
 	PrizeLose    Prize = "lose"    // three Teemo or three plain Kai'Sa: -Lose
 	PrizeTax     Prize = "tax"     // three Garen: -TaxPercent of the balance
 	PrizeSivir   Prize = "sivir"   // three Sivir: -Sivir
 	PrizeNone    Prize = "none"    // nothing
+	prizePair    Prize = "pair-"   // prefix: two of a kind
 )
+
+// PairOf is the symbol a pair prize doubled, or "" for any other prize.
+func PairOf(p Prize) Symbol {
+	if s, ok := strings.CutPrefix(string(p), string(prizePair)); ok {
+		return Symbol(s)
+	}
+	return ""
+}
 
 // SlotRules are the machine's numbers (docs/tavern.md, Slot machine).
 type SlotRules struct {
-	Spin        int64 `json:"spin"`        // Krakens per spin
-	JackpotSeed int64 `json:"jackpotSeed"` // the pool's floor, where it starts over
-	JackpotFeed int64 `json:"jackpotFeed"` // what every spin adds to the pool
+	Spin        int64 `json:"spin"`        // Krakens per coin
+	MaxCoins    int   `json:"maxCoins"`    // coins a spin may play
+	JackpotSeed int64 `json:"jackpotSeed"` // every week's pot starts here
+	JackpotFeed int64 `json:"jackpotFeed"` // what every spin adds to the week's pot
 	// JackpotLossShare percent of what the machine takes (the spin's cost,
-	// the penalties) goes to the pool; the rest vanishes.
+	// the penalties) goes to the week's pot (the user, 2026-12-06: all of it).
 	JackpotLossShare int64 `json:"jackpotLossShare"`
-	// JackpotDaily is what the house adds for every full day since the
-	// last hit (the first spin, before any): the pool grows even untouched.
+	// JackpotDaily is what the house adds to the week's pot for every full
+	// day it ran (since Monday, or since a hit): it grows even untouched.
 	JackpotDaily int64 `json:"jackpotDaily"`
-	Big          int64 `json:"big"`
-	Mid          int64 `json:"mid"`
+	Big          int64 `json:"big"` // per coin
+	Mid          int64 `json:"mid"` // per coin
 	Lose         int64 `json:"lose"`
 	TaxPercent   int64 `json:"taxPercent"` // Garen: of the balance, at least 1
 	Sivir        int64 `json:"sivir"`
-	Pity         int   `json:"pity"` // dry spins before a forced Mid
+	BonusSpins   int   `json:"bonusSpins"` // Rengar's free spins
+	Pity         int   `json:"pity"`       // dry spins before a forced Mid
 	// Chances per spin, in tenths of a percent (sum ≤ 1000; the rest is
-	// nothing): jackpot, big, mid, refund, lose, tax, sivir.
-	Chances [7]int `json:"chances"`
-	// NearMissPercent of the losing spins show two matching symbols.
-	NearMissPercent int `json:"nearMissPercent"`
+	// nothing or a pair): jackpot, big, mid, refund, rengar, lose, tax,
+	// sivir. The jackpot's chance is per coin: three coins, three times it.
+	Chances [8]int `json:"chances"`
+	// PairPercent of the spins that paid no three of a kind show a pair.
+	PairPercent int `json:"pairPercent"`
+	// PairWeights pick the pair's symbol: velkoz, gragas, kaisa, rengar,
+	// ball, then the four negatives together (one of them at random).
+	PairWeights [6]int `json:"pairWeights"`
+	// What a pair pays: Vel'Koz a percent of the pool (at least
+	// PairVelkozMin), Gragas and Kai'Sa per coin, Rengar one free spin, the
+	// ball nothing, a negative pair -PairLoss flat.
+	PairVelkozPercent int64 `json:"pairVelkozPercent"`
+	PairVelkozMin     int64 `json:"pairVelkozMin"`
+	PairBig           int64 `json:"pairBig"`
+	PairMid           int64 `json:"pairMid"`
+	PairLoss          int64 `json:"pairLoss"`
 	// MinInterval between two spins of a player.
 	MinInterval time.Duration `json:"-"`
 }
 
 func DefaultSlotRules() SlotRules {
 	return SlotRules{
-		Spin: 5, JackpotSeed: 500, JackpotFeed: 1, JackpotLossShare: 50, JackpotDaily: 100,
+		Spin: 5, MaxCoins: 3,
+		JackpotSeed: 500, JackpotFeed: 1, JackpotLossShare: 100, JackpotDaily: 100,
 		Big: 100, Mid: 25, Lose: 10, TaxPercent: 5, Sivir: 35,
-		Pity:            30,
-		Chances:         [7]int{1, 15, 100, 180, 100, 20, 30},
-		NearMissPercent: 40,
-		MinInterval:     time.Second,
+		BonusSpins:  3,
+		Pity:        30,
+		Chances:     [8]int{2, 25, 120, 220, 20, 40, 10, 15},
+		PairPercent: 40, PairWeights: [6]int{10, 15, 20, 10, 10, 35},
+		PairVelkozPercent: 5, PairVelkozMin: 10, PairBig: 20, PairMid: 5, PairLoss: 10,
+		MinInterval: time.Second,
 	}
 }
 
 var (
 	ErrSlowDown = errors.New("bets: spinning too fast")
+	ErrBadCoins = errors.New("bets: coins out of range")
 )
 
 // Spin is one spin's result, as the machine shows it.
 type Spin struct {
-	Reels    [3]Symbol `json:"reels"`
-	Prize    Prize     `json:"prize"`
-	Delta    int64     `json:"delta"`    // the balance's change, the spin's cost included
-	Credit   int64     `json:"credit"`   // what the outcome paid (0) or took (negative), before the cost
-	Free     bool      `json:"free"`     // the day's free spin
-	NearMiss bool      `json:"nearMiss"` // a losing spin staged as two of a kind
-	Jackpot  int64     `json:"jackpot"`  // the pool after this spin
-	Balance  int64     `json:"balance"`
-	At       time.Time `json:"at"`
+	Reels     [3]Symbol `json:"reels"`
+	Prize     Prize     `json:"prize"`
+	Coins     int       `json:"coins"`
+	Cost      int64     `json:"cost"`      // what the spin took from the balance (0 when free)
+	Delta     int64     `json:"delta"`     // the balance's change, the cost included
+	Credit    int64     `json:"credit"`    // what the prize paid (positive) or took (negative), before the cost
+	Free      bool      `json:"free"`      // the day's free spin
+	Bonus     bool      `json:"bonus"`     // one of Rengar's free spins
+	BonusLeft int       `json:"bonusLeft"` // Rengar's spins still to play after this one
+	Jackpot   int64     `json:"jackpot"`   // this week's pot after the spin
+	Balance   int64     `json:"balance"`
+	At        time.Time `json:"at"`
+}
+
+// Jackpot is a closed week's pot waiting in the queue: the next hit takes
+// the oldest.
+type Jackpot struct {
+	Week   time.Time `json:"week"` // the week's Monday 00:00
+	Amount int64     `json:"amount"`
 }
 
 // SlotState is the machine as the table shows it.
 type SlotState struct {
-	Jackpot       int64  `json:"jackpot"`
-	FreeSpinReady bool   `json:"freeSpinReady"` // no spin today yet
-	Spins         int    `json:"spins"`         // the player's this season
-	Net           int64  `json:"net"`           // what the machine gave the player this season, costs included
-	Last          []Spin `json:"last"`          // the latest spins, newest first
+	Jackpot       int64     `json:"jackpot"`       // this week's pot
+	Queue         []Jackpot `json:"queue"`         // closed weeks' pots unclaimed, oldest first
+	FreeSpinReady bool      `json:"freeSpinReady"` // no spin today yet
+	BonusLeft     int       `json:"bonusLeft"`     // Rengar's spins to play
+	BonusCoins    int       `json:"bonusCoins"`    // at the coins of the spin that won them
+	Spins         int       `json:"spins"`         // the player's this season
+	Net           int64     `json:"net"`           // what the machine gave the player this season, costs included
+	Last          []Spin    `json:"last"`          // the latest spins, newest first
 }
 
 // prizes in the order of SlotRules.Chances.
-var prizes = [7]Prize{PrizeJackpot, PrizeBig, PrizeMid, PrizeRefund, PrizeLose, PrizeTax, PrizeSivir}
+var prizes = [8]Prize{PrizeJackpot, PrizeBig, PrizeMid, PrizeRefund, PrizeRengar, PrizeLose, PrizeTax, PrizeSivir}
 
-// symbolOf is the symbol that shows three times for an outcome; lose
-// picks Teemo or plain Kai'Sa.
+// pairSymbols in the order of SlotRules.PairWeights; the last slot is any
+// negative symbol.
+var pairSymbols = [6]Symbol{SymbolVelkoz, SymbolGragas, SymbolKaisa, SymbolRengar, SymbolBall, ""}
+var negatives = [4]Symbol{SymbolTeemo, SymbolKaisaX, SymbolGaren, SymbolSivir}
+
+// symbolOf is the symbol that shows three times for a prize; lose picks
+// Teemo or plain Kai'Sa.
 func symbolOf(o Prize, r *rand.Rand) Symbol {
 	switch o {
 	case PrizeJackpot:
@@ -128,6 +179,8 @@ func symbolOf(o Prize, r *rand.Rand) Symbol {
 		return SymbolKaisa
 	case PrizeRefund:
 		return SymbolBall
+	case PrizeRengar:
+		return SymbolRengar
 	case PrizeLose:
 		if r.IntN(2) == 0 {
 			return SymbolTeemo
@@ -141,15 +194,20 @@ func symbolOf(o Prize, r *rand.Rand) Symbol {
 	return ""
 }
 
-// draw picks an outcome from the chances; forced makes it at least Mid.
-func (sr SlotRules) draw(r *rand.Rand, forced bool) Prize {
+// draw picks a prize from the chances; coins multiply the jackpot's, taken
+// from the rest's share; forced makes it at least Mid. What pays no three
+// of a kind is a pair PairPercent of the time, else nothing.
+func (sr SlotRules) draw(r *rand.Rand, coins int, forced bool) Prize {
 	roll := r.IntN(1000)
 	acc := 0
 	for i, c := range sr.Chances {
+		if i == 0 {
+			c *= coins
+		}
 		acc += c
 		if roll < acc {
 			o := prizes[i]
-			if forced && o != PrizeJackpot && o != PrizeBig {
+			if forced && o != PrizeJackpot && o != PrizeBig && o != PrizeRengar {
 				return PrizeMid
 			}
 			return o
@@ -158,29 +216,31 @@ func (sr SlotRules) draw(r *rand.Rand, forced bool) Prize {
 	if forced {
 		return PrizeMid
 	}
+	if r.IntN(100) < sr.PairPercent {
+		total := 0
+		for _, w := range sr.PairWeights {
+			total += w
+		}
+		pick, acc := r.IntN(total), 0
+		for i, w := range sr.PairWeights {
+			acc += w
+			if pick < acc {
+				s := pairSymbols[i]
+				if s == "" {
+					s = negatives[r.IntN(len(negatives))]
+				}
+				return prizePair + Prize(s)
+			}
+		}
+	}
 	return PrizeNone
 }
 
-// render shows the outcome on the reels: three of a kind for a hit; for
-// nothing, a near miss (two of a kind and one notch off, biased toward
-// the big symbols) part of the time, else three faces with no pair.
-func (sr SlotRules) render(o Prize, r *rand.Rand) (reels [3]Symbol, nearMiss bool) {
-	if o != PrizeNone {
-		s := symbolOf(o, r)
-		return [3]Symbol{s, s, s}, false
-	}
-	if r.IntN(100) < sr.NearMissPercent {
-		// The pair: the jackpot or the big win half the time, so the
-		// near miss stings where it counts.
-		var pair Symbol
-		switch r.IntN(4) {
-		case 0:
-			pair = SymbolVelkoz
-		case 1:
-			pair = SymbolGragas
-		default:
-			pair = reelOrder[r.IntN(len(reelOrder))]
-		}
+// render shows the prize on the reels: three of a kind for a hit; a pair
+// with the third face one notch off (the near miss); else three faces
+// with no pair.
+func (sr SlotRules) render(o Prize, r *rand.Rand) (reels [3]Symbol) {
+	if pair := PairOf(o); pair != "" {
 		i := indexOf(pair)
 		off := reelOrder[(i+1+r.IntN(2)*(len(reelOrder)-2))%len(reelOrder)] // one notch before or after
 		slot := r.IntN(3)
@@ -188,11 +248,14 @@ func (sr SlotRules) render(o Prize, r *rand.Rand) (reels [3]Symbol, nearMiss boo
 			reels[k] = pair
 		}
 		reels[slot] = off
-		return reels, true
+		return reels
 	}
-	// No pair at all: three different symbols.
+	if o != PrizeNone {
+		s := symbolOf(o, r)
+		return [3]Symbol{s, s, s}
+	}
 	perm := r.Perm(len(reelOrder))
-	return [3]Symbol{reelOrder[perm[0]], reelOrder[perm[1]], reelOrder[perm[2]]}, false
+	return [3]Symbol{reelOrder[perm[0]], reelOrder[perm[1]], reelOrder[perm[2]]}
 }
 
 func indexOf(s Symbol) int {
@@ -204,17 +267,22 @@ func indexOf(s Symbol) int {
 	return 0
 }
 
-// SpinSlot pulls the lever for the player: the day's first spin is free,
-// a broke player may only take that one, and spins are at least
-// MinInterval apart. The outcome is drawn, the reels rendered to show it,
-// the ledger moved and the spin recorded, all in one transaction.
-func (e *Engine) SpinSlot(ctx context.Context, playerID int64, now time.Time) (Spin, error) {
+// SpinSlot pulls the lever for the player with coins in (1..MaxCoins).
+// Rengar's bonus spins play first, free, at the coins that won them; then
+// the day's free spin (one coin); then a paid one, which needs the
+// Krakens. Spins are at least MinInterval apart. The prize is drawn, the
+// reels rendered to show it, the ledger moved and the spin recorded, all
+// in one transaction.
+func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now time.Time) (Spin, error) {
 	var out Spin
 	err := e.run(ctx, now, func(o *op) error {
 		if _, ok := o.participant(playerID); !ok {
 			return ErrNotParticipant
 		}
 		sr := o.rules.Slot
+		if coins < 1 || coins > sr.MaxCoins {
+			return ErrBadCoins
+		}
 		var lastAt sql.NullString
 		if err := o.tx.QueryRowContext(o.ctx, `SELECT MAX(created_at) FROM slot_spins WHERE player_id = ? AND season_id = ?`,
 			playerID, o.season.ID).Scan(&lastAt); err != nil {
@@ -226,32 +294,42 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, now time.Time) (S
 				return ErrSlowDown
 			}
 		}
-		free, err := o.freeSpinReady(playerID)
+		bonusLeft, bonusCoins, err := o.bonusSpins(playerID)
 		if err != nil {
 			return err
+		}
+		bonus := bonusLeft > 0
+		free := false
+		if bonus {
+			coins = bonusCoins
+		} else if free, err = o.freeSpinReady(playerID); err != nil {
+			return err
+		} else if free {
+			coins = 1
 		}
 		balance, err := o.balance(playerID)
 		if err != nil {
 			return err
 		}
-		if !free && balance < sr.Spin {
-			return ErrBroke
+		cost := int64(0)
+		if !bonus && !free {
+			cost = sr.Spin * int64(coins)
+			if balance < cost {
+				return ErrBroke
+			}
 		}
 		dry, err := o.dryStreak(playerID)
 		if err != nil {
 			return err
 		}
 		r := e.rand()
-		prize := sr.draw(r, dry >= sr.Pity)
-		reels, nearMiss := sr.render(prize, r)
-		rows, days, err := o.jackpotParts()
+		prize := sr.draw(r, coins, dry >= sr.Pity)
+		reels := sr.render(prize, r)
+		pool, err := o.weekPot(o.weekStart(), false)
 		if err != nil {
 			return err
 		}
-		// The cost, then the outcome.
-		cost := int64(0)
-		if !free {
-			cost = sr.Spin
+		if cost > 0 {
 			if _, err := o.add(entry{player: playerID, kind: KindSlotSpin, amount: -cost}); err != nil {
 				return err
 			}
@@ -260,36 +338,62 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, now time.Time) (S
 		var credit int64
 		switch prize {
 		case PrizeBig:
-			credit = sr.Big
+			credit = sr.Big * int64(coins)
 		case PrizeMid:
-			credit = sr.Mid
+			credit = sr.Mid * int64(coins)
 		case PrizeRefund:
-			credit = sr.Spin
+			credit = sr.Spin * int64(coins)
+		case PrizeRengar:
+			bonusLeft += sr.BonusSpins
 		case PrizeLose:
 			credit = -min(sr.Lose, max(after, 0))
 		case PrizeTax:
 			credit = -min(max(after*sr.TaxPercent/100, 1), max(after, 0))
 		case PrizeSivir:
 			credit = -min(sr.Sivir, max(after, 0))
+		default:
+			switch PairOf(prize) {
+			case SymbolVelkoz:
+				credit = max(pool*sr.PairVelkozPercent/100, sr.PairVelkozMin)
+			case SymbolGragas:
+				credit = sr.PairBig * int64(coins)
+			case SymbolKaisa:
+				credit = sr.PairMid * int64(coins)
+			case SymbolRengar:
+				bonusLeft++
+			case SymbolTeemo, SymbolKaisaX, SymbolGaren, SymbolSivir:
+				credit = -min(sr.PairLoss, max(after, 0))
+			}
 		}
-		// The pool's feed: every spin's, and a share of what the machine took.
+		// The week's pot takes every spin's feed and a share of what the
+		// machine took.
 		feed := sr.JackpotFeed + (cost-min(credit, 0))*sr.JackpotLossShare/100
 		if _, err := o.add(entry{kind: KindJackpot, amount: feed}); err != nil {
 			return err
 		}
-		rows += feed
+		pool += feed
 		if prize == PrizeJackpot {
-			// The pool is the seed, the jackpot rows and the days' growth: the
-			// hit pays all of it and empties the rows; its row is the anchor
-			// the days count from. The seed and the growth are the house's,
-			// created, never taken from anyone.
-			credit = sr.JackpotSeed + rows + days*sr.JackpotDaily
-			if _, err := o.add(entry{kind: KindJackpot, amount: -rows}); err != nil {
+			// The oldest closed week's pot still in the queue, else this
+			// week's, which then starts over (the user, 2026-12-06: "jackpot
+			// da semana"). The seed and the daily growth are the house's,
+			// created, never taken from anyone; the payout row returns the
+			// pot's feeds to the ledger's balance.
+			week, amount, err := o.nextJackpot(pool)
+			if err != nil {
 				return err
 			}
-			rows, days = 0, 0
+			credit = amount
+			if _, err := o.add(entry{kind: KindJackpot, amount: -min(amount, o.feedsOf(week))}); err != nil {
+				return err
+			}
+			if _, err := o.tx.ExecContext(o.ctx, `INSERT INTO slot_jackpots (season_id, player_id, week, amount, paid_at) VALUES (?, ?, ?, ?, ?)`,
+				o.season.ID, playerID, stamp(week), amount, o.at); err != nil {
+				return fmt.Errorf("record jackpot: %w", err)
+			}
+			if stamp(week) == o.weekStart() {
+				pool = sr.JackpotSeed
+			}
 		}
-		pool := sr.JackpotSeed + rows + days*sr.JackpotDaily
 		if credit > 0 {
 			if _, err := o.add(entry{player: playerID, kind: KindSlotWin, amount: credit}); err != nil {
 				return err
@@ -305,46 +409,117 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, now time.Time) (S
 		}
 		delta := credit - cost
 		if _, err := o.tx.ExecContext(o.ctx, `
-			INSERT INTO slot_spins (player_id, season_id, reels, outcome, delta, free, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?)`, playerID, o.season.ID, string(raw), prize, delta, b2i(free), o.at); err != nil {
+			INSERT INTO slot_spins (player_id, season_id, reels, outcome, delta, free, coins, bonus, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, playerID, o.season.ID, string(raw), prize, delta, b2i(free), coins, b2i(bonus), o.at); err != nil {
 			return fmt.Errorf("record spin: %w", err)
 		}
-		out = Spin{Reels: reels, Prize: prize, Delta: delta, Credit: credit, Free: free, NearMiss: nearMiss,
-			Jackpot: pool, Balance: after + credit, At: now}
+		if bonus {
+			bonusLeft--
+		}
+		out = Spin{Reels: reels, Prize: prize, Coins: coins, Cost: cost, Delta: delta, Credit: credit, Free: free,
+			Bonus: bonus, BonusLeft: bonusLeft, Jackpot: pool, Balance: after + credit, At: now}
 		return nil
 	})
 	return out, err
 }
 
-// jackpot is the pool now: the seed, the jackpot rows (feeds and hits) and
-// the house's growth for every full day since the last hit — before any,
-// since the machine's first spin; nothing before that.
-func (o *op) jackpot() (int64, error) {
-	rows, days, err := o.jackpotParts()
-	return o.rules.Slot.JackpotSeed + rows + days*o.rules.Slot.JackpotDaily, err
+// weekOf is the Monday 00:00 of t's week in the season's time zone.
+func (o *op) weekOf(t time.Time) time.Time {
+	t = t.In(o.season.Location)
+	back := (int(t.Weekday()) + 6) % 7 // days since Monday
+	return time.Date(t.Year(), t.Month(), t.Day()-back, 0, 0, 0, 0, o.season.Location)
 }
 
-func (o *op) jackpotParts() (rows, days int64, err error) {
-	if rows, err = o.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind = 'jackpot'`); err != nil {
-		return 0, 0, err
+// weekPot is a week's pot as it stands: the seed, the feeds since the
+// week began or since its last hit, and the daily growth over the days it
+// ran (to now, or to the week's end once closed). closed says the week is
+// over: the pot the queue holds.
+func (o *op) weekPot(week string, closed bool) (int64, error) {
+	start, err := time.Parse(time.RFC3339, week)
+	if err != nil {
+		return 0, fmt.Errorf("week %q: %w", week, err)
 	}
-	var anchor sql.NullString
-	if err := o.tx.QueryRowContext(o.ctx, `
-		SELECT COALESCE(
-			(SELECT MAX(created_at) FROM ledger WHERE kind = 'jackpot' AND amount < 0),
-			(SELECT MIN(created_at) FROM ledger WHERE kind = 'jackpot'))`).Scan(&anchor); err != nil {
-		return 0, 0, err
+	end := start.AddDate(0, 0, 7)
+	var last sql.NullString
+	if err := o.tx.QueryRowContext(o.ctx, `SELECT MAX(paid_at) FROM slot_jackpots WHERE season_id = ? AND week = ? AND paid_at < ?`,
+		o.season.ID, week, stamp(end)).Scan(&last); err != nil {
+		return 0, err
 	}
-	if anchor.Valid {
-		since, err := time.Parse(time.RFC3339, anchor.String)
+	since, cmp := week, ">="
+	if last.Valid && last.String >= week {
+		since, cmp = last.String, ">"
+	}
+	feeds, err := o.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind = 'jackpot' AND amount > 0 AND season_id = ?
+		AND created_at `+cmp+` ? AND created_at < ?`, o.season.ID, since, stamp(end))
+	if err != nil {
+		return 0, err
+	}
+	from, _ := time.Parse(time.RFC3339, since)
+	until := o.now
+	if closed || until.After(end) {
+		until = end
+	}
+	days := int64(0)
+	if d := until.Sub(from); d > 0 {
+		days = int64(d / (24 * time.Hour))
+	}
+	return o.rules.Slot.JackpotSeed + feeds + days*o.rules.Slot.JackpotDaily, nil
+}
+
+// feedsOf is what a week's pot holds in ledger feeds (what a payout row
+// can return); the seed and growth were never in the ledger.
+func (o *op) feedsOf(week time.Time) int64 {
+	pot, err := o.weekPot(stamp(week), !week.AddDate(0, 0, 7).After(o.now))
+	if err != nil {
+		return 0
+	}
+	return max(pot-o.rules.Slot.JackpotSeed, 0)
+}
+
+// queue lists the closed weeks' pots nobody claimed yet, oldest first:
+// from the machine's first week to last week.
+func (o *op) queue() ([]Jackpot, error) {
+	var first sql.NullString
+	if err := o.tx.QueryRowContext(o.ctx, `SELECT MIN(created_at) FROM slot_spins WHERE season_id = ?`, o.season.ID).Scan(&first); err != nil {
+		return nil, err
+	}
+	out := []Jackpot{}
+	if !first.Valid {
+		return out, nil
+	}
+	at, err := time.Parse(time.RFC3339, first.String)
+	if err != nil {
+		return nil, err
+	}
+	for week := o.weekOf(at); !week.AddDate(0, 0, 7).After(o.now); week = week.AddDate(0, 0, 7) {
+		paid, err := o.scalar(`SELECT COUNT(*) FROM slot_jackpots WHERE season_id = ? AND week = ? AND paid_at >= ?`,
+			o.season.ID, stamp(week), stamp(week.AddDate(0, 0, 7)))
 		if err != nil {
-			return 0, 0, fmt.Errorf("jackpot anchor: %w", err)
+			return nil, err
 		}
-		if d := o.now.Sub(since); d > 0 {
-			days = int64(d / (24 * time.Hour))
+		if paid > 0 {
+			continue
 		}
+		amount, err := o.weekPot(stamp(week), true)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Jackpot{Week: week, Amount: amount})
 	}
-	return rows, days, nil
+	return out, nil
+}
+
+// nextJackpot is what a hit pays now: the oldest queued pot, else this
+// week's (current, as the caller computed it with this spin's feed).
+func (o *op) nextJackpot(current int64) (time.Time, int64, error) {
+	queue, err := o.queue()
+	if err != nil {
+		return time.Time{}, 0, err
+	}
+	if len(queue) > 0 {
+		return queue[0].Week, queue[0].Amount, nil
+	}
+	return o.weekOf(o.now), current, nil
 }
 
 // dayStart is the start of now's day in the season's time zone, as stored.
@@ -355,11 +530,7 @@ func (o *op) dayStart() string {
 
 // weekStart is the start of now's week (Monday 00:00) in the season's time
 // zone, as stored: Samira's alms come once a week.
-func (o *op) weekStart() string {
-	t := o.now.In(o.season.Location)
-	back := (int(t.Weekday()) + 6) % 7 // days since Monday
-	return stamp(time.Date(t.Year(), t.Month(), t.Day()-back, 0, 0, 0, 0, o.season.Location))
-}
+func (o *op) weekStart() string { return stamp(o.weekOf(o.now)) }
 
 // freeSpinReady reports that the player spun nothing yet today.
 func (o *op) freeSpinReady(player int64) (bool, error) {
@@ -368,12 +539,29 @@ func (o *op) freeSpinReady(player int64) (bool, error) {
 	return n == 0, err
 }
 
+// bonusSpins is how many of Rengar's free spins the player still has
+// (three Rengar gave BonusSpins, a pair one; each bonus spin used one),
+// and the coins they play at: the latest Rengar spin's.
+func (o *op) bonusSpins(player int64) (left, coins int, err error) {
+	var three, pairs, used, last int64
+	if err := o.tx.QueryRowContext(o.ctx, `
+		SELECT COUNT(*) FILTER (WHERE outcome = 'rengar'), COUNT(*) FILTER (WHERE outcome = 'pair-rengar'),
+		       COUNT(*) FILTER (WHERE bonus = 1),
+		       COALESCE((SELECT coins FROM slot_spins WHERE player_id = ?1 AND season_id = ?2
+		                 AND outcome IN ('rengar', 'pair-rengar') ORDER BY id DESC LIMIT 1), 1)
+		FROM slot_spins WHERE player_id = ?1 AND season_id = ?2`, player, o.season.ID).Scan(&three, &pairs, &used, &last); err != nil {
+		return 0, 0, err
+	}
+	return max(int(three)*o.rules.Slot.BonusSpins+int(pairs)-int(used), 0), int(last), nil
+}
+
 // dryStreak counts the player's spins since their last paying one.
 func (o *op) dryStreak(player int64) (int, error) {
 	n, err := o.scalar(`
 		SELECT COUNT(*) FROM slot_spins WHERE player_id = ?1 AND season_id = ?2
 		AND id > COALESCE((SELECT MAX(id) FROM slot_spins WHERE player_id = ?1 AND season_id = ?2
-		                   AND outcome IN ('jackpot', 'big', 'mid', 'refund')), 0)`, player, o.season.ID)
+		                   AND outcome IN ('jackpot', 'big', 'mid', 'refund', 'rengar',
+		                                   'pair-velkoz', 'pair-gragas', 'pair-kaisa', 'pair-rengar')), 0)`, player, o.season.ID)
 	return int(n), err
 }
 
@@ -381,10 +569,16 @@ func (o *op) dryStreak(player int64) (int, error) {
 func (o *op) slotState(player int64) (SlotState, error) {
 	st := SlotState{Last: []Spin{}}
 	var err error
-	if st.Jackpot, err = o.jackpot(); err != nil {
+	if st.Jackpot, err = o.weekPot(o.weekStart(), false); err != nil {
+		return st, err
+	}
+	if st.Queue, err = o.queue(); err != nil {
 		return st, err
 	}
 	if st.FreeSpinReady, err = o.freeSpinReady(player); err != nil {
+		return st, err
+	}
+	if st.BonusLeft, st.BonusCoins, err = o.bonusSpins(player); err != nil {
 		return st, err
 	}
 	if err := o.tx.QueryRowContext(o.ctx, `
@@ -393,7 +587,7 @@ func (o *op) slotState(player int64) (SlotState, error) {
 		return st, err
 	}
 	rows, err := o.tx.QueryContext(o.ctx, `
-		SELECT reels, outcome, delta, free, created_at FROM slot_spins
+		SELECT reels, outcome, delta, free, coins, bonus, created_at FROM slot_spins
 		WHERE player_id = ? AND season_id = ? ORDER BY id DESC LIMIT 10`, player, o.season.ID)
 	if err != nil {
 		return st, err
@@ -401,18 +595,18 @@ func (o *op) slotState(player int64) (SlotState, error) {
 	defer rows.Close()
 	for rows.Next() {
 		var (
-			s    Spin
-			raw  string
-			at   string
-			free int
+			s           Spin
+			raw         string
+			at          string
+			free, bonus int
 		)
-		if err := rows.Scan(&raw, &s.Prize, &s.Delta, &free, &at); err != nil {
+		if err := rows.Scan(&raw, &s.Prize, &s.Delta, &free, &s.Coins, &bonus, &at); err != nil {
 			return st, err
 		}
 		if err := json.Unmarshal([]byte(raw), &s.Reels); err != nil {
 			return st, err
 		}
-		s.Free = free == 1
+		s.Free, s.Bonus = free == 1, bonus == 1
 		if s.At, err = time.Parse(time.RFC3339, at); err != nil {
 			return st, err
 		}

@@ -121,42 +121,62 @@ Movement is point to point (click or arrow keys), not free WASD.
   Monday 00:00 in the season's time zone; before, once per stage. Alms
   still wait for the first stage to start.
 
-## Slot machine — "o jogo do Regarzinho"
+## Slot machine — "o jogo do Rengarzinho"
 
 Decided 2026-12-06 (the user: "um algoritmo viciante e divertido", "com
 luzes e barulhos legais", "3 Garen tira % do total, tipo imposto"). The
 rules live in `bets.SlotRules`; every value is adjustable.
 
-- **A spin costs 5 Krakens**, three reels, three of a kind pays. The
-  **first spin of each day is free** (the day in the season's time zone):
-  a reason to come back.
+- **A spin costs 5 Krakens per coin, one to three coins** (the user,
+  2026-12-06: "colocar mais moedas"): wins scale with the coins, penalties
+  do not, and the jackpot's chance is per coin (three coins, three times
+  it). Three reels, three of a kind pays, a pair pays a share. The **first
+  spin of each day is free** (one coin; the day in the season's time
+  zone): a reason to come back.
 - **Symbols and payouts** (the credit comes on top of the spin's cost,
-  which is already gone):
+  which is already gone; "per coin" means × the coins played). Positive
+  chances were raised and negative ones cut on 2026-12-06 ("dopamina
+  pura"):
   | Three of a kind | Pays | Chance per spin |
   |---|---|---|
-  | Vel'Koz, money face | the **progressive jackpot** | 0.1% |
-  | Gragas | 100 | 1.5% |
-  | golden Kai'Sa | 25 | 10% |
-  | basketball | 5 (the spin back) | 18% |
-  | Teemo or Kai'Sa | −10 | 10% (5% each) |
-  | Garen | **Demacia's tax: −5% of the balance** (at least 1) | 2% |
-  | Sivir | −35 | 3% |
-  | anything else | nothing | the rest, ≈55% |
-- **Progressive jackpot** (global, one pool for the league): starts at
-  500 and grows **1 Kraken per spin** (free spins included), plus **half
-  of what the machine takes** (the spin's cost and the penalties;
-  `JackpotLossShare`), plus **100 a day** for every full day since the
-  last hit (`JackpotDaily`; before any hit, since the machine's first
-  spin) — so it grows even when nobody loses much (the user, 2026-12-06).
-  No cap. Three Vel'Koz pay the whole pool and it starts over at the fixed
-  500. The pool shows on the machine, counting up.
-- **Why this is fun rather than fair:** about 30% of spins pay something
-  (hit frequency), the return is around 85–90% of what goes in so a
-  balance lasts, the jackpot is visibly growing, and losing spins are
-  staged: about 40% of them land as **near misses** (two matching symbols
-  and the third one notch off, biased toward Vel'Koz and Gragas); a dry
-  streak of **30 spins** forces at least the 25 on the next one (pity
-  timer). The server draws the outcome from the table above and then
+  | Vel'Koz, money face | the **progressive jackpot** | 0.2% per coin |
+  | Gragas | 100 per coin | 2.5% |
+  | golden Kai'Sa | 25 per coin | 12% |
+  | basketball | the spin back (5 per coin) | 22% |
+  | Rengar | **3 free spins** (`BonusSpins`), played next, at the same coins; they can retrigger | 2% |
+  | Teemo or Kai'Sa | −10 | 4% (2% each) |
+  | Garen | **Demacia's tax: −5% of the balance** (at least 1) | 1% |
+  | Sivir | −35 | 1.5% |
+  | anything else | a pair (below) 40% of the time, else nothing | the rest, ≈55% |
+
+  **Pairs** (the user, 2026-12-06: "se cair 2 iguais ganhar um percentual
+  do prêmio e se cair 2 negativos perde igual"): of the spins with no
+  three of a kind, 40% show two of a kind with the third face one notch
+  off (the near miss). Which pair: Vel'Koz 10%, Gragas 15%, golden Kai'Sa
+  20%, Rengar 10%, the ball 10%, a negative symbol 35% (`PairWeights`).
+  Two Vel'Koz pay **5% of the jackpot** (at least 10), two Gragas **20
+  per coin**, two golden Kai'Sa **5 per coin**, two Rengar **1 free
+  spin**, two balls nothing, two of any negative symbol **−10** flat
+  (`PairLoss`). A pair is recorded as the prize `pair-<symbol>`.
+- **Weekly jackpots** (the user, 2026-12-06: "jackpot da semana"; one
+  queue for the league): every week (Monday 00:00 in the season's time
+  zone) has its own pot, which starts at 500 and grows **1 Kraken per
+  spin** (free spins included), plus **everything the machine takes** (the
+  spin's cost and the penalties; `JackpotLossShare` 100%), plus **100 a
+  day** for every full day it ran (`JackpotDaily`) — so it grows even when
+  nobody loses much. A week that closes with no hit keeps its pot in a
+  **queue** (an idle week is worth 1,200). Three Vel'Koz pay the **oldest
+  queued pot**; with none queued, this week's pot, which then starts over
+  at 500 (its days counted from the hit). Four weeks without a hit mean
+  four jackpots waiting, paid one per hit. No cap. The machine shows this
+  week's pot counting up and the queue (`slot.queue`; `slot_jackpots`
+  records every payout with its week).
+- **Why this is fun rather than fair:** about half the spins pay
+  something (hit frequency, pairs included), the return is a little above
+  what goes in (the league plays with a fictitious 1,000 and the user
+  wants dopamine, not a house edge), the jackpot is visibly growing, and
+  losing spins are staged as pairs; a dry streak of **30 spins** forces
+  at least the Mid on the next one (pity timer). The server draws the outcome from the table above and then
   renders reels that show it; the reels never decide. The user accepted
   these tricks because nothing is money.
 - **Lights and sounds (the user):** Arcane look — three framed reels,
@@ -167,12 +187,16 @@ rules live in `bets.SlotRules`; every value is adjustable.
   audio would need its assets served), off by default until the player
   turns them on, and the lights respect reduced motion.
 - **Pace:** at most one spin per second per player (429 `slow_down`); a
-  broke player cannot spin (409 `broke`), except the day's free spin.
-- **Ledger:** a spin is `slot_spin` (−5, none on the free spin), a credit
-  `slot_win`, a penalty `slot_loss`; the jackpot pool is the `jackpot`
-  rows with no player (+1 per spin, −pool on a hit; the pool shown is 500
-  plus their sum). Spins are recorded in `slot_spins` (reels, outcome,
-  delta, free) for the streak, the history and the stats hub. The alley
+  broke player cannot pay a spin (409 `broke`), but plays the day's free
+  spin and Rengar's. Coins outside 1..3: 400 `invalid_coins`.
+- **Ledger:** a spin is `slot_spin` (−5 × coins, none on a free spin), a
+  credit `slot_win`, a penalty `slot_loss`; the jackpot pool is the
+  `jackpot` rows with no player (the feed per spin and the loss share;
+  −rows on a hit; the pool shown is 500 plus their sum plus the daily
+  growth). Spins are recorded in `slot_spins` (reels, outcome, delta,
+  free, coins, bonus — migration 0022) for the streak, Rengar's spins
+  left (3 × three-Rengar + pair-Rengar − bonus spins used, at the latest
+  Rengar spin's coins), the history and the stats hub. The alley
   pot never counts `jackpot` rows. Conservation is in Engine below. The
   numbers live in `bets.SlotRules` (`DefaultSlotRules`), the engine in
   `internal/bets/slot.go`, the screen in `web/src/tavern/bets/SlotMachine.tsx`
@@ -266,10 +290,11 @@ does; deleting the season removes everything.
 - **Leaderboard:** season balances, richest first, ties by nickname.
 - **Conservation:** grants + alms + loans + slot credits = balances + pot
   + repaid debt + stakes on unsettled series + spins + slot penalties. The
-  jackpot pool is `JackpotSeed` plus the `jackpot` rows (the feed per spin
-  and the loss share, the rows emptied on a hit) plus `JackpotDaily` per
-  full day since the last hit's row; the seed and the daily growth are the
-  house's, created, never taken from anyone (`bets_test.checkConservation`).
+  week's jackpot pot is `JackpotSeed` plus the week's `jackpot` feed rows
+  (per spin and the loss share, since Monday or since the week's last hit)
+  plus `JackpotDaily` per full day it ran; a hit's payout row returns the
+  paid pot's feeds. The seed and the daily growth are the house's,
+  created, never taken from anyone (`bets_test.checkConservation`).
 
 ## API
 
@@ -285,14 +310,15 @@ windows close and fines land on time without visitors.
 | `POST /api/tavern/bets` `{seriesId, teamId, amount}` | 200 the table: the bet placed, moved or raised |
 | `POST /api/tavern/alms` | 200 the table: Samira's alms taken |
 | `POST /api/tavern/loan` | 200 the table: Vel'Koz's loan taken |
-| `POST /api/tavern/slot` | 200 the spin (`bets.Spin`: `reels` (three symbol names), `prize`, `delta`, `credit`, `free`, `nearMiss`, `jackpot` (the pool after it), `balance`, `at`), not the table — the screen patches the table from it; 409 `broke` (no Krakens for a paid spin), 429 `slow_down` (one spin a second) |
+| `POST /api/tavern/slot` `{coins}` (1–3; an empty body plays one) | 200 the spin (`bets.Spin`: `reels` (three symbol names), `prize` (`jackpot`, `big`, `mid`, `refund`, `rengar`, `lose`, `tax`, `sivir`, `pair-<symbol>`, `none`), `coins`, `cost`, `delta`, `credit`, `free`, `bonus`, `bonusLeft`, `jackpot` (the pool after it), `balance`, `at`), not the table — the screen patches the table from it; 400 `invalid_coins`; 409 `broke` (no Krakens for a paid spin), 429 `slow_down` (one spin a second) |
 
 The table (`bets.Table`):
 
 - `wallet`: `{balance, debt, broke, loansLeft}`; `almsReady`: broke, a
   stage started and no alms taken this week.
-- `slot`: the machine — `{jackpot, freeSpinReady, spins, net, last}`,
-  `last` the player's latest ten spins (newest first, each a `bets.Spin`).
+- `slot`: the machine — `{jackpot, freeSpinReady, bonusLeft, bonusCoins,
+  spins, net, last}`, `last` the player's latest ten spins (newest first,
+  each a `bets.Spin`).
 - `series`: the ones taking bets, in calendar order — `{seriesId,
   closesAt, sides, myBet, ownTeam, minStake, maxStake}`. `sides` is team A
   then team B, each `{teamId, pool, bettors}`; `myBet` a bet (below) or
@@ -322,7 +348,7 @@ Errors, on top of the auth ones ([auth.md](auth.md)):
 
 | Status | Codes |
 |---|---|
-| 400 | `invalid_body`, `not_a_side`, `own_team` (a player in the series backs their team), `stake_too_low`, `stake_too_high` |
+| 400 | `invalid_body`, `not_a_side`, `own_team` (a player in the series backs their team), `stake_too_low`, `stake_too_high`, `invalid_coins` |
 | 403 | `not_participant` |
 | 404 | `series_not_found`, `season_not_found` |
 | 409 | `window_closed`, `sides_undecided`, `broke` (no bet or paid spin without Krakens), `not_broke` (alms and loans are for the broke), `no_stage` (alms before the first stage), `alms_taken` (once a week), `loan_limit` |

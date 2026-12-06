@@ -1014,3 +1014,200 @@
     display: none;
   }
 }
+
+/* Casino dressing (the user: "dopamina pura"): a gold marquee, the coin
+   picker with its MAX, Rengar's free-spin mode in green, a coin shower on
+   a win, the balance's pop. All motion is under no-preference only. */
+
+.slot__cabinet {
+  border-color: color-mix(in srgb, var(--color-gold) 55%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--color-gold) 30%, transparent),
+    0 0 var(--space-8) var(--slot-glow);
+}
+
+.slot[data-mood="bonus"] .slot__cabinet {
+  --slot-glow: color-mix(in srgb, var(--color-success) 60%, transparent);
+  border-color: var(--color-success);
+}
+
+.slot[data-mood="bonus"] .slot__bulbs i {
+  --bulb: var(--color-success);
+}
+
+.slot[data-mood="bonus"] .slot__bulbs i:nth-child(even) {
+  --bulb: var(--color-gold);
+}
+
+.slot__banner--bonus {
+  color: var(--color-success);
+  text-shadow: 0 0 var(--space-4) var(--color-success);
+}
+
+.slot__banner--big {
+  color: var(--color-gold);
+  text-shadow: 0 0 var(--space-4) var(--color-gold);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .slot__banner {
+    animation: slot-banner var(--duration-slow) var(--ease-out);
+  }
+
+  .slot[data-mood="bonus"] .slot__bulbs i {
+    animation: slot-chase 0.8s steps(1) infinite;
+    animation-delay: calc(var(--i) * -33ms);
+  }
+}
+
+@keyframes slot-banner {
+  from {
+    opacity: 0;
+    transform: scale(2);
+  }
+}
+
+/* Coins: one to three, the last one MAX in gold. */
+.slot__coins {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+
+.slot__coins-label {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.slot__coins .segmented__option[aria-pressed="true"]:last-child {
+  background: var(--color-gold);
+  color: var(--color-on-accent);
+  box-shadow: 0 0 var(--space-3) color-mix(in srgb, var(--color-gold) 60%, transparent);
+}
+
+.slot__coins .segmented__option:disabled {
+  opacity: 0.5;
+}
+
+.slot__coin-icons {
+  display: inline-flex;
+  gap: 2px;
+  margin-right: var(--space-1);
+  vertical-align: -1px;
+}
+
+.slot__coin-icons i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--color-ball-seam);
+  background: var(--color-gold);
+}
+
+/* The balance line in the cabinet: pops on a win. */
+.slot__balance {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.slot__balance-value {
+  color: var(--color-gold);
+  font: var(--font-score);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .slot[data-mood="win"] .slot__balance-value,
+  .slot[data-mood="jackpot"] .slot__balance-value {
+    animation: slot-pop var(--duration-slow) var(--ease-out);
+  }
+}
+
+@keyframes slot-pop {
+  30% {
+    transform: scale(1.35);
+  }
+}
+
+/* Coin shower: twenty coins falling across the cabinet on a win. */
+.slot__shower {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.slot__shower i {
+  position: absolute;
+  top: -16px;
+  left: calc(var(--x) * 1%);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--color-ball-seam);
+  background: radial-gradient(circle at 35% 35%, #fff2b0, var(--color-gold) 60%, #8a6a2a);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .slot__shower i {
+    animation: slot-coin 1.6s cubic-bezier(0.3, 0, 0.7, 1) forwards;
+    animation-delay: calc(var(--d) * 1ms);
+  }
+}
+
+@keyframes slot-coin {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(110cqh) rotate(720deg);
+  }
+}
+
+.slot__cabinet {
+  container-type: size;
+  container-type: inline-size;
+}
+
+.slot__face[data-symbol="rengar"] img {
+  box-shadow: 0 0 0 2px var(--color-success);
+}
+
+.slot__paytable li {
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+}
+
+.slot__paytable-two {
+  color: var(--color-text-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.slot__paytable-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  gap: var(--space-3);
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+@media (width < 400px) {
+  .slot__paytable li,
+  .slot__paytable-head {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+}
+
+.slot__queue {
+  margin: 0;
+  color: var(--color-text-soft);
+  font: var(--font-small);
+  text-align: center;
+}

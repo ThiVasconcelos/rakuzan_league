@@ -8,13 +8,14 @@ import (
 	"github.com/ThiVasconcelos/rakuzan_league/internal/bets"
 )
 
-// TestSlot spins the machine a few thousand times with seeded dice and
+// TestSlot spins the machine a couple thousand times with seeded dice and
 // checks the algorithm's promises (docs/tavern.md, Slot machine): the
-// reels show the prize drawn, prizes land near their chances, near misses
-// dress up part of the losing spins, no dry streak outlives the pity
-// timer, the jackpot pool grows a Kraken per spin and empties on a hit,
-// Garen's tax is a share of the balance, and the first spin of a day is
-// free. Then the pace and the broke rules, and conservation.
+// reels show the prize drawn, prizes land near their chances, pairs pay
+// their share, Rengar's free spins play first and cost nothing, no dry
+// streak outlives the pity timer, the jackpot pool grows with every spin
+// and with what the machine takes and empties on a hit, Garen's tax is a
+// share of the balance, wins scale with the coins, and the first spin of
+// a day is free. Then conservation.
 func TestSlot(t *testing.T) {
 	f := newFixture(t)
 	f.e.Seed(7)
@@ -23,13 +24,16 @@ func TestSlot(t *testing.T) {
 	// A fat wallet (alms count as money in for conservation), so the losses never stop the run.
 	f.exec(`INSERT INTO ledger (player_id, season_id, kind, amount, created_at) VALUES (?, 1, 'alms', 100000, '2026-11-30T12:00:00Z')`, koba)
 	const spins = 1500
+	const coins = 3
 	start := at(2026, time.December, 8, 12)
 	counts := map[bets.Prize]int{}
-	nearMisses, dry, longestDry, free, jackpots := 0, 0, 0, 0, 0
-	pool := rules.JackpotSeed // the run lasts under a day: no daily growth
+	pairs, dry, longestDry, free, jackpots, bonusLeft := 0, 0, 0, 0, 0, 0
+	// Tuesday noon: the week's pot has grown a day since Monday 00:00; the
+	// run lasts under a day more.
+	pool := rules.JackpotSeed + rules.JackpotDaily
 	for i := 0; i < spins; i++ {
 		now := start.Add(time.Duration(i) * 2 * time.Second)
-		s, err := f.e.SpinSlot(t.Context(), koba, now)
+		s, err := f.e.SpinSlot(t.Context(), koba, coins, now)
 		if err != nil {
 			t.Fatalf("spin %d: %v", i, err)
 		}
@@ -37,44 +41,71 @@ func TestSlot(t *testing.T) {
 		if s.Free {
 			free++
 		}
+		if s.Bonus != (bonusLeft > 0) {
+			t.Fatalf("spin %d: bonus %v with %d bonus spins left", i, s.Bonus, bonusLeft)
+		}
+		if s.Bonus {
+			bonusLeft--
+		}
+		wantCoins := coins
+		if s.Free {
+			wantCoins = 1
+		}
+		if s.Coins != wantCoins {
+			t.Fatalf("spin %d: coins %d, want %d", i, s.Coins, wantCoins)
+		}
+		var cost int64
+		if !s.Free && !s.Bonus {
+			cost = rules.Spin * int64(s.Coins)
+		}
+		if s.Cost != cost || s.Delta != s.Credit-cost {
+			t.Fatalf("spin %d: cost %d, delta %d, credit %d; want cost %d", i, s.Cost, s.Delta, s.Credit, cost)
+		}
 		three := s.Reels[0] == s.Reels[1] && s.Reels[1] == s.Reels[2]
-		if three != (s.Prize != bets.PrizeNone) {
+		pair := bets.PairOf(s.Prize)
+		if three != (s.Prize != bets.PrizeNone && pair == "") {
 			t.Fatalf("spin %d: reels %v show %s", i, s.Reels, s.Prize)
 		}
-		if s.NearMiss {
-			nearMisses++
-			pair := s.Reels[0] == s.Reels[1] || s.Reels[1] == s.Reels[2] || s.Reels[0] == s.Reels[2]
-			if s.Prize != bets.PrizeNone || !pair {
-				t.Fatalf("spin %d: near miss %v on %s", i, s.Reels, s.Prize)
+		if pair != "" {
+			pairs++
+			n := 0
+			for _, r := range s.Reels {
+				if r == pair {
+					n++
+				}
+			}
+			if n != 2 {
+				t.Fatalf("spin %d: pair of %s on %v", i, pair, s.Reels)
 			}
 		}
 		after := s.Balance - s.Credit // the balance once the spin was paid for
-		cost := rules.Spin
-		if s.Free {
-			cost = 0
-		}
-		if s.Delta != s.Credit-cost {
-			t.Fatalf("spin %d: delta %d, credit %d, cost %d", i, s.Delta, s.Credit, cost)
-		}
+		shown := pool                 // the pool as the machine showed it before this spin
 		pool += rules.JackpotFeed + (cost-min(s.Credit, 0))*rules.JackpotLossShare/100
 		switch s.Prize {
 		case bets.PrizeJackpot:
+			// No closed week waits: the hit takes this week's pot, which
+			// starts over (its daily growth too).
 			jackpots++
 			if s.Credit != pool {
 				t.Fatalf("spin %d: jackpot paid %d, pool was %d", i, s.Credit, pool)
 			}
 			pool = rules.JackpotSeed
 		case bets.PrizeBig:
-			if s.Credit != rules.Big {
-				t.Fatalf("spin %d: big paid %d", i, s.Credit)
+			if s.Credit != rules.Big*int64(s.Coins) {
+				t.Fatalf("spin %d: big paid %d at %d coins", i, s.Credit, s.Coins)
 			}
 		case bets.PrizeMid:
-			if s.Credit != rules.Mid {
-				t.Fatalf("spin %d: mid paid %d", i, s.Credit)
+			if s.Credit != rules.Mid*int64(s.Coins) {
+				t.Fatalf("spin %d: mid paid %d at %d coins", i, s.Credit, s.Coins)
 			}
 		case bets.PrizeRefund:
-			if s.Credit != rules.Spin {
+			if s.Credit != rules.Spin*int64(s.Coins) {
 				t.Fatalf("spin %d: refund paid %d", i, s.Credit)
+			}
+		case bets.PrizeRengar:
+			bonusLeft += rules.BonusSpins
+			if s.Credit != 0 || s.BonusLeft != bonusLeft {
+				t.Fatalf("spin %d: rengar paid %d, bonus left %d, want %d", i, s.Credit, s.BonusLeft, bonusLeft)
 			}
 		case bets.PrizeLose:
 			if s.Credit != -rules.Lose {
@@ -92,11 +123,29 @@ func TestSlot(t *testing.T) {
 			if s.Credit != 0 {
 				t.Fatalf("spin %d: nothing paid %d", i, s.Credit)
 			}
+		default:
+			var want int64
+			switch pair {
+			case bets.SymbolVelkoz:
+				want = max(shown*rules.PairVelkozPercent/100, rules.PairVelkozMin)
+			case bets.SymbolGragas:
+				want = rules.PairBig * int64(s.Coins)
+			case bets.SymbolKaisa:
+				want = rules.PairMid * int64(s.Coins)
+			case bets.SymbolRengar:
+				bonusLeft++
+			case bets.SymbolBall:
+			default:
+				want = -rules.PairLoss
+			}
+			if s.Credit != want || s.BonusLeft != bonusLeft {
+				t.Fatalf("spin %d: pair of %s paid %d, bonus left %d; want %d, %d", i, pair, s.Credit, s.BonusLeft, want, bonusLeft)
+			}
 		}
 		if s.Jackpot != pool {
 			t.Fatalf("spin %d: pool shown %d, want %d", i, s.Jackpot, pool)
 		}
-		if s.Credit > 0 {
+		if s.Credit > 0 || s.Prize == bets.PrizeRengar || pair == bets.SymbolRengar {
 			dry = 0
 		} else {
 			dry++
@@ -110,43 +159,101 @@ func TestSlot(t *testing.T) {
 	if longestDry > rules.Pity {
 		t.Errorf("longest dry streak = %d, want <= %d (the pity timer)", longestDry, rules.Pity)
 	}
-	// Chances within a few points of the table (the pity timer adds Mids).
-	for i, p := range []bets.Prize{bets.PrizeJackpot, bets.PrizeBig, bets.PrizeMid, bets.PrizeRefund, bets.PrizeLose, bets.PrizeTax, bets.PrizeSivir} {
+	// Chances within a few points of the table (the pity timer adds Mids;
+	// three coins triple the jackpot's).
+	for i, p := range []bets.Prize{bets.PrizeJackpot, bets.PrizeBig, bets.PrizeMid, bets.PrizeRefund, bets.PrizeRengar, bets.PrizeLose, bets.PrizeTax, bets.PrizeSivir} {
 		want := float64(rules.Chances[i]) / 1000
+		if i == 0 {
+			want *= coins
+		}
 		got := float64(counts[p]) / spins
 		if got < want*0.5-0.005 || got > want*1.5+0.02 {
 			t.Errorf("%s landed %.3f of spins, table says %.3f", p, got, want)
 		}
 	}
-	if none := counts[bets.PrizeNone]; nearMisses < none*25/100 || nearMisses > none*55/100 {
-		t.Errorf("near misses = %d of %d losing spins, want about %d%%", nearMisses, none, rules.NearMissPercent)
+	if rest := counts[bets.PrizeNone] + pairs; pairs < rest*25/100 || pairs > rest*55/100 {
+		t.Errorf("pairs = %d of %d spins without three of a kind, want about %d%%", pairs, rest, rules.PairPercent)
 	}
 	if got := f.scalar(`SELECT COUNT(*) FROM slot_spins`); got != spins {
 		t.Errorf("slot_spins = %d, want %d", got, spins)
 	}
-	if got := f.scalar(`SELECT COUNT(*) FROM ledger WHERE kind = 'jackpot' AND amount < 0`); int(got) != jackpots {
-		t.Errorf("jackpot hits in the ledger = %d, spins said %d", got, jackpots)
+	if got := f.scalar(`SELECT COUNT(*) FROM slot_jackpots`); int(got) != jackpots {
+		t.Errorf("jackpot hits recorded = %d, spins said %d", got, jackpots)
 	}
 	table, err := f.e.Table(t.Context(), koba, start.Add(3*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if table.Slot.Jackpot != pool || table.Slot.FreeSpinReady || table.Slot.Spins != spins || len(table.Slot.Last) != 10 ||
-		table.Slot.Net != f.scalar(`SELECT SUM(delta) FROM slot_spins`) {
-		t.Errorf("slot state = %+v, want pool %d, no free spin, %d spins, 10 last", table.Slot, pool, spins)
+		table.Slot.BonusLeft != bonusLeft || table.Slot.Net != f.scalar(`SELECT SUM(delta) FROM slot_spins`) {
+		t.Errorf("slot state = %+v, want pool %d, no free spin, %d spins, 10 last, %d bonus", table.Slot, pool, spins, bonusLeft)
 	}
-	// The next day the free spin is back, and the pool has grown. Days
-	// count from the last hit, or the first spin before any.
-	if table, err = f.e.Table(t.Context(), koba, at(2026, time.December, 9, 1)); err != nil || !table.Slot.FreeSpinReady {
-		t.Errorf("next morning: free spin ready = %v, %v; want true", table.Slot.FreeSpinReady, err)
+	// The next day the free spin is back, and the week's pot has grown a
+	// day. Days count from Monday, or from the week's last hit.
+	if table, err = f.e.Table(t.Context(), koba, at(2026, time.December, 9, 13)); err != nil || !table.Slot.FreeSpinReady ||
+		table.Slot.Jackpot != pool+rules.JackpotDaily {
+		t.Errorf("next day: free spin ready = %v, jackpot %d, %v; want true, %d", table.Slot.FreeSpinReady, table.Slot.Jackpot, err, pool+rules.JackpotDaily)
 	}
-	anchor := start
+	// Three weeks on, nobody hit again: the queue holds this week's closed
+	// pot and the two empty weeks after it (the seed and seven days' growth
+	// each); the running week has its own. This week's closed pot is the
+	// Tuesday pot plus six more days (with a hit, the pot since it plus
+	// the six days to Monday).
+	closed := pool + 6*rules.JackpotDaily
 	if jackpots > 0 {
-		anchor = f.time(`SELECT MAX(created_at) FROM ledger WHERE kind = 'jackpot' AND amount < 0`)
+		closed = pool + 5*rules.JackpotDaily // the hit's day does not count
 	}
-	later := anchor.Add(3*24*time.Hour + time.Hour)
-	if table, err = f.e.Table(t.Context(), koba, later); err != nil || table.Slot.Jackpot != pool+3*rules.JackpotDaily {
-		t.Errorf("three days later: jackpot = %d, %v; want %d", table.Slot.Jackpot, err, pool+3*rules.JackpotDaily)
+	idle := rules.JackpotSeed + 7*rules.JackpotDaily
+	table, err = f.e.Table(t.Context(), koba, at(2026, time.December, 29, 12)) // Tuesday, week 4
+	if err != nil || len(table.Slot.Queue) != 3 || table.Slot.Queue[0].Amount != closed || table.Slot.Queue[1].Amount != idle ||
+		table.Slot.Queue[2].Amount != idle || !table.Slot.Queue[0].Week.Equal(at(2026, time.December, 7, 0)) ||
+		table.Slot.Jackpot != rules.JackpotSeed+rules.JackpotDaily {
+		t.Errorf("week 4: queue = %+v, jackpot %d, %v; want [%d %d %d] from Dec 7 and %d", table.Slot.Queue, table.Slot.Jackpot, err,
+			closed, idle, idle, rules.JackpotSeed+rules.JackpotDaily)
+	}
+	f.checkConservation()
+}
+
+// TestSlotQueue pays queued weeks oldest first: a hit in week 3 takes week
+// 1's pot, the next week 2's, the next the running week's.
+func TestSlotQueue(t *testing.T) {
+	f := newFixture(t)
+	koba := f.player("Koba")
+	rules := bets.DefaultSlotRules()
+	f.exec(`INSERT INTO ledger (player_id, season_id, kind, amount, created_at) VALUES (?, 1, 'alms', 100000, '2026-11-30T12:00:00Z')`, koba)
+	// A spin in week 1 starts the machine; the dice are seeded so that the
+	// week 3 spins hit (seed found by search below).
+	f.e.Seed(1)
+	first, err := f.e.SpinSlot(t.Context(), koba, 1, at(2026, time.December, 8, 12)) // the day's free spin
+	if err != nil {
+		t.Fatal(err)
+	}
+	week3 := at(2026, time.December, 22, 12)
+	var hits []bets.Spin
+	for i := 0; len(hits) < 3 && i < 20000; i++ {
+		s, err := f.e.SpinSlot(t.Context(), koba, 3, week3.Add(time.Duration(i)*time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.Prize == bets.PrizeJackpot {
+			hits = append(hits, s)
+		}
+	}
+	if len(hits) < 3 {
+		t.Fatalf("only %d hits in 20000 spins", len(hits))
+	}
+	idle := rules.JackpotSeed + 7*rules.JackpotDaily
+	// Week 1's pot: an idle week plus the one spin's feed.
+	week1 := idle + rules.JackpotFeed + (first.Cost-min(first.Credit, 0))*rules.JackpotLossShare/100
+	if hits[0].Credit != week1 || hits[1].Credit != idle {
+		t.Errorf("hits paid %d then %d, want week 1's %d then week 2's %d", hits[0].Credit, hits[1].Credit, week1, idle)
+	}
+	if hits[2].Credit < rules.JackpotSeed+rules.JackpotDaily || hits[2].Jackpot != rules.JackpotSeed {
+		t.Errorf("third hit paid %d and left %d, want the running week's pot and a fresh %d", hits[2].Credit, hits[2].Jackpot, rules.JackpotSeed)
+	}
+	table, err := f.e.Table(t.Context(), koba, week3.Add(6*time.Hour))
+	if err != nil || len(table.Slot.Queue) != 0 {
+		t.Errorf("queue after the hits = %+v, %v; want empty", table.Slot.Queue, err)
 	}
 	f.checkConservation()
 }
@@ -170,31 +277,39 @@ func TestSlotPaceAndBroke(t *testing.T) {
 	f.e.Seed(3)
 	koba, leo := f.player("Koba"), f.player("Leo")
 	now := at(2026, time.December, 8, 12)
-	if _, err := f.e.SpinSlot(t.Context(), 0, now); !errors.Is(err, bets.ErrNotParticipant) {
+	if _, err := f.e.SpinSlot(t.Context(), 0, 1, now); !errors.Is(err, bets.ErrNotParticipant) {
 		t.Errorf("nobody spins: %v, want %v", err, bets.ErrNotParticipant)
 	}
-	first, err := f.e.SpinSlot(t.Context(), koba, now)
-	if err != nil || !first.Free || first.Delta != first.Credit {
-		t.Fatalf("first spin of the day = %+v, %v; want free", first, err)
+	for _, coins := range []int{0, 4} {
+		if _, err := f.e.SpinSlot(t.Context(), koba, coins, now); !errors.Is(err, bets.ErrBadCoins) {
+			t.Errorf("%d coins: %v, want %v", coins, err, bets.ErrBadCoins)
+		}
 	}
-	if _, err := f.e.SpinSlot(t.Context(), koba, now.Add(500*time.Millisecond)); !errors.Is(err, bets.ErrSlowDown) {
+	first, err := f.e.SpinSlot(t.Context(), koba, 3, now)
+	if err != nil || !first.Free || first.Coins != 1 || first.Cost != 0 {
+		t.Fatalf("first spin of the day = %+v, %v; want free, one coin", first, err)
+	}
+	if _, err := f.e.SpinSlot(t.Context(), koba, 1, now.Add(500*time.Millisecond)); !errors.Is(err, bets.ErrSlowDown) {
 		t.Errorf("half a second later: %v, want %v", err, bets.ErrSlowDown)
 	}
-	second, err := f.e.SpinSlot(t.Context(), koba, now.Add(time.Second))
-	if err != nil || second.Free {
-		t.Fatalf("a second later = %+v, %v; want a paid spin", second, err)
+	second, err := f.e.SpinSlot(t.Context(), koba, 2, now.Add(time.Second))
+	if err != nil || second.Free || (second.Bonus != (first.BonusLeft > 0)) {
+		t.Fatalf("a second later = %+v, %v; want a paid spin (or Rengar's)", second, err)
 	}
-	if got := f.wallet("Koba").Balance; got != second.Balance || got != 300+first.Credit-5+second.Credit {
-		t.Errorf("balance = %d, spin said %d, want %d", got, second.Balance, 300+first.Credit-5+second.Credit)
+	if !second.Bonus && second.Cost != 10 {
+		t.Errorf("two coins cost %d, want 10", second.Cost)
+	}
+	if got := f.wallet("Koba").Balance; got != second.Balance || got != 300+first.Credit-second.Cost+second.Credit {
+		t.Errorf("balance = %d, spin said %d, want %d", got, second.Balance, 300+first.Credit-second.Cost+second.Credit)
 	}
 	// Leo goes all in; broke, he still gets the day's free spin and nothing more.
 	f.bet("Leo", f.series("JDG", "MDP"), "JDG", 300, now)
-	spin, err := f.e.SpinSlot(t.Context(), leo, now)
+	spin, err := f.e.SpinSlot(t.Context(), leo, 3, now)
 	if err != nil || !spin.Free {
 		t.Fatalf("broke Leo's free spin = %+v, %v", spin, err)
 	}
-	if spin.Balance < 5 {
-		if _, err := f.e.SpinSlot(t.Context(), leo, now.Add(2*time.Second)); !errors.Is(err, bets.ErrBroke) {
+	if spin.Balance < 5 && spin.BonusLeft == 0 {
+		if _, err := f.e.SpinSlot(t.Context(), leo, 1, now.Add(2*time.Second)); !errors.Is(err, bets.ErrBroke) {
 			t.Errorf("broke Leo spins again: %v, want %v", err, bets.ErrBroke)
 		}
 	}
