@@ -347,8 +347,17 @@ each follows the role strip and the ranked × championship split.
    championship), the official rank as text; never ranked numbers. Never
    on or linked from the tavern's bet screen (the tavern links no series
    page).
-10. **Championship stats by role and the championship champion meta:**
-    neutral order (by name or by games, never "worst").
+10. **Championship stats by role and the championship champion meta** —
+    **built 2026-12-06** (design-manual → Championship stats): the
+    players page's Campeonato tab (`?aba=campeonato`), `GET
+    /api/championship/stats` → `{games, byRole: [{position, lines,
+    players, kills, deaths, assists, csPerMin, damagePerMin, goldPerMin,
+    visionPerMin, killParticipation}], champions: [{champion, games,
+    wins, players, positions: [{position, games}]}]}` over the counting
+    lines of the season (the records' games): kills, deaths and assists
+    per game, the rates over the lane's total minutes, kill participation
+    the mean where known; champions most games first, then by name — the
+    page's switch offers by games or by name, never by win rate.
 11. **Minute control on the kills/deaths map** — **built 2026-12-06**: a
     minute range (two sliders, from and to) narrowing the map's marks,
     the legend's counts and the zone table (design-manual → Data viz,
@@ -356,9 +365,16 @@ each follows the role strip and the ranked × championship split.
     switch (the user, 2026-12-06): kills, deaths and assists as blurred
     density cells in their own colors, following the legend's toggles and
     the minute range.
-12. **Ranked lane matchups by champion:** opponent champions faced in
-    lane with 5+ games, W-L and n, never sorted by win rate (an explicit
-    exception to showing an opponent's champion; no opponent names).
+12. **Ranked lane matchups by champion** — **built 2026-12-06**: `GET
+    /api/players/{id}/matchups?position=` → `{position, games, minGames,
+    matchups: [{champion, games, wins}]}` over the ranked view's games at
+    the role (400 `too_few_role_games` as the details), from the lane
+    opponent's championId each game keeps (`card_game_details`
+    `opponentChampionId`, detailsVersion 3: the other team's player at
+    the same position); champions with 5+ games, most games first, then
+    by name — never by win rate (an explicit exception to showing an
+    opponent's champion; no opponent names). On the player page, ranked
+    view, under the champion table.
 Not built (the user): the most-used build, an LP/elo chart. **Moved after
 the tavern phase** (the user, 2026-12-05 — it needs the production API
 key first): a ten-season peak rank history (pre-2026 seasons entered by

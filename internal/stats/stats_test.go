@@ -542,8 +542,8 @@ func TestParseView(t *testing.T) {
 func TestGoldDiffs(t *testing.T) {
 	g := func(v float64) *float64 { return &v }
 	seats := []goldSeat{
-		{"a", 100, "TOP", g(12000)}, {"b", 100, "JUNGLE", g(9000)}, {"c", 100, "", g(8000)},
-		{"d", 200, "TOP", g(10000)}, {"e", 200, "JUNGLE", g(11000)}, {"f", 200, "", g(7000)},
+		{"a", 100, "TOP", g(12000), nil}, {"b", 100, "JUNGLE", g(9000), nil}, {"c", 100, "", g(8000), nil},
+		{"d", 200, "TOP", g(10000), nil}, {"e", 200, "JUNGLE", g(11000), nil}, {"f", 200, "", g(7000), nil},
 	}
 	diffs := goldDiffs(seats)
 	for _, tt := range []struct {
@@ -563,5 +563,28 @@ func TestGoldDiffs(t *testing.T) {
 	diffs = goldDiffs(seats)
 	if diffs["b"][0] != nil || diffs["a"][1] != nil || diffs["a"][0] == nil {
 		t.Errorf("with e's gold unknown: b lane %v, a team %v, a lane %v", diffs["b"][0], diffs["a"][1], diffs["a"][0])
+	}
+}
+
+// The lane opponent's champion: the other team's player at the same
+// position, when the game names it; none without a lane.
+func TestOpponentChampion(t *testing.T) {
+	games, err := DetailStats(matchFixture(t, map[string]map[string]any{
+		"p-0": {"championId": 103}, "p-5": {"championId": 238},
+	}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := games["p-0"][keyOpponentChampion]; !ok || got != 238 {
+		t.Errorf("p-0 opponent = %v, %v; want 238", got, ok)
+	}
+	if got, ok := games["p-5"][keyOpponentChampion]; !ok || got != 103 {
+		t.Errorf("p-5 opponent = %v, %v; want 103", got, ok)
+	}
+	if _, ok := games["p-1"][keyOpponentChampion]; ok {
+		t.Error("p-1's opponent has no championId: want unknown")
+	}
+	if _, ok := games["p-3"][keyOpponentChampion]; ok {
+		t.Error("p-3 has no lane: want unknown")
 	}
 }

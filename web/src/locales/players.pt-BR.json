@@ -6,7 +6,8 @@
     "teams": "Times",
     "freeAgents": "Free agents",
     "roles": "Funções",
-    "records": "Recordes"
+    "records": "Recordes",
+    "championship": "Campeonato"
   },
   "badge": {
     "game": {
@@ -42,6 +43,56 @@
     "games_other": "{{count}} partidas juntos · {{wins}} vitórias",
     "failed": "Não deu para salvar a escolha. Tente de novo."
   },
+    "championship": {
+      "empty": "Nenhum jogo do campeonato registrado ainda.",
+      "kda": "{{kills}} / {{deaths}} / {{assists}}",
+      "recordValue": "{{wins}}V-{{losses}}D",
+      "at": "{{position}} ({{count}})",
+      "roles": {
+        "title": "Campeonato por função",
+        "sub_one": "Médias de cada função em {{count}} jogo do campeonato que conta. Por jogo para abates, mortes e assistências; por minuto para o resto. Nada é ranking.",
+        "sub_other": "Médias de cada função nos {{count}} jogos do campeonato que contam. Por jogo para abates, mortes e assistências; por minuto para o resto. Nada é ranking.",
+        "role": "Função",
+        "lines": "Jogos",
+        "players": "Jogadores",
+        "kdaShort": "A / M / A",
+        "kdaLong": "Abates, mortes e assistências por jogo",
+        "csPerMin": "CS/min",
+        "damagePerMin": "Dano/min",
+        "goldPerMin": "Ouro/min",
+        "visionPerMin": "Visão/min",
+        "kpShort": "PA",
+        "kpLong": "Participação em abates"
+      },
+      "meta": {
+        "title": "Meta de campeões",
+        "sub": "Todo campeão escolhido no campeonato: jogos, resultado e onde foi jogado. A ordem é por jogos ou por nome — nunca por vitórias.",
+        "order": "Ordem",
+        "by": {
+          "games": "Por jogos",
+          "name": "Por nome"
+        },
+        "champion": "Campeão",
+        "games": "Jogos",
+        "record": "V-D",
+        "rate": "Vitórias",
+        "players": "Jogadores",
+        "where": "Onde"
+      }
+    },
+    "matchups": {
+      "title": "Confrontos de rota como {{position}}",
+      "note_one": "Quem você enfrentou na sua rota em {{count}} ranqueada com oponente conhecido; aparecem campeões com {{min}}+ jogos, por jogos — nunca por vitórias.",
+      "note_other": "Quem você enfrentou na sua rota em {{count}} ranqueadas com oponente conhecido; aparecem campeões com {{min}}+ jogos, por jogos — nunca por vitórias.",
+      "none": "Nenhum campeão enfrentado {{min}}+ vezes na rota ainda ({{count}} ranqueadas com oponente conhecido).",
+      "recordValue": "{{wins}}V-{{losses}}D",
+      "column": {
+        "champion": "Campeão enfrentado",
+        "games": "Jogos",
+        "record": "V-D",
+        "rate": "Vitórias"
+      }
+    },
   "records": {
     "title": "Recordes nas ranqueadas",
     "since": "Melhor partida em cada número, nas {{count}} ranqueadas desde {{from}}.",

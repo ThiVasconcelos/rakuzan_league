@@ -1174,6 +1174,12 @@ typed scoreboard):
 - **timeline** 📍 — gold at 5/10/15/20/25/30, lane differences at 10 and
   15, and the kill / death / assist map ([Timelines](#timelines)).
 
+Per-game details also keep **`opponentChampionId`** (detailsVersion 3):
+the lane opponent's champion — the other team's participant at the same
+`teamPosition` — for the ranked matchups (docs/players.md, Stats views —
+item 12). It is the one other thing of another participant a row keeps,
+and only the champion: never the opponent's name or account.
+
 ### Timelines
 
 - **Which games:** every attached championship game, and each linked

@@ -107,6 +107,7 @@ export function rankLabel(t: TFunction<'players'>, rank: Rank): string {
 export const TAB_PARAM = 'aba'
 export const ROLES_TAB = 'funcoes'
 export const RECORDS_TAB = 'recordes'
+export const LEAGUE_TAB = 'campeonato' // the championship stats: by role and the champion meta
 export const SORT_PARAM = 'ordem'
 export const SORT_OVERALL = 'nota'
 

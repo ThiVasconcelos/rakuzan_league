@@ -10,6 +10,7 @@ import { byRole, byTeam, matching, type PlayerSummary, type RoleGroup, type Role
 import {
   FREE_AGENTS,
   playerPath,
+  LEAGUE_TAB,
   RECORDS_TAB,
   ROLES_TAB,
   roleAnchor,
@@ -22,6 +23,7 @@ import {
 } from './card'
 import { ErrorState } from './ErrorState'
 import { MiniCard } from './MiniCard'
+import { ChampionshipTab } from './Championship'
 import { LeagueRecordsTab } from './Records'
 import { RoleIcon } from './RoleIcon'
 import { arrived, listScroll, morph } from './transition'
@@ -49,6 +51,7 @@ export default function PlayersPage() {
   const freeAgentsTab = tab === FREE_AGENTS
   const rolesTab = tab === ROLES_TAB
   const recordsTab = tab === RECORDS_TAB
+  const leagueTab = tab === LEAGUE_TAB
   const byOverall = params.get(SORT_PARAM) === SORT_OVERALL
   const sort: RoleSort = byOverall ? 'overall' : 'name'
   const query = params.get(SEARCH_PARAM) ?? ''
@@ -98,7 +101,7 @@ export default function PlayersPage() {
       <button
         type="button"
         className="segmented__option"
-        aria-pressed={!freeAgentsTab && !rolesTab && !recordsTab}
+        aria-pressed={!freeAgentsTab && !rolesTab && !recordsTab && !leagueTab}
         onClick={() => setParam(TAB_PARAM, '', false)}
       >
         {t('tabs.teams')}
@@ -125,6 +128,9 @@ export default function PlayersPage() {
       <button type="button" className="segmented__option" aria-pressed={recordsTab} onClick={() => setParam(TAB_PARAM, RECORDS_TAB, false)}>
         {t('tabs.records')}
       </button>
+      <button type="button" className="segmented__option" aria-pressed={leagueTab} onClick={() => setParam(TAB_PARAM, LEAGUE_TAB, false)}>
+        {t('tabs.championship')}
+      </button>
     </div>
   )
 
@@ -144,6 +150,8 @@ export default function PlayersPage() {
     )
   } else if (recordsTab) {
     content = <LeagueRecordsTab />
+  } else if (leagueTab) {
+    content = <ChampionshipTab />
   } else if (rolesTab) {
     content =
       roles.length === 0 ? (

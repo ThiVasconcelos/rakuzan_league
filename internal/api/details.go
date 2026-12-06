@@ -27,6 +27,8 @@ func (s *server) detailRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/players/{id}/records", s.playerRecords)
 	mux.HandleFunc("GET /api/players/{id}/together", s.playerTogether)
 	mux.HandleFunc("GET /api/records", s.leagueRecords)
+	mux.HandleFunc("GET /api/players/{id}/matchups", s.playerMatchups)
+	mux.HandleFunc("GET /api/championship/stats", s.championshipStats)
 }
 
 // playerRecords returns a player's ranked records (stats.PlayerRecords).
@@ -67,6 +69,42 @@ func (s *server) leagueRecords(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, records)
+}
+
+// playerMatchups returns the champions the player faced in lane in ranked,
+// at ?position= (stats.BuildMatchups).
+func (s *server) playerMatchups(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.seasonPlayer(w, r)
+	if !ok {
+		return
+	}
+	role, ok := queryRole(w, r)
+	if !ok {
+		return
+	}
+	if role == cards.RoleAll {
+		role = ""
+	}
+	matchups, err := stats.BuildMatchups(r.Context(), s.db, p.ID, role)
+	if viewError(w, err) {
+		return
+	}
+	if err != nil {
+		s.fail(w, "build matchups", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, matchups)
+}
+
+// championshipStats returns the season's championship games by role and
+// the champion meta (stats.BuildChampionshipStats).
+func (s *server) championshipStats(w http.ResponseWriter, r *http.Request) {
+	out, err := stats.BuildChampionshipStats(r.Context(), s.db)
+	if err != nil {
+		s.fail(w, "build championship stats", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // viewQuery reads the player, ?view=ranked|league and ?position= (a lane;

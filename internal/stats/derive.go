@@ -9,7 +9,8 @@ import (
 // detailsVersion versions the card_game_details derivation. Bump it when a
 // per-game formula below changes: Sync then derives every row again.
 // 2: laneGoldDiff and teamGoldDiff (docs/players.md, Stats views — item 4).
-const detailsVersion = 2
+// 3: opponentChampionId, the lane opponent's champion (item 12).
+const detailsVersion = 3
 
 // fields is a decoded match-v5 object (a participant, its challenges, a
 // team's objectives): numbers as float64, flags as bool. A key the game
@@ -42,6 +43,10 @@ type player struct {
 	// number reaches a row — as a difference per game, never averaged
 	// (docs/players.md, Stats views — item 4).
 	laneGoldDiff, teamGoldDiff *float64
+	// The lane opponent's championId (the other team's player at the same
+	// position): the ranked matchups (docs/players.md, Stats views — item
+	// 12). The one other thing of another participant a row keeps.
+	opponentChampion *float64
 }
 
 // known reads an optional value of a player.
@@ -54,12 +59,36 @@ func known(get func(p player) *float64) source {
 	}
 }
 
-// goldSeat is what the gold differences need from every participant.
+// goldSeat is what the gold differences and the lane opponent need from
+// every participant.
 type goldSeat struct {
 	PUUID        string   `json:"puuid"`
 	TeamID       float64  `json:"teamId"`
 	TeamPosition string   `json:"teamPosition"`
 	GoldEarned   *float64 `json:"goldEarned"`
+	ChampionID   *float64 `json:"championId"`
+}
+
+// laneOpponent is the seat of s's lane opponent: the other team's player
+// at the same position; -1 without one.
+func laneOpponent(seats []goldSeat, s goldSeat) int {
+	if s.TeamPosition == "" {
+		return -1
+	}
+	return slices.IndexFunc(seats, func(o goldSeat) bool { return o.TeamPosition == s.TeamPosition && o.TeamID != s.TeamID })
+}
+
+// opponentChampions returns each participant's lane opponent's championId,
+// by PUUID, where both are known.
+func opponentChampions(seats []goldSeat) map[string]*float64 {
+	out := make(map[string]*float64, len(seats))
+	for _, s := range seats {
+		if o := laneOpponent(seats, s); o >= 0 && seats[o].ChampionID != nil {
+			id := *seats[o].ChampionID
+			out[s.PUUID] = &id
+		}
+	}
+	return out
 }
 
 // goldDiffs returns each participant's end-of-game gold differences, by
@@ -79,9 +108,7 @@ func goldDiffs(seats []goldSeat) map[string][2]*float64 {
 	for _, s := range seats {
 		var lane, team *float64
 		if s.GoldEarned != nil {
-			if o := slices.IndexFunc(seats, func(o goldSeat) bool {
-				return s.TeamPosition != "" && o.TeamPosition == s.TeamPosition && o.TeamID != s.TeamID && o.GoldEarned != nil
-			}); o >= 0 {
+			if o := laneOpponent(seats, s); o >= 0 && seats[o].GoldEarned != nil {
 				d := *s.GoldEarned - *seats[o].GoldEarned
 				lane = &d
 			}
@@ -283,6 +310,8 @@ var perGame = []struct {
 	// end of game
 	{"laneGoldDiff", known(func(p player) *float64 { return p.laneGoldDiff })},
 	{"teamGoldDiff", known(func(p player) *float64 { return p.teamGoldDiff })},
+	// the lane opponent
+	{keyOpponentChampion, known(func(p player) *float64 { return p.opponentChampion })},
 }
 
 // match is the part of a match-v5 detail the detail stats read. Each
@@ -325,6 +354,7 @@ func DetailStats(detail []byte, puuids []string) (map[string]map[string]float64,
 		}
 	}
 	gold := goldDiffs(seats)
+	opponents := opponentChampions(seats)
 	out := map[string]map[string]float64{}
 	for _, raw := range m.Info.Participants {
 		var who struct {
@@ -344,7 +374,7 @@ func DetailStats(detail []byte, puuids []string) (map[string]map[string]float64,
 		team, _ := f.num("teamId")
 		challenges, _ := f["challenges"].(map[string]any)
 		p := player{fields: f, challenges: challenges, objectives: teams[team], minutes: played / 60,
-			laneGoldDiff: gold[who.PUUID][0], teamGoldDiff: gold[who.PUUID][1]}
+			laneGoldDiff: gold[who.PUUID][0], teamGoldDiff: gold[who.PUUID][1], opponentChampion: opponents[who.PUUID]}
 		stats := make(map[string]float64, len(perGame))
 		for _, d := range perGame {
 			if v, ok := d.src(p); ok {

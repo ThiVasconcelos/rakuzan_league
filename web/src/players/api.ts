@@ -360,6 +360,49 @@ export interface ChampionRow extends Champion {
   laningLead: number | null // percent of games leaving lane ahead
 }
 
+// Ranked lane matchups (docs/players.md, Stats views — item 12).
+export interface Matchups {
+  position: Lane | null
+  games: number // the view's games whose lane opponent is known
+  minGames: number
+  matchups: Matchup[] // most games first, then by name — never by win rate
+}
+
+export interface Matchup {
+  champion: Champion
+  games: number
+  wins: number
+}
+
+// Championship stats (item 10): the season's games by role, the champion meta.
+export interface ChampionshipStats {
+  games: number
+  byRole: RoleStats[]
+  champions: MetaChampion[] // most games first, then by name
+}
+
+export interface RoleStats {
+  position: Lane
+  lines: number
+  players: number
+  kills: number
+  deaths: number
+  assists: number
+  csPerMin: number
+  damagePerMin: number
+  goldPerMin: number
+  visionPerMin: number
+  killParticipation: number | null
+}
+
+export interface MetaChampion {
+  champion: Champion
+  games: number
+  wins: number
+  players: number
+  positions: { position: Lane; games: number }[]
+}
+
 export interface ChampionTable {
   view: View
   status: Details['status']
@@ -540,6 +583,11 @@ export function fetchMoreGames(id: number, view: View, role: string, champion: s
   q.set('offset', String(offset))
   return getJSON<GamesPage>(at(`/api/players/${id}/games`, q))
 }
+const matchupsStore = store<string, Matchups>((k) => {
+  const [id, q] = query(k)
+  return getJSON<Matchups>(at(`/api/players/${id}/matchups`, q))
+})
+const championshipStats = store<undefined, ChampionshipStats>(() => getJSON<ChampionshipStats>('/api/championship/stats'))
 const championTables = store<string, ChampionTable>((k) => {
   const [id, q] = query(k)
   return getJSON<ChampionTable>(at(`/api/players/${id}/champions`, q))
@@ -695,4 +743,12 @@ export function useGames(id: number, view: View, role = '', champion = ''): [Loa
 
 export function useChampionTable(id: number, view: View, role = ''): [Loadable<ChampionTable>, () => void] {
   return useLoadable(key(id, role, view), championTables)
+}
+
+export function useMatchups(id: number, role = ''): [Loadable<Matchups>, () => void] {
+  return useLoadable(key(id, role), matchupsStore)
+}
+
+export function useChampionshipStats(): [Loadable<ChampionshipStats>, () => void] {
+  return useLoadable(undefined, championshipStats)
 }

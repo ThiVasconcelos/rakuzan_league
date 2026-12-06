@@ -6,7 +6,8 @@
     "teams": "Teams",
     "freeAgents": "Free agents",
     "roles": "Roles",
-    "records": "Records"
+    "records": "Records",
+    "championship": "Championship"
   },
   "badge": {
     "game": {
@@ -42,6 +43,56 @@
     "games_other": "{{count}} games together · {{wins}} wins",
     "failed": "Could not save the choice. Try again."
   },
+    "championship": {
+      "empty": "No championship game recorded yet.",
+      "kda": "{{kills}} / {{deaths}} / {{assists}}",
+      "recordValue": "{{wins}}W-{{losses}}L",
+      "at": "{{position}} ({{count}})",
+      "roles": {
+        "title": "Championship by role",
+        "sub_one": "Each role's averages over {{count}} counting championship game. Per game for kills, deaths and assists; per minute for the rest. Nothing is a ranking.",
+        "sub_other": "Each role's averages over the {{count}} counting championship games. Per game for kills, deaths and assists; per minute for the rest. Nothing is a ranking.",
+        "role": "Role",
+        "lines": "Games",
+        "players": "Players",
+        "kdaShort": "K / D / A",
+        "kdaLong": "Kills, deaths and assists per game",
+        "csPerMin": "CS/min",
+        "damagePerMin": "Damage/min",
+        "goldPerMin": "Gold/min",
+        "visionPerMin": "Vision/min",
+        "kpShort": "KP",
+        "kpLong": "Kill participation"
+      },
+      "meta": {
+        "title": "Champion meta",
+        "sub": "Every champion picked in the championship: games, record and where it was played. The order is by games or by name — never by wins.",
+        "order": "Order",
+        "by": {
+          "games": "By games",
+          "name": "By name"
+        },
+        "champion": "Champion",
+        "games": "Games",
+        "record": "W-L",
+        "rate": "Win rate",
+        "players": "Players",
+        "where": "Where"
+      }
+    },
+    "matchups": {
+      "title": "Lane matchups as {{position}}",
+      "note_one": "Who you faced in your lane over {{count}} ranked game with a known opponent; champions with {{min}}+ games show, by games — never by wins.",
+      "note_other": "Who you faced in your lane over {{count}} ranked games with a known opponent; champions with {{min}}+ games show, by games — never by wins.",
+      "none": "No champion faced {{min}}+ times in lane yet ({{count}} ranked games with a known opponent).",
+      "recordValue": "{{wins}}W-{{losses}}L",
+      "column": {
+        "champion": "Champion faced",
+        "games": "Games",
+        "record": "W-L",
+        "rate": "Win rate"
+      }
+    },
   "records": {
     "title": "Ranked records",
     "since": "The best game for each number, over {{count}} ranked games since {{from}}.",

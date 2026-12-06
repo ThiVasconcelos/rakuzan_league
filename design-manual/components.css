@@ -2635,6 +2635,44 @@ dialog.ballot:not([open]) {
   }
 }
 
+/* Championship stats (the players page's Campeonato tab) — two tables in
+   .table-scroll: the roles, each led by its role icon, and the champion
+   meta, with the neutral order switch beside the title. Lane matchups on
+   the player page reuse the champion table's cells. */
+.championship {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* the tables scroll inside, never the page */
+  gap: var(--space-8);
+}
+
+.championship > section {
+  min-width: 0;
+}
+
+.championship__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.championship__head .t-title {
+  margin-bottom: 0;
+}
+
+.championship__role {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.championship__table :is(th, td),
+.matchups :is(th, td) {
+  white-space: nowrap;
+}
+
 /* Team teaser — the home page taste of the players page: each team (tag
    and name link to its group) with its players as links. */
 
@@ -5873,14 +5911,16 @@ button.cal__cell:hover {
    across the width, each option its label over its count, so three fit a
    320px phone; from md the usual pill. */
 .segmented--row {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
+  display: flex;
+  flex-wrap: wrap;
   width: 100%;
   border-radius: var(--radius-lg);
 }
 
+/* Up to three options share a row; a fourth and fifth fill a second one
+   (the players page's five tabs), each as wide as the row allows. */
 .segmented--row .segmented__option {
+  flex: 1 1 30%;
   flex-direction: column;
   justify-content: center;
   gap: var(--space-1);
@@ -5896,6 +5936,7 @@ button.cal__cell:hover {
   }
 
   .segmented--row .segmented__option {
+    flex: none;
     flex-direction: row;
     gap: var(--space-2);
     padding: 0 var(--space-4);

@@ -31,6 +31,7 @@ import { DetailsPanel } from './DetailsPanel'
 import { ErrorState } from './ErrorState'
 import { HeadlineTiles, LengthTable, RecentForm } from './Headlines'
 import { InfoTip } from './InfoTip'
+import { MatchupsBlock } from './Matchups'
 import { Highlights, PlayerCard } from './PlayerCard'
 import { RoleStrip } from './RoleStrip'
 import { PlayerRecordsBlock } from './Records'
@@ -322,6 +323,9 @@ export default function PlayerPage() {
           title={selected === ALL_ROLE ? t(`championTable.titleAll.${view}`) : t(`championTable.title.${view}`, { position: positionName(selected) })}
           link={(c) => ({ to: withDetails(view, c), state: { ...pageState, details: true } })}
         />
+      )}
+      {view === 'ranked' && !unavailable.ranked && tableShown && base.card.status !== 'no_riot_account' && (
+        <MatchupsBlock key={`matchups:${role}`} playerId={id} role={role} position={positionName(selected)} />
       )}
       {view === 'ranked' && !unavailable.ranked && numbers?.card.form && (
         <RecentForm form={numbers.card.form} position={positionName(selected)} busy={held} />

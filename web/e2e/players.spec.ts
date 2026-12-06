@@ -728,16 +728,17 @@ test('groups the Funções tab by role, sorts by name or Nota, and searches', as
   await expect(page).toHaveURL(/#support$/)
   await expect(page.locator('#support h2')).toBeInViewport()
 
-  // The design's floor: three tabs on one row, and nothing pushes the page sideways.
+  // The design's floor: five tabs in two rows (three, then two), every tab
+  // whole, and nothing pushes the page sideways.
   const tabTops = () =>
     page
       .getByRole('group', { name: 'Mostrar' })
       .getByRole('button')
       .evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size)
   await page.setViewportSize({ width: 390, height: 844 })
-  expect(await tabTops()).toBe(1)
+  expect(await tabTops()).toBe(2)
   await page.setViewportSize({ width: 320, height: 700 })
-  expect(await tabTops()).toBe(1)
+  expect(await tabTops()).toBe(2)
   expect(await overflow(page)).toBe(0)
 })
 
@@ -1034,6 +1035,66 @@ test('lists the championship records with links to players and games', async ({ 
   await page.route('**/api/records', (route) => route.fulfill({ json: { records: [] } }))
   await page.reload()
   await expect(page.getByText('Nenhum jogo do campeonato registrado ainda.')).toBeVisible()
+})
+
+test('shows the championship by role and the champion meta, in a neutral order', async ({ page }) => {
+  const role = (position: string, lines: number) => ({
+    position, lines, players: lines, kills: 4.5, deaths: 3, assists: 7.2, csPerMin: 7.1, damagePerMin: 612, goldPerMin: 398,
+    visionPerMin: 1.12, killParticipation: lines > 0 ? 0.55 : null,
+  })
+  const champion = (id: string, name: string, games: number, wins: number) => ({
+    champion: { id, name }, games, wins, players: 2, positions: [{ position: 'mid', games }],
+  })
+  // Zed and Ahri tie on games: by name between them; Aatrox has the most.
+  const stats = {
+    games: 4,
+    byRole: [role('top', 8), role('jungle', 8), role('mid', 8), role('bot', 8), role('support', 0)],
+    champions: [champion('Aatrox', 'Aatrox', 4, 3), champion('Ahri', 'Ahri', 2, 2), champion('Zed', 'Zed', 2, 0)],
+  }
+  await page.route('**/api/championship/stats', (route) => route.fulfill({ json: stats }))
+  await page.goto('/jogadores?aba=campeonato')
+  await expect(page.getByRole('button', { name: 'Campeonato' })).toHaveAttribute('aria-pressed', 'true')
+  const roles = page.getByRole('table', { name: 'Campeonato por função' })
+  await expect(roles.getByRole('row')).toHaveCount(6) // the head and the five lanes
+  await expect(roles.getByRole('row', { name: /^Jungle/ })).toContainText('4,5 / 3,0 / 7,2')
+  await expect(roles.getByRole('row', { name: /^Suporte/ })).toContainText('—') // no line yet
+  const meta = page.getByRole('table', { name: 'Meta de campeões' })
+  const rows = meta.locator('tbody tr')
+  await expect(rows.locator('.champ-table__name')).toHaveText(['Aatrox', 'Ahri', 'Zed'])
+  await expect(rows.nth(1)).toContainText('2V-0D') // Ahri: wins shown, never ranked by them
+  await page.getByRole('button', { name: 'Por nome' }).click()
+  await expect(rows.locator('.champ-table__name')).toHaveText(['Aatrox', 'Ahri', 'Zed'])
+  expect(await overflow(page)).toBe(0)
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await overflow(page)).toBe(0)
+
+  // No game yet: one line.
+  await page.route('**/api/championship/stats', (route) => route.fulfill({ json: { games: 0, byRole: [], champions: [] } }))
+  await page.reload()
+  await expect(page.getByText('Nenhum jogo do campeonato registrado ainda.')).toBeVisible()
+})
+
+test('shows a player\'s ranked lane matchups, most games first', async ({ page, request }) => {
+  await fakeCards(page)
+  const id = await playerId(request, 'Pitbull')
+  await page.route(`**/api/players/${id}/matchups*`, (route) =>
+    route.fulfill({
+      json: {
+        position: 'jungle',
+        games: 180,
+        minGames: 5,
+        matchups: [
+          { champion: { id: 'LeeSin', name: 'Lee Sin' }, games: 24, wins: 15 },
+          { champion: { id: 'Viego', name: 'Viego' }, games: 9, wins: 3 },
+        ],
+      },
+    }),
+  )
+  await page.goto(`/jogadores/${id}-pitbull?de=gen`)
+  const table = page.getByRole('table', { name: 'Confrontos de rota como Jungle' })
+  await expect(table.locator('tbody tr')).toHaveText([/Lee Sin\s*24\s*15V-9D\s*63%/, /Viego\s*9\s*3V-6D\s*33%/])
+  await expect(page.getByText('Quem você enfrentou na sua rota em 180 ranqueadas com oponente conhecido')).toBeVisible()
+  expect(await overflow(page)).toBe(0)
 })
 
 test('shows a player\'s ranked records with the game each was set in', async ({ page, request }) => {

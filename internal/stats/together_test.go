@@ -1,6 +1,8 @@
 package stats
 
 import (
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -48,5 +50,53 @@ func TestTogether(t *testing.T) {
 	}
 	if _, err := BuildTogether(t.Context(), conn, 99); err == nil {
 		t.Error("an unknown player: want an error")
+	}
+}
+
+// Ranked lane matchups: the lane opponents of the view's games at the role,
+// from 5 games each, most games first, then by name.
+func TestBuildMatchups(t *testing.T) {
+	conn := openDB(t)
+	for _, q := range []string{
+		`INSERT INTO seasons (id, slug, name, timezone) VALUES (1, 's', 'Season', 'America/Sao_Paulo')`,
+		`INSERT INTO teams (id, season_id, tag, name, color) VALUES (1, 1, 'AAA', 'Alpha', '#b8892f')`,
+		`INSERT INTO players (id, nickname, puuid) VALUES (1, 'Mid A', 'p-1')`,
+		`INSERT INTO roster_entries (team_id, player_id, position) VALUES (1, 1, 'mid')`,
+	} {
+		exec(t, conn, q)
+	}
+	start := time.Date(2026, 3, 1, 22, 0, 0, 0, time.UTC)
+	// 16 mid games: 9 against Zed (6 won), 5 against Syndra (1 won), 2 against Ahri (under 5).
+	opponents := []int{238, 238, 238, 238, 238, 238, 238, 238, 238, 134, 134, 134, 134, 134, 103, 103}
+	for i, opp := range opponents {
+		id := fmt.Sprintf("BR1_%d", i)
+		storeMatch(t, conn, id, 420, start.Add(time.Duration(i)*time.Hour), []byte(`not json`), "p-1")
+		win := 0
+		if (opp == 238 && i < 6) || (opp == 134 && i == 9) {
+			win = 1
+		}
+		exec(t, conn, `INSERT INTO card_games (puuid, match_id, version, queue_id, usable, position, champion_id,
+				champion_name, win, time_played, kills, deaths, assists, cs, penta_kills, kill_participation,
+				cs_per_min, damage_share, cs_at_10, takedowns_per_min)
+			VALUES ('p-1', ?, 1, 420, 1, 'mid', 103, 'Ahri', ?, 1800, 5, 2, 7, 240, 0, 0.5, 8, 0.24, 78, 0.4)`, id, win)
+		exec(t, conn, `INSERT INTO card_game_details (puuid, match_id, version, stats) VALUES ('p-1', ?, ?, ?)`,
+			id, detailsVersion, fmt.Sprintf(`{"opponentChampionId": %d}`, opp))
+	}
+	got, err := BuildMatchups(t.Context(), conn, 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Position == nil || *got.Position != "mid" || got.Games != 16 || got.MinGames != 5 || len(got.Matchups) != 2 {
+		t.Fatalf("matchups = %+v", got)
+	}
+	if z := got.Matchups[0]; z.Champion.Name != "Zed" || z.Games != 9 || z.Wins != 6 {
+		t.Errorf("first = %+v, want Zed 9 games 6 wins", z)
+	}
+	if s := got.Matchups[1]; s.Champion.Name != "Syndra" || s.Games != 5 || s.Wins != 1 {
+		t.Errorf("second = %+v, want Syndra 5 games 1 win", s)
+	}
+	// A role the view does not offer.
+	if _, err := BuildMatchups(t.Context(), conn, 1, "top"); !errors.Is(err, ErrTooFewRoleGames) {
+		t.Errorf("at top: %v, want ErrTooFewRoleGames", err)
 	}
 }

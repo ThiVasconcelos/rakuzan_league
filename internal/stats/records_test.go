@@ -132,3 +132,64 @@ func TestRecords(t *testing.T) {
 		t.Errorf("vision record = %+v", vision)
 	}
 }
+
+// Championship stats: every counting line by lane (per game and per minute
+// over the lane's minutes), and the champion meta most games first, then by
+// name — never by win rate.
+func TestChampionshipStats(t *testing.T) {
+	conn := openDB(t)
+	for _, q := range []string{
+		`INSERT INTO seasons (id, slug, name, timezone) VALUES (1, 's', 'Season', 'America/Sao_Paulo')`,
+		`INSERT INTO teams (id, season_id, tag, name, color) VALUES (1, 1, 'AAA', 'Alpha', '#b8892f'), (2, 1, 'BBB', 'Bravo', '#2e6afe')`,
+		`INSERT INTO stages (id, season_id, kind, number, best_of, starts_on) VALUES (1, 1, 'round', 1, 3, '2026-12-07')`,
+		`INSERT INTO series (id, stage_id, team_a_id, team_b_id, score_a, score_b) VALUES (1, 1, 1, 2, 2, 0), (2, 1, 1, 2, NULL, NULL)`,
+		`INSERT INTO players (id, nickname) VALUES (1, 'Mid A'), (2, 'Mid B'), (3, 'Top A'), (4, 'Top B')`,
+		`INSERT INTO series_games (id, series_id, number, match_id, blue_team_id, winner_team_id, duration, played_at)
+			VALUES (1, 1, 1, NULL, 1, 1, 1800, '2026-12-12T21:40:00Z'),
+				(2, 1, 2, NULL, 2, 2, 3600, '2026-12-12T22:40:00Z'),
+				(3, 1, 3, NULL, 1, 2, 1200, '2026-12-12T23:40:00Z'),
+				(4, 2, 1, NULL, 1, 1, 1800, '2026-12-13T21:40:00Z')`,
+		// Game 3 is beyond the 2–0 score and series 2 has no result: neither counts.
+		`INSERT INTO series_game_players (game_id, player_id, team_id, position, champion_id, kills, deaths, assists,
+				cs, gold, damage, vision_score, kill_participation, damage_share)
+			VALUES (1, 1, 1, 'mid', 103, 4, 2, 6, 240, 12000, 18000, 30, 0.5, 0.2),
+				(1, 2, 2, 'mid', 238, 2, 4, 2, 210, 9000, 12000, 20, NULL, 0.15),
+				(1, 3, 1, 'top', 266, 1, 1, 3, 200, 10000, 15000, 15, 0.25, 0.2),
+				(2, 1, 1, 'mid', 238, 6, 2, 6, 420, 24000, 36000, 60, 0.7, 0.3),
+				(2, 2, 2, 'mid', 103, 2, 4, 2, 300, 18000, 24000, 40, 0.4, 0.15),
+				(2, 4, 2, 'top', 266, 1, 1, 3, 200, 10000, 15000, 15, 0.25, 0.2),
+				(3, 1, 1, 'mid', 103, 20, 0, 0, 400, 20000, 50000, 90, 0.9, 0.9),
+				(4, 1, 1, 'mid', 103, 30, 0, 0, 400, 20000, 50000, 90, 0.9, 0.9)`,
+	} {
+		exec(t, conn, q)
+	}
+	got, err := BuildChampionshipStats(t.Context(), conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Games != 2 || len(got.ByRole) != 5 || got.ByRole[0].Position != "top" || got.ByRole[1].Position != "jungle" {
+		t.Fatalf("games = %d, roles = %+v", got.Games, got.ByRole)
+	}
+	mid := got.ByRole[2]
+	// Four mid lines over 30 + 60 + 30 + 60 minutes: 1170 CS / 180 min.
+	if mid.Lines != 4 || mid.Players != 2 || mid.Kills != 3.5 || mid.Deaths != 3 || mid.Assists != 4 ||
+		mid.CSPerMin != 6.5 || mid.GoldPerMin != 350 || mid.VisionPerMin != round(150.0/180, 2) ||
+		mid.KillParticipation == nil || *mid.KillParticipation != round((0.5+0.7+0.4)/3, 3) {
+		t.Errorf("mid = %+v (kp %v)", mid, mid.KillParticipation)
+	}
+	if j := got.ByRole[1]; j.Lines != 0 || j.KillParticipation != nil {
+		t.Errorf("jungle (no line) = %+v", j)
+	}
+	// Every champion has two games: by name.
+	names := []string{}
+	for _, c := range got.Champions {
+		names = append(names, c.Champion.Name)
+	}
+	if len(got.Champions) != 3 || names[0] != "Aatrox" || names[1] != "Ahri" || names[2] != "Zed" {
+		t.Fatalf("champions = %v", names)
+	}
+	ahri := got.Champions[1]
+	if ahri.Games != 2 || ahri.Wins != 2 || ahri.Players != 2 || len(ahri.Positions) != 1 || ahri.Positions[0] != (PositionGames{"mid", 2}) {
+		t.Errorf("Ahri = %+v", ahri)
+	}
+}

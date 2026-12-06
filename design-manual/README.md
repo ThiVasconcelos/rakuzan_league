@@ -511,12 +511,14 @@ and stats never grow a card — long text truncates with its full value in
 the accessible name).
 
 - **Tabs:** a segmented control, Teams / Free agents / Roles (Role
-  views) / Records, each option but Records with its count
-  (`.segmented__count`); the tab lives in the URL (`?aba=free-agents`,
-  `?aba=funcoes`, `?aba=recordes`), so links and Back restore it. Below `md` it is `.segmented--row` (Segmented control): the
-  three tabs share one row across the page, 320px too — never two rows in
-  one pill. Beside it, a search field that filters every tab by nickname or
-  Riot ID, ignoring case and accents.
+  views) / Records / Championship (Championship stats), each of the first
+  three with its count (`.segmented__count`); the tab lives in the URL
+  (`?aba=free-agents`, `?aba=funcoes`, `?aba=recordes`,
+  `?aba=campeonato`), so links and Back restore it. Below `md` it is
+  `.segmented--row` (Segmented control): up to three tabs share a row
+  across the page, the fourth and fifth fill a second row, 320px too —
+  never a tab cut off or scrolled away. Beside it, a search field that
+  filters every tab by nickname or Riot ID, ignoring case and accents.
 - **Teams:** first a row of tag links, one per team (`#gen` anchors);
   then one group per team, in standings order — the large tag, the name as
   a heading, the player count and the president, a rule in the team color,
@@ -972,6 +974,24 @@ and the game under it — champion, queue, date and the Game list's Win /
 Loss chip (pentakills: the total and the last one). No ranked game yet,
 or no Riot account: one muted line saying so. The league's records live on
 the players page's Records tab (Players grid).
+
+### Championship stats
+
+The players page's "Campeonato" tab (`?aba=campeonato`; docs/players.md,
+Stats views — item 10): two `.table`s in `.table-scroll`. *By role*: the
+five lanes in order, each led by its role icon, with games, players,
+"K / D / A" per game, CS/min, damage/min, gold/min, vision/min and kill
+participation (abbreviations with their full words in a title); a lane
+with no game shows "—". *Champion meta*: every champion picked, with its
+icon, games, W-L, win rate, players and where it was played ("Mid (4) ·
+Top (1)"); a segmented "By games | By name" beside the title is the only
+order — never by win rate, no color says good or bad (Riot policy). Lane
+matchups (item 12) on the player page, in the ranked view under the
+champion table: "Lane matchups as Mid", one line on what counts (games
+with a known lane opponent, 5+ games to show), then a table of the
+champions faced — icon and name, games, W-L, win rate — most games first,
+then by name; the one place an opponent's champion is shown, never a
+name.
 
 ### Badges
 
