@@ -100,7 +100,9 @@ var Metrics = []Metric{
 		func(p participant) (float64, bool) {
 			return float64(p.TotalTimeSpentDead) / float64(p.TimePlayed), true
 		}},
-	{"cs_per_min", "csPerMin", Farming, false, UnitPerMin, AggMedian, 1, true, true,
+	// Scored at support too, on the mid/top knots (the user, 2026-12-05):
+	// low by the role's nature, and shown anyway.
+	{"cs_per_min", "csPerMin", Farming, false, UnitPerMin, AggMedian, 1, true, false,
 		func(p participant) (float64, bool) { return p.perMin(float64(p.cs())), true }},
 	{"gold_per_min", "goldPerMin", Gold, false, UnitPerMin, AggMedian, 1, true, false,
 		func(p participant) (float64, bool) { return p.perMin(float64(p.GoldEarned)), true }},
