@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { admin, type RosterPlayer } from './api'
 import { type Action, type Run, useAction } from './action'
-import { decodeLogo, drawLogo, IMAGE_FRAME, LOGO_TYPES, logoPng } from './logo'
+import { CENTER, decodeLogo, drawLogo, IMAGE_FRAME, LOGO_TYPES, logoPng, type Offset, slack } from './logo'
 import { ActionStatus } from './Panel'
 import { LogoZoom } from './TeamLogoEditor'
 
@@ -20,6 +20,8 @@ export function PlayerImageEditor({ player, onSaved }: { player: RosterPlayer; o
   const [action, runAction] = useAction()
   const [draft, setDraft] = useState<ImageBitmap | null>(null)
   const [zoom, setZoom] = useState(100)
+  const [offset, setOffset] = useState<Offset>(CENTER)
+  const drag = useRef<{ x: number; y: number; offset: Offset } | null>(null)
   const [removing, setRemoving] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -38,8 +40,30 @@ export function PlayerImageEditor({ player, onSaved }: { player: RosterPlayer; o
     if (step !== 'idle') confirmButton.current?.focus()
   }, [step])
   useEffect(() => {
-    if (draft && canvas.current) drawLogo(canvas.current, draft, zoom, IMAGE_FRAME)
-  }, [draft, zoom])
+    if (draft && canvas.current) drawLogo(canvas.current, draft, zoom, IMAGE_FRAME, offset)
+  }, [draft, zoom, offset])
+  const over = draft ? slack(draft, zoom, IMAGE_FRAME) : CENTER
+  const clamp = (v: number) => Math.max(-1, Math.min(1, v))
+  // Dragging the preview slides the crop: a pointer's move in canvas pixels
+  // against the overflow on each axis.
+  const dragStart = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!draft) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    drag.current = { x: event.clientX, y: event.clientY, offset }
+  }
+  const dragMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drag.current || !draft) return
+    const ratio = IMAGE_FRAME.width / event.currentTarget.clientWidth
+    const dx = (event.clientX - drag.current.x) * ratio
+    const dy = (event.clientY - drag.current.y) * ratio
+    setOffset({
+      x: over.x > 0 ? clamp(drag.current.offset.x - (2 * dx) / over.x) : 0,
+      y: over.y > 0 ? clamp(drag.current.offset.y - (2 * dy) / over.y) : 0,
+    })
+  }
+  const dragEnd = () => {
+    drag.current = null
+  }
 
   const pick = (file: File | undefined) =>
     file &&
@@ -48,13 +72,14 @@ export function PlayerImageEditor({ player, onSaved }: { player: RosterPlayer; o
       async () => {
         const bitmap = await decodeLogo(file)
         setZoom(100)
+        setOffset(CENTER)
         setDraft(bitmap)
       },
       '',
     )
   const save = async (bitmap: ImageBitmap) => {
     const write = async () => {
-      await admin.playerImage(player.id, await logoPng(bitmap, zoom, IMAGE_FRAME))
+      await admin.playerImage(player.id, await logoPng(bitmap, zoom, IMAGE_FRAME, offset))
       await onSaved()
     }
     if (await run('save', write, t('image.saved', names))) setDraft(null)
@@ -103,7 +128,18 @@ export function PlayerImageEditor({ player, onSaved }: { player: RosterPlayer; o
     <div className="panel-form card-image__form" role="group" aria-label={t(draft ? 'image.preview' : 'image.removeOf', names)}>
       <span className="card-image__preview">
         {draft ? (
-          <canvas ref={canvas} width={IMAGE_FRAME.width} height={IMAGE_FRAME.height} role="img" aria-label={t('image.preview', names)} />
+          <canvas
+            ref={canvas}
+            className="card-image__canvas"
+            width={IMAGE_FRAME.width}
+            height={IMAGE_FRAME.height}
+            role="img"
+            aria-label={t('image.preview', names)}
+            onPointerDown={dragStart}
+            onPointerMove={dragMove}
+            onPointerUp={dragEnd}
+            onPointerCancel={dragEnd}
+          />
         ) : (
           player.imageUrl && <img src={player.imageUrl} alt={t('image.current', names)} />
         )}
@@ -116,6 +152,25 @@ export function PlayerImageEditor({ player, onSaved }: { player: RosterPlayer; o
               {t('image.previewHint')}
             </p>
             <LogoZoom bitmap={draft} zoom={zoom} onChange={setZoom} disabled={busy} frame={IMAGE_FRAME} />
+            <p className="team-logo__hint">{t('image.dragHint')}</p>
+            {(['x', 'y'] as const).map((axis) => (
+              <div className="team-logo__zoom" key={axis}>
+                <label htmlFor={`${id}${axis}`}>{t(axis === 'x' ? 'image.moveX' : 'image.moveY')}</label>
+                <input
+                  id={`${id}${axis}`}
+                  type="range"
+                  min={-100}
+                  max={100}
+                  step={1}
+                  value={Math.round(offset[axis] * 100)}
+                  disabled={busy || over[axis] === 0}
+                  onChange={(event) => setOffset({ ...offset, [axis]: Number(event.target.value) / 100 })}
+                />
+                <output htmlFor={`${id}${axis}`} aria-hidden="true">
+                  {over[axis] === 0 ? t('image.fits') : `${Math.round(offset[axis] * 100)}%`}
+                </output>
+              </div>
+            ))}
           </>
         ) : (
           <p id={`${id}what`}>{t('image.removeWhat', names)}</p>

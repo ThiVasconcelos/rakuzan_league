@@ -231,7 +231,11 @@
     "current": "{{nickname}}'s current card image",
     "removeWhat": "Remove {{nickname}}'s card image? The card shows the main champion's art again.",
     "removeConfirm": "Remove image",
-    "removed": "{{nickname}}'s card image removed"
+    "removed": "{{nickname}}'s card image removed",
+    "dragHint": "Drag the preview to position the crop, or use the controls below.",
+    "moveX": "Horizontal",
+    "moveY": "Vertical",
+    "fits": "fits whole"
   },
   "teams": {
     "intro": "The season's teams. A team joins before the first round only. Removing a team deletes its series while it has no result; with a result it withdraws, and its remaining series are walkovers for the opponents.",

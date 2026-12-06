@@ -231,7 +231,11 @@
     "current": "Imagem atual da carta de {{nickname}}",
     "removeWhat": "Remover a imagem da carta de {{nickname}}? A carta volta a mostrar a arte do campeão principal.",
     "removeConfirm": "Remover imagem",
-    "removed": "Imagem da carta de {{nickname}} removida"
+    "removed": "Imagem da carta de {{nickname}} removida",
+    "dragHint": "Arraste a prévia para posicionar o recorte, ou use os controles abaixo.",
+    "moveX": "Horizontal",
+    "moveY": "Vertical",
+    "fits": "cabe inteira"
   },
   "teams": {
     "intro": "Os times da temporada. Um time só entra antes da primeira rodada. Remover um time apaga as séries dele enquanto não tem resultado; com resultado, vira desistência e as séries que faltam são W.O. para o adversário.",

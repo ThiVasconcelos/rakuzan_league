@@ -1012,8 +1012,12 @@ caption as before. Without one, the champion art as today.
   file picker (PNG, JPEG or WebP) and a `.panel-form` below the row: the
   4:3 preview (`--card-image-preview` wide, on `--color-surface-2`),
   "Nova imagem da carta" and a line saying it is not saved yet, the zoom
-  (Team logo → Zoom, over the 4:3 frame), then "Salvar imagem" (primary)
-  and "Cancelar". Remove shows the current image, a sentence saying the
+  (Team logo → Zoom, over the 4:3 frame), a line saying the preview can
+  be dragged, and two sliders, "Horizontal" and "Vertical" (-100% to
+  100%: which part of the overflow shows; "cabe inteira" and disabled on
+  an axis the image does not overflow) — dragging the preview moves the
+  same crop (the user, 2026-12-06: "deixa recortar a foto e posicionar
+  direito") —, then "Salvar imagem" (primary) and "Cancelar". Remove shows the current image, a sentence saying the
   champion art comes back, "Remover imagem" (danger) and "Cancelar". The
   confirm button takes the focus. Below 480px the form stacks.
 

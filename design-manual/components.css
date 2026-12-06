@@ -6783,7 +6783,7 @@ a.member__name:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  margin-top: var(--space-2);
+  grid-column: 1 / -1; /* under the row's controls, the whole row wide */
 }
 
 .card-image > .panel-status:empty {
@@ -6791,10 +6791,10 @@ a.member__name:hover {
 }
 
 .panel-form.card-image__form {
+  grid-column: 1 / -1;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
   gap: var(--space-4);
-  margin-top: var(--space-2);
 }
 
 .card-image__preview {
@@ -6812,6 +6812,16 @@ a.member__name:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* The preview slides the crop under the pointer. */
+.card-image__canvas {
+  cursor: grab;
+  touch-action: none;
+}
+
+.card-image__canvas:active {
+  cursor: grabbing;
 }
 
 .card-image__body {
