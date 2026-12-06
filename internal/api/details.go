@@ -23,6 +23,7 @@ func (s *server) detailRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/players/{id}/games", s.playerGames)
 	mux.HandleFunc("GET /api/players/{id}/champions", s.playerChampions)
 	mux.HandleFunc("GET /api/players/{id}/records", s.playerRecords)
+	mux.HandleFunc("GET /api/players/{id}/together", s.playerTogether)
 	mux.HandleFunc("GET /api/records", s.leagueRecords)
 }
 
@@ -38,6 +39,21 @@ func (s *server) playerRecords(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, records)
+}
+
+// playerTogether returns who the player queued ranked games with, when
+// both chose to show it (stats.BuildTogether).
+func (s *server) playerTogether(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.seasonPlayer(w, r)
+	if !ok {
+		return
+	}
+	together, err := stats.BuildTogether(r.Context(), s.db, p.ID)
+	if err != nil {
+		s.fail(w, "build player together", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, together)
 }
 
 // leagueRecords returns the season's championship records

@@ -247,6 +247,7 @@ func TestSignIn(t *testing.T) {
 		"roles":    []any{},
 		"player":   nil, // linked by a claim: accounts_test.go
 		"presides": nil, // a team's president: admin_test.go
+		"settings": nil, // the linked player's choices: accounts_test.go
 	}
 	if status != http.StatusOK || !jsonEqual(body, want) {
 		t.Errorf("GET /api/me = %d %v, want 200 %v", status, body, want)

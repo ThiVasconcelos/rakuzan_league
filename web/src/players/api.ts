@@ -441,6 +441,7 @@ const FRESH_MS = 30_000
 interface Store<K, T> {
   get: (key: K) => { value: T; at: number } | undefined
   load: (key: K) => Promise<T> // one request at a time per key
+  forget: (key: K) => void // drops what it has: the next read asks again
 }
 
 function store<K, T>(request: (key: K) => Promise<T>): Store<K, T> {
@@ -448,6 +449,7 @@ function store<K, T>(request: (key: K) => Promise<T>): Store<K, T> {
   const pending = new Map<K, Promise<T>>()
   return {
     get: (key) => values.get(key),
+    forget: (key) => values.delete(key),
     load: (key) => {
       let p = pending.get(key)
       if (!p) {
@@ -586,6 +588,48 @@ export interface LeagueRecord {
   series: { id: number; game: number; opponent: TeamRef }
   playedAt: string
   duration: number
+}
+
+// Played together (docs/players.md, Stats views — item 6): shown only when
+// the player chose it; partners are those who chose it too.
+export interface Together {
+  shown: boolean
+  players: Partner[]
+}
+
+export interface Partner {
+  id: number
+  slug: string
+  nickname: string
+  team: TeamRef | null
+  games: number
+  wins: number
+}
+
+const together = store<number, Together>((id) => getJSON<Together>(`/api/players/${id}/together`))
+
+// reload forgets the answer first: the player's own choice changes it.
+export function usePlayerTogether(id: number): [Loadable<Together>, () => void] {
+  const [state, retry] = useLoadable(id, together)
+  const reload = useCallback(() => {
+    together.forget(id)
+    retry()
+  }, [id, retry])
+  return [state, reload]
+}
+
+// The viewer's own choice, saved on their player (PUT /api/me/settings).
+export async function setSharesTeammates(on: boolean): Promise<boolean> {
+  try {
+    const res = await fetch('/api/me/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sharesTeammates: on }),
+    })
+    return res.ok
+  } catch {
+    return false
+  }
 }
 
 const playerRecords = store<number, PlayerRecords>((id) => getJSON<PlayerRecords>(`/api/players/${id}/records`))

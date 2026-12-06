@@ -305,9 +305,14 @@ each follows the role strip and the ranked × championship split.
    line above the lanes on the game page. Withheld while the series' MVP
    poll is open (`standoutsHidden: "poll_open"`), so the vote is not led;
    shown once it closes, or when the series has no poll.
-6. **Played together:** league players who queued together in ranked —
-   shown only when both players opt in (it reveals who someone queues
-   with); never called "duo".
+6. **Played together** — **built 2026-12-06**: league players who queued
+   ranked games together on the same team (the stored solo and flex games
+   both accounts are in, the latest 400 per pair), on the player page as
+   "Jogaram juntos" — shown only when both players opted in (it reveals
+   who someone queues with): `players.shares_teammates` (migration 0017),
+   set by the player on their own page (`PUT /api/me/settings`
+   `{sharesTeammates}`, shown on `GET /api/me` as `settings`), read by
+   `GET /api/players/{id}/together`. Never called "duo".
 7. **Performance by game length** (ranked only): win rate and the role's
    first tile by length bucket.
 8. **Games list:** grouped by day, compact rows on phones, pagination.
@@ -527,6 +532,22 @@ one. No Riot account: `games` 0 and no record, not an error.
   "value": 17,
   "game": {"matchId": "BR1_3310192592", "queue": "solo" | "flex", "playedAt": "…", "duration": 1964,
            "position": "jungle" | null, "champion": {"id": "Jinx", "name": "Jinx"}, "win": true}
+}]}
+```
+
+Errors: 400 `invalid_player_id`; 404 `player_not_found`.
+
+### `GET /api/players/{id}/together`
+
+Who the player queued ranked games with, on the same team, among the
+league players who also chose to show it. `shown` false while the player
+has not chosen it: no partner is told.
+
+```jsonc
+{"shown": true, "players": [{
+  "id": 7, "slug": "gala", "nickname": "Gala",
+  "team": {"id": 2, "tag": "GEN", "name": "…", "color": "#…", "textColor": "#…"} | null,
+  "games": 12, "wins": 8
 }]}
 ```
 

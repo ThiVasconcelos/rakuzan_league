@@ -2651,6 +2651,36 @@ dialog.ballot:not([open]) {
   contain: inline-size;
 }
 
+/* Played together (README → Player page): the choice, then one row per
+   partner — tag, name, games and wins. */
+.together {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.together__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.together__games {
+  color: var(--color-text-soft);
+  font: var(--font-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.together__choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--font-small);
+}
+
 /* The league's records tab: the title, its line, then the table. */
 .league-records {
   display: grid;

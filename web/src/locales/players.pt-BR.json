@@ -33,6 +33,15 @@
       "deathsPerMin": "Sobrevivente"
     }
   },
+  "together": {
+    "title": "Jogaram juntos",
+    "choice": "Mostrar com quem eu jogo ranqueadas",
+    "why": "Aparece só entre dois jogadores da liga que permitiram: partidas ranqueadas no mesmo time.",
+    "nobody": "Ninguém ainda: só aparece quem também permitiu.",
+    "games_one": "{{count}} partida juntos · {{wins}} vitórias",
+    "games_other": "{{count}} partidas juntos · {{wins}} vitórias",
+    "failed": "Não deu para salvar a escolha. Tente de novo."
+  },
   "records": {
     "title": "Recordes nas ranqueadas",
     "since": "Melhor partida em cada número, nas {{count}} ranqueadas desde {{from}}.",

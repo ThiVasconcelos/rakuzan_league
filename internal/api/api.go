@@ -95,6 +95,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET "+auth.CallbackPath, s.discordCallback)
 	mux.HandleFunc("POST /api/auth/logout", s.logout)
 	mux.HandleFunc("GET /api/me", s.me)
+	mux.HandleFunc("PUT /api/me/settings", s.requireUser(s.setSettings))
 	// One file per area registers its own routes.
 	s.playerRoutes(mux)     // players.go
 	s.accountRoutes(mux)    // accounts.go

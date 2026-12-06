@@ -560,8 +560,12 @@ page.
   computed only from Rakuzan League games, not a Riot ranking or MMR),
   then "More details" (primary `sm`; it opens the details panel), ranked
   (solo and flex, each with its season record), the ranked records
-  (Records), every champion (the first few, then "show all"), highlights,
-  and the data note in muted text
+  (Records), "played together" (`.together`: the league players they
+  queued ranked games with on the same team, each a team tag, a link and
+  "12 games together · 8 wins" — shown only when both chose it; on the
+  player's own page a checkbox makes the choice, with a line saying why;
+  never "duo"), every champion (the first few, then "show all"),
+  highlights, and the data note in muted text
   (games counted, since when, the flex fallback, and that the attributes
   use fixed references — the benchmark version — never league players).
 - **Back:** "Back to <team>" (or to the free agents) returns to the same

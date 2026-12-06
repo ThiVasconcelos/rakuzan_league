@@ -10,6 +10,7 @@ export interface Me {
   // The player the user is linked to (a claim or a free agent approval).
   player: { id: number; slug: string; nickname: string; riotId: string | null } | null
   presides: number | null // the team the user presides: the president panel
+  settings: { sharesTeammates: boolean } | null // the linked player's choices (PUT /api/me/settings)
 }
 
 export type MeState =

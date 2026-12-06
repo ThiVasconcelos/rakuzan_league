@@ -381,3 +381,42 @@ func TestUnlinkPlayer(t *testing.T) {
 		t.Errorf("claim after the unlink = %d %v, want 201", status, body)
 	}
 }
+
+// A linked user chooses whether to show who they queue with; the choice
+// shows on /api/me and drives the public together route.
+func TestPlayerSettings(t *testing.T) {
+	h := newAccountsHarness(t, false)
+	if status, body := h.send(http.MethodPut, "/api/me/settings", `{"sharesTeammates": true}`, h.nelly); status != http.StatusConflict || body["error"] != "not_linked" {
+		t.Errorf("unlinked: %d %v, want 409 not_linked", status, body)
+	}
+	if status, _ := h.send(http.MethodPut, "/api/me/settings", `{"sharesTeammates": true}`, nil); status != http.StatusUnauthorized {
+		t.Errorf("signed out: %d, want 401", status)
+	}
+	var pitbull int64
+	if err := h.db.QueryRow(`SELECT id FROM players WHERE nickname = 'Pitbull'`).Scan(&pitbull); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.db.Exec(`UPDATE players SET user_id = (SELECT MIN(id) FROM users) WHERE id = ?`, pitbull); err != nil {
+		t.Fatal(err)
+	}
+	_, me := h.send(http.MethodGet, "/api/me", "", h.nelly)
+	if me["settings"].(map[string]any)["sharesTeammates"] != false {
+		t.Errorf("me before = %v", me["settings"])
+	}
+	path := "/api/players/" + itoa(pitbull) + "/together"
+	if _, together := h.send(http.MethodGet, path, "", nil); together["shown"] != false {
+		t.Errorf("together before = %v", together)
+	}
+	if status, _ := h.send(http.MethodPut, "/api/me/settings", `{"sharesTeammates": true}`, h.nelly); status != http.StatusNoContent {
+		t.Fatalf("set = %d", status)
+	}
+	if _, me = h.send(http.MethodGet, "/api/me", "", h.nelly); me["settings"].(map[string]any)["sharesTeammates"] != true {
+		t.Errorf("me after = %v", me["settings"])
+	}
+	if _, together := h.send(http.MethodGet, path, "", nil); together["shown"] != true || len(together["players"].([]any)) != 0 {
+		t.Errorf("together after = %v, want shown with nobody yet", together)
+	}
+	if status, body := h.send(http.MethodPut, "/api/me/settings", `{"other": 1}`, h.nelly); status != http.StatusBadRequest || body["error"] != codeInvalidBody {
+		t.Errorf("unknown field: %d %v", status, body)
+	}
+}

@@ -1039,3 +1039,48 @@ test('shows positive badges on game rows and on a headline tile', async ({ page,
   await expect(tiles.getByText('Gankador')).toHaveAttribute('title', /^Gankador: 2,1 · típico 1,8/)
   await expect(tiles.locator('.headline-tile__badge')).toHaveCount(1)
 })
+
+// Played together (docs/players.md, Stats views — item 6): visible to a
+// visitor once the player chose it; the player makes the choice on their
+// own page.
+test('shows who a player queued with, and lets the player choose it', async ({ page, request }) => {
+  await fakeCards(page)
+  const id = await playerId(request, 'Pitbull')
+  const gala = { id: 7, slug: 'gala', nickname: 'Gala', team: { id: 2, tag: 'GEN', name: 'Geralmente é Noob', color: '#c8aa6e', textColor: '#1c1c1c' }, games: 12, wins: 8 }
+  let shown = true
+  await page.route(`**/api/players/${id}/together`, (route) => route.fulfill({ json: { shown, players: shown ? [gala] : [] } }))
+  await page.goto(`/jogadores/${id}-pitbull?de=gen`)
+  const block = page.getByRole('region', { name: 'Jogaram juntos' })
+  await expect(block.getByRole('link', { name: 'Gala' })).toHaveAttribute('href', '/jogadores/7-gala')
+  await expect(block).toContainText('12 partidas juntos · 8 vitórias')
+  await expect(block.getByRole('checkbox')).toHaveCount(0) // a visitor makes no choice
+
+  // Not chosen yet: a visitor sees no block at all.
+  shown = false
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Recordes nas ranqueadas' })).toBeVisible()
+  await expect(block).toHaveCount(0)
+
+  // The player, signed in: the choice, saved with one request.
+  const sent: unknown[] = []
+  let shares = false
+  await page.route('**/api/me', (route) =>
+    route.fulfill({
+      json: { user: { id: 1, discordId: '1', name: 'Pitbull', avatarUrl: '' }, roles: [], player: { id, slug: 'pitbull', nickname: 'Pitbull', riotId: 'pitbull#cat' }, presides: null, settings: { sharesTeammates: shares } },
+    }),
+  )
+  await page.route('**/api/me/settings', (route) => {
+    sent.push(route.request().postDataJSON())
+    shares = true
+    shown = true
+    return route.fulfill({ status: 204 })
+  })
+  await page.reload()
+  const choice = block.getByRole('checkbox', { name: 'Mostrar com quem eu jogo ranqueadas' })
+  await expect(choice).not.toBeChecked()
+  await expect(block).toContainText('Aparece só entre dois jogadores da liga que permitiram')
+  await choice.check()
+  await expect(choice).toBeChecked()
+  expect(sent).toEqual([{ sharesTeammates: true }])
+  await expect(block.getByRole('link', { name: 'Gala' })).toBeVisible()
+})

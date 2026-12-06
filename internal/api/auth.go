@@ -118,6 +118,14 @@ type meView struct {
 	// Presides is the id of the team the user presides this season (the
 	// president panel); null: none.
 	Presides *int64 `json:"presides"`
+	// Settings are the linked player's choices; null without a player.
+	Settings *meSettings `json:"settings"`
+}
+
+// meSettings is what the player chose: PUT /api/me/settings takes the same
+// body (docs/players.md, Stats views — played together).
+type meSettings struct {
+	SharesTeammates bool `json:"sharesTeammates"`
 }
 
 // mePlayer is the player a user is linked to, with the slug of their page
@@ -143,6 +151,12 @@ func (s *server) me(w http.ResponseWriter, r *http.Request) {
 	view := meView{User: u, Roles: u.Roles}
 	if player != nil {
 		view.Player = &mePlayer{PlayerRef: *player, Slug: league.Slug(player.Nickname)}
+		shares, err := s.accounts.SharesTeammates(r.Context(), u.ID)
+		if err != nil {
+			s.fail(w, "load player settings", err)
+			return
+		}
+		view.Settings = &meSettings{SharesTeammates: shares}
 	}
 	switch team, err := league.PresidentTeam(r.Context(), s.db, u.ID); {
 	case err == nil:
@@ -262,4 +276,24 @@ func (s *server) setCookie(w http.ResponseWriter, name, value string, ttl time.D
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 	})
+}
+
+// setSettings records the linked player's choices: 204; 409 not_linked
+// without a player.
+func (s *server) setSettings(w http.ResponseWriter, r *http.Request) {
+	var body meSettings
+	if !readJSON(w, r, &body) {
+		return
+	}
+	u, _ := auth.UserFrom(r.Context())
+	err := s.accounts.SetSharesTeammates(r.Context(), u.ID, body.SharesTeammates)
+	if errors.Is(err, accounts.ErrNotLinked) {
+		writeError(w, http.StatusConflict, "not_linked")
+		return
+	}
+	if err != nil {
+		s.fail(w, "set player settings", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

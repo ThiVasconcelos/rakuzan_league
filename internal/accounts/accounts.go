@@ -301,3 +301,28 @@ type querier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
+
+// SharesTeammates says whether the user's player chose to show who they
+// queue ranked games with (docs/players.md, Stats views — played together);
+// false without a player.
+func (s *Service) SharesTeammates(ctx context.Context, userID int64) (bool, error) {
+	var on bool
+	err := s.db.QueryRowContext(ctx, `SELECT shares_teammates FROM players WHERE user_id = ?`, userID).Scan(&on)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return on, err
+}
+
+// SetSharesTeammates records the user's player's choice. ErrNotLinked
+// without a player.
+func (s *Service) SetSharesTeammates(ctx context.Context, userID int64, on bool) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE players SET shares_teammates = ? WHERE user_id = ?`, on, userID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotLinked
+	}
+	return nil
+}

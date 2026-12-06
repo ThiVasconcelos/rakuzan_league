@@ -62,6 +62,8 @@ more providers or passwords.
 | `POST /api/auth/logout` | 204 and clears the cookie, with or without a session |
 | `GET /api/me` | 200 `{user: {id, discordId, name, avatarUrl}, roles: [...], player, presides}`, `player` being `{id, nickname, riotId, slug}` once linked (`slug`: the player page's, `/jogadores/:id-:slug`), else `null`, and `presides` the id of the team the user presides this season, else `null`; 401 `unauthorized` when signed out or the session is unknown or expired (the cookie is cleared); 401 `auth_disabled` when sign-in is off, so the site hides its button |
 
+| `PUT /api/me/settings` | 204; body `{sharesTeammates: bool}` — the linked player's choice to show who they queue ranked games with (docs/players.md, Stats views — played together); `GET /api/me` returns it as `settings`, null without a player; 409 `not_linked` without a player; 401 signed out |
+
 `discordId` is a string: snowflakes overflow JavaScript numbers.
 
 ## Roles

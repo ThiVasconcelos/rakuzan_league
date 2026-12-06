@@ -33,6 +33,15 @@
       "deathsPerMin": "Survivor"
     }
   },
+  "together": {
+    "title": "Played together",
+    "choice": "Show who I queue ranked games with",
+    "why": "Shows only between two league players who allowed it: ranked games on the same team.",
+    "nobody": "Nobody yet: only those who allowed it too show up.",
+    "games_one": "{{count}} game together · {{wins}} wins",
+    "games_other": "{{count}} games together · {{wins}} wins",
+    "failed": "Could not save the choice. Try again."
+  },
   "records": {
     "title": "Ranked records",
     "since": "The best game for each number, over {{count}} ranked games since {{from}}.",
