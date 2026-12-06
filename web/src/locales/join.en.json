@@ -95,7 +95,13 @@
       },
       "admin": {
         "title": "Or wait for an admin",
-        "body": "Your request is already in the queue. Nothing else to do: once an admin approves it, your account is linked to the player."
+        "body": "Your request is already in the queue. Nothing else to do: once an admin approves it, your account is linked to the player.",
+        "titleAfter": "Then an admin approves",
+        "bodyAfter": "With the account proven (or without, when the admin knows you), they approve the request and your account is linked to the player."
+      },
+      "prove": {
+        "title": "Prove the account is yours",
+        "body": "We show a free profile icon; you set it in the League client and confirm here. That proves the account is yours; an admin still approves the request."
       }
     },
     "icon": {
@@ -126,7 +132,8 @@
     },
     "linked": "Your account is already linked to {{nickname}}.",
     "switch": "To switch to another player, ask an admin to unlink your account. Then claim the other one here, as usual: with the icon check or an admin's approval.",
-    "freeAgentPending": "Your free agent registration is waiting for an admin. While it's pending, you can't claim a player."
+    "freeAgentPending": "Your free agent registration is waiting for an admin. While it's pending, you can't claim a player.",
+    "proven": "Account proven with the icon. An admin still has to approve the request."
   },
   "freeAgent": {
     "intro": "Enter the nickname the site will show and the Riot ID of your BR account. An admin reviews it; once approved, you get your card and join the free agent board, where presidents sign players.",
@@ -151,7 +158,13 @@
       "approved": "You're on the free agent board: any president can sign you.",
       "signed": "A team signed you. Have a good game!"
     },
-    "board": "See the free agent board"
+    "board": "See the free agent board",
+    "prove": {
+      "title": "Prove the account is yours",
+      "body": "We show a free profile icon; you set it in the League client and confirm here. That is how the admin knows the account is yours.",
+      "unavailable": "The icon check is not available right now: the admin checks the account on approval."
+    },
+    "proven": "Account proven with the icon. An admin still has to approve the registration."
   },
   "team": {
     "intro": "You become the team's captain and president. Bring one player per position and, if you like, substitutes. An admin approves the application; then each player links their own account with “This is me”.",

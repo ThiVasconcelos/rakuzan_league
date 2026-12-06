@@ -4,7 +4,8 @@ import { Link } from 'react-router'
 import type { Me } from '../auth/useMe'
 import { FREE_AGENTS, TAB_PARAM } from '../players/card'
 import { PLAYERS_PATH } from '../routes'
-import { type ErrorCode, errorOf, type FreeAgent, registerFreeAgent, type Requests, useWhen } from './api'
+import { drawFreeAgentIcon, type ErrorCode, errorOf, type FreeAgent, registerFreeAgent, type Requests, useWhen, verifyFreeAgent } from './api'
+import { IconCheck } from './ClaimFlow'
 import { flowLink } from './paths'
 import { StatusChip } from './RequestList'
 import { TextField } from './TextField'
@@ -30,7 +31,7 @@ export function FreeAgentFlow({ me, requests, reload }: { me: Me; requests: Requ
   const unlinked = approved && me.player?.id !== registration.player.id
 
   if (registration && (registration.status === 'pending' || (approved && !unlinked)))
-    return <Registration registration={registration} timeZone={requests.timezone} />
+    return <Registration registration={registration} timeZone={requests.timezone} reload={reload} />
   if (me.player) return <p className="notice">{t('freeAgent.linked', { nickname: me.player.nickname })}</p>
   if (requests.claims.some((c) => c.status === 'pending'))
     return (
@@ -57,9 +58,10 @@ export function FreeAgentFlow({ me, requests, reload }: { me: Me; requests: Requ
 }
 
 // The registration as the admin sees it, and what happens next.
-function Registration({ registration, timeZone }: { registration: FreeAgent; timeZone: string }) {
+function Registration({ registration, timeZone, reload }: { registration: FreeAgent; timeZone: string; reload: () => void }) {
   const { t } = useTranslation('join')
   const when = useWhen(timeZone)
+  const proveTitle = useId()
   const { player, status } = registration
   return (
     <div className="card join-card">
@@ -72,6 +74,31 @@ function Registration({ registration, timeZone }: { registration: FreeAgent; tim
         <span>{t('requests.sent', { date: when(registration.createdAt) })}</span>
       </p>
       <p className="join-text">{t(`freeAgent.status.${status === 'signed' || status === 'approved' ? status : 'pending'}`)}</p>
+      {status === 'pending' && (
+        <section className="claim-way" aria-labelledby={proveTitle}>
+          <h4 className="claim-way__title" id={proveTitle}>
+            {t('freeAgent.prove.title')}
+          </h4>
+          {registration.proven ? (
+            <p className="notice notice--success" role="status">
+              {t('freeAgent.proven')}
+            </p>
+          ) : registration.iconCheck ? (
+            <IconCheck
+              icon={registration.icon}
+              intro={t('freeAgent.prove.body')}
+              draw={drawFreeAgentIcon}
+              verify={async () => {
+                await verifyFreeAgent()
+                reload()
+              }}
+              reload={reload}
+            />
+          ) : (
+            <p className="join-text">{t('freeAgent.prove.unavailable')}</p>
+          )}
+        </section>
+      )}
       {status !== 'pending' && (
         <div className="join-actions">
           <Link className="btn btn--primary" to={`${PLAYERS_PATH}/${player.id}`}>

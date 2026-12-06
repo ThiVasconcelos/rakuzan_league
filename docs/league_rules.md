@@ -297,6 +297,11 @@ Positions: Top, Jungle, Mid, Bot, Support, Substitute.
      without it, ingest checks it after approval. Either way ingest links
      the account only after approval: an unproven registration never holds
      a Riot account the real owner's player may need.
+   - **Proof (the user, 2026-12-06):** a pending registration runs the
+     same icon check as a claim (`POST /api/free-agents/icon` and
+     `/verify`, against the account the registration resolved); a match
+     marks it proven for the admin, who still approves — the check never
+     approves a registration by itself.
    - A known player with the same Riot account is reused, nickname
      included, unless they are on a team this season, linked to another
      user or registered by someone else this season. Otherwise a new
@@ -354,11 +359,18 @@ complete the claim:
    An admin may also link a signed-in Discord user to a player directly,
    with no claim from them (Admins tab, "Vincular a jogador"; the user,
    2026-12-06): same rules as a claim, effective at once.
-2. **Profile icon check** — no admin needed. The site picks one of the
-   free starter profile icons at random; the player sets it in the League
-   client and presses "verify"; the server reads the account's current
-   icon from Riot (summoner-v4) and links on a match. The challenge expires
-   after a while and a new one can be requested.
+2. **Profile icon check** — the site picks one of the free starter
+   profile icons at random; the player sets it in the League client and
+   presses "verify"; the server reads the account's current icon from
+   Riot (summoner-v4). On a match, **the claim links at once only for a
+   rostered player whose Riot account the league registered** (an admin
+   or the president entered the Riot ID and ingest linked it; the user,
+   2026-12-06: "a prova que pula o admin é só para players cadastrados em
+   times com o nick do LoL"). Any other claim — a free agent on the board,
+   a rostered player whose Riot ID the claimant supplied — is **proven**
+   by the match (`proven`, shown to the admin as "proved the account with
+   the icon") and still waits for the admin's approval. The challenge
+   expires after a while and a new one can be requested.
 
 - Claimable: a player on this season's players list — an approved roster
   entry or an approved free agent on the board — with no linked Discord

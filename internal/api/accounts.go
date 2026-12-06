@@ -72,6 +72,8 @@ func (s *server) accountRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/claims/{id}/icon", s.requireUser(s.claimIcon))
 	mux.HandleFunc("POST /api/claims/{id}/verify", s.requireUser(s.verifyClaim))
 	mux.HandleFunc("POST /api/free-agents", s.requireUser(s.registerFreeAgent))
+	mux.HandleFunc("POST /api/free-agents/icon", s.requireUser(s.freeAgentIcon))
+	mux.HandleFunc("POST /api/free-agents/verify", s.requireUser(s.verifyFreeAgent))
 	mux.HandleFunc("POST /api/team-applications", s.requireUser(s.applyTeam))
 	mux.HandleFunc("GET /api/me/requests", s.requireUser(s.myRequests))
 	mux.HandleFunc("PUT /api/admin/players/{id}/link", s.requireAdmin(s.linkPlayer))
@@ -123,6 +125,22 @@ func (s *server) verifyClaim(w http.ResponseWriter, r *http.Request) {
 	u, _ := auth.UserFrom(r.Context())
 	claim, err := s.accounts.VerifyClaim(r.Context(), u.ID, id)
 	s.writeAccounts(w, http.StatusOK, claim, err)
+}
+
+// freeAgentIcon draws the icon challenge of the user's pending free agent
+// registration.
+func (s *server) freeAgentIcon(w http.ResponseWriter, r *http.Request) {
+	u, _ := auth.UserFrom(r.Context())
+	challenge, err := s.accounts.FreeAgentIconChallenge(r.Context(), u.ID)
+	s.writeAccounts(w, http.StatusOK, challenge, err)
+}
+
+// verifyFreeAgent checks the account's profile icon and, on a match, marks
+// the registration proven; it returns the registration, still pending.
+func (s *server) verifyFreeAgent(w http.ResponseWriter, r *http.Request) {
+	u, _ := auth.UserFrom(r.Context())
+	fa, err := s.accounts.VerifyFreeAgent(r.Context(), u.ID)
+	s.writeAccounts(w, http.StatusOK, fa, err)
 }
 
 // registerFreeAgent registers the user as a free agent,

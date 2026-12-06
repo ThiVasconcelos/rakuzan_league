@@ -18,6 +18,11 @@ type FreeAgent struct {
 	CreatedAt string    `json:"createdAt"`
 	DecidedAt *string   `json:"decidedAt"`
 	User      *UserRef  `json:"user,omitempty"` // who registered, in admin lists only
+	// The icon check on a pending registration proves the account is the
+	// registrant's (the user, 2026-12-06); the admin still approves.
+	IconCheck bool       `json:"iconCheck"` // Riot is on and the registration holds the account
+	Icon      *Challenge `json:"icon"`      // the live challenge, if any
+	Proven    bool       `json:"proven"`
 }
 
 // RegisterFreeAgent registers the user as a free agent of the current
@@ -61,13 +66,15 @@ func (s *Service) RegisterFreeAgent(ctx context.Context, userID int64, nickname,
 	if err != nil {
 		return FreeAgent{}, err
 	}
-	// A registration turned down earlier starts over.
+	// A registration turned down earlier starts over. The account's PUUID
+	// stays on the registration, for the icon check, until approval.
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO free_agents (season_id, player_id, user_id, status, created_at)
-		VALUES (?, ?, ?, 'pending', ?)
+		INSERT INTO free_agents (season_id, player_id, user_id, status, created_at, puuid)
+		VALUES (?, ?, ?, 'pending', ?, NULLIF(?, ''))
 		ON CONFLICT (season_id, player_id) DO UPDATE SET
-			user_id = excluded.user_id, status = 'pending', created_at = excluded.created_at, decided_at = NULL`,
-		season, playerID, userID, instant(s.now())); err != nil {
+			user_id = excluded.user_id, status = 'pending', created_at = excluded.created_at, decided_at = NULL,
+			puuid = excluded.puuid, icon_id = NULL, icon_expires_at = NULL, proven_at = NULL`,
+		season, playerID, userID, instant(s.now()), acc.PUUID); err != nil {
 		return FreeAgent{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -296,7 +303,8 @@ func (s *Service) PendingFreeAgents(ctx context.Context) ([]FreeAgent, error) {
 func (s *Service) freeAgents(ctx context.Context, season int64, where string, args ...any) ([]FreeAgent, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT p.id, p.nickname, p.riot_game_name || '#' || p.riot_tag_line,
-		       f.status, f.created_at, f.decided_at, u.id, u.discord_id, u.name
+		       f.status, f.created_at, f.decided_at, u.id, u.discord_id, u.name,
+		       f.puuid IS NOT NULL, f.icon_id, f.icon_expires_at, f.proven_at IS NOT NULL
 		FROM free_agents f
 		JOIN players p ON p.id = f.player_id
 		LEFT JOIN users u ON u.id = f.user_id
@@ -312,16 +320,128 @@ func (s *Service) freeAgents(ctx context.Context, season int64, where string, ar
 			riotID, decided     sql.NullString
 			userID              sql.NullInt64
 			discordID, userName sql.NullString
+			hasPUUID            bool
+			icon                sql.NullInt64
+			expires             sql.NullString
 		)
 		if err := rows.Scan(&fa.Player.ID, &fa.Player.Nickname, &riotID,
-			&fa.Status, &fa.CreatedAt, &decided, &userID, &discordID, &userName); err != nil {
+			&fa.Status, &fa.CreatedAt, &decided, &userID, &discordID, &userName,
+			&hasPUUID, &icon, &expires, &fa.Proven); err != nil {
 			return nil, err
 		}
 		fa.Player.RiotID, fa.DecidedAt = nullable(riotID), nullable(decided)
+		fa.IconCheck = fa.Status == StatusPending && s.riot != nil && hasPUUID
+		if fa.Status == StatusPending && icon.Valid {
+			fa.Icon = &Challenge{IconID: int(icon.Int64), ExpiresAt: expires.String}
+		}
 		if userID.Valid {
 			fa.User = &UserRef{ID: userID.Int64, DiscordID: discordID.String, Name: userName.String}
 		}
 		out = append(out, fa)
 	}
 	return out, rows.Err()
+}
+
+// pendingRegistration is what the icon check needs from the user's pending
+// free agent registration of the current season.
+type pendingRegistration struct {
+	season, playerID int64
+	puuid            string
+	iconID           sql.NullInt64
+	iconExpiresAt    sql.NullString
+}
+
+// ownPendingRegistration finds the user's pending registration this season;
+// ErrNotPending without one.
+func (s *Service) ownPendingRegistration(ctx context.Context, userID int64) (pendingRegistration, error) {
+	var r pendingRegistration
+	season, err := league.CurrentSeasonID(ctx, s.db)
+	if errors.Is(err, league.ErrNoSeason) {
+		return r, ErrNotPending
+	}
+	if err != nil {
+		return r, err
+	}
+	var puuid sql.NullString
+	err = s.db.QueryRowContext(ctx, `
+		SELECT player_id, puuid, icon_id, icon_expires_at FROM free_agents
+		WHERE season_id = ? AND user_id = ? AND status = 'pending'`, season, userID).
+		Scan(&r.playerID, &puuid, &r.iconID, &r.iconExpiresAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return r, ErrNotPending
+	}
+	if err != nil {
+		return r, err
+	}
+	r.season, r.puuid = season, puuid.String
+	return r, nil
+}
+
+// FreeAgentIconChallenge draws an icon for the user's pending free agent
+// registration (the claim's icon check, docs/league_rules.md, Free agents):
+// one other than the account's current icon, for challengeTTL.
+func (s *Service) FreeAgentIconChallenge(ctx context.Context, userID int64) (Challenge, error) {
+	r, err := s.ownPendingRegistration(ctx, userID)
+	if err != nil {
+		return Challenge{}, err
+	}
+	current, err := s.profileIcon(ctx, userID, r.puuid)
+	if err != nil {
+		return Challenge{}, err
+	}
+	icon, ok := pickIcon([]int{current})
+	if !ok {
+		return Challenge{}, ErrSlowDown
+	}
+	now := s.now()
+	ch := Challenge{IconID: icon, ExpiresAt: instant(now.Add(challengeTTL))}
+	res, err := s.db.ExecContext(ctx, `
+		UPDATE free_agents SET icon_id = ?, icon_expires_at = ?
+		WHERE season_id = ? AND player_id = ? AND status = 'pending'`, ch.IconID, ch.ExpiresAt, r.season, r.playerID)
+	if err != nil {
+		return Challenge{}, err
+	}
+	if err := changed(res, ErrNotPending); err != nil {
+		return Challenge{}, err
+	}
+	return ch, nil
+}
+
+// VerifyFreeAgent reads the account's profile icon and, when it shows the
+// challenge's icon, marks the registration proven; the admin still
+// approves it. It returns the registration.
+func (s *Service) VerifyFreeAgent(ctx context.Context, userID int64) (FreeAgent, error) {
+	r, err := s.ownPendingRegistration(ctx, userID)
+	switch {
+	case err != nil:
+		return FreeAgent{}, err
+	case s.riot == nil:
+		return FreeAgent{}, ErrRiotUnavailable
+	case !r.iconID.Valid:
+		return FreeAgent{}, ErrNoChallenge
+	case r.iconExpiresAt.String <= instant(s.now()):
+		return FreeAgent{}, ErrChallengeExpired
+	}
+	current, err := s.profileIcon(ctx, userID, r.puuid)
+	if err != nil {
+		return FreeAgent{}, err
+	}
+	if int64(current) != r.iconID.Int64 {
+		return FreeAgent{}, ErrIconMismatch
+	}
+	res, err := s.db.ExecContext(ctx, `
+		UPDATE free_agents SET proven_at = ? WHERE season_id = ? AND player_id = ? AND status = 'pending'`,
+		instant(s.now()), r.season, r.playerID)
+	if err != nil {
+		return FreeAgent{}, err
+	}
+	if err := changed(res, ErrNotPending); err != nil {
+		return FreeAgent{}, err
+	}
+	fas, err := s.freeAgents(ctx, r.season, `f.player_id = ?`, r.playerID)
+	if err != nil {
+		return FreeAgent{}, err
+	}
+	fas[0].User = nil
+	return fas[0], nil
 }

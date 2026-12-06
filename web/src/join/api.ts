@@ -39,6 +39,8 @@ export interface Claim {
   createdAt: string
   decidedAt: string | null
   requestedRiotId: string | null // the Riot ID the claimant gave for a player without one, pending the admin
+  iconLinks: boolean // passing the icon check links at once (a rostered player with a registered account); else it proves
+  proven: boolean // the icon check passed, the admin still decides
 }
 
 export interface FreeAgent {
@@ -46,6 +48,9 @@ export interface FreeAgent {
   status: Status
   createdAt: string
   decidedAt: string | null
+  iconCheck: boolean // a pending registration can prove its account with the icon
+  icon: Challenge | null
+  proven: boolean
 }
 
 export interface ApplicationPlayer {
@@ -120,6 +125,8 @@ export const createClaim = (playerId: number, riotId = '') => call<Claim>('POST'
 export const cancelClaim = (id: number) => call<void>('DELETE', `/api/claims/${id}`)
 export const drawIcon = (id: number) => call<Challenge>('POST', `/api/claims/${id}/icon`)
 export const verifyClaim = (id: number) => call<Claim>('POST', `/api/claims/${id}/verify`)
+export const drawFreeAgentIcon = () => call<Challenge>('POST', '/api/free-agents/icon')
+export const verifyFreeAgent = () => call<FreeAgent>('POST', '/api/free-agents/verify')
 export const registerFreeAgent = (nickname: string, riotId: string) =>
   call<FreeAgent>('POST', '/api/free-agents', { nickname, riotId })
 export const applyTeam = (application: Pick<TeamApplication, 'tag' | 'name' | 'color' | 'players'>) =>

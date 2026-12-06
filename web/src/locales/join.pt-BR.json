@@ -95,7 +95,13 @@
       },
       "admin": {
         "title": "Ou espere um admin",
-        "body": "Seu pedido já está na fila. Não precisa fazer nada: quando um admin aprovar, sua conta fica ligada ao jogador."
+        "body": "Seu pedido já está na fila. Não precisa fazer nada: quando um admin aprovar, sua conta fica ligada ao jogador.",
+        "titleAfter": "Depois, um admin aprova",
+        "bodyAfter": "Com a conta provada (ou sem a prova, se o admin te conhece), ele aprova o pedido e sua conta fica ligada ao jogador."
+      },
+      "prove": {
+        "title": "Prove que a conta é sua",
+        "body": "Mostramos um ícone de perfil grátis; você coloca no cliente do LoL e confirma aqui. Isso prova que a conta é sua; um admin ainda aprova o pedido."
       }
     },
     "icon": {
@@ -126,7 +132,8 @@
     },
     "linked": "Sua conta já está ligada a {{nickname}}.",
     "switch": "Para trocar de jogador, peça a um admin para desvincular sua conta. Depois, reivindique o outro aqui, como sempre: pelo ícone ou com a aprovação de um admin.",
-    "freeAgentPending": "Você tem uma inscrição de free agent aguardando o admin. Enquanto ela estiver pendente, não dá para reivindicar um jogador."
+    "freeAgentPending": "Você tem uma inscrição de free agent aguardando o admin. Enquanto ela estiver pendente, não dá para reivindicar um jogador.",
+    "proven": "Conta provada pelo ícone. Falta um admin aprovar o pedido."
   },
   "freeAgent": {
     "intro": "Informe o nick que o site vai mostrar e o Riot ID da sua conta do servidor BR. Um admin revisa; aprovado, você ganha sua carta e entra no quadro de free agents, onde os presidentes contratam.",
@@ -151,7 +158,13 @@
       "approved": "Você está no quadro de free agents: qualquer presidente pode te contratar.",
       "signed": "Um time te contratou. Bom jogo!"
     },
-    "board": "Ver o quadro de free agents"
+    "board": "Ver o quadro de free agents",
+    "prove": {
+      "title": "Prove que a conta é sua",
+      "body": "Mostramos um ícone de perfil grátis; você coloca no cliente do LoL e confirma aqui. Assim o admin sabe que a conta é sua.",
+      "unavailable": "A checagem pelo ícone não está disponível agora: o admin confere a conta ao aprovar."
+    },
+    "proven": "Conta provada pelo ícone. Falta um admin aprovar a inscrição."
   },
   "team": {
     "intro": "Você vira o capitão e presidente do time. Traga um jogador para cada posição e, se quiser, reservas. Um admin aprova a inscrição; depois, cada jogador liga a própria conta pelo “Sou eu”.",

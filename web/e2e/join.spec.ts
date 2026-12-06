@@ -52,6 +52,8 @@ function claimOf(player: Player, change: Record<string, unknown> = {}) {
     createdAt: NOW,
     decidedAt: null,
     requestedRiotId: null,
+    iconLinks: true,
+    proven: false,
     ...change,
   }
 }
@@ -255,6 +257,44 @@ test('asks a player without a Riot ID for theirs on the claim', async ({ page })
   await expect(flow.getByRole('button', { name: 'Mostrar ícone' })).toHaveCount(0)
 })
 
+// A claim the icon check only proves: a free agent on the board (no team
+// registered the account) — the admin still approves.
+test('proves a claim on a free agent with the icon and still waits for the admin', async ({ page }) => {
+  const nova = { id: 9001, nickname: 'Nova', riotId: 'Nova#BR1' }
+  await page.route('**/api/players', async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    body.players.push({ ...body.players[0], ...nova, team: null, freeAgent: true, linked: false, slug: 'nova' })
+    await route.fulfill({ response, json: body })
+  })
+  const account: Account = { player: null, requests: NO_REQUESTS }
+  await signIn(page, account)
+  const claim = claimOf({ ...nova, team: null }, { iconLinks: false })
+  await page.route('**/api/claims', on('POST', async (route) => {
+    account.requests = { ...NO_REQUESTS, claims: [claim] }
+    await route.fulfill({ status: 201, json: claim })
+  }))
+  const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString()
+  await page.route('**/api/claims/41/icon', on('POST', (route) => route.fulfill({ json: { iconId: 3, expiresAt } })))
+  await page.route('**/api/claims/41/verify', on('POST', async (route) => {
+    const proven = { ...claim, proven: true }
+    account.requests = { ...NO_REQUESTS, claims: [proven] }
+    await route.fulfill({ json: proven })
+  }))
+
+  await page.goto(`/participar?via=sou-eu&jogador=${nova.id}#pedido`)
+  const flow = page.getByRole('region', { name: 'Sou eu' })
+  await flow.getByRole('button', { name: 'Sim, sou eu' }).click()
+  await expect(flow.getByRole('heading', { name: 'Prove que a conta é sua' })).toBeVisible()
+  await expect(flow.getByRole('heading', { name: 'Depois, um admin aprova' })).toBeVisible()
+  await flow.getByRole('button', { name: 'Mostrar ícone' }).click()
+  await flow.getByRole('button', { name: 'Verificar' }).click()
+  await expect(flow.getByText('Conta provada pelo ícone. Falta um admin aprovar o pedido.')).toBeVisible()
+  await expect(flow.getByText('Aguardando admin')).toBeVisible()
+  await expect(flow.getByText('Pronto! Você é Nova.')).toHaveCount(0)
+  expect(await overflow(page)).toBe(0)
+})
+
 test('opens a flow from a player page and from the free agents tab', async ({ page, request }) => {
   const pitbull = await rosterPlayer(request, 'Pitbull')
   await signIn(page, { player: null, requests: NO_REQUESTS })
@@ -289,6 +329,9 @@ test('registers a free agent and shows the request', async ({ page }) => {
     status: 'pending',
     createdAt: NOW,
     decidedAt: null,
+    iconCheck: true,
+    icon: null,
+    proven: false,
   }
   let sent = 0
   await page.route('**/api/free-agents', on('POST', async (route) => {
@@ -312,6 +355,20 @@ test('registers a free agent and shows the request', async ({ page }) => {
   await flow.getByRole('button', { name: 'Enviar inscrição' }).click()
   await expect(flow.getByRole('heading', { name: 'Nova' })).toBeVisible()
   await expect(flow).toContainText('Um admin vai revisar sua inscrição.')
+
+  // The registration proves its account with the icon; the admin still decides.
+  const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString()
+  await page.route('**/api/free-agents/icon', on('POST', (route) => route.fulfill({ json: { iconId: 9, expiresAt } })))
+  await page.route('**/api/free-agents/verify', on('POST', async (route) => {
+    account.requests = { ...NO_REQUESTS, freeAgent: { ...registration, proven: true } }
+    await route.fulfill({ json: { ...registration, proven: true } })
+  }))
+  await expect(flow.getByRole('heading', { name: 'Prove que a conta é sua' })).toBeVisible()
+  await flow.getByRole('button', { name: 'Mostrar ícone' }).click()
+  await expect(flow.getByText('Escolha este ícone (nº 9) e salve.')).toBeVisible()
+  await flow.getByRole('button', { name: 'Verificar' }).click()
+  await expect(flow.getByText('Conta provada pelo ícone. Falta um admin aprovar a inscrição.')).toBeVisible()
+  await expect(flow.getByText('Aguardando admin')).toBeVisible()
   const requests = page.getByRole('region', { name: 'Meus pedidos' })
   await expect(requests).toContainText('Free agent · Nova')
   await expect(requests).toContainText('Aguardando admin')

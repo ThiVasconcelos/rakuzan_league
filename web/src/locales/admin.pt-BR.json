@@ -46,6 +46,7 @@
     "by": "por {{name}}",
     "requestedRiotId": "Riot ID pedido: {{riotId}}",
     "noRiotId": "sem Riot ID",
+    "proven": "provou a conta pelo ícone",
     "claims": "Vínculos",
     "claim": "{{user}} diz ser {{nickname}}",
     "freeAgents": "Free agents",

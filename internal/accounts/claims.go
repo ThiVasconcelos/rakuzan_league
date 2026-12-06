@@ -35,8 +35,14 @@ type Claim struct {
 	Method *string   `json:"method"` // MethodAdmin or MethodIcon once approved
 	// IconCheck reports that the icon check can prove this claim: Riot is on
 	// and the player has a Riot account linked.
-	IconCheck bool       `json:"iconCheck"`
-	Icon      *Challenge `json:"icon"` // the latest icon challenge, while pending
+	IconCheck bool `json:"iconCheck"`
+	// IconLinks reports that passing the icon check links at once: the
+	// player is on a roster of the season with a Riot account the league
+	// registered. Otherwise the check proves the claim (Proven) and an
+	// admin still approves (the user, 2026-12-06).
+	IconLinks bool       `json:"iconLinks"`
+	Proven    bool       `json:"proven"` // the icon check passed; pending the admin
+	Icon      *Challenge `json:"icon"`   // the latest icon challenge, while pending
 	CreatedAt string     `json:"createdAt"`
 	DecidedAt *string    `json:"decidedAt"`
 	User      *UserRef   `json:"user,omitempty"` // the claimant, in admin lists only
@@ -257,7 +263,19 @@ func (s *Service) VerifyClaim(ctx context.Context, userID, claimID int64) (Claim
 	if int64(current) != c.iconID.Int64 {
 		return Claim{}, ErrIconMismatch
 	}
-	if err := s.approveClaim(ctx, claimID, MethodIcon, sql.NullInt64{}); err != nil {
+	if c.links {
+		if err := s.approveClaim(ctx, claimID, MethodIcon, sql.NullInt64{}); err != nil {
+			return Claim{}, err
+		}
+		return s.claim(ctx, claimID)
+	}
+	// Proven, not linked: the admin approves (Claim.IconLinks).
+	res, err := s.db.ExecContext(ctx, `UPDATE player_claims SET proven_at = ? WHERE id = ? AND status = 'pending'`,
+		instant(s.now()), claimID)
+	if err != nil {
+		return Claim{}, err
+	}
+	if err := changed(res, ErrNotPending); err != nil {
 		return Claim{}, err
 	}
 	return s.claim(ctx, claimID)
@@ -512,9 +530,12 @@ func (s *Service) Unlink(ctx context.Context, playerID int64) (UserRef, PlayerRe
 	return UserRef{ID: userID.Int64, DiscordID: discordID.String, Name: name.String}, p, nil
 }
 
-// pendingClaim is what the icon check needs from a claim.
+// pendingClaim is what the icon check needs from a claim: the account to
+// read (the player's, else the one the claimant asked for) and whether a
+// pass links at once (Claim.IconLinks).
 type pendingClaim struct {
 	puuid         string
+	links         bool
 	iconID        sql.NullInt64
 	iconExpiresAt sql.NullString
 }
@@ -528,10 +549,19 @@ func (s *Service) ownPendingClaim(ctx context.Context, userID, claimID int64) (p
 		puuid sql.NullString
 		st    Status
 	)
-	err := s.db.QueryRowContext(ctx, `
-		SELECT c.user_id, c.status, c.icon_id, c.icon_expires_at, p.puuid
+	season, err := league.CurrentSeasonID(ctx, s.db)
+	if err != nil && !errors.Is(err, league.ErrNoSeason) {
+		return c, err
+	}
+	err = s.db.QueryRowContext(ctx, `
+		SELECT c.user_id, c.status, c.icon_id, c.icon_expires_at,
+		       COALESCE(p.puuid, (SELECT q.puuid FROM riot_id_requests q
+		                          WHERE q.player_id = p.id AND q.user_id = c.user_id AND q.status = 'pending')),
+		       p.puuid IS NOT NULL AND EXISTS (
+		           SELECT 1 FROM roster_entries r JOIN teams t ON t.id = r.team_id
+		           WHERE r.player_id = p.id AND r.status = 'approved' AND t.season_id = ?)
 		FROM player_claims c JOIN players p ON p.id = c.player_id
-		WHERE c.id = ?`, claimID).Scan(&owner, &st, &c.iconID, &c.iconExpiresAt, &puuid)
+		WHERE c.id = ?`, season, claimID).Scan(&owner, &st, &c.iconID, &c.iconExpiresAt, &puuid, &c.links)
 	switch {
 	case errors.Is(err, sql.ErrNoRows) || err == nil && owner != userID:
 		return c, ErrClaimNotFound
@@ -565,10 +595,12 @@ func (s *Service) claims(ctx context.Context, where string, args ...any) ([]Clai
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT c.id, c.status, c.method, c.icon_id, c.icon_expires_at, c.created_at, c.decided_at,
+		SELECT c.id, c.status, c.method, c.icon_id, c.icon_expires_at, c.created_at, c.decided_at, c.proven_at IS NOT NULL,
 		       p.id, p.nickname, p.riot_game_name || '#' || p.riot_tag_line, p.puuid IS NOT NULL,
 		       t.id, t.tag, t.name, t.color, u.id, u.discord_id, u.name,
 		       (SELECT q.riot_game_name || '#' || q.riot_tag_line FROM riot_id_requests q
+		        WHERE q.player_id = p.id AND q.user_id = c.user_id AND q.status = 'pending'),
+		       (SELECT q.puuid IS NOT NULL FROM riot_id_requests q
 		        WHERE q.player_id = p.id AND q.user_id = c.user_id AND q.status = 'pending')
 		FROM player_claims c
 		JOIN players p ON p.id = c.player_id
@@ -591,18 +623,20 @@ func (s *Service) claims(ctx context.Context, where string, args ...any) ([]Clai
 			expires, decided sql.NullString
 			icon             sql.NullInt64
 			hasPUUID         bool
+			requestedPUUID   sql.NullBool
 			teamID           sql.NullInt64
 			tag, name, color sql.NullString
 			user             UserRef
 		)
-		if err := rows.Scan(&c.ID, &c.Status, &method, &icon, &expires, &c.CreatedAt, &decided,
+		if err := rows.Scan(&c.ID, &c.Status, &method, &icon, &expires, &c.CreatedAt, &decided, &c.Proven,
 			&c.Player.ID, &c.Player.Nickname, &riotID, &hasPUUID,
-			&teamID, &tag, &name, &color, &user.ID, &user.DiscordID, &user.Name, &requested); err != nil {
+			&teamID, &tag, &name, &color, &user.ID, &user.DiscordID, &user.Name, &requested, &requestedPUUID); err != nil {
 			return nil, err
 		}
 		c.Method, c.DecidedAt, c.Player.RiotID = nullable(method), nullable(decided), nullable(riotID)
 		c.RequestedRiotID = nullable(requested)
-		c.IconCheck = c.Status == StatusPending && s.riot != nil && hasPUUID
+		c.IconCheck = c.Status == StatusPending && s.riot != nil && (hasPUUID || requestedPUUID.Valid && requestedPUUID.Bool)
+		c.IconLinks = c.IconCheck && teamID.Valid && hasPUUID
 		if c.Status == StatusPending && icon.Valid {
 			c.Icon = &Challenge{IconID: int(icon.Int64), ExpiresAt: expires.String}
 		}

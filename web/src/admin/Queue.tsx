@@ -35,7 +35,12 @@ export function Queue({ queue, season, teams, seriesLink, reload }: Props) {
         team: c.team,
         initials: c.player.nickname,
         title: t('queue.claim', { user: c.user.name, nickname: c.player.nickname }),
-        meta: [c.requestedRiotId ? t('queue.requestedRiotId', { riotId: c.requestedRiotId }) : (c.player.riotId ?? t('queue.noRiotId')), c.team?.name, sent(c.createdAt)],
+        meta: [
+          c.requestedRiotId ? t('queue.requestedRiotId', { riotId: c.requestedRiotId }) : (c.player.riotId ?? t('queue.noRiotId')),
+          c.team?.name,
+          c.proven ? t('queue.proven') : null,
+          sent(c.createdAt),
+        ],
         decide: (verb) => admin.decide('claims', c.id, verb),
       })),
     },
@@ -48,7 +53,7 @@ export function Queue({ queue, season, teams, seriesLink, reload }: Props) {
         title: f.user
           ? t('queue.freeAgent', { user: f.user.name, nickname: f.player.nickname })
           : t('queue.freeAgentNoUser', { nickname: f.player.nickname }),
-        meta: [f.player.riotId ?? t('queue.noRiotId'), sent(f.createdAt)],
+        meta: [f.player.riotId ?? t('queue.noRiotId'), f.proven ? t('queue.proven') : null, sent(f.createdAt)],
         decide: (verb) => admin.decide('free-agents', f.player.id, verb),
       })),
     },

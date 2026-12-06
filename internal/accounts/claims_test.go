@@ -590,7 +590,8 @@ func TestClaimWithRiotID(t *testing.T) {
 		t.Fatalf("another player's account: %v", err)
 	}
 	c, err := f.s.CreateClaim(t.Context(), nelly, koba, "newcomer # new")
-	if err != nil || c.RequestedRiotID == nil || *c.RequestedRiotID != "Newcomer#NEW" || c.Player.RiotID != nil || c.IconCheck {
+	// The icon check can run on the requested account; a pass proves, never links.
+	if err != nil || c.RequestedRiotID == nil || *c.RequestedRiotID != "Newcomer#NEW" || c.Player.RiotID != nil || !c.IconCheck || c.IconLinks {
 		t.Fatalf("claim = %+v, %v", c, err)
 	}
 	if n := f.value(`SELECT COUNT(*) FROM riot_id_requests WHERE player_id = ? AND user_id = ? AND status = 'pending'`, koba, nelly); n != int64(1) {
@@ -655,5 +656,91 @@ func TestLink(t *testing.T) {
 	retired := f.freePlayer("Retired", "retired", "old")
 	if _, _, err := f.s.Link(t.Context(), admin, other, retired); !errors.Is(err, ErrNotClaimable) {
 		t.Errorf("off the season: Link() = %v, want %v", err, ErrNotClaimable)
+	}
+}
+
+// The icon check links at once only a rostered player whose Riot account
+// the league registered; a free agent's claim, or a claim bringing the Riot
+// ID, is proven by it and still waits for the admin (the user, 2026-12-06).
+func TestIconCheckProvesWithoutLinking(t *testing.T) {
+	f := newFixture(t, true)
+	// A free agent on the board, with a Riot account: proof only.
+	nova := f.freePlayer("Nova", "Nova", "BR1")
+	f.exec(`UPDATE players SET puuid = 'p-nova' WHERE id = ?`, nova)
+	f.exec(`INSERT INTO free_agents (season_id, player_id, status, created_at) VALUES (1, ?, 'approved', '2026-01-01T00:00:00Z')`, nova)
+	f.riot.setIcon("p-nova", 1) // the account's current icon
+	f.riot.setIcon("p-newcomer", 1)
+	c, err := f.s.CreateClaim(t.Context(), nelly, nova, "")
+	if err != nil || !c.IconCheck || c.IconLinks || c.Proven {
+		t.Fatalf("claim on a free agent = %+v, %v", c, err)
+	}
+	ch := challenge(f, c.ID)
+	f.riot.setIcon("p-nova", ch.IconID)
+	c, err = f.s.VerifyClaim(t.Context(), nelly, c.ID)
+	if err != nil || c.Status != StatusPending || !c.Proven || f.linkedTo(nova) != 0 {
+		t.Fatalf("after the icon: %+v, %v (linked to %d)", c, err, f.linkedTo(nova))
+	}
+	if err := f.s.ApproveClaim(t.Context(), admin, c.ID); err != nil || f.linkedTo(nova) != nelly {
+		t.Fatalf("admin approval: %v, linked to %d", err, f.linkedTo(nova))
+	}
+
+	// A rostered player without a Riot ID, the claimant bringing theirs:
+	// the check reads the requested account; a pass proves, the admin links.
+	koba := f.player("Koba")
+	f.exec(`UPDATE players SET riot_game_name = NULL, riot_tag_line = NULL, puuid = NULL WHERE id = ?`, koba)
+	c, err = f.s.CreateClaim(t.Context(), other, koba, "newcomer#new")
+	if err != nil || !c.IconCheck || c.IconLinks {
+		t.Fatalf("claim with a Riot ID = %+v, %v", c, err)
+	}
+	ch, err = f.s.IconChallenge(t.Context(), other, c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.riot.setIcon("p-newcomer", ch.IconID)
+	if c, err = f.s.VerifyClaim(t.Context(), other, c.ID); err != nil || c.Status != StatusPending || !c.Proven {
+		t.Fatalf("after the icon (requested account): %+v, %v", c, err)
+	}
+	if err := f.s.ApproveClaim(t.Context(), admin, c.ID); err != nil || f.linkedTo(koba) != other {
+		t.Fatalf("admin approval: %v, linked to %d", err, f.linkedTo(koba))
+	}
+	if got := f.value(`SELECT riot_game_name || '#' || riot_tag_line FROM players WHERE id = ?`, koba); got != "Newcomer#NEW" {
+		t.Errorf("Koba's Riot ID after approval = %v", got)
+	}
+}
+
+// A free agent registration proves its account with the icon check and
+// still waits for the admin.
+func TestFreeAgentIconCheck(t *testing.T) {
+	f := newFixture(t, true)
+	if _, err := f.s.FreeAgentIconChallenge(t.Context(), nelly); !errors.Is(err, ErrNotPending) {
+		t.Fatalf("without a registration: %v, want ErrNotPending", err)
+	}
+	f.riot.setIcon("p-nova", 1) // the account's current icon
+	fa, err := f.s.RegisterFreeAgent(t.Context(), nelly, "Nova", "nova#br1")
+	if err != nil || !fa.IconCheck || fa.Proven || fa.Icon != nil {
+		t.Fatalf("registration = %+v, %v", fa, err)
+	}
+	if _, err := f.s.VerifyFreeAgent(t.Context(), nelly); !errors.Is(err, ErrNoChallenge) {
+		t.Fatalf("verify before a challenge: %v", err)
+	}
+	ch, err := f.s.FreeAgentIconChallenge(t.Context(), nelly)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.VerifyFreeAgent(t.Context(), nelly); !errors.Is(err, ErrIconMismatch) {
+		t.Fatalf("verify with the old icon: %v", err)
+	}
+	f.riot.setIcon("p-nova", ch.IconID)
+	fa, err = f.s.VerifyFreeAgent(t.Context(), nelly)
+	if err != nil || fa.Status != StatusPending || !fa.Proven {
+		t.Fatalf("after the icon: %+v, %v", fa, err)
+	}
+	// The player holds no account until the admin approves.
+	if got := f.value(`SELECT puuid FROM players WHERE id = ?`, fa.Player.ID); got != nil {
+		t.Errorf("player puuid before approval = %v", got)
+	}
+	r, err := f.s.MyRequests(t.Context(), nelly)
+	if err != nil || r.FreeAgent == nil || !r.FreeAgent.Proven || r.FreeAgent.Icon == nil {
+		t.Fatalf("my requests = %+v, %v", r.FreeAgent, err)
 	}
 }

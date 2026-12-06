@@ -336,10 +336,24 @@ function ClaimPanel({ claim, timeZone, reload, onVerified }: PanelProps) {
       <div className="claim-ways">
         <section className="claim-way" aria-labelledby={iconTitle}>
           <h4 className="claim-way__title" id={iconTitle}>
-            {t('claim.ways.icon.title')}
+            {t(claim.iconLinks ? 'claim.ways.icon.title' : 'claim.ways.prove.title')}
           </h4>
-          {claim.iconCheck ? (
-            <IconCheck claim={claim} reload={reload} onVerified={onVerified} />
+          {claim.proven ? (
+            <p className="notice notice--success" role="status">
+              {t('claim.proven')}
+            </p>
+          ) : claim.iconCheck ? (
+            <IconCheck
+              icon={claim.icon}
+              intro={t(claim.iconLinks ? 'claim.ways.icon.body' : 'claim.ways.prove.body')}
+              draw={() => drawIcon(claim.id)}
+              verify={async () => {
+                const verified = await verifyClaim(claim.id)
+                if (verified.status === 'approved') onVerified(verified)
+                else reload() // proven, still pending the admin
+              }}
+              reload={reload}
+            />
           ) : (
             <p className="join-text">
               {claim.requestedRiotId
@@ -352,9 +366,9 @@ function ClaimPanel({ claim, timeZone, reload, onVerified }: PanelProps) {
         </section>
         <section className="claim-way" aria-labelledby={adminTitle}>
           <h4 className="claim-way__title" id={adminTitle}>
-            {t('claim.ways.admin.title')}
+            {t(claim.iconLinks ? 'claim.ways.admin.title' : 'claim.ways.admin.titleAfter')}
           </h4>
-          <p className="join-text">{t('claim.ways.admin.body')}</p>
+          <p className="join-text">{t(claim.iconLinks ? 'claim.ways.admin.body' : 'claim.ways.admin.bodyAfter')}</p>
         </section>
       </div>
       {error && (
@@ -393,10 +407,19 @@ type Action = 'draw' | 'verify'
 // How long the icon check's buttons rest after a failed check.
 const REST_MS = 4000
 
-// The icon check: draw an icon, set it in the League client, verify.
-function IconCheck({ claim, reload, onVerified }: { claim: Claim; reload: () => void; onVerified: (claim: Claim) => void }) {
+interface IconCheckProps {
+  icon: Challenge | null // the live challenge, if any
+  intro: string // what the check does here: links at once, or proves
+  draw: () => Promise<Challenge>
+  verify: () => Promise<void> // resolves on a match; the caller reloads or moves on
+  reload: () => void
+}
+
+// The icon check: draw an icon, set it in the League client, verify. A
+// claim's or a free agent registration's (docs/league_rules.md, Linking).
+export function IconCheck({ icon, intro, draw: drawIcon, verify: verifyIcon, reload }: IconCheckProps) {
   const { t, i18n } = useTranslation('join')
-  const [challenge, setChallenge] = useState<Challenge | null>(claim.icon)
+  const [challenge, setChallenge] = useState<Challenge | null>(icon)
   const [busy, setBusy] = useState<Action | null>(null)
   const [outcome, setOutcome] = useState<{ code: ErrorCode; of: Action } | null>(null)
   // A failed check rests the buttons a moment: the icon takes a while to
@@ -413,7 +436,7 @@ function IconCheck({ claim, reload, onVerified }: { claim: Claim; reload: () => 
     setBusy('draw')
     setOutcome(null)
     try {
-      setChallenge(await drawIcon(claim.id))
+      setChallenge(await drawIcon())
       setBroken(false)
     } catch (err) {
       setOutcome({ code: errorOf(err).code, of: 'draw' })
@@ -425,7 +448,7 @@ function IconCheck({ claim, reload, onVerified }: { claim: Claim; reload: () => 
     setBusy('verify')
     setOutcome(null)
     try {
-      onVerified(await verifyClaim(claim.id))
+      await verifyIcon()
       return
     } catch (err) {
       const code = errorOf(err).code
@@ -481,7 +504,7 @@ function IconCheck({ claim, reload, onVerified }: { claim: Claim; reload: () => 
             {t('claim.icon.expired')}
           </p>
         ) : (
-          <p className="join-text">{t('claim.ways.icon.body')}</p>
+          <p className="join-text">{intro}</p>
         )}
         {message}
         <div className="join-actions">

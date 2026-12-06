@@ -46,6 +46,7 @@
     "by": "by {{name}}",
     "requestedRiotId": "Riot ID requested: {{riotId}}",
     "noRiotId": "no Riot ID",
+    "proven": "proved the account with the icon",
     "claims": "Claims",
     "claim": "{{user}} says they are {{nickname}}",
     "freeAgents": "Free agents",
