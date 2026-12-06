@@ -839,6 +839,10 @@
     "share": "Dmg %",
     "shareLong": "Share of the team's damage",
     "csAt10": "CS@10",
+    "endGold": {
+      "lane": "{{value}} vs lane",
+      "team": "team {{value}}"
+    },
     "csAt10Long": "CS at 10 minutes",
     "goldDiff10": "Gold@10",
     "goldDiff10Long": "Gold against your lane opponent at 10 minutes",

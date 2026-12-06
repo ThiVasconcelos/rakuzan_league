@@ -75,7 +75,7 @@ var detailExtra = map[string]map[string]any{
 		"timeCCingOthers": 30, "spell1Casts": 90, "summoner1Casts": 4, "summoner2Casts": 3,
 		"totalDamageDealtToChampions": 24000, "physicalDamageDealtToChampions": 18000,
 		"damageDealtToBuildings": 6000, "turretTakedowns": 2,
-		"objectivesStolen": 1, "objectivesStolenAssists": 0,
+		"objectivesStolen": 1, "objectivesStolenAssists": 0, "goldEarned": 12000,
 		// Never read: behavior flags and pings.
 		"wasAfk": true, "allInPings": 9,
 		"challenges": map[string]any{
@@ -88,7 +88,7 @@ var detailExtra = map[string]map[string]any{
 		"killsOnLanersEarlyJungleAsJungler": 3, "killsOnOtherLanesEarlyJungleAsLaner": 0}},
 	"p-3": {"challenges": map[string]any{"killsOnOtherLanesEarlyJungleAsLaner": 2}},
 	"p-4": {"challenges": map[string]any{"completeSupportQuestInTime": 1}},
-	"p-5": {"turretTakedowns": 0, "challenges": map[string]any{"teamElderDragonKills": 0}},
+	"p-5": {"turretTakedowns": 0, "goldEarned": 10800, "challenges": map[string]any{"teamElderDragonKills": 0}},
 }
 
 func TestDetailStats(t *testing.T) {
@@ -137,6 +137,10 @@ func TestDetailStats(t *testing.T) {
 		{"p-5", "epicShare", math.NaN()},
 		{"p-5", "dragonSoul", 0},
 		{"p-6", "dragonSoul", math.NaN()}, // elder count unknown
+		{"p-0", "laneGoldDiff", 1200},     // 12000 against the lane opponent's 10800
+		{"p-5", "laneGoldDiff", -1200},
+		{"p-1", "laneGoldDiff", math.NaN()}, // the opponent's gold unknown
+		{"p-0", "teamGoldDiff", math.NaN()}, // not every participant's gold known
 	}
 	for _, tt := range tests {
 		t.Run(tt.puuid+" "+tt.key, func(t *testing.T) {
@@ -532,5 +536,32 @@ func TestParseView(t *testing.T) {
 		if got != tt.want || (err != nil) != tt.err {
 			t.Errorf("ParseView(%q) = %q, %v", tt.in, got, err)
 		}
+	}
+}
+
+func TestGoldDiffs(t *testing.T) {
+	g := func(v float64) *float64 { return &v }
+	seats := []goldSeat{
+		{"a", 100, "TOP", g(12000)}, {"b", 100, "JUNGLE", g(9000)}, {"c", 100, "", g(8000)},
+		{"d", 200, "TOP", g(10000)}, {"e", 200, "JUNGLE", g(11000)}, {"f", 200, "", g(7000)},
+	}
+	diffs := goldDiffs(seats)
+	for _, tt := range []struct {
+		puuid      string
+		lane, team float64 // NaN: unknown
+	}{
+		{"a", 2000, 1000}, {"d", -2000, -1000}, {"b", -2000, 1000}, {"c", math.NaN(), 1000},
+	} {
+		got := diffs[tt.puuid]
+		if (got[0] == nil) != math.IsNaN(tt.lane) || (got[0] != nil && *got[0] != tt.lane) ||
+			got[1] == nil || *got[1] != tt.team {
+			t.Errorf("%s: lane %v team %v, want %v %v", tt.puuid, got[0], got[1], tt.lane, tt.team)
+		}
+	}
+	// One missing gold: the lane difference beside it and every team one unknown.
+	seats[4].GoldEarned = nil
+	diffs = goldDiffs(seats)
+	if diffs["b"][0] != nil || diffs["a"][1] != nil || diffs["a"][0] == nil {
+		t.Errorf("with e's gold unknown: b lane %v, a team %v, a lane %v", diffs["b"][0], diffs["a"][1], diffs["a"][0])
 	}
 }

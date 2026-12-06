@@ -578,7 +578,8 @@ func TestGameRows(t *testing.T) {
 	}
 	if typed.Source != "manual" || typed.MatchID != nil || !typed.Win || typed.Timeline != nil ||
 		typed.Queue != "league" || *typed.Position != "mid" || *typed.Gold != 12000 || *typed.DamageShare != 20 ||
-		typed.Champion != cards.ChampionOf(103, "") || typed.CSAt10 != nil {
+		typed.Champion != cards.ChampionOf(103, "") || typed.CSAt10 != nil ||
+		typed.EndGold == nil || typed.EndGold.Lane == nil || typed.EndGold.Team == nil {
 		a, _ := json.Marshal(typed)
 		t.Errorf("typed row = %s", a)
 	}

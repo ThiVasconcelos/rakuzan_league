@@ -19,6 +19,7 @@ export function GameList({ games, timeZone }: { games: GameRow[]; timeZone?: str
   const num = (v: number | null, options?: Intl.NumberFormatOptions) => (v === null ? t('stat.missing') : formatNumber(v, lng, options))
   const pct = (v: number | null) => (v === null ? t('stat.missing') : formatValue(v, 'percent', lng))
   const compact = { notation: 'compact', maximumFractionDigits: 1 } as const
+  const signed = { ...compact, signDisplay: 'exceptZero' } as const
 
   return (
     <table className="table game-list">
@@ -78,6 +79,16 @@ export function GameList({ games, timeZone }: { games: GameRow[]; timeZone?: str
                     {' · '}
                     {formatValue(g.duration, 'seconds', lng)}
                   </span>
+                  {g.endGold && (g.endGold.lane !== null || g.endGold.team !== null) && (
+                    <span className="game-list__meta game-list__gold">
+                      {[
+                        g.endGold.lane !== null && t('games.endGold.lane', { value: num(g.endGold.lane, signed) }),
+                        g.endGold.team !== null && t('games.endGold.team', { value: num(g.endGold.team, signed) }),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  )}
                   {g.badges.length > 0 && (
                     <span className="game-list__badges">
                       {g.badges.map((b) => (

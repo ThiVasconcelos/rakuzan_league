@@ -306,6 +306,7 @@ export interface GameRow {
   damageShare: number | null // percent
   csAt10: number | null
   badges: GameBadge[] // positive badges the game earned (docs/players.md, Stats views — badges)
+  endGold: { lane: number | null; team: number | null } | null // end-of-game gold against the lane opponent and the other team
   timeline: {
     goldDiff10: number | null
     csDiff10: number | null

@@ -1155,6 +1155,13 @@ typed scoreboard):
   c.riftHeraldTakedowns) / the team's dragon + baron + riftHerald kills`,
   mean; `steals` — `objectivesStolen + objectivesStolenAssists`, total.
   The two shares are NULL when the team total is 0.
+- **end of game** (per game only, never aggregated into a card number;
+  docs/players.md, Stats views — item 4) — `laneGoldDiff` — `goldEarned`
+  minus the lane opponent's (the other team's participant at the same
+  `teamPosition`), unknown when either side's gold is missing;
+  `teamGoldDiff` — the team's `goldEarned` total minus the other team's,
+  unknown when any participant's is missing. The one place another
+  participant's number reaches a row, as a difference.
 - **early** ⏱️ — `csAt10` **A**; `maxCsLead` **A**; `aheadAfterLaning` —
   `c.laningPhaseGoldExpAdvantage`, rate **A**; `maxLevelLead` —
   `c.maxLevelLeadLaneOpponent`, typ; `aheadEarlyLaning` —

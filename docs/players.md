@@ -288,9 +288,13 @@ each follows the role strip and the ranked × championship split.
    perfeito, Roubo de objetivo, Primeiro sangue; a typed scoreboard knows
    deaths only). No "comeback" badge (needs team gold per minute we do
    not keep).
-4. **Lane gold at game end, per game:** "+1,2k vs rota · time +4,0k" on a
-   game row (ranked from the stored detail, championship from the typed
-   lines). Never averaged across ranked games to compare players.
+4. **Lane gold at game end, per game** — **built 2026-12-06**: "+1,2 mil
+   vs rota · time +4 mil" under a game row's meta line (`endGold` on the
+   row: ranked from the detail stats `laneGoldDiff` / `teamGoldDiff`,
+   derived from the match's participants — detailsVersion 2 —, each
+   known only when the gold on both sides is; championship from the typed
+   lines). Per game only, never averaged across games to compare
+   players.
 5. **Win and loss standout per championship game:** each line scored
    against the league's mean at its position (so a support can stand
    out), shown after the series' MVP poll closes.
@@ -563,6 +567,7 @@ default 10.
   "damage": 24311, "visionScore": 31,
   "killParticipation": 52.0 | null, "damageShare": 24.1 | null, "csAt10": 78 | null,
   "badges": [{"key": "deathless" | "pentakill" | "perfectGame" | "objectiveSteal" | "firstBlood", "value": 1}],
+  "endGold": {"lane": -1200 | null, "team": 4000 | null} | null,   // gold at the end against the lane opponent and the other team
   "timeline": {"goldDiff10": -534, "csDiff10": 2, "xpDiff10": -86,
                "goldDiff15": null, "csDiff15": null, "xpDiff15": null} | null
 }]}

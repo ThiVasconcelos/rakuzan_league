@@ -871,8 +871,10 @@ CS; from `md` also gold, damage (compact), vision, kill participation,
 damage share, CS at 10 and gold against the lane opponent at 10.
 Abbreviated headers carry their full name. The game cell stays a table
 cell (its divider lines up) with the icon, never squeezed, beside the
-words; the meta line wraps, so the table fits 320px; the game's badges
-(Badges) follow the meta line. Never another
+words; the meta line wraps, so the table fits 320px; under the meta
+line, the gold at the game's end against the lane opponent and the
+team's against the other team ("+1,2 mil vs rota · time +4 mil", each
+only when known), then the game's badges (Badges). Never another
 participant's data or a Riot ID read from a stored match.
 
 ### Box score

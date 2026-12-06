@@ -839,6 +839,10 @@
     "share": "Dano %",
     "shareLong": "Fatia do dano do time",
     "csAt10": "CS@10",
+    "endGold": {
+      "lane": "{{value}} vs rota",
+      "team": "time {{value}}"
+    },
     "csAt10Long": "CS aos 10 minutos",
     "goldDiff10": "Ouro@10",
     "goldDiff10Long": "Ouro contra o oponente de rota aos 10 minutos",

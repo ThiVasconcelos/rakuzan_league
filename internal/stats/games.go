@@ -51,7 +51,25 @@ type GameRow struct {
 	DamageShare       *float64       `json:"damageShare"`
 	CSAt10            *float64       `json:"csAt10"`
 	Timeline          *GameLane      `json:"timeline"`
-	Badges            []Badge        `json:"badges"` // positive badges the game earned, never empty-nil
+	Badges            []Badge        `json:"badges"`  // positive badges the game earned, never empty-nil
+	EndGold           *EndGold       `json:"endGold"` // end-of-game gold differences; null when neither is known
+}
+
+// EndGold is a game's gold at its end against the lane opponent and the
+// team's against the other team's (docs/players.md, Stats views — item 4):
+// ranked from the detail stats, championship from the lines. Per game
+// only, never averaged across games.
+type EndGold struct {
+	Lane *int `json:"lane"`
+	Team *int `json:"team"`
+}
+
+// endGold builds a row's EndGold from two optional differences.
+func endGold(lane, team *int) *EndGold {
+	if lane == nil && team == nil {
+		return nil
+	}
+	return &EndGold{Lane: lane, Team: team}
 }
 
 // Badge is a positive thing a game shows (docs/players.md, Stats views —
@@ -226,6 +244,7 @@ func rankedRows(ctx context.Context, db *sql.DB, puuid string, f filter, limit i
 		r.Gold, r.Damage, r.VisionScore = intOf(values, "gold"), intOf(values, "damage"), intOf(values, "visionScore")
 		r.Timeline = lane(t)
 		r.Badges = badges(r.Deaths, r.Kills, r.Assists, values)
+		r.EndGold = endGold(intOf(values, "laneGoldDiff"), intOf(values, "teamGoldDiff"))
 		out = append(out, r)
 	}
 	return out, rows.Err()
@@ -238,7 +257,11 @@ func leagueRows(ctx context.Context, db *sql.DB, seasonID, playerID int64, f fil
 		SELECT g.match_id, se.id, g.number, g.played_at, g.duration, sgp.position, sgp.champion_id,
 			g.winner_team_id = sgp.team_id, sgp.kills, sgp.deaths, sgp.assists, sgp.cs, sgp.gold, sgp.damage,
 			sgp.vision_score, sgp.kill_participation, sgp.damage_share, cg.cs_at_10, COALESCE(cg.champion_name, ''),
-			d.stats, t.data, o.id, o.tag, o.name, o.color
+			d.stats, t.data, o.id, o.tag, o.name, o.color,
+			(SELECT sgp.gold - l.gold FROM series_game_players l
+			 WHERE l.game_id = g.id AND l.position = sgp.position AND l.team_id <> sgp.team_id),
+			(SELECT SUM(CASE WHEN x.team_id = sgp.team_id THEN x.gold ELSE -x.gold END) FROM series_game_players x
+			 WHERE x.game_id = g.id)
 		FROM series_game_players sgp`+leagueJoins+`
 		JOIN teams o ON o.id = CASE WHEN se.team_a_id = sgp.team_id THEN se.team_b_id ELSE se.team_a_id END
 		LEFT JOIN card_games cg ON cg.match_id = g.match_id AND cg.puuid = sgp.puuid AND cg.usable = 1`+gameJoins+`
@@ -260,11 +283,12 @@ func leagueRows(ctx context.Context, db *sql.DB, seasonID, playerID int64, f fil
 			gold, damage, vis      int
 			kp, share, csAt10      sql.NullFloat64
 			details, timelineJSON  sql.NullString
+			laneGold, teamGold     sql.NullInt64
 		)
 		o := &series.Opponent
 		if err := rows.Scan(&matchID, &series.ID, &series.Game, &r.PlayedAt, &r.Duration, &position, &championID,
 			&r.Win, &r.Kills, &r.Deaths, &r.Assists, &r.CS, &gold, &damage, &vis, &kp, &share, &csAt10,
-			&championName, &details, &timelineJSON, &o.ID, &o.Tag, &o.Name, &o.Color); err != nil {
+			&championName, &details, &timelineJSON, &o.ID, &o.Tag, &o.Name, &o.Color, &laneGold, &teamGold); err != nil {
 			return nil, err
 		}
 		if o.TextColor, err = league.TagTextColor(o.Color); err != nil {
@@ -287,6 +311,8 @@ func leagueRows(ctx context.Context, db *sql.DB, seasonID, playerID int64, f fil
 		}
 		r.Timeline = lane(t)
 		r.Badges = badges(r.Deaths, r.Kills, r.Assists, values)
+		// The typed lines know both sides' gold; a Riot game's detail agrees.
+		r.EndGold = endGold(nullInt(laneGold), nullInt(teamGold))
 		out = append(out, r)
 	}
 	return out, rows.Err()
@@ -411,6 +437,15 @@ func decodeGame(details, timeline sql.NullString) (map[string]float64, *Timeline
 		return nil, nil, fmt.Errorf("decode timeline: %w", err)
 	}
 	return values, &t, nil
+}
+
+// nullInt is a pointer to a NULL-able integer, nil when NULL.
+func nullInt(n sql.NullInt64) *int {
+	if !n.Valid {
+		return nil
+	}
+	v := int(n.Int64)
+	return &v
 }
 
 // percentOf turns a fraction into a percentage with one decimal.

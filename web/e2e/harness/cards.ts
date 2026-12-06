@@ -305,6 +305,7 @@ const game = (i: number, league: boolean) => ({
   damageShare: 24.1,
   csAt10: league ? null : 78,
   badges: i === 0 ? [{ key: 'pentakill', value: 2 }, { key: 'firstBlood', value: 1 }] : [],
+  endGold: i === 2 ? null : { lane: i === 1 ? null : -1200 + 2600 * i, team: 4000 },
   timeline: league ? null : { goldDiff10: -534, csDiff10: 2, xpDiff10: -86, goldDiff15: null, csDiff15: null, xpDiff15: null },
 })
 export const GAMES = { ranked: [0, 1, 2].map((i) => game(i, false)), league: [0, 1].map((i) => game(i, true)) }

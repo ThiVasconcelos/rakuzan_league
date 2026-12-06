@@ -8,7 +8,8 @@ import (
 
 // detailsVersion versions the card_game_details derivation. Bump it when a
 // per-game formula below changes: Sync then derives every row again.
-const detailsVersion = 1
+// 2: laneGoldDiff and teamGoldDiff (docs/players.md, Stats views — item 4).
+const detailsVersion = 2
 
 // fields is a decoded match-v5 object (a participant, its challenges, a
 // team's objectives): numbers as float64, flags as bool. A key the game
@@ -35,6 +36,68 @@ type player struct {
 	challenges fields
 	objectives map[string]float64 // the team's objective kills by name (tower, dragon, …)
 	minutes    float64            // timePlayed / 60
+	// End-of-game gold against the lane opponent (the other team's player
+	// at the same position) and the team's against the other team's; nil
+	// when a side's gold is unknown. The one place another participant's
+	// number reaches a row — as a difference per game, never averaged
+	// (docs/players.md, Stats views — item 4).
+	laneGoldDiff, teamGoldDiff *float64
+}
+
+// known reads an optional value of a player.
+func known(get func(p player) *float64) source {
+	return func(p player) (float64, bool) {
+		if v := get(p); v != nil {
+			return *v, true
+		}
+		return 0, false
+	}
+}
+
+// goldSeat is what the gold differences need from every participant.
+type goldSeat struct {
+	PUUID        string   `json:"puuid"`
+	TeamID       float64  `json:"teamId"`
+	TeamPosition string   `json:"teamPosition"`
+	GoldEarned   *float64 `json:"goldEarned"`
+}
+
+// goldDiffs returns each participant's end-of-game gold differences, by
+// PUUID: the lane one when both lane players' gold is known, the team one
+// when every participant's is.
+func goldDiffs(seats []goldSeat) map[string][2]*float64 {
+	teamGold := map[float64]float64{}
+	allKnown := true
+	for _, s := range seats {
+		if s.GoldEarned == nil {
+			allKnown = false
+			continue
+		}
+		teamGold[s.TeamID] += *s.GoldEarned
+	}
+	out := make(map[string][2]*float64, len(seats))
+	for _, s := range seats {
+		var lane, team *float64
+		if s.GoldEarned != nil {
+			if o := slices.IndexFunc(seats, func(o goldSeat) bool {
+				return s.TeamPosition != "" && o.TeamPosition == s.TeamPosition && o.TeamID != s.TeamID && o.GoldEarned != nil
+			}); o >= 0 {
+				d := *s.GoldEarned - *seats[o].GoldEarned
+				lane = &d
+			}
+		}
+		if allKnown && len(teamGold) == 2 {
+			d := teamGold[s.TeamID]
+			for id, g := range teamGold {
+				if id != s.TeamID {
+					d -= g
+				}
+			}
+			team = &d
+		}
+		out[s.PUUID] = [2]*float64{lane, team}
+	}
+	return out
 }
 
 // source reads one per-game value of a player; false means unknown.
@@ -217,6 +280,9 @@ var perGame = []struct {
 	{"levelOneTakedowns", challenge("takedownsBeforeJungleMinionSpawn")},
 	{"gankKills", at(challenge("killsOnLanersEarlyJungleAsJungler"), "JUNGLE")},
 	{"roamKills", at(challenge("killsOnOtherLanesEarlyJungleAsLaner"), "TOP", "MIDDLE", "BOTTOM", "UTILITY")},
+	// end of game
+	{"laneGoldDiff", known(func(p player) *float64 { return p.laneGoldDiff })},
+	{"teamGoldDiff", known(func(p player) *float64 { return p.teamGoldDiff })},
 }
 
 // match is the part of a match-v5 detail the detail stats read. Each
@@ -251,6 +317,14 @@ func DetailStats(detail []byte, puuids []string) (map[string]map[string]float64,
 		}
 		teams[t.TeamID] = kills
 	}
+	seats := make([]goldSeat, 0, len(m.Info.Participants))
+	for _, raw := range m.Info.Participants {
+		var s goldSeat
+		if json.Unmarshal(raw, &s) == nil && s.PUUID != "" {
+			seats = append(seats, s)
+		}
+	}
+	gold := goldDiffs(seats)
 	out := map[string]map[string]float64{}
 	for _, raw := range m.Info.Participants {
 		var who struct {
@@ -269,7 +343,8 @@ func DetailStats(detail []byte, puuids []string) (map[string]map[string]float64,
 		}
 		team, _ := f.num("teamId")
 		challenges, _ := f["challenges"].(map[string]any)
-		p := player{fields: f, challenges: challenges, objectives: teams[team], minutes: played / 60}
+		p := player{fields: f, challenges: challenges, objectives: teams[team], minutes: played / 60,
+			laneGoldDiff: gold[who.PUUID][0], teamGoldDiff: gold[who.PUUID][1]}
 		stats := make(map[string]float64, len(perGame))
 		for _, d := range perGame {
 			if v, ok := d.src(p); ok {

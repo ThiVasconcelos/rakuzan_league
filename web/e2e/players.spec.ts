@@ -1027,6 +1027,11 @@ test('shows positive badges on game rows and on a headline tile', async ({ page,
   await expect(first.getByText('Penta')).toHaveAttribute('title', '2 pentakills neste jogo.')
   await expect(first.getByText('1º sangue')).toHaveAttribute('title', 'Participou do primeiro abate do jogo.')
   await expect(games.getByRole('row').nth(2).locator('.game-list__badges')).toHaveCount(0)
+  // End-of-game gold: against the lane and the team's, each only when known.
+  await expect(first).toContainText('-1,2 mil vs rota · time +4 mil')
+  await expect(games.getByRole('row').nth(2)).toContainText('time +4 mil')
+  await expect(games.getByRole('row').nth(2)).not.toContainText('vs rota')
+  await expect(games.getByRole('row').nth(3).locator('.game-list__gold')).toHaveCount(0)
   await panel.getByRole('button', { name: 'Fechar' }).click()
   // Jungle's gank kills: 2.1 against a typical 1.8, 17% above — a badge; the
   // other tiles stay under 15%.
