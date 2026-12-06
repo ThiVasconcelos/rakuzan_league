@@ -150,6 +150,8 @@ test('decides the queue: approves at once, shows a refusal, links a dispute', as
       },
     ],
     riotIds: [],
+    releases: [],
+    trades: [],
     confirmations: [
       { seriesId: ids.genVsMdp, teamId: ids.teams.GEN.id, kind: 'result', scoreA: 2, scoreB: 1, createdAt: AT },
       { seriesId: ids.genVsMdp, teamId: ids.teams.MDP.id, kind: 'result', scoreA: 1, scoreB: 2, createdAt: AT },
@@ -216,7 +218,7 @@ test('records a series: agreed time, score, walkover and double walkover', async
       if (path === '/api/admin/tournament') return answer(route, { json: TOURNAMENT_OFF })
       if (path === '/api/admin/queue')
         return answer(route, {
-          json: { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [] },
+          json: { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [], releases: [], trades: [] },
         })
     }
     record(sent, request)
@@ -279,7 +281,7 @@ test('shows a walkover as a no-show, and corrects it to a played score', async (
       return answer(route, {
         json: request.url().endsWith('/tournament')
           ? TOURNAMENT_OFF
-          : { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [] },
+          : { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [], releases: [], trades: [] },
       })
     record(sent, request)
     return answer(route, { status: 204 })
@@ -314,7 +316,7 @@ test('shows a double walkover as both lost: admin, president, schedule', async (
     answer(route, {
       json: route.request().url().endsWith('/tournament')
         ? TOURNAMENT_OFF
-        : { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [] },
+        : { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [], releases: [], trades: [] },
     }),
   )
   await page.route('**/api/president', (route) =>
@@ -323,6 +325,8 @@ test('shows a double walkover as both lost: admin, president, schedule', async (
         team: { team: ids.teams.JDG, players: [rosterPlayer(21, 'Hugo', { president: true })] },
         confirmations: [],
         signings: [],
+        releases: [],
+        trades: [],
         competitionRunning: true,
       },
     }),
@@ -380,7 +384,7 @@ test('edits a roster: president, positions, swaps, links to player pages', async
     if (request.method() === 'GET' && path === '/api/admin/rosters') return answer(route, { json: { rosters } })
     if (request.method() === 'GET')
       return answer(route, {
-        json: { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [] },
+        json: { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [], releases: [], trades: [] },
       })
     record(sent, request)
     if (refuse) return answer(route, { status: 400, json: { error: 'duplicate_position' } })
@@ -451,7 +455,7 @@ test('unlinks a player from their Discord after a confirm step, on a roster or n
     if (request.method() === 'GET' && path === '/api/admin/admins') return answer(route, { json: { users: members } })
     if (request.method() === 'GET')
       return answer(route, {
-        json: { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [] },
+        json: { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [], releases: [], trades: [] },
       })
     record(sent, request)
     if (path === '/api/admin/players/21/link') hugo = { ...hugo, user: null }
@@ -496,7 +500,7 @@ test('unlinks a player from their Discord after a confirm step, on a roster or n
 
   // A free agent is on no roster: the Admins tab lists every linked user.
   await page.getByRole('group', { name: 'Seção do painel' }).getByRole('button', { name: 'Admins' }).click()
-  await expect(page.getByRole('region', { name: /Admins atuais/ }).getByRole('button')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: /Admins atuais/ }).getByRole('button')).toHaveText(['Vincular a jogador']) // the root admin, unlinked: no revoke
   const mike = page.getByRole('region', { name: 'Adicionar admin' }).locator('.request').filter({ hasText: 'Mike' })
   await expect(mike).toContainText('Joga como Nova')
   const unlinkMike = mike.getByRole('button', { name: 'Desvincular Mike de Nova' })
@@ -531,6 +535,8 @@ test('lets a president confirm, propose and sign', async ({ page, request }) => 
     },
     confirmations: [{ seriesId: ids.genVsAcc, teamId: ids.teams.ACC.id, kind: 'schedule', scheduledAt: mdpTime, createdAt: AT }],
     signings: [],
+    releases: [] as object[],
+    trades: [] as object[],
     competitionRunning: true,
   }
   await signIn(page, HUGO)
@@ -566,6 +572,18 @@ test('lets a president confirm, propose and sign', async ({ page, request }) => 
         status: 201,
         json: { id: 3, player: { id: 9001, nickname: 'Nova', riotId: 'Nova#BR1' }, team: ids.teams.GEN, status: 'pending', createdAt: AT, decidedAt: null },
       })
+    if (path === '/api/president/releases') {
+      panel.releases = [{ id: 5, player: { id: 22, nickname: 'Pitbull', riotId: 'pitbull#cat' }, team: ids.teams.GEN, status: 'pending', createdAt: AT, decidedAt: null }]
+      return answer(route, { status: 201, json: panel.releases[0] })
+    }
+    if (path === '/api/president/trades') {
+      const body = request.postDataJSON()
+      panel.trades = [{
+        id: 8, from: ids.teams.GEN, to: ids.teams.JDG, offered: { id: 22, nickname: 'Pitbull', riotId: 'pitbull#cat' },
+        wanted: { id: body.forPlayerId, nickname: 'Gala', riotId: 'gala#zone' }, status: 'pending', createdAt: AT, answeredAt: null, decidedAt: null,
+      }]
+      return answer(route, { status: 201, json: panel.trades[0] })
+    }
     return answer(route, { status: 201, json: rosterPlayer(41, 'Novato', { status: 'pending' }) })
   })
 
@@ -594,10 +612,32 @@ test('lets a president confirm, propose and sign', async ({ page, request }) => 
   await nova.getByRole('button', { name: 'Contratar' }).click()
   await expect(nova.getByText('Nova: aguardando um admin')).toBeVisible()
 
+  // A release: asked in place, then pending the admin with a cancel.
+  const pitbull = page.locator('.member').filter({ hasText: 'Pitbull' })
+  await pitbull.getByRole('button', { name: 'Pedir saída' }).click()
+  await pitbull.getByRole('button', { name: 'Pedir a saída de Pitbull' }).click()
+  await expect(pitbull.getByText('Saída pedida')).toBeVisible()
+  await expect(pitbull.getByRole('button', { name: 'Cancelar pedido' })).toBeVisible()
+
+  // A trade offer: one of ours, a team, one of theirs (from the real players list).
+  const gala = (await (await request.get('/api/players')).json()).players.find((p: { nickname: string }) => p.nickname === 'Gala')
+  const offer = page.getByRole('form', { name: 'Nova oferta' })
+  await expect(offer.getByRole('button', { name: 'Enviar oferta' })).toBeDisabled()
+  await offer.getByLabel('Seu jogador').selectOption({ label: 'Pitbull' })
+  await offer.getByLabel('Time', { exact: true }).selectOption({ label: 'Já Deu Gala' })
+  await offer.getByLabel('Jogador deles').selectOption({ label: 'Gala' })
+  await offer.getByRole('button', { name: 'Enviar oferta' }).click()
+  await expect(page.getByText('Oferta enviada: Pitbull por Gala')).toBeVisible()
+  const trade = page.locator('.request').filter({ hasText: 'Você ofereceu Pitbull pelo Gala (Já Deu Gala)' })
+  await expect(trade).toContainText('Aguardando o outro presidente')
+  await expect(trade.getByRole('button', { name: 'Cancelar oferta' })).toBeVisible()
+
   expect(sent).toEqual([
     { call: `PUT /api/president/series/${ids.genVsAcc}/schedule`, body: { scheduledAt: mdpTime } },
     { call: 'POST /api/president/players', body: { nickname: 'Novato', riotId: 'Novato#BR1', position: '' } },
     { call: 'POST /api/president/signings', body: { playerId: 9001 } },
+    { call: 'POST /api/president/releases', body: { playerId: 22 } },
+    { call: 'POST /api/president/trades', body: { playerId: 22, toTeamId: ids.teams.JDG.id, forPlayerId: gala.id } },
   ])
   expect(await overflow(page)).toBe(0)
 })
@@ -649,7 +689,7 @@ test('uploads a team image framed by its zoom, shows it in the tags, and removes
     if (request.method() === 'GET' && path === '/api/admin/rosters') return answer(route, { json: { rosters } })
     if (request.method() === 'GET')
       return answer(route, {
-        json: { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [] },
+        json: { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [], releases: [], trades: [] },
       })
     sent.push({ call: `${request.method()} ${path}`, type: request.headers()['content-type'], body: request.postDataBuffer() })
     if (refuse) return answer(route, { status: 400, json: { error: 'invalid_image' } })
@@ -862,7 +902,7 @@ test('grants and revokes admins', async ({ page }) => {
     if (request.method() === 'GET' && path === '/api/admin/admins') return answer(route, { json: { users: members } })
     if (request.method() === 'GET')
       return answer(route, {
-        json: { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [] },
+        json: { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [], releases: [], trades: [] },
       })
     record(sent, request)
     const id = Number(path.split('/').pop())
@@ -974,7 +1014,7 @@ test("changes a round's pairings: live checks, the repeat warning, then saves", 
       return answer(route, {
         json: request.url().endsWith('/tournament')
           ? TOURNAMENT_OFF
-          : { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [] },
+          : { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [], releases: [], trades: [] },
       })
     record(sent, request)
     if (request.postDataJSON()?.confirmRepeat === false)
@@ -1052,7 +1092,7 @@ test("changes a round's pairings: live checks, the repeat warning, then saves", 
 // runs with codes off and no Riot key, so the tournament endpoints are
 // faked here in stub mode.
 
-const EMPTY_QUEUE = { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [] }
+const EMPTY_QUEUE = { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [], releases: [], trades: [] }
 
 // A stored code, with the games its lobby played.
 function code(value: string, where: { seriesId?: number; game?: number; testGameId?: number }, games: object[] = []) {
@@ -1332,9 +1372,9 @@ test('says tournament codes are off and offers none, while a test game still rea
 
   // The test game tab is off the bar until the Tournament API is approved;
   // its URL still opens it.
-  await expect(page.getByRole('button', { name: 'Jogo de teste' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Jogo de teste', exact: true })).toHaveCount(0)
   await page.goto('/admin?aba=teste')
-  await expect(page.getByRole('button', { name: 'Jogo de teste' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Jogo de teste', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('group', { name: 'Códigos de torneio' })).toContainText('Códigos de torneio desligados')
   const game = page.getByRole('article', { name: 'Sem código' })
   await game.getByRole('button', { name: 'Abrir' }).click()
@@ -1414,7 +1454,7 @@ test('manages teams: creates one from an application, edits one, removes one wit
       if (path === '/api/admin/team-applications') return answer(route, { json: { applications: [application] } })
       if (path === '/api/admin/rosters') return answer(route, { json: { rosters: [] } })
       return answer(route, {
-        json: { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [] },
+        json: { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [], releases: [], trades: [] },
       })
     }
     const type = request.headers()['content-type']

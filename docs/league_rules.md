@@ -492,6 +492,27 @@ The admin panel (`/admin`) and the president panel (`/painel`). Code:
 - **Signings:** a president signs a player on the free agent board, one
   pending signing per player. The signed player joins the roster with the
   position to be set, and leaves the board (`signed`).
+- **Releases (the user, 2026-12-06):** a president asks an admin to drop
+  a player from their own roster (`POST /api/president/releases
+  {playerId}`, `DELETE /api/president/releases/{id}` to withdraw; never
+  the president's own entry, one pending request per player); the admin
+  approves (`/api/admin/releases/{id}/approve`: the entry goes as an
+  admin's removal does, a signed free agent back on the board) or
+  rejects. Audited as `release.request|cancel|approve|reject`.
+- **Trades (the user, 2026-12-06):** a president offers one of their
+  players for a player of another team (`POST /api/president/trades
+  {playerId, toTeamId, forPlayerId}`; neither a president, each player
+  in one trade at a time and in no pending release). The other
+  president accepts or declines (`POST /api/president/trades/{id}/accept
+  |decline`); the offering one may cancel while the admin has not
+  decided. An accepted trade waits for the admin
+  (`/api/admin/trades/{id}/approve|reject`): approval swaps the two
+  players, each keeping their position where free on the new team, else
+  with none; pending Riot ID requests for them are cancelled. Audited as
+  `trade.offer|accept|decline|cancel|approve|reject`. Errors: 404
+  `release_not_found`/`trade_not_found`/`not_on_roster`/`team_not_found`,
+  409 `release_pending`/`trade_pending`/`president_entry`/`not_pending`,
+  400 `same_team`.
 - **Refresh:** an admin collects one approved player's Riot data at once —
   account link, rank, new matches — for up to 12 s; the next collection
   run finishes what is left. It shares the collector's Riot client and

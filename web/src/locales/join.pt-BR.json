@@ -63,7 +63,9 @@
     "approved": "Aprovado",
     "rejected": "Recusado",
     "cancelled": "Cancelado",
-    "signed": "Contratado"
+    "signed": "Contratado",
+    "accepted": "Aceita",
+    "declined": "Recusada"
   },
   "claim": {
     "intro": "Ache seu nick no elenco do seu time, ou entre os free agents, e confirme. Depois, prove que a conta é sua pelo ícone de perfil, na hora — ou espere um admin aprovar.",

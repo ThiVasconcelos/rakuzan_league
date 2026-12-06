@@ -26,6 +26,12 @@ func (s *server) presidentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/president/players/{player}/riot-id", s.requirePresident(s.presidentRiotID))
 	mux.HandleFunc("POST /api/president/signings", s.requirePresident(s.presidentSign))
 	mux.HandleFunc("DELETE /api/president/signings/{id}", s.requirePresident(s.presidentCancelSigning))
+	mux.HandleFunc("POST /api/president/releases", s.requirePresident(s.presidentRelease))
+	mux.HandleFunc("DELETE /api/president/releases/{id}", s.requirePresident(s.presidentCancelRelease))
+	mux.HandleFunc("POST /api/president/trades", s.requirePresident(s.presidentOfferTrade))
+	mux.HandleFunc("POST /api/president/trades/{id}/accept", s.requirePresident(s.presidentAnswerTrade(true)))
+	mux.HandleFunc("POST /api/president/trades/{id}/decline", s.requirePresident(s.presidentAnswerTrade(false)))
+	mux.HandleFunc("DELETE /api/president/trades/{id}", s.requirePresident(s.presidentCancelTrade))
 }
 
 // presidentHandler is a president panel handler: teamID is the team the
@@ -51,6 +57,8 @@ type presidentView struct {
 	Team          accounts.Roster       `json:"team"`          // every entry, pending ones included
 	Confirmations []league.Confirmation `json:"confirmations"` // on the team's series, both sides'
 	Signings      []accounts.Signing    `json:"signings"`      // the team's, newest first
+	Releases      []accounts.Release    `json:"releases"`      // the team's release requests, newest first
+	Trades        []accounts.Trade      `json:"trades"`        // offered or received, newest first
 	// CompetitionRunning: a signing now waits for an admin. The board to
 	// sign from is the players list (GET /api/players).
 	CompetitionRunning bool `json:"competitionRunning"`
@@ -66,6 +74,8 @@ func (s *server) presidentPanel(w http.ResponseWriter, r *http.Request, teamID i
 		func() (err error) { v.Team, err = s.accounts.TeamRoster(ctx, teamID); return },
 		func() (err error) { v.Confirmations, err = league.TeamConfirmations(ctx, s.db, teamID); return },
 		func() (err error) { v.Signings, err = s.accounts.TeamSignings(ctx, teamID); return },
+		func() (err error) { v.Releases, err = s.accounts.TeamReleases(ctx, teamID); return },
+		func() (err error) { v.Trades, err = s.accounts.TeamTrades(ctx, teamID); return },
 		func() error {
 			season, err := league.LoadCurrentSeason(ctx, s.db)
 			v.CompetitionRunning = err == nil && season.CompetitionRunning(s.now())
@@ -224,6 +234,92 @@ func (s *server) presidentCancelSigning(w http.ResponseWriter, r *http.Request, 
 	err := s.accounts.CancelSigning(r.Context(), u.ID, teamID, id)
 	if err == nil {
 		s.audit(r, "signing.cancel", fmt.Sprintf("signing:%d", id), nil)
+	}
+	s.writePanel(w, http.StatusNoContent, nil, err)
+}
+
+// presidentRelease asks an admin to drop a player from the team,
+// {"playerId": 7} (accounts.RequestRelease).
+func (s *server) presidentRelease(w http.ResponseWriter, r *http.Request, teamID int64) {
+	var body struct {
+		PlayerID int64 `json:"playerId"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	u, _ := auth.UserFrom(r.Context())
+	release, err := s.accounts.RequestRelease(r.Context(), u.ID, teamID, body.PlayerID)
+	if err == nil {
+		s.audit(r, "release.request", fmt.Sprintf("release:%d", release.ID), map[string]any{"team": teamID, "player": body.PlayerID})
+	}
+	s.writePanel(w, http.StatusCreated, release, err)
+}
+
+// presidentCancelRelease withdraws one of the team's pending releases.
+func (s *server) presidentCancelRelease(w http.ResponseWriter, r *http.Request, teamID int64) {
+	id, ok := pathID(w, r, "id", codeInvalidReleaseID)
+	if !ok {
+		return
+	}
+	u, _ := auth.UserFrom(r.Context())
+	err := s.accounts.CancelRelease(r.Context(), u.ID, teamID, id)
+	if err == nil {
+		s.audit(r, "release.cancel", fmt.Sprintf("release:%d", id), map[string]any{"team": teamID})
+	}
+	s.writePanel(w, http.StatusNoContent, nil, err)
+}
+
+// presidentOfferTrade offers one of the team's players for another team's,
+// {"playerId": 7, "toTeamId": 2, "forPlayerId": 9} (accounts.OfferTrade).
+func (s *server) presidentOfferTrade(w http.ResponseWriter, r *http.Request, teamID int64) {
+	var body struct {
+		PlayerID    int64 `json:"playerId"`
+		ToTeamID    int64 `json:"toTeamId"`
+		ForPlayerID int64 `json:"forPlayerId"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	u, _ := auth.UserFrom(r.Context())
+	trade, err := s.accounts.OfferTrade(r.Context(), u.ID, teamID, body.PlayerID, body.ToTeamID, body.ForPlayerID)
+	if err == nil {
+		s.audit(r, "trade.offer", fmt.Sprintf("trade:%d", trade.ID),
+			map[string]any{"from": teamID, "to": body.ToTeamID, "offered": body.PlayerID, "wanted": body.ForPlayerID})
+	}
+	s.writePanel(w, http.StatusCreated, trade, err)
+}
+
+// presidentAnswerTrade accepts (now pending the admin) or declines an
+// offer made to the team.
+func (s *server) presidentAnswerTrade(accept bool) presidentHandler {
+	action := "trade.decline"
+	if accept {
+		action = "trade.accept"
+	}
+	return func(w http.ResponseWriter, r *http.Request, teamID int64) {
+		id, ok := pathID(w, r, "id", codeInvalidTradeID)
+		if !ok {
+			return
+		}
+		u, _ := auth.UserFrom(r.Context())
+		err := s.accounts.AnswerTrade(r.Context(), u.ID, teamID, id, accept)
+		if err == nil {
+			s.audit(r, action, fmt.Sprintf("trade:%d", id), map[string]any{"team": teamID})
+		}
+		s.writePanel(w, http.StatusNoContent, nil, err)
+	}
+}
+
+// presidentCancelTrade withdraws one of the team's offers.
+func (s *server) presidentCancelTrade(w http.ResponseWriter, r *http.Request, teamID int64) {
+	id, ok := pathID(w, r, "id", codeInvalidTradeID)
+	if !ok {
+		return
+	}
+	u, _ := auth.UserFrom(r.Context())
+	err := s.accounts.CancelTrade(r.Context(), u.ID, teamID, id)
+	if err == nil {
+		s.audit(r, "trade.cancel", fmt.Sprintf("trade:%d", id), map[string]any{"team": teamID})
 	}
 	s.writePanel(w, http.StatusNoContent, nil, err)
 }

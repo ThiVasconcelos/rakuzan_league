@@ -71,7 +71,12 @@
       "schedule": "Time of {{a}} × {{b}}",
       "result": "Result of {{a}} × {{b}}"
     },
-    "settle": "Decide"
+    "settle": "Decide",
+    "releases": "Roster releases",
+    "release": "{{team}} wants to release {{nickname}}",
+    "trades": "Trades",
+    "trade": "{{from}} trades {{offered}} for {{wanted}} ({{to}})",
+    "tradeAccepted": "the other president accepted"
   },
   "series": {
     "edit": "Edit",
@@ -299,6 +304,49 @@
       "final": "{{nickname}} joined the roster"
     }
   },
+  "releases": {
+    "request": "Request release",
+    "confirm": "Request the release of {{nickname}}",
+    "requested": "{{nickname}}'s release requested: an admin approves",
+    "pending": "Release requested",
+    "cancel": "Cancel request",
+    "cancelled": "{{nickname}}'s release request cancelled"
+  },
+  "trades": {
+    "title": "Trades",
+    "intro": "Offer one of your players for another team's. The other president accepts or declines; accepted, the trade still goes through the admin. Positions follow when free on the new team.",
+    "received": "Offers to your team",
+    "mine": "Your trades",
+    "offer": {
+      "title": "New offer",
+      "player": "Your player",
+      "team": "Team",
+      "forPlayer": "Their player",
+      "choose": "Choose",
+      "teamFirst": "Choose the team first",
+      "hint": "The president is never traded. Each player is in one trade at a time.",
+      "send": "Send offer",
+      "sent": "Offer sent: {{offered}} for {{wanted}}"
+    },
+    "row": {
+      "incoming": "{{team}} offers {{offered}} for your {{wanted}}",
+      "outgoing": "You offered {{offered}} for {{wanted}} ({{team}})"
+    },
+    "status": {
+      "pending": "Waiting for the other president",
+      "accepted": "Accepted: waiting for an admin",
+      "declined": "The other president declined",
+      "cancelled": "Cancelled",
+      "approved": "Approved by the admin: trade done",
+      "rejected": "Rejected by the admin"
+    },
+    "accept": "Accept",
+    "decline": "Decline",
+    "cancel": "Cancel offer",
+    "accepted": "Offer accepted: an admin approves the trade",
+    "declined": "Offer declined",
+    "cancelled": "Offer cancelled"
+  },
   "audit": {
     "empty": "No changes yet.",
     "noTime": "no time",
@@ -389,6 +437,20 @@
         "delete": "deleted a test game",
         "match": "read a match into the test game",
         "code": "made a code for the test game"
+      },
+      "release": {
+        "request": "requested a player's release",
+        "cancel": "cancelled a release request",
+        "approve": "approved a player's release",
+        "reject": "rejected a player's release"
+      },
+      "trade": {
+        "offer": "offered a trade",
+        "accept": "accepted a trade",
+        "decline": "declined a trade",
+        "cancel": "cancelled a trade",
+        "approve": "approved a trade",
+        "reject": "rejected a trade"
       }
     }
   },

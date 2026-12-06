@@ -7,18 +7,7 @@ import { TeamLink } from '../components/TeamTag'
 import { formatNumber } from '../format'
 import { TextField } from '../join/TextField'
 import { PLAYERS_PATH } from '../routes'
-import {
-  admin,
-  codeOf,
-  type ErrorCode,
-  type NewPlayer,
-  type Positions,
-  president,
-  type Refreshed,
-  type Roster,
-  type RosterPlayer,
-  type UserRef,
-} from './api'
+import { admin, codeOf, type ErrorCode, type NewPlayer, type Positions, president, type Refreshed, type Release, type Roster, type RosterPlayer, type UserRef } from './api'
 import { useAction } from './action'
 import { ActionStatus } from './Panel'
 
@@ -28,6 +17,7 @@ interface Props {
   mode: Mode
   roster: Roster
   team: Team // the season's team: tag colors
+  releases?: Release[] // the team's release requests (president mode)
   onSaved: () => Promise<void> // reloads the roster
 }
 
@@ -36,7 +26,7 @@ const order = (p: RosterPlayer) => (p.position ? POSITIONS.indexOf(p.position) :
 // A team's roster in a panel (design-manual → Panels, Roster editor): the
 // admin edits it outright; a president sets positions and sends players and
 // Riot IDs for an admin to approve.
-export function RosterEditor({ mode, roster, team, onSaved }: Props) {
+export function RosterEditor({ mode, roster, team, releases = [], onSaved }: Props) {
   const { t } = useTranslation('admin')
   const [moved, setMoved] = useState<Record<number, Position | ''>>({}) // positions not saved yet
   const [positionError, setPositionError] = useState<{ player: number; code: ErrorCode } | null>(null)
@@ -79,6 +69,7 @@ export function RosterEditor({ mode, roster, team, onSaved }: Props) {
               mode={mode}
               team={team}
               player={p}
+              release={releases.find((l) => l.player.id === p.id && l.status === 'pending')}
               position={positionOf(p)}
               positionError={positionError?.player === p.id ? positionError.code : null}
               onPosition={(position) => move(p, position)}
@@ -96,13 +87,14 @@ interface RowProps {
   mode: Mode
   team: Team
   player: RosterPlayer
+  release?: Release // the pending request to drop this player (president mode)
   position: Position | ''
   positionError: ErrorCode | null
   onPosition: (position: Position | '') => void
   onSaved: () => Promise<void>
 }
 
-function MemberRow({ mode, team, player: p, position, positionError, onPosition, onSaved }: RowProps) {
+function MemberRow({ mode, team, player: p, release, position, positionError, onPosition, onSaved }: RowProps) {
   const { t } = useTranslation('admin')
   const { t: tc, i18n } = useTranslation()
   const id = useId()
@@ -324,6 +316,46 @@ function MemberRow({ mode, team, player: p, position, positionError, onPosition,
                   ) : (
                     <button className="btn btn--danger btn--sm" type="button" onClick={() => setRemoving(true)}>
                       {t('roster.remove')}
+                    </button>
+                  ))}
+                {/* A president asks an admin to drop a player (the user, 2026-12-06); never themself. */}
+                {mode === 'president' &&
+                  p.status === 'approved' &&
+                  !p.president &&
+                  (release ? (
+                    <>
+                      <span className="chip chip--accent">
+                        <Icon name="hourglass" />
+                        {t('releases.pending')}
+                      </span>
+                      <button
+                        className="btn btn--ghost btn--sm"
+                        type="button"
+                        aria-busy={action.busy === 'release'}
+                        disabled={action.busy !== null}
+                        onClick={() => write('release', () => president.cancelRelease(release.id), t('releases.cancelled', { nickname: p.nickname }))}
+                      >
+                        {t('releases.cancel')}
+                      </button>
+                    </>
+                  ) : removing ? (
+                    <>
+                      <button
+                        className="btn btn--danger btn--sm"
+                        type="button"
+                        aria-busy={action.busy === 'release'}
+                        disabled={action.busy !== null}
+                        onClick={() => write('release', () => president.release(p.id), t('releases.requested', { nickname: p.nickname }))}
+                      >
+                        {t('releases.confirm', { nickname: p.nickname })}
+                      </button>
+                      <button className="btn btn--ghost btn--sm" type="button" onClick={() => setRemoving(false)}>
+                        {t('cancel')}
+                      </button>
+                    </>
+                  ) : (
+                    <button className="btn btn--danger btn--sm" type="button" onClick={() => setRemoving(true)}>
+                      {t('releases.request')}
                     </button>
                   ))}
               </>

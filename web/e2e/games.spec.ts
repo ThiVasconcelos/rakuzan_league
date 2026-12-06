@@ -7,7 +7,7 @@ import { type APIRequestContext, expect, type Page, type Route, test } from '@pl
 
 const AVATAR = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
 const ADMIN = { user: { id: 1, discordId: '1', name: 'Admin', avatarUrl: AVATAR }, roles: ['admin'], player: null }
-const QUEUE = { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [] }
+const QUEUE = { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [], releases: [], trades: [] }
 const CHAMPIONS = ['Annie', 'Olaf', 'Galio', 'Twisted Fate', 'Xin Zhao', 'Urgot', 'LeBlanc', 'Vladimir', 'Fiddlesticks', 'Kayle']
 
 interface SeasonSeries {

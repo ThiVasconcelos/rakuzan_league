@@ -1388,6 +1388,18 @@ here, never inline on public pages.
   read; last Delete (danger, confirms in place). A refusal (Riot down or
   off, no such match, another map, codes off, Riot rejecting the
   accounts) is the panel status line of the write that met it.
+- **President requests (the user, 2026-12-06):** in the president's
+  roster editor each approved player but the president has "Pedir saída"
+  (danger, `sm`) that confirms in place ("Pedir a saída de X"), then an
+  accent "Saída pedida" chip with "Cancelar pedido" while the admin
+  decides. A "Trocas" stage: offers made to the team first (accept
+  primary, decline ghost), then "Nova oferta" — three selects in a
+  `.panel-form`: your player, the team, their player (filled once a team
+  is chosen) — with a hint and "Enviar oferta", then the team's own
+  offers with their status chip (pending, accepted, declined, cancelled,
+  approved, rejected) and "Cancelar oferta" while open. The admin's
+  queue gets "Saídas de elenco" and "Trocas" groups, the trade's title
+  naming both players and teams.
 - **Roster editor (`.member`):** one row per player — the nickname links to
   their page; under it the Riot ID and whether data collection found the
   account (check) or not yet; a pending chip for proposals and pending Riot

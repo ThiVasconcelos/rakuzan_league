@@ -63,7 +63,9 @@
     "approved": "Approved",
     "rejected": "Rejected",
     "cancelled": "Cancelled",
-    "signed": "Signed"
+    "signed": "Signed",
+    "accepted": "Accepted",
+    "declined": "Declined"
   },
   "claim": {
     "intro": "Find your nickname on your team's roster, or among the free agents, and confirm. Then prove the account is yours with your profile icon, right away — or wait for an admin to approve.",

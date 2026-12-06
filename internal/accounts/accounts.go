@@ -34,6 +34,8 @@ const (
 	StatusRejected  Status = "rejected"
 	StatusCancelled Status = "cancelled" // claims and applications: withdrawn by the user
 	StatusSigned    Status = "signed"    // free agents: a team signed them
+	StatusAccepted  Status = "accepted"  // trades: the other president accepted, the admin decides
+	StatusDeclined  Status = "declined"  // trades: the other president said no
 )
 
 // Refusals; the API answers each with its own error code (docs/auth.md,

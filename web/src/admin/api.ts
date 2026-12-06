@@ -55,6 +55,32 @@ export interface Signing {
   user?: UserRef // the president, in admin lists
 }
 
+// A president's request to drop a player from their roster, pending an admin
+// (docs/league_rules.md, Panels).
+export interface Release {
+  id: number
+  player: PlayerRef
+  team: TeamRef
+  status: Status
+  createdAt: string
+  decidedAt: string | null
+  user?: UserRef // the president, in admin lists
+}
+
+// A trade between presidents: offered (from's player) for wanted (to's).
+export interface Trade {
+  id: number
+  from: TeamRef
+  to: TeamRef
+  offered: PlayerRef
+  wanted: PlayerRef
+  status: Status // pending the other president, accepted (the admin decides), declined, cancelled, approved, rejected
+  createdAt: string
+  answeredAt: string | null
+  decidedAt: string | null
+  user?: UserRef // the offering president, in admin lists
+}
+
 export type ConfirmKind = 'schedule' | 'result'
 
 // A president's word on a series, waiting for the other president's.
@@ -76,6 +102,8 @@ export interface Queue {
   proposals: Proposal[]
   riotIds: RiotIdRequest[]
   confirmations: Confirmation[]
+  releases: Release[]
+  trades: Trade[] // accepted by the other president, waiting for the admin
 }
 
 export interface AuditEntry {
@@ -100,6 +128,8 @@ export interface PresidentPanel {
   team: Roster
   confirmations: Confirmation[] // on the team's series, both sides'
   signings: Signing[] // newest first
+  releases: Release[] // the team's, newest first
+  trades: Trade[] // offered or received, newest first
   competitionRunning: boolean // a signing now waits for an admin
 }
 
@@ -232,7 +262,7 @@ export const codeOf = (err: unknown): ErrorCode => errorOf(err).code
 export const getSeason = () => call<Season>('GET', '/api/season')
 
 // Queue decisions by kind: their path under /api/admin.
-export type DecisionKind = 'claims' | 'free-agents' | 'team-applications' | 'signings' | 'riot-ids'
+export type DecisionKind = 'claims' | 'free-agents' | 'team-applications' | 'signings' | 'riot-ids' | 'releases' | 'trades'
 export type Verb = 'approve' | 'reject'
 
 export const admin = {
@@ -408,6 +438,12 @@ export const president = {
     call<RiotIdRequest>('PUT', `/api/president/players/${playerId}/riot-id`, { riotId }),
   sign: (playerId: number) => call<Signing>('POST', '/api/president/signings', { playerId }),
   cancelSigning: (id: number) => call<void>('DELETE', `/api/president/signings/${id}`),
+  release: (playerId: number) => call<Release>('POST', '/api/president/releases', { playerId }),
+  cancelRelease: (id: number) => call<void>('DELETE', `/api/president/releases/${id}`),
+  offerTrade: (playerId: number, toTeamId: number, forPlayerId: number) =>
+    call<Trade>('POST', '/api/president/trades', { playerId, toTeamId, forPlayerId }),
+  answerTrade: (id: number, accept: boolean) => call<void>('POST', `/api/president/trades/${id}/${accept ? 'accept' : 'decline'}`),
+  cancelTrade: (id: number) => call<void>('DELETE', `/api/president/trades/${id}`),
   // The free agent board: the players list's free agents, with their card front.
   freeAgents: () =>
     call<{ players: PlayerSummary[] }>('GET', '/api/players').then((r) => r.players.filter((p) => p.freeAgent)),

@@ -13,6 +13,7 @@ import { useAction } from './action'
 import { ActionStatus, LoadError, PanelHead, PanelPage, Refused } from './Panel'
 import { RosterEditor } from './RosterEditor'
 import { SeriesEditor } from './SeriesEditor'
+import { Trades } from './Trades'
 
 // The president panel (design-manual → Panels): a team's president
 // confirms the team's series, keeps its roster and signs free agents.
@@ -100,8 +101,9 @@ function PresidentPanelView({ panel, season, onSaved }: ViewProps) {
             )),
           )}
         </section>
-        <RosterEditor mode="president" roster={panel.team} team={team} onSaved={onSaved} />
+        <RosterEditor mode="president" roster={panel.team} team={team} releases={panel.releases} onSaved={onSaved} />
         <FreeAgents panel={panel} onSaved={onSaved} />
+        <Trades panel={panel} teams={teams} myTeam={team} onSaved={onSaved} />
       </div>
     </>
   )

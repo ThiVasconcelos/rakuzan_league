@@ -24,6 +24,8 @@ const (
 	codeInvalidSeriesID      = "invalid_series_id"
 	codeInvalidTeamID        = "invalid_team_id"
 	codeInvalidSigningID     = "invalid_signing_id"
+	codeInvalidReleaseID     = "invalid_release_id"
+	codeInvalidTradeID       = "invalid_trade_id"
 	codeInvalidRequestID     = "invalid_request_id"
 	codeInvalidApplicationID = "invalid_application_id"
 	codeInvalidUserID        = "invalid_user_id"
@@ -61,6 +63,12 @@ var panelErrors = []struct {
 	{league.ErrTeamNotFound, http.StatusNotFound, "team_not_found"},  // accounts.ErrTeamNotFound too
 	{league.ErrTeamWithdrawn, http.StatusConflict, "team_withdrawn"}, // league.SeasonTeam: no roster or image write
 	{accounts.ErrNotOnRoster, http.StatusNotFound, "not_on_roster"},
+	{accounts.ErrReleaseNotFound, http.StatusNotFound, "release_not_found"},
+	{accounts.ErrTradeNotFound, http.StatusNotFound, "trade_not_found"},
+	{accounts.ErrReleasePending, http.StatusConflict, "release_pending"},
+	{accounts.ErrTradePending, http.StatusConflict, "trade_pending"},
+	{accounts.ErrPresidentEntry, http.StatusConflict, "president_entry"},
+	{accounts.ErrSameTeam, http.StatusBadRequest, "same_team"},
 	{accounts.ErrEntryPending, http.StatusConflict, "entry_pending"},
 	{accounts.ErrRequestNotFound, http.StatusNotFound, "request_not_found"},
 	{accounts.ErrSigningNotFound, http.StatusNotFound, "signing_not_found"},
@@ -127,6 +135,8 @@ func (s *server) adminRoutes(mux *http.ServeMux) {
 			(*accounts.Service).ApproveTeamApplication, (*accounts.Service).RejectTeamApplication},
 		{"signings", "signing", codeInvalidSigningID, (*accounts.Service).ApproveSigning, (*accounts.Service).RejectSigning},
 		{"riot-ids", "riot_id", codeInvalidRequestID, (*accounts.Service).ApproveRiotID, (*accounts.Service).RejectRiotID},
+		{"releases", "release", codeInvalidReleaseID, (*accounts.Service).ApproveRelease, (*accounts.Service).RejectRelease},
+		{"trades", "trade", codeInvalidTradeID, (*accounts.Service).ApproveTrade, (*accounts.Service).RejectTrade},
 	} {
 		for verb, decide := range map[string]decision{"approve": d.approve, "reject": d.reject} {
 			action := d.subject + "." + verb
@@ -177,6 +187,8 @@ type adminQueueView struct {
 	TeamApplications []accounts.TeamApplication `json:"teamApplications"`
 	Signings         []accounts.Signing         `json:"signings"`
 	Proposals        []accounts.Proposal        `json:"proposals"`
+	Releases         []accounts.Release         `json:"releases"` // presidents' release requests
+	Trades           []accounts.Trade           `json:"trades"`   // trades the other president accepted
 	RiotIDs          []accounts.RiotIDRequest   `json:"riotIds"`
 	// The presidents' confirmations still open: one president's waits for
 	// the other's; two that differ wait for an admin.
@@ -195,6 +207,8 @@ func (s *server) adminQueue(w http.ResponseWriter, r *http.Request) {
 		func() (err error) { q.TeamApplications, err = s.accounts.PendingTeamApplications(ctx); return },
 		func() (err error) { q.Signings, err = s.accounts.PendingSignings(ctx); return },
 		func() (err error) { q.Proposals, err = s.accounts.PendingProposals(ctx); return },
+		func() (err error) { q.Releases, err = s.accounts.PendingReleases(ctx); return },
+		func() (err error) { q.Trades, err = s.accounts.PendingTrades(ctx); return },
 		func() (err error) { q.RiotIDs, err = s.accounts.PendingRiotIDs(ctx); return },
 		func() (err error) { q.Confirmations, err = league.Confirmations(ctx, s.db); return },
 	} {

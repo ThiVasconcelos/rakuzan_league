@@ -93,6 +93,28 @@ export function Queue({ queue, season, teams, seriesLink, reload }: Props) {
       })),
     },
     {
+      key: 'releases',
+      title: t('queue.releases'),
+      items: queue.releases.map((l) => ({
+        key: `release-${l.id}`,
+        team: l.team,
+        title: t('queue.release', { team: l.team.name, nickname: l.player.nickname }),
+        meta: [l.user && t('queue.by', { name: l.user.name }), sent(l.createdAt)],
+        decide: (verb) => admin.decide('releases', l.id, verb),
+      })),
+    },
+    {
+      key: 'trades',
+      title: t('queue.trades'),
+      items: queue.trades.map((d) => ({
+        key: `trade-${d.id}`,
+        team: d.from,
+        title: t('queue.trade', { from: d.from.name, offered: d.offered.nickname, to: d.to.name, wanted: d.wanted.nickname }),
+        meta: [d.user && t('queue.by', { name: d.user.name }), t('queue.tradeAccepted'), sent(d.createdAt)],
+        decide: (verb) => admin.decide('trades', d.id, verb),
+      })),
+    },
+    {
       key: 'proposals',
       title: t('queue.proposals'),
       items: queue.proposals.map((p) => ({

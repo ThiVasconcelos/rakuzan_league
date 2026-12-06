@@ -6961,6 +6961,18 @@ a.member__name:hover {
   border-radius: var(--radius-md);
 }
 
+/* A trade offer (the president panel): title, the three selects in a row
+   while they fit, a hint, the button. */
+.trade-offer {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.trade-offer__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: var(--space-3);
+}
+
 /* Fields line up at the top whatever hint they carry; the actions take
    their own row below them, as a note (a confirm step's words) does. */
 .panel-form > p,

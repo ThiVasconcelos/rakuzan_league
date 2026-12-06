@@ -6,7 +6,7 @@ import { formatDateTime } from '../format'
 // Shapes of the accounts API — mirror internal/accounts (docs/auth.md,
 // Accounts API).
 
-export type Status = 'pending' | 'approved' | 'rejected' | 'cancelled' | 'signed'
+export type Status = 'pending' | 'approved' | 'rejected' | 'cancelled' | 'signed' | 'accepted' | 'declined'
 
 export interface PlayerRef {
   id: number

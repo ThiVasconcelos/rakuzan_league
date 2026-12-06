@@ -71,7 +71,12 @@
       "schedule": "Horário de {{a}} × {{b}}",
       "result": "Resultado de {{a}} × {{b}}"
     },
-    "settle": "Decidir"
+    "settle": "Decidir",
+    "releases": "Saídas de elenco",
+    "release": "{{team}} quer liberar {{nickname}}",
+    "trades": "Trocas",
+    "trade": "{{from}} troca {{offered}} por {{wanted}} ({{to}})",
+    "tradeAccepted": "o outro presidente aceitou"
   },
   "series": {
     "edit": "Editar",
@@ -299,6 +304,49 @@
       "final": "{{nickname}} entrou no elenco"
     }
   },
+  "releases": {
+    "request": "Pedir saída",
+    "confirm": "Pedir a saída de {{nickname}}",
+    "requested": "Saída de {{nickname}} pedida: um admin aprova",
+    "pending": "Saída pedida",
+    "cancel": "Cancelar pedido",
+    "cancelled": "Pedido de saída de {{nickname}} cancelado"
+  },
+  "trades": {
+    "title": "Trocas",
+    "intro": "Ofereça um jogador seu por um de outro time. O outro presidente aceita ou recusa; aceita, a troca ainda passa pelo admin. Posições seguem quando estão livres no novo time.",
+    "received": "Ofertas para o seu time",
+    "mine": "Suas trocas",
+    "offer": {
+      "title": "Nova oferta",
+      "player": "Seu jogador",
+      "team": "Time",
+      "forPlayer": "Jogador deles",
+      "choose": "Escolha",
+      "teamFirst": "Escolha o time antes",
+      "hint": "O presidente não entra na troca. Cada jogador participa de uma troca por vez.",
+      "send": "Enviar oferta",
+      "sent": "Oferta enviada: {{offered}} por {{wanted}}"
+    },
+    "row": {
+      "incoming": "{{team}} oferece {{offered}} pelo seu {{wanted}}",
+      "outgoing": "Você ofereceu {{offered}} pelo {{wanted}} ({{team}})"
+    },
+    "status": {
+      "pending": "Aguardando o outro presidente",
+      "accepted": "Aceita: aguardando um admin",
+      "declined": "O outro presidente recusou",
+      "cancelled": "Cancelada",
+      "approved": "Aprovada pelo admin: troca feita",
+      "rejected": "Recusada pelo admin"
+    },
+    "accept": "Aceitar",
+    "decline": "Recusar",
+    "cancel": "Cancelar oferta",
+    "accepted": "Oferta aceita: um admin aprova a troca",
+    "declined": "Oferta recusada",
+    "cancelled": "Oferta cancelada"
+  },
   "audit": {
     "empty": "Nenhuma alteração ainda.",
     "noTime": "sem horário",
@@ -389,6 +437,20 @@
         "delete": "apagou um jogo de teste",
         "match": "leu uma partida no jogo de teste",
         "code": "gerou um código para o jogo de teste"
+      },
+      "release": {
+        "request": "pediu a saída de um jogador",
+        "cancel": "cancelou um pedido de saída",
+        "approve": "aprovou a saída de um jogador",
+        "reject": "recusou a saída de um jogador"
+      },
+      "trade": {
+        "offer": "ofereceu uma troca",
+        "accept": "aceitou uma troca",
+        "decline": "recusou uma troca",
+        "cancel": "cancelou uma troca",
+        "approve": "aprovou uma troca",
+        "reject": "recusou uma troca"
       }
     }
   },

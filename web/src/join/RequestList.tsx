@@ -12,6 +12,8 @@ const STATUS_CHIP: Record<Status, { variant: string; icon: IconName }> = {
   signed: { variant: 'chip--success', icon: 'flag' },
   rejected: { variant: 'chip--warning', icon: 'alert' },
   cancelled: { variant: '', icon: 'cross' },
+  accepted: { variant: 'chip--accent', icon: 'hourglass' }, // a trade the other president accepted: the admin decides
+  declined: { variant: 'chip--warning', icon: 'cross' },
 }
 
 export function StatusChip({ status }: { status: Status }) {
