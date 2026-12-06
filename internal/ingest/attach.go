@@ -20,6 +20,7 @@ var (
 	ErrInvalidMatchID  = errors.New("ingest: invalid match ID")
 	ErrMatchNotFound   = errors.New("ingest: match not found") // also what a plain custom game answers
 	ErrMatchNotCustom  = errors.New("ingest: not a custom game on Summoner's Rift")
+	ErrMatchNotRift    = errors.New("ingest: not a game on Summoner's Rift")
 	ErrMatchIncomplete = errors.New("ingest: remade or unfinished match")
 )
 
@@ -61,10 +62,28 @@ func (in *Ingester) Attach(ctx context.Context, seriesID int64, number int, rawI
 	if err != nil {
 		return league.SeriesGame{}, fmt.Errorf("match %s: %w", id, err)
 	}
-	game, err := readMatchGame(id, raw)
+	game, err := ReadMatch(id, raw)
+	// Not a custom game on the Rift is the first refusal, a remade ranked
+	// game included.
+	if errors.Is(err, ErrMatchNotRift) || errors.Is(err, ErrMatchIncomplete) && game.QueueID != customQueue {
+		return league.SeriesGame{}, ErrMatchNotCustom
+	}
 	if err != nil {
 		return league.SeriesGame{}, err
 	}
+	return in.AttachDetail(ctx, seriesID, number, raw, game)
+}
+
+// AttachDetail is Attach with the match in hand: its detail and the game
+// ReadMatch read from it — a tournament code's game, which
+// internal/tournament fetched to check the code. It refuses anything but
+// a custom game.
+func (in *Ingester) AttachDetail(ctx context.Context, seriesID int64, number int, raw json.RawMessage,
+	game league.MatchGame) (league.SeriesGame, error) {
+	if game.QueueID != customQueue {
+		return league.SeriesGame{}, ErrMatchNotCustom
+	}
+	id := game.MatchID
 	data, err := gzipBytes(raw)
 	if err != nil {
 		return league.SeriesGame{}, err
@@ -98,17 +117,24 @@ func (in *Ingester) Attach(ctx context.Context, seriesID int64, number int, rawI
 	return sg, nil
 }
 
-// readMatchGame reads the game's scoreboard from a match-v5 detail: cs is
-// lane plus jungle CS, gold goldEarned, damage to champions, vision score;
-// kill participation and damage share from challenges (league.AttachMatch
-// computes a missing one from the team totals).
-func readMatchGame(id string, raw json.RawMessage) (league.MatchGame, error) {
+// ReadMatch reads a game's scoreboard from a match-v5 detail, as Attach
+// stores a championship game: cs is lane plus jungle CS, gold goldEarned,
+// damage to champions, vision score; kill participation and damage share
+// from challenges (league.SetShares computes a missing one from the team
+// totals); each line's TeamID is the match's (100 blue, 200 red). It takes
+// any queue on Summoner's Rift — the admin's test games read normal and
+// ranked games too (internal/tournament) — and refuses another map
+// (ErrMatchNotRift), and a remake, an unfinished game or one outside 10
+// to 90 minutes (ErrMatchIncomplete). A refused game still carries the
+// match's queue, tournament code, duration and start, without lines.
+func ReadMatch(id string, raw json.RawMessage) (league.MatchGame, error) {
 	var m struct {
 		Info struct {
-			QueueID            int   `json:"queueId"`
-			MapID              int   `json:"mapId"`
-			GameDuration       int   `json:"gameDuration"`       // seconds
-			GameStartTimestamp int64 `json:"gameStartTimestamp"` // epoch ms
+			QueueID            int    `json:"queueId"`
+			MapID              int    `json:"mapId"`
+			TournamentCode     string `json:"tournamentCode"`
+			GameDuration       int    `json:"gameDuration"`       // seconds
+			GameStartTimestamp int64  `json:"gameStartTimestamp"` // epoch ms
 			Participants       []struct {
 				PUUID                       string `json:"puuid"`
 				TeamID                      int    `json:"teamId"`
@@ -132,23 +158,24 @@ func readMatchGame(id string, raw json.RawMessage) (league.MatchGame, error) {
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return league.MatchGame{}, fmt.Errorf("match %s: %w", id, err)
 	}
-	if m.Info.QueueID != customQueue || m.Info.MapID != summonersRift {
-		return league.MatchGame{}, ErrMatchNotCustom
+	g := league.MatchGame{MatchID: id, QueueID: m.Info.QueueID, TournamentCode: m.Info.TournamentCode,
+		Duration: m.Info.GameDuration, PlayedAt: time.UnixMilli(m.Info.GameStartTimestamp)}
+	if m.Info.MapID != summonersRift {
+		return g, ErrMatchNotRift
 	}
 	// The cards' derivation applies the remake rule; its rows carry the
 	// league position of each teamPosition.
 	rows := cards.DeriveMatch(raw)
 	if len(rows) == 0 || m.Info.GameDuration < league.GameMinDuration || m.Info.GameDuration > league.GameMaxDuration {
-		return league.MatchGame{}, ErrMatchIncomplete
+		return g, ErrMatchIncomplete
 	}
 	position := map[string]league.Position{}
 	for _, r := range rows {
 		position[r.PUUID] = r.Position
 	}
-	g := league.MatchGame{MatchID: id, Duration: m.Info.GameDuration, PlayedAt: time.UnixMilli(m.Info.GameStartTimestamp)}
 	for _, p := range m.Info.Participants {
 		l := league.MatchLine{Blue: p.TeamID == blueTeam, GameLine: league.GameLine{
-			PUUID: p.PUUID, Position: position[p.PUUID], ChampionID: p.ChampionID,
+			TeamID: int64(p.TeamID), PUUID: p.PUUID, Position: position[p.PUUID], ChampionID: p.ChampionID,
 			Kills: p.Kills, Deaths: p.Deaths, Assists: p.Assists, CS: p.TotalMinionsKilled + p.NeutralMinionsKilled,
 			Gold: p.GoldEarned, Damage: p.TotalDamageDealtToChampions, VisionScore: p.VisionScore,
 			KillParticipation: p.Challenges.KillParticipation, DamageShare: p.Challenges.TeamDamagePercentage,

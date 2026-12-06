@@ -7,8 +7,11 @@
 //	server backup FILE
 //
 // When RIOT_API is set, serve also collects Riot data at startup and then
-// every INGEST_INTERVAL. Serve brings the tavern's bets up to date every
-// minute, so betting windows close and fines land on time.
+// every INGEST_INTERVAL; each collection run also polls the tournament
+// codes without a match, and with RIOT_TOURNAMENT=real serve checks the
+// codes Riot's callback named every minute. Serve brings the tavern's bets
+// up to date every minute, so betting windows close and fines land on
+// time.
 package main
 
 import (
@@ -33,6 +36,7 @@ import (
 	"github.com/ThiVasconcelos/rakuzan_league/internal/ingest"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/tournament"
 )
 
 const usage = "usage: server [serve] | server seed [-replace] FILE | server ingest | server backup FILE"
@@ -83,7 +87,8 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	case "seed":
 		return seed(ctx, conn, args, logger)
 	case "ingest":
-		return collector(cfg, conn, riot.New(cfg.RiotAPIKey), logger)(ctx)
+		client := riot.New(cfg.RiotAPIKey)
+		return collector(cfg, conn, client, tournaments(cfg, conn, client, logger), logger)(ctx)
 	case "backup":
 		return db.Backup(ctx, conn, args[0])
 	}
@@ -93,10 +98,21 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 // ingestLockSuffix names the collector lock file after the database file.
 const ingestLockSuffix = ".ingest-lock"
 
+// tournaments returns the tournament codes and test games service: codes
+// in RIOT_TOURNAMENT's mode, both off without a client.
+func tournaments(cfg config.Config, conn *sql.DB, client *riot.Client, logger *slog.Logger) *tournament.Service {
+	if client == nil {
+		return tournament.New(conn, logger, nil, nil, riot.TournamentOff, cfg.Auth.PublicURL)
+	}
+	return tournament.New(conn, logger, client.Tournament(cfg.Tournament == riot.TournamentStub),
+		ingest.New(conn, client, logger, cfg.RankedSince), cfg.Tournament, cfg.Auth.PublicURL)
+}
+
 // collector returns one Riot ingest run that holds the collector lock. The
 // app rate limits apply per key while each process counts only its own
 // requests, so serve's runs and server ingest must never overlap.
-func collector(cfg config.Config, conn *sql.DB, client *riot.Client, logger *slog.Logger) func(context.Context) error {
+func collector(cfg config.Config, conn *sql.DB, client *riot.Client, tourney *tournament.Service,
+	logger *slog.Logger) func(context.Context) error {
 	in := ingest.New(conn, client, logger, cfg.RankedSince)
 	return func(ctx context.Context) error {
 		unlock, err := db.Lock(ctx, cfg.DatabasePath+ingestLockSuffix)
@@ -108,9 +124,14 @@ func collector(cfg config.Config, conn *sql.DB, client *riot.Client, logger *slo
 		}
 		defer unlock()
 		ingestErr := in.Run(ctx)
+		// Tournament codes' games no callback reported.
+		attached, pollErr := tourney.Poll(ctx)
+		if attached > 0 {
+			logger.Info("tournament codes polled", "attached", attached)
+		}
 		// Derive what the run stored for player cards, so card requests need not.
 		_, syncErr := cards.Sync(ctx, conn)
-		return errors.Join(ingestErr, syncErr)
+		return errors.Join(ingestErr, pollErr, syncErr)
 	}
 }
 
@@ -132,6 +153,7 @@ func serve(ctx context.Context, cfg config.Config, conn *sql.DB, logger *slog.Lo
 	if cfg.RiotAPIKey != "" {
 		client = riot.New(cfg.RiotAPIKey)
 	}
+	tourney := tournaments(cfg, conn, client, logger)
 	switch {
 	case client == nil:
 		logger.Info("riot collection off: RIOT_API is not set")
@@ -139,8 +161,19 @@ func serve(ctx context.Context, cfg config.Config, conn *sql.DB, logger *slog.Lo
 		logger.Info("riot collection off: INGEST_INTERVAL is 0")
 	default:
 		logger.Info("riot collection on", "every", cfg.IngestInterval, "since", cfg.RankedSince.Format(time.DateOnly))
-		collect := collector(cfg, conn, client, logger)
+		collect := collector(cfg, conn, client, tourney, logger)
 		wg.Go(func() { every(ctx, "ingest", collect, cfg.IngestInterval, logger) })
+	}
+	logger.Info("tournament codes", "mode", tourney.Mode())
+	if tourney.Mode() == riot.TournamentReal {
+		// Riot's match data can lag its callback: a callback opens a watch
+		// that this checks every minute.
+		wg.Go(func() {
+			every(ctx, "tournament watch", func(ctx context.Context) error {
+				_, err := tourney.Watch(ctx)
+				return err
+			}, tournament.WatchInterval, logger)
+		})
 	}
 	tavern := bets.New(conn, bets.DefaultRules())
 	wg.Go(func() {
@@ -160,7 +193,7 @@ func serve(ctx context.Context, cfg config.Config, conn *sql.DB, logger *slog.Lo
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           api.New(conn, logger, cfg.Auth, client, cfg.RankedSince),
+		Handler:           api.New(conn, logger, cfg.Auth, client, cfg.RankedSince, tourney),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

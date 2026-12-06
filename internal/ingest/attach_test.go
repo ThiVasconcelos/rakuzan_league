@@ -74,6 +74,10 @@ func TestAttach(t *testing.T) {
 		{"a plain custom game answers 404", 1, "BR1_77", nil, true, ErrMatchNotFound, 1},
 		{"a ranked game", 1, "BR1_77", func(info map[string]any) { info["queueId"] = 420 }, false, ErrMatchNotCustom, 1},
 		{"another map", 1, "BR1_77", func(info map[string]any) { info["mapId"] = 12 }, false, ErrMatchNotCustom, 1},
+		{"a remade ranked game", 1, "BR1_77", func(info map[string]any) {
+			info["queueId"] = 420
+			info["participants"].([]any)[0].(map[string]any)["gameEndedInEarlySurrender"] = true
+		}, false, ErrMatchNotCustom, 1},
 		{"a remake", 1, "BR1_77", func(info map[string]any) {
 			info["participants"].([]any)[0].(map[string]any)["gameEndedInEarlySurrender"] = true
 		}, false, ErrMatchIncomplete, 1},

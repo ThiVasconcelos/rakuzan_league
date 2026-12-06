@@ -49,11 +49,11 @@ come from Data Dragon (`ddragon.leagueoflegends.com`), which needs no key.
 
 - Key players by PUUID, never by Riot ID.
 - Riot encrypts PUUIDs per application. If we move to a key from another
-  application (e.g. a Production key), re-resolve every stored Riot ID.
-  Ingest does it player by player: Riot answers 400 for a PUUID from
-  another application, so ingest unlinks that player and the next run
-  resolves the Riot ID again. Rows keyed by the old PUUID (rank snapshots,
-  match IDs, participants inside stored details) are not migrated.
+  application (e.g. a Production key), every stored Riot ID resolves to a
+  new PUUID. Ingest does it player by player: Riot answers 400 for a PUUID
+  from another application, so ingest resolves the Riot ID again and
+  re-keys every row and stored detail to the new PUUID
+  ([Collection](#collection)).
 - Match IDs (`BR1_<gameId>`) are not encrypted.
 
 ## Ranked 2026 history
@@ -395,8 +395,8 @@ Parse defensively: unknown keys are ignored and missing keys stay unknown.
   tournaments" is a Production use case). A tournament-code game is a
   normal match-v5 game with `tournamentCode` set: it shows in a player's
   list with `type=tourney` and fetches by ID like any other. The
-  `tournament-stub-v5` API lets the code flow be built before approval.
-  Not sampled yet.
+  `tournament-stub-v5` API lets the code flow be built before approval;
+  sampled 2026-12-05 ([Tournament codes](#tournament-codes), Live check).
 
 ## Riot policy constraints
 
@@ -472,7 +472,11 @@ What the site does about them:
   `PlayerBehavior`) or ping counts.
 - Players outside the league appear in every match. Use them only as an
   anonymous aggregate reference population; never show their names or
-  stats.
+  stats. The one narrow exception is an admin's test game: besides league
+  players, it shows, to admins only, the people the admin named on its
+  sides by Riot ID (who joined the admin's test); everyone else in its
+  match counts in the side totals and is never stored
+  ([Test games](#test-games)).
 - **Riot data stays out of the tavern.** The tavern is a betting satire,
   and Riot bans betting functionality in API products. Per-game stats
   (`GET /api/players/{id}/games`) and any stats hub live on the player
@@ -596,7 +600,7 @@ the radar label shows beside the score.
 | `fighting` | league-referenced | kill participation `c.killParticipation` (typed: `(K + A) / team kills`) **S** [2, median]; takedowns/min `(kills + assists) / min` **S** [1, median] |
 | `damage` | standard | damage/min `totalDamageDealtToChampions / min` **S** [1, median]; damage share `c.teamDamagePercentage` (typed: `damage / team damage`) **S** [2, median] |
 | `survival` | standard | deaths/min ↓ `deaths / min` **S** [1, median]; dead share ↓ `totalTimeSpentDead / timePlayed` [1, median] |
-| `farming` | standard | CS/min `(totalMinionsKilled + neutralMinionsKilled) / min`, adjusted to a game of typical length by the role curve **S** [1, median; does not apply to support] — per-role knots from the user's table (docs/league_rules.md, Player cards) |
+| `farming` | standard | CS/min `(totalMinionsKilled + neutralMinionsKilled) / min`, adjusted to a game of typical length by the role curve **S** [1, median; support: on the mid/top knots] — per-role knots from the user's table (docs/league_rules.md, Player cards) |
 | `gold` | standard | gold/min `goldEarned / min` **S** [1, median] — its own axis (the user, 2026-12-05: "vamos adicionar um eixo de ouro e deixar ouro separado") |
 | `vision` | standard | vision/min `visionScore / min` **S** [2, median]; control wards/min `detectorWardsPlaced / min` [1, mean]; wards killed/min `wardsKilled / min` [1, median] |
 | `earlyGame` | league-referenced | CS at 10 `c.laneMinionsFirst10Minutes + c.jungleCsBefore10Minutes` [1, median; not scored for support]; max CS lead `c.maxCsAdvantageOnLaneOpponent` [1, median]; laning lead `c.laningPhaseGoldExpAdvantage`, 0/1 [1, mean = share of games ahead] |
@@ -605,11 +609,7 @@ the radar label shows beside the score.
 
 - `min` = `timePlayed / 60` in a Riot game, the game's duration / 60 in a
   typed scoreboard. A missing `c.` key is unknown, never 0.
-- **Support and farming:** the farming axis does not apply to support
-  (null, missing reason `not_applicable`, its tooltip says so): CS is no
-  support skill signal and the research found no support CS benchmark
-  worth a 99. A support's economy shows on the gold axis. Support CS at 10
-  is not scored either.
+- **Support and farming:** a support's farming axis is shown (the user, 2026-12-05, reversing the earlier rule: "no caso do sup pode deixar farm, não tira não, só mostra mesmo, tem problema não ser baixo"), scored on the mid/top CS/min knots — low by nature; it has no weight in the support's Nota. Support CS at 10 is still not scored. (`not_applicable` stays a missing reason for future use; farming no longer returns it.)
 - **Gold is its own axis** (the user, 2026-12-05): gold/min, standard,
   for every position, 99 at 460/505/470/535/350 (top/jungle/mid/bot/
   support). Farming is CS/min only.
@@ -805,8 +805,9 @@ position (the user's design).
   takedowns/min, damage/min, damage share, deaths/min, CS/min, gold/min,
   vision/min. Typed and Riot games then score alike, and every game fills
   every input.
-- **Peers:** the players whose league position is the same and who have
-  3+ games there this season, self included; `q` = how many.
+- **Peers:** every player with 3+ championship games at that position
+  this season, whatever their own league position (so role Notas have
+  peers too), self included; `q` = how many.
 - **Per metric:** `s` = the player's championship score on the axis scale.
   Floor `F = (q·F_obs + 4·45) / (q + 4)`, `F_obs` = the lowest `s` among
   the peers: while few qualify the floor leans toward 45, so one outlier
@@ -860,7 +861,7 @@ Locale files hold the pt-BR and en wording.
 | Fighting | league-referenced | kill participation, takedowns/min | pro-average kill participation (51/72/65/65/74%) | league reference p10 | How much you take part in your team's kills. 99 = pro-level kill participation. |
 | Damage | standard | **damage/min**, damage share | 980/930/1040/1090/540 per min; share 26/24/27/30/15% | 455/365/485/475/190 per min | Damage to champions per minute and your share of the team's. Fixed scale: 60 = typical, 99 = top of solo queue. |
 | Survival | standard | **deaths/min** ↓, share of the game spent dead ↓ | 0.13/0.13/0.13/0.14/0.15 deaths/min | 0.36/0.34/0.36/0.37/0.37 deaths/min | How rarely you die and how little of the game you spend dead. Fixed scale. |
-| Farming | standard | **CS/min**, game-length adjusted (not for support) | bot 10.0, mid/top 9.2, jungle 8.2 (95 at 9.5 / 8.8 / 7.5) | 25 at 5.8 / 5.2 / 4.8 | Minions and monsters per minute, adjusted for game length, on your role's scale (a jungler at 7.5 equals a bot at 9.5). Support: does not apply. |
+| Farming | standard | **CS/min**, game-length adjusted (support: mid/top knots, low by nature) | bot 10.0, mid/top 9.2, jungle 8.2 (95 at 9.5 / 8.8 / 7.5) | 25 at 5.8 / 5.2 / 4.8 | Minions and monsters per minute, adjusted for game length, on your role's scale (a jungler at 7.5 equals a bot at 9.5). Support: does not apply. |
 | Gold | standard | **gold/min** | 460/505/470/535/350 per min | 325/360/340/375/260 per min | Gold earned per minute. Fixed scale: 99 = top of solo queue. |
 | Vision | standard | **vision/min**, control wards/min, wards killed/min | pro average: 1.35/1.8/1.35/1.35/4.2 vision/min | 0.47/0.51/0.39/0.36/1.65 | Vision score per minute, control wards placed and wards cleared. Fixed scale: 99 = pro-level vision. |
 | Early game | league-referenced | CS at 10, max CS lead, laning lead | pro-average CS at 10 (91/78/96/91); leads derived | league reference p10 | CS at 10 minutes, your biggest CS lead over your lane opponent, and how often you leave lane ahead. |
@@ -979,8 +980,8 @@ Data side; the rules and the admin API are in
   custom games: [Not available](#not-available)). **Later** (Tournament API,
   Production key): an admin attaches the match ID of a tournament-code
   game, or the code's callback / `tournament-v5` games-by-code fills it,
-  with a `type=tourney` scan of league players' lists catching missed
-  callbacks.
+  with a poll of each recent code's games catching missed callbacks
+  ([How a code gets its game](#how-a-code-gets-its-game)).
 - **Attach flow** (`internal/ingest`, the shared Riot client, bounded at
   12 s like Refresh):
   1. Parse `BR1_<digits>` (prefix in any case) or bare digits with
@@ -1355,6 +1356,59 @@ better one won and the other's best part was grafted.
 
 ## Collection
 
+**Collection on approval** (decided 2026-12-05): a player who starts to
+count — an approved Riot ID or free agent, a player an admin adds, a Riot
+ID an admin edits — gets one background refresh at once
+(`accounts.Service.Collect` → `ingest.Refresh`, bounded like the admin's
+refresh), so their card shows up before the next periodic run. The
+approval itself never waits; a failed refresh is logged and the periodic
+run retries.
+
+**PUUIDs are encrypted per application** (found 2026-12-05): the same
+player has a different PUUID under the development key and under the
+personal key, and will again under a production key from a new
+application. Match ids (`BR1_…`) and Riot IDs stay the same. When
+production switched to the personal key, ingest re-linked the eight
+players to their new PUUIDs and every stored game stopped matching them;
+the cards came back after a one-off re-key (the stored match JSON and
+every puuid column moved from the old PUUID to the new one, derived card
+rows dropped and derived again). **Rule:** ingest re-keys on its own
+(`internal/ingest/rekey.go`), so a key change never empties the cards:
+
+- A PUUID Riot answers 400 for is one encrypted under another key. The
+  pass that hits it keeps the PUUID, resolves the player's Riot ID again
+  at once, and when Riot answers a different PUUID re-keys the player in
+  one transaction: the old PUUID is rewritten inside every stored match
+  that names it (every stored detail is scanned, about a second per 3000
+  matches, a page at a time outside the transaction: the player can be in
+  a teammate's game their own account has no row for yet), and the rows
+  of every table with a `puuid` column move to the new one (`UPDATE OR
+  IGNORE`, leftovers deleted). The derived card rows move too, instead of
+  being dropped: they do not depend on the PUUID's value, a timeline we
+  no longer hold would be lost (only the latest 10 ranked games are
+  fetched again), and `cards.Sync` skips a database with no new match.
+  The pass skips the rest of that player's work; the following passes,
+  and the next run, read the new PUUID.
+- An account change is never taken for a key change: changing a player's
+  Riot ID (the seed, a president's request) drops the stored PUUID first,
+  so a plain link follows and the old account's rows stay where they
+  were. The re-key only ever resolves the Riot ID the rejected PUUID was
+  linked under, which is why it needs no second check. A rejected PUUID
+  whose Riot ID no longer resolves (the player renamed) stays on the row
+  and is logged every run until the Riot ID is corrected.
+- The window between the key switch and the next run (`INGEST_INTERVAL`)
+  is open: every player still holds an old-key PUUID, and a free-agent
+  registration or a roster request for one of those Riot IDs resolves the
+  new PUUID, matches no player (`internal/accounts` matches by PUUID, or
+  by Riot ID only for a player without one) and makes a second player row
+  holding it. The re-key then finds that holder and refuses ("riot account
+  already linked to another player", every run); the admin merges the two
+  players by hand. Run `server ingest` right after switching the key to
+  close the window. *(proposed)*: match a stale PUUID by Riot ID in
+  `internal/accounts` and re-key there instead of overwriting.
+- Data copied between machines with different keys needs the same re-key
+  ([prod-ops](../.claude/skills/prod-ops/SKILL.md)).
+
 `internal/ingest` collects for the approved players of the current season
 ([Player registration](league_rules.md#player-registration)). One run makes
 six passes, in order: link Riot IDs to PUUIDs ([Identity](#identity)),
@@ -1374,7 +1428,9 @@ passes; its `stats.Sync` derives that player's rows only.
   `.ingest-lock`, so `server ingest` fails while serve collects, and a
   serve run due meanwhile fails and waits for the next interval. Each
   process counts only its own requests against the app limits; it honors
-  `Retry-After` but does not read `X-App-Rate-Limit-Count`.
+  `Retry-After` but does not read `X-App-Rate-Limit-Count`. One exception:
+  serve's tournament-code watch, a few requests a minute, runs outside
+  the lock ([How a code gets its game](#how-a-code-gets-its-game)).
 - A run's requests are background work (`riot.Background`): they use at
   most 90% of each app limit, so the checks a user waits on (claims, free
   agent registrations, an admin's refresh) never queue behind a run.
@@ -1400,3 +1456,252 @@ passes; its `stats.Sync` derives that player's rows only.
   attached championship game, extracted into `card_timelines` and never
   kept raw ([Timelines](#timelines)), in the last pass. Championship games
   enter through the admin ([Championship games](#championship-games)).
+
+## Tournament codes
+
+Asked by the user, 2026-12-05 ("já começa a implementar essa parte e deixa
+o admin criar uma partida de teste para ele entrar, fazer algo e ver stats
+se tá pegando"). Our personal key gets **403 on tournament-v5** and 200 on
+**tournament-stub-v5** (checked 2026-12-05): real lobby codes need a
+Production key with the Tournament API, which the user applies for. Until
+then everything runs against the stub; the switch to the real API is
+configuration only. Code: `internal/tournament` (codes, callback, watch,
+poll, test games), `internal/riot/tournament.go` (the calls, on the shared
+client and rate limits), `internal/api/tournament.go`; tables in
+`internal/db/migrations/0016_tournament.sql`.
+
+- **Mode:** `RIOT_TOURNAMENT` = `off` (default; production today) |
+  `stub` (development: fake codes, no real lobby) | `real` (once Riot
+  grants access). Codes are off without `RIOT_API` too; `serve` logs the
+  mode. In `.env.example`.
+- **Provider and tournament:** registered on first use, per mode — a
+  provider for region `BR` with the callback URL
+  `PUBLIC_URL + /api/riot/tournament/callback` (a new `PUBLIC_URL`
+  registers a new one), then a tournament per name: the season's
+  ("Rakuzan League 2026/27") and one for test games ("Rakuzan League
+  tests"). Their ids are stored per mode, so stub ids never serve real
+  use.
+- **Codes:** one per series game (BO3 up to 3, BO5 up to 5), made on
+  demand by an admin in the series editor: `teamSize` 5, `pickType`
+  `TOURNAMENT_DRAFT`, `mapType` `SUMMONERS_RIFT`, `spectatorType` `ALL`,
+  `enoughPlayers` false, `allowedParticipants` = the PUUIDs of both
+  teams' approved roster players, substitutes included (players without a
+  linked account come back in `missing`), `metadata` =
+  `{"series":id,"game":n}`. Regenerating keeps the old code, marked
+  `superseded`; its games still count. A code's lobby can play more than
+  one game (a remake's replay, "play again" for the next game): each is
+  recorded, and the complete ones fill the series in the order played
+  ([How a code gets its game](#how-a-code-gets-its-game)) — so a series
+  played in game 1's lobby needs no other code.
+- **A PUUID Riot cannot decrypt fails the whole code** (400 "Exception
+  decrypting …"): one encrypted under another key ([Identity](#identity))
+  — the dev database after a key change, or every account right after the
+  switch to a Production key, until the next collection run re-keys the
+  players ([Collection](#collection)). The admin sees `accounts_rejected`.
+
+### How a code gets its game
+
+The callback's word is never trusted: its body only names a code. A
+lobby can play more than one game, so a code is never done: every game
+it played is recorded, and each complete one is a game of its own.
+
+1. **Callback** `POST /api/riot/tournament/callback` (no session, no
+   same-origin or JSON check: Riot calls it — [auth.md](auth.md),
+   Protecting endpoints): body at most 16 KiB; an unknown code or a body
+   it cannot read answers 200 and is logged — the callback is a hint the
+   poll covers, and anything but 200 asks Riot to resend it. A stored code — one with an attached game too: its lobby
+   may play the next game — gets a **watch** for 20 minutes; a later
+   callback restarts it (a remake's replay can end within the first one),
+   but one within a minute of the last changes nothing. The handler asks
+   Riot nothing.
+2. **Watch**, every minute in `real` mode, checks each watched code: Riot's
+   match data can lag its callback.
+3. **Poll**, in each collection run (`server ingest` and serve's runs),
+   checks every code of the last 30 days: it covers a missed callback.
+   Watch and Poll take turns within a process.
+4. **Check** (1 games-by-code request, 1 detail per new game — again to
+   attach one recorded at an earlier check —, 1 timeline per attach):
+   tournament-v5 games by code → each `gameId` not
+   recorded yet → match `BR1_<gameId>` → its match-v5 detail, which must
+   carry `info.tournamentCode` equal to the code (Riot's record, not the
+   callback's). The game is recorded on the code (`tournament_code_games`)
+   — complete, or not: a remake, an unfinished game or one outside 10–90
+   minutes is never attached — with, for a series code's complete game,
+   the **detected winner — a suggestion, never the series result**: the
+   team of the series' season holding at least three of the winning
+   side's accounts on its approved roster. A detail not out yet is asked
+   again at the next check.
+5. **Series games:** the complete games of all the series' codes, in the
+   order played, fill its games: a code's first game takes the code's game
+   number, and each game the next number above the one before it — the
+   next game played in a lobby ("play again") is the series' next game,
+   whichever code its lobby had. Each is attached with the championship
+   attach ([Championship games](#championship-games): custom game on the
+   Rift, both rosters, a played result with enough games, no more game
+   wins than the score) — the scoreboard comes from the match and replaces
+   a typed one, `riot_matches` stores it for the cards. A game is attached
+   **once**, into an empty game or over a typed scoreboard, **never over
+   another match** (the admin's, or an earlier check's): an admin's later
+   change stands.
+6. A game the championship refuses (the series has no result yet, beyond
+   the games played, another roster, a winner the score contradicts…)
+   stays recorded on the code, unattached, and every check retries it — a
+   game played before its result attaches at the first poll after the
+   result — without a request while the series game cannot take it. The
+   code's games list shows it; the admin attaches it by match ID
+   (`PUT …/games/{n}/match`) to see the exact refusal.
+7. **Test games:** the code's newest complete game becomes its test game's
+   match; a later game in the lobby replaces it.
+8. **Stub mode asks nothing:** the stub plays no game and has no games by
+   code (403, 2026-12-05), so a stub code never gets a match. The test
+   game's pasted match covers the extraction until the real API.
+
+A Riot error about one code is logged and skipped; a rejected key, the
+rate limit or a stopped server end the watch or poll. Their requests are
+background work ([Collection](#collection)). Serve's watch runs outside
+the collector lock, beside a `server ingest` run too: at most one
+games-by-code request per watched code a minute, within the 10% of each
+app limit background work leaves.
+
+### Test games
+
+Admin → "Jogo de teste": a game outside the season that never counts
+anywhere — its own tables (`test_games`, `test_game_sides`,
+`test_game_lines`), never `riot_matches`, `player_matches`, `card_games` or
+`series_games`, so no standing, card, Nota, MVP or tavern reads it.
+
+- **Sides:** a name (1–60 characters) and two sides of up to five, each a
+  league player or a Riot ID (`Name#TAG`), nobody twice. A side's Riot ID
+  is resolved to an account when a code is made or a match is read (one
+  account request each), then kept; one Riot does not know is asked
+  again next time.
+- **Now — a pasted match:** any finished game on Summoner's Rift — normal,
+  ranked, Co-op vs AI —, read exactly as a championship game stores it
+  (`ingest.ReadMatch`, then the shares completed from the side's totals):
+  champion, K/D/A, CS (lane + jungle), gold, damage to champions, vision
+  score, kill participation, damage share; the game's duration, queue and
+  winning side. Another map is `match_not_rift`; a remake, an unfinished
+  game or one outside 10–90 minutes `match_incomplete` — as a championship
+  game. A new match replaces the lines.
+- **With the real API — a code:** a lobby as large as the larger side
+  (5v5 when no side is named), open to the sides' accounts — anyone with
+  the code when none is known; `missing` lists the players without a
+  linked account and the Riot IDs Riot does not know. Played, its game
+  reaches the test game through the callback, the watch or the poll, as
+  above. Until the code has played a game, the test game shows the
+  lobby's events (one Riot request per view).
+- **Whose lines:** only league players' (by PUUID) and the sides' Riot
+  IDs'; everyone else in the match — strangers in a ranked game, bots —
+  counts in the side totals (the shares) and is never stored or shown
+  ([Riot policy constraints](#riot-policy-constraints)). A line names the
+  player, or the Riot ID the admin typed, never a Riot ID read from the
+  match. Delete test games once done.
+- Listed newest first; deleting one takes its sides, lines and codes.
+
+### Live check (2026-12-05, 11 requests)
+
+On a copy of the dev database, through `internal/tournament` with the key
+in `.env`:
+
+- The stub answers fixed fake ids: provider 1, tournament 2 (for both
+  tournaments).
+- A code without participants: 200,
+  `STUB05138-e082e957-5c69-455c-9de8-a31c7d57428a` (the test game's). The
+  series code failed: 400 "Exception decrypting …" — the dev database's
+  PUUIDs were resolved under another key — hence `accounts_rejected`.
+- Lobby events: three fake ones (`PracticeGameCreatedEvent`,
+  `ChampSelectStartedEvent`, `GameAllocationStartedEvent`), no `puuid`,
+  `timestamp` as Java's `Date.toString()` ("Sat Dec 05 20:31:06 UTC
+  2026"); epoch milliseconds are read too.
+- Games by code on the stub: 403.
+
+### API
+
+Admin only, same origin, JSON body on writes (an empty one on the code
+routes); every write is audited (`tournament.code` on `series:<id>`;
+`test_game.create`, `.delete`, `.match`, `.code` on `test_game:<id>`).
+
+| Endpoint | Answer |
+|---|---|
+| `GET /api/admin/tournament` | `{mode, providerId, tournamentId, testTournamentId, codes: [Code]}`: the current mode's ids (null until registered) and every code of both modes, newest first |
+| `POST /api/admin/series/{id}/games/{n}/code` | 201 `{code: Code, missing: [{playerId, nickname, riotId: null, teamId}]}` |
+| `GET /api/admin/test-games` | `{testGames: [TestGame]}`, newest first, `lines` null |
+| `POST /api/admin/test-games` `{name, sides: [[{playerId} \| {riotId}], […]]}` | 201 `TestGame` |
+| `GET /api/admin/test-games/{id}` | `TestGame` with `lines` and, while its code (current mode) has played no game, `lobbyEvents` (null when Riot does not answer within 5 s) |
+| `DELETE /api/admin/test-games/{id}` | 204 |
+| `PUT /api/admin/test-games/{id}/match` `{matchId}` | 200 `TestGame`; `BR1_<digits>` or the digits, within 12 s |
+| `POST /api/admin/test-games/{id}/code` | 201 `{code: Code, missing: [{playerId, nickname, riotId, teamId: null}]}` |
+| `POST /api/riot/tournament/callback` | Riot's: 200, also for an unknown code and a body it cannot read (not JSON, over 16 KiB), logged |
+
+- `Code` = `{code, mode, seriesId | null, game | null, testGameId | null,
+  createdAt, callbackAt | null, checkedAt | null, games: [CodeGame],
+  superseded}`; `CodeGame` = `{matchId, playedAt, complete, winnerTeamId |
+  null (a suggestion, never the result), attachedAt | null, game | null
+  (the series game holding the match now)}`, oldest first. A complete
+  game with `game` null is one the championship refused, or one an admin
+  moved since (`attachedAt` set).
+- `TestGame` = `{id, name, createdAt, createdBy: {id, name}, sides:
+  [[Participant], [Participant]], code: Code | null (the newest), match:
+  {matchId, queueId, duration, winner: "blue" | "red", playedAt,
+  attachedAt} | null, lines: [Line] | null, lobbyEvents: [{at | null, type,
+  playerId | null, nickname | null, riotId | null}] | null}`;
+  `Participant` = `{playerId | null, nickname | null, riotId | null,
+  linked}`.
+- `Line` = `{playerId | null, nickname | null, riotId | null, side: "blue"
+  | "red", win, position | null, champion: {id, name}, kills, deaths,
+  assists, cs, gold, damage, visionScore, killParticipation | null,
+  damageShare | null}`, blue first then by lane, the shares in percent with
+  one decimal (as `SeriesGame`).
+
+Errors: 400 `invalid_series_id`, `invalid_game_number`,
+`invalid_test_game_id`, `invalid_test_game`, `invalid_body`,
+`invalid_match_id`; 404 `series_not_found`, `test_game_not_found`,
+`match_not_found`; 409 `tournament_off` (a code while the mode is off or
+without `RIOT_API`), `sides_undecided`, `accounts_rejected`,
+`match_not_rift`, `match_incomplete`; 429 `slow_down`; 503
+`riot_unavailable` (a match without `RIOT_API`, a key Riot rejects —
+tournament-v5 with our personal key —, or no answer in time).
+
+### Decisions
+
+Options → choice, 2026-12-05 (the user: "se tiver trava e tiver
+recomendação siga sua recomendação").
+
+- **What the callback does:** resolve in the handler | a goroutine per
+  callback | **open a watch that a one-minute loop checks** — the handler
+  never calls Riot, so forged callbacks cost a lookup, and Riot's match
+  data can lag the callback.
+- **A callback body it cannot read:** 400 | **200, logged** — the
+  callback is a hint the poll covers; a non-200 only asks Riot to resend.
+- **What to trust:** the callback's `gameId` | **games by code plus the
+  detail's own `tournamentCode`**.
+- **A game before its series result** (the attach needs a played
+  result): relax the championship rule | **record the match on the code
+  and retry each check** — the rule guards the cards.
+- **Winner suggestion:** the attached game's winner (only once
+  attachable) | **the team holding three or more of the winning
+  accounts**, known at once.
+- **More than one game under a code** (a remake's replay, "play again";
+  found in review, 2026-12-05): keep the newest game | flag the extra
+  games for the admin | **record every game, attach each complete one in
+  play order** — a code's first game takes its number, each game the next
+  number above the one before, across the series' codes; attached once,
+  never over another match. A series played in one lobby fills itself,
+  and nothing is lost: what the championship refuses stays listed.
+- **The watch on a repeated callback:** keep the first for an hour |
+  **restart it unless the last came within a minute** — a replay ending
+  inside the first watch still gets one; forged callbacks still cost at
+  most one check per code and minute.
+- **Watch and the collector lock:** take the lock (no watch during a
+  collection run, hours on a backfill) | **take turns with Poll within the
+  process, documented outside the lock** — a few requests a minute.
+- **Test games' data:** `riot_matches` and the cards' tables, filtered |
+  **tables of their own** that nothing else reads.
+- **Who a test game shows:** all ten lines, to admins (an exception to the
+  policy section) | **league players and the sides' Riot IDs only** —
+  everyone else counts in the shares, never stored.
+- **A Riot ID on a test side:** resolved when named | **when a code is
+  made or a match read** (no request until it is used; the pasted match
+  needs it to find the side's line).
+- **Stub mode:** fake a game | **ask nothing** (the stub has no games by
+  code).

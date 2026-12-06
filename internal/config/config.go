@@ -12,15 +12,17 @@ import (
 	"time"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/auth"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
 )
 
 type Config struct {
 	HTTPAddr       string
 	DatabasePath   string
-	RiotAPIKey     string        // empty: no Riot data collection; never log it
-	RankedSince    time.Time     // ranked games are collected from this instant on
-	IngestInterval time.Duration // between serve's Riot collection passes; 0: none
-	Auth           auth.Config   // Discord sign-in; off without a client ID
+	RiotAPIKey     string              // empty: no Riot data collection; never log it
+	RankedSince    time.Time           // ranked games are collected from this instant on
+	IngestInterval time.Duration       // between serve's Riot collection passes; 0: none
+	Tournament     riot.TournamentMode // tournament codes; off without RiotAPIKey too
+	Auth           auth.Config         // Discord sign-in; off without a client ID
 }
 
 // Load reads .env when present — without overriding variables already set —
@@ -45,6 +47,10 @@ func Load() (Config, error) {
 	if interval < 0 {
 		return Config{}, fmt.Errorf("INGEST_INTERVAL %v: must not be negative", interval)
 	}
+	tournament, err := riot.ParseTournamentMode(os.Getenv("RIOT_TOURNAMENT"))
+	if err != nil {
+		return Config{}, fmt.Errorf("RIOT_TOURNAMENT: %w", err)
+	}
 	signIn, err := loadAuth()
 	if err != nil {
 		return Config{}, err
@@ -55,6 +61,7 @@ func Load() (Config, error) {
 		RiotAPIKey:     os.Getenv("RIOT_API"),
 		RankedSince:    rankedSince,
 		IngestInterval: interval,
+		Tournament:     tournament,
 		Auth:           signIn,
 	}, nil
 }

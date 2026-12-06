@@ -8,12 +8,30 @@ import { SeriesStatusChip } from '../components/SeriesCard'
 import { TeamTag } from '../components/TeamTag'
 import { formatDateTime, formatNumber } from '../format'
 import { isDoubleWalkover } from '../season'
-import { admin, type Confirmation, type ConfirmKind, DOUBLE_WALKOVER, president, type ResultInput } from './api'
+import {
+  admin,
+  type Confirmation,
+  type ConfirmKind,
+  DOUBLE_WALKOVER,
+  president,
+  type ResultInput,
+  type TournamentCode,
+  type TournamentMode,
+} from './api'
 import { useAction } from './action'
 import { GamesEditor } from './GamesEditor'
 import { ActionStatus } from './Panel'
 import { sameResult } from './model'
 import { ScorePick } from './ScorePick'
+import { TournamentCodes } from './TournamentCodes'
+
+// The tournament codes as the admin panel loaded them: the mode and every
+// code (the editor keeps its series'); absent until loaded, or for a president.
+export interface TournamentState {
+  mode: TournamentMode
+  codes: TournamentCode[]
+  reload: () => Promise<void>
+}
 
 interface Props {
   mode: 'admin' | 'president'
@@ -24,6 +42,7 @@ interface Props {
   words: Confirmation[] // the presidents' words on this series
   myTeam?: number // the president's team
   initiallyOpen?: boolean
+  tournament?: TournamentState
   onSaved: () => Promise<void> // reloads what the write changed
 }
 
@@ -48,7 +67,7 @@ function recorded(s: Series): ResultInput | null {
 // One series in a panel (design-manual → Panels, Series editor): the
 // admin sets its time and result; a president confirms them for their team,
 // official once both presidents confirmed the same.
-export function SeriesEditor({ mode, season, stage, series, teams, words, myTeam, initiallyOpen, onSaved }: Props) {
+export function SeriesEditor({ mode, season, stage, series, teams, words, myTeam, initiallyOpen, tournament, onSaved }: Props) {
   const { t, i18n } = useTranslation('admin')
   const id = useId()
   const lng = i18n.language
@@ -282,6 +301,22 @@ export function SeriesEditor({ mode, season, stage, series, teams, words, myTeam
           </>
         )}
       </div>
+      {mode === 'admin' && teamA && teamB && tournament && tournament.mode !== 'off' && (
+        <TournamentCodes
+          seriesId={series.id}
+          bestOf={stage.bestOf}
+          teamA={teamA}
+          teamB={teamB}
+          teams={teams}
+          timeZone={tz}
+          mode={tournament.mode}
+          codes={tournament.codes.filter((c) => c.seriesId === series.id)}
+          reload={tournament.reload}
+          recorded={decided}
+          draft={result}
+          onUseScore={setResult}
+        />
+      )}
       {mode === 'admin' && teamA && teamB && series.status === 'finished' && (
         <GamesEditor series={series} teamA={teamA} teamB={teamB} />
       )}

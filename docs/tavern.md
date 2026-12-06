@@ -172,7 +172,9 @@ does; deleting the season removes everything.
   ⌊losing pool × stake ÷ winning pool⌋. What the flooring leaves goes to
   the pot; so does the whole losing pool when nobody backed the winner.
   With nobody on the losing side, stakes come back. A bet on a team that
-  no longer plays the series (the bracket moved) is refunded. Walkovers
+  no longer plays the series (the bracket moved, an admin changed the
+  pairings) is refunded, and so is a bet against the player's own team
+  (a pairings change brought it into the series after the bet). Walkovers
   are normal results. A double walkover (neither team showed up, both
   lose: docs/league_rules.md, Weekly cycle) has no winner, so it is never
   settled: every bet on it is lost (outcome `lost`) and its stakes stay
@@ -234,8 +236,9 @@ The table (`bets.Table`):
 - `bets`: the player's this season, in calendar order — `{seriesId,
   teamId, stake, outcome, returned}`. `outcome` is `pending` (not settled),
   `won`, `lost` (what was raised after the close came back) or `refunded`
-  (all of it came back: placed after the close, or on a team that left the
-  series), judged on the bet as it stood at the close; `returned` is what
+  (all of it came back: placed after the close, on a team that left the
+  series, or against the player's own team), judged on the bet as it stood
+  at the close; `returned` is what
   settling paid back (stake and winnings, refunds, pot share) before
   Vel'Koz's cut.
 - `notifications`: this season's, `{kind, amount, seriesId, at}`, the

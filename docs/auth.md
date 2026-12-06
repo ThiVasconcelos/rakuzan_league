@@ -112,13 +112,37 @@ checks on top of the `SameSite=Lax` cookie; logout runs them too:
    `cross_origin`.
 2. **JSON body.** `Content-Type: application/json` (parameters allowed),
    otherwise 415 `json_required`. A cross-site page cannot send it without
-   a CORS preflight, and the API grants no CORS.
+   a CORS preflight, and the API grants no CORS. One write is not JSON:
+   a team image upload (`PUT /api/admin/teams/{id}/logo`,
+   [league_rules.md](league_rules.md), Team images) sends the PNG itself
+   as `Content-Type: image/png`, which the check also takes — as with
+   JSON, a cross-site form cannot send it without a preflight. The
+   same-origin check (1) applies to it unchanged.
 
 So the frontend sends `Content-Type: application/json` on every POST, PUT,
-PATCH and DELETE, even with an empty body. GET handlers never change state,
+PATCH and DELETE, even with an empty body — `image/png` on the team image
+upload. GET handlers never change state,
 but one: `GET /api/tavern` marks the tavern's notifications seen, so it
 answers only the site's own fetch — a navigation or another site's request
 gets 403 `cross_origin` ([tavern.md](tavern.md), API).
+
+One POST takes no session and neither check: Riot's tournament callback,
+`POST /api/riot/tournament/callback`
+([riot_data.md](riot_data.md#tournament-codes)). Riot's servers call it,
+with no cookie, no fetch metadata and no promise of a content type. It is
+safe because nothing in it is trusted:
+
+- the body, at most 16 KiB, only names a tournament code; an unknown code
+  or a body it cannot read changes nothing (200, logged);
+- a stored code only gets a 20-minute watch, restarted by a later
+  callback but not by one within a minute of the last, so a flood costs a
+  lookup per request; the handler itself asks Riot nothing;
+- the game is then read from Riot — the code's games, and a match-v5
+  detail that must carry the code — so a forged callback cannot attach a
+  game, set a score or a winner, or spend more than one check per code
+  and minute of the key's rate limits, however long it keeps a watch
+  open. At worst it makes the server look at a real code sooner and
+  longer.
 
 ## Configuration
 

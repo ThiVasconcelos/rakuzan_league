@@ -132,6 +132,17 @@ curl -sI https://rakuzanleague.site            # from anywhere: TLS, headers
   `sudo systemctl restart rakuzan`; the first run backfills for hours
   ([riot_data.md](riot_data.md#collection)). The key goes nowhere else:
   not the repo, not the deploy scripts.
+- **Tournament codes** (when Riot grants a Production key with the
+  Tournament API; until then `RIOT_TOURNAMENT` stays unset, i.e. `off`):
+  `sudoedit /etc/rakuzan/env`, set `RIOT_API` to the Production key and
+  `RIOT_TOURNAMENT=real`, then `sudo systemctl restart rakuzan`; the log
+  shows `msg="tournament codes" mode=real`. PUUIDs are per key, so a new
+  code answers `accounts_rejected` until a collection run has re-linked
+  every player — one or two runs
+  ([riot_data.md](riot_data.md#tournament-codes)). The first code
+  registers the provider with the callback
+  `https://rakuzanleague.site/api/riot/tournament/callback`, which Caddy
+  already proxies (`/api/*`).
 - **Discord sign-in**: in the Discord application, add the OAuth2 redirect
   `https://rakuzanleague.site/api/auth/discord/callback`. Then
   `sudoedit /etc/rakuzan/env`, add `DISCORD_CLIENT_ID`,

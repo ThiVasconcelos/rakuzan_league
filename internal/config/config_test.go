@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
 )
 
 func TestLoad(t *testing.T) {
@@ -53,6 +55,35 @@ func TestLoad(t *testing.T) {
 			}
 			if cfg.RiotAPIKey != "test-key" {
 				t.Errorf("RiotAPIKey not read from RIOT_API")
+			}
+		})
+	}
+}
+
+func TestLoadTournament(t *testing.T) {
+	for _, tc := range []struct {
+		value   string
+		want    riot.TournamentMode
+		wantErr bool
+	}{
+		{"", riot.TournamentOff, false},
+		{"off", riot.TournamentOff, false},
+		{"stub", riot.TournamentStub, false},
+		{"real", riot.TournamentReal, false},
+		{"on", "", true},
+		{"Stub", "", true},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			t.Setenv("RIOT_TOURNAMENT", tc.value)
+			cfg, err := Load()
+			if tc.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "RIOT_TOURNAMENT") {
+					t.Fatalf("Load() = %v, want a RIOT_TOURNAMENT error", err)
+				}
+				return
+			}
+			if err != nil || cfg.Tournament != tc.want {
+				t.Fatalf("Load() = %q, %v; want %q", cfg.Tournament, err, tc.want)
 			}
 		})
 	}

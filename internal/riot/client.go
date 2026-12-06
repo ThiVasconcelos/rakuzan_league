@@ -1,6 +1,7 @@
 package riot
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -137,6 +138,22 @@ func (c *Client) Timeline(ctx context.Context, matchID string) (json.RawMessage,
 // get fills pattern's %s verbs with the path-escaped segments, GETs it from
 // base and decodes the JSON answer into v.
 func (c *Client) get(ctx context.Context, base string, query url.Values, v any, pattern string, segments ...string) error {
+	return c.call(ctx, http.MethodGet, nil, base, query, v, pattern, segments...)
+}
+
+// post is get for a POST of in as JSON: the Tournament API's writes.
+func (c *Client) post(ctx context.Context, in any, base string, query url.Values, v any, pattern string, segments ...string) error {
+	body, err := json.Marshal(in)
+	if err != nil {
+		return fmt.Errorf("riot: encode %s: %w", pattern, err)
+	}
+	return c.call(ctx, http.MethodPost, body, base, query, v, pattern, segments...)
+}
+
+// call sends method to pattern, its %s verbs filled with the path-escaped
+// segments, with body as JSON when not nil, and decodes the JSON answer
+// into v.
+func (c *Client) call(ctx context.Context, method string, body []byte, base string, query url.Values, v any, pattern string, segments ...string) error {
 	args := make([]any, len(segments))
 	for i, s := range segments {
 		if s == "" || s == "." || s == ".." {
@@ -149,32 +166,34 @@ func (c *Client) get(ctx context.Context, base string, query url.Values, v any, 
 	if len(query) > 0 {
 		target += "?" + query.Encode()
 	}
-	body, err := c.fetch(ctx, target, path)
+	answer, err := c.fetch(ctx, method, target, path, body)
 	if err != nil {
 		return err
 	}
-	if err := json.Unmarshal(body, v); err != nil {
+	if err := json.Unmarshal(answer, v); err != nil {
 		return fmt.Errorf("riot: decode %s: %w", path, err)
 	}
 	return nil
 }
 
-// fetch sends target until Riot gives a final answer, retrying 429 and 5xx,
-// and returns the body of a 2xx.
-func (c *Client) fetch(ctx context.Context, target, path string) ([]byte, error) {
+// fetch sends method to target until Riot gives a final answer, retrying
+// 429 and 5xx, and returns the body of a 2xx. A retried POST may have
+// reached Riot already: the Tournament API's writes only create ids and
+// codes, so a duplicate is an unused one.
+func (c *Client) fetch(ctx context.Context, method, target, path string, body []byte) ([]byte, error) {
 	backoff := serverBackoff
 	for attempt := 1; ; attempt++ {
 		if err := c.wait(ctx); err != nil {
 			return nil, fmt.Errorf("riot: %s: %w", path, err)
 		}
-		resp, body, err := c.roundTrip(ctx, target, path)
+		resp, answer, err := c.roundTrip(ctx, method, target, path, body)
 		if err != nil {
 			return nil, err
 		}
 		var delay time.Duration
 		switch status := resp.StatusCode; {
 		case status >= 200 && status <= 299:
-			return body, nil
+			return answer, nil
 		case status == http.StatusNotFound:
 			return nil, fmt.Errorf("%w: %s", ErrNotFound, path)
 		case status == http.StatusBadRequest:
@@ -198,14 +217,22 @@ func (c *Client) fetch(ctx context.Context, target, path string) ([]byte, error)
 	}
 }
 
-// roundTrip sends one GET and reads the body of a 2xx answer.
-func (c *Client) roundTrip(ctx context.Context, target, path string) (*http.Response, []byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+// roundTrip sends one request, with body as JSON when not nil, and reads
+// the body of a 2xx answer.
+func (c *Client) roundTrip(ctx context.Context, method, target, path string, body []byte) (*http.Response, []byte, error) {
+	var content io.Reader
+	if body != nil {
+		content = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, target, content)
 	if err != nil {
 		return nil, nil, fmt.Errorf("riot: %s: %w", path, err)
 	}
 	req.Header.Set("X-Riot-Token", c.key)
 	req.Header.Set("Accept", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return nil, nil, fmt.Errorf("riot: %w", err)
@@ -215,14 +242,14 @@ func (c *Client) roundTrip(ctx context.Context, target, path string) (*http.Resp
 		io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10)) // lets the connection be reused
 		return resp, nil, nil
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes+1))
+	answer, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes+1))
 	if err != nil {
 		return nil, nil, fmt.Errorf("riot: read %s: %w", path, err)
 	}
-	if len(body) > maxBodyBytes {
+	if len(answer) > maxBodyBytes {
 		return nil, nil, fmt.Errorf("riot: %s: answer larger than %d bytes", path, maxBodyBytes)
 	}
-	return resp, body, nil
+	return resp, answer, nil
 }
 
 // retryAfter reads Retry-After in seconds. Riot omits it on 429s from the
