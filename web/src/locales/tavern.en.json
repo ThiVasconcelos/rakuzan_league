@@ -116,6 +116,7 @@
     "label": "Views",
     "bets": "Bets",
     "slot": "Rengarzinho",
+    "tickets": "Tickets",
     "rich": "The alley's rich"
   },
   "open": {
@@ -281,6 +282,31 @@
     "season_one": "{{spins}} spin this season, {{net}} against the machine.",
     "season_other": "{{spins}} spins this season, {{net}} against the machine."
   },
+  "tickets": {
+    "title": "Lucky tickets",
+    "lead": "Every ticket has a lucky number. Whatever the draw gives happens off the site, on Discord: the site only keeps the numbers.",
+    "closed": "The sale has not opened yet. Once an admin opens it, a ticket costs {{price}} Krakens.",
+    "open": "Sale open: {{price}} Krakens a ticket.",
+    "guaranteed": "Whoever played the championship gets one ticket for free and picks its number.",
+    "count": "How many tickets",
+    "cost_one": "Costs {{n}} Kraken.",
+    "cost_other": "Costs {{n}} Krakens.",
+    "buy": "Buy",
+    "bought_one": "Bought: {{count}} new ticket.",
+    "bought_other": "Bought: {{count}} new tickets.",
+    "mine": "Your numbers",
+    "none": "You hold no ticket yet.",
+    "free": "for free",
+    "total_one": "{{sold}} ticket in the urn, held by {{holders}} player.",
+    "total_other": "{{sold}} tickets in the urn, held by {{holders}} players.",
+    "pick": {
+      "title": "Your free ticket",
+      "lead": "You played the championship: pick the number of your first ticket, from {{from}} to {{to}}. A number someone holds is out.",
+      "number": "Lucky number",
+      "take": "Take this number",
+      "done": "Free ticket with the number {{n}}."
+    }
+  },
   "errors": {
     "unauthorized": "Your session ended. Sign in again.",
     "auth_disabled": "Sign-in is off right now, and Garen doesn't deal with strangers. Come back later.",
@@ -300,6 +326,12 @@
     "loan_limit": "Vel'Koz won't lend you any more this season.",
     "slow_down": "Easy. One spin a second.",
     "invalid_coins": "Invalid number of coins.",
+    "sale_closed": "The ticket sale is closed.",
+    "invalid_tickets": "Invalid number of tickets.",
+    "numbers_out": "The lucky numbers ran out.",
+    "no_free_ticket": "No free ticket to take.",
+    "invalid_number": "Number out of range.",
+    "number_taken": "Someone holds that number. Try another.",
     "internal": "The system glitched. Try again.",
     "network": "The system didn't answer. Try again."
   },

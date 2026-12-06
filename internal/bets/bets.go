@@ -34,6 +34,7 @@ const (
 	KindSlotWin       Kind = "slot_win"       // what a spin paid
 	KindSlotLoss      Kind = "slot_loss"      // what a spin took (Teemo, Kai'Sa, Garen's tax, Sivir)
 	KindJackpot       Kind = "jackpot"        // the pool: fed by every spin, emptied by a hit; never the alley pot
+	KindTicket        Kind = "ticket"         // lucky tickets bought (the cost)
 )
 
 var (

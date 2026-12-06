@@ -16,6 +16,7 @@ import {
   getSeason,
   type Loadable,
   type Member,
+  type TicketBoard,
   type Queue as QueueData,
   type Roster,
   type Tournament,
@@ -28,6 +29,7 @@ import { Queue } from './Queue'
 import { RosterEditor } from './RosterEditor'
 import { SeriesEditor, type TournamentState } from './SeriesEditor'
 import { TeamsEditor } from './TeamsEditor'
+import { TavernAdmin } from './TavernAdmin'
 import { TestGames } from './TestGames'
 import { ModeBanner } from './TournamentCodes'
 
@@ -39,6 +41,7 @@ const TABS = {
   teams: 'times',
   rosters: 'elencos',
   activity: 'atividade',
+  tavern: 'taverna',
   admins: 'admins',
 } as const
 type Tab = keyof typeof TABS
@@ -69,6 +72,7 @@ function AdminPanel({ me }: { me: number }) {
   const [rosters, reloadRosters] = useLoad(admin.rosters, tab === 'rosters' || tab === 'activity')
   const [audit, reloadAudit] = useLoad(admin.audit, tab === 'activity')
   const [members, reloadMembers] = useLoad(admin.members, tab === 'admins')
+  const [tickets, reloadTickets] = useLoad(admin.tickets, tab === 'tavern')
   const [tournament, reloadTournament] = useLoad(admin.tournament, tab === 'series' || tab === 'test')
 
   const pending =
@@ -105,7 +109,7 @@ function AdminPanel({ me }: { me: number }) {
         <AdminTab
           tab={tab}
           season={season.value}
-          load={{ queue, rosters, audit, members, tournament }}
+          load={{ queue, rosters, audit, members, tournament, tickets }}
           reload={{
             season: reloadSeason,
             queue: reloadQueue,
@@ -113,6 +117,7 @@ function AdminPanel({ me }: { me: number }) {
             audit: reloadAudit,
             members: reloadMembers,
             tournament: reloadTournament,
+            tickets: reloadTickets,
           }}
           openSeries={Number(params.get('serie')) || undefined}
           me={me}
@@ -128,6 +133,7 @@ type Loads = {
   audit: Loadable<AuditEntry[]>
   members: Loadable<Member[]>
   tournament: Loadable<Tournament>
+  tickets: Loadable<TicketBoard>
 }
 
 interface TabProps {
@@ -185,6 +191,12 @@ function AdminTab({ tab, season, load, reload, openSeries, me }: TabProps) {
         }}
       />
     )
+
+  if (tab === 'tavern') {
+    if (load.tickets.status === 'error') return <LoadError code={load.tickets.code} retry={reload.tickets} />
+    if (load.tickets.status === 'loading') return <Loading />
+    return <TavernAdmin board={load.tickets.value} reload={reload.tickets} />
+  }
 
   if (tab === 'admins') {
     if (load.members.status === 'error') return <LoadError code={load.members.code} retry={reload.members} />

@@ -38,6 +38,12 @@ var tavernErrors = []struct {
 	{bets.ErrLoanLimit, http.StatusConflict, "loan_limit"},
 	{bets.ErrSlowDown, http.StatusTooManyRequests, "slow_down"},
 	{bets.ErrBadCoins, http.StatusBadRequest, "invalid_coins"},
+	{bets.ErrSaleClosed, http.StatusConflict, "sale_closed"},
+	{bets.ErrBadTicketCount, http.StatusBadRequest, "invalid_tickets"},
+	{bets.ErrNumbersOut, http.StatusConflict, "numbers_out"},
+	{bets.ErrNoFreeTicket, http.StatusConflict, "no_free_ticket"},
+	{bets.ErrBadNumber, http.StatusBadRequest, "invalid_number"},
+	{bets.ErrNumberTaken, http.StatusConflict, "number_taken"},
 }
 
 // tavernRoutes registers the routes for the tavern's bets. Every answer is
@@ -48,6 +54,8 @@ func (s *server) tavernRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/tavern/alms", s.requireParticipant(s.tavernAlms))
 	mux.HandleFunc("POST /api/tavern/loan", s.requireParticipant(s.tavernLoan))
 	mux.HandleFunc("POST /api/tavern/slot", s.requireParticipant(s.tavernSlot))
+	mux.HandleFunc("POST /api/tavern/tickets", s.requireParticipant(s.tavernTickets))
+	mux.HandleFunc("POST /api/tavern/tickets/free", s.requireParticipant(s.tavernFreeTicket))
 }
 
 // participantHandler is a tavern handler: playerID is the player the
@@ -136,6 +144,33 @@ func (s *server) tavernSlot(w http.ResponseWriter, r *http.Request, playerID int
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, spin)
+}
+
+// tavernTickets buys `{count}` lucky tickets (1 to the rules' MaxPerBuy):
+// 200 the table; 409 sale_closed, 409 broke (not enough Krakens), 400
+// invalid_tickets.
+func (s *server) tavernTickets(w http.ResponseWriter, r *http.Request, playerID int64) {
+	var body struct {
+		Count int `json:"count"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	_, err := s.bets.BuyTickets(r.Context(), playerID, body.Count, s.now())
+	s.writeTable(w, r, playerID, err)
+}
+
+// tavernFreeTicket picks the free ticket's number, `{number}`: 200 the
+// table; 409 no_free_ticket, 400 invalid_number, 409 number_taken.
+func (s *server) tavernFreeTicket(w http.ResponseWriter, r *http.Request, playerID int64) {
+	var body struct {
+		Number int `json:"number"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	_, err := s.bets.PickFree(r.Context(), playerID, body.Number, s.now())
+	s.writeTable(w, r, playerID, err)
 }
 
 // writeTable answers a tavern request: the write's refusal as its code, or

@@ -12,8 +12,9 @@ type Table struct {
 	// AlmsReady: Samira would give alms now — broke, a stage started, and
 	// none taken this week yet.
 	AlmsReady bool         `json:"almsReady"`
-	Slot      SlotState    `json:"slot"`   // the slot machine
-	Series    []OpenSeries `json:"series"` // taking bets now, in calendar order
+	Slot      SlotState    `json:"slot"`    // the slot machine
+	Tickets   Tickets      `json:"tickets"` // the lucky tickets
+	Series    []OpenSeries `json:"series"`  // taking bets now, in calendar order
 	// NextOpens is when the next window opens, while none is open; null
 	// when no series is left to bet on.
 	NextOpens     *time.Time     `json:"nextOpens"`
@@ -67,6 +68,9 @@ func (e *Engine) Table(ctx context.Context, playerID int64, now time.Time) (Tabl
 			t.AlmsReady = !taken
 		}
 		if t.Slot, err = o.slotState(playerID); err != nil {
+			return err
+		}
+		if t.Tickets, err = o.tickets(playerID); err != nil {
 			return err
 		}
 		if t.Series, t.NextOpens, err = o.openSeries(p, t.Wallet.Balance); err != nil {

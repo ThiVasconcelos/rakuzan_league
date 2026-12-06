@@ -9,14 +9,15 @@ import (
 // Rules holds every tunable value of the tavern. docs/tavern.md marks most
 // of them as proposed.
 type Rules struct {
-	StartingBalance int64     `json:"startingBalance"` // granted once per season
-	MinStakePercent int64     `json:"minStakePercent"` // of the balance, rounded up
-	MinStake        int64     `json:"minStake"`        // floor of the minimum stake
-	AlmsPerRound    int64     `json:"almsPerRound"`    // Samira's alms, once a week while broke
-	LoanAmount      int64     `json:"loanAmount"`      // what Vel'Koz lends
-	LoanRepayment   int64     `json:"loanRepayment"`   // what Vel'Koz takes back from the next payouts
-	LoansPerSeason  int       `json:"loansPerSeason"`
-	Slot            SlotRules `json:"slot"` // the slot machine
+	StartingBalance int64       `json:"startingBalance"` // granted once per season
+	MinStakePercent int64       `json:"minStakePercent"` // of the balance, rounded up
+	MinStake        int64       `json:"minStake"`        // floor of the minimum stake
+	AlmsPerRound    int64       `json:"almsPerRound"`    // Samira's alms, once a week while broke
+	LoanAmount      int64       `json:"loanAmount"`      // what Vel'Koz lends
+	LoanRepayment   int64       `json:"loanRepayment"`   // what Vel'Koz takes back from the next payouts
+	LoansPerSeason  int         `json:"loansPerSeason"`
+	Slot            SlotRules   `json:"slot"`   // the slot machine
+	Ticket          TicketRules `json:"ticket"` // the lucky tickets
 }
 
 func DefaultRules() Rules {
@@ -29,6 +30,7 @@ func DefaultRules() Rules {
 		LoanRepayment:   75,
 		LoansPerSeason:  1,
 		Slot:            DefaultSlotRules(),
+		Ticket:          DefaultTicketRules(),
 	}
 }
 

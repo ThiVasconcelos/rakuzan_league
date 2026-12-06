@@ -151,6 +151,18 @@ export interface Pairing {
 
 // Someone who signed in at least once, as the Admins tab lists them
 // (internal/auth/admins.go, docs/auth.md → Roles).
+export interface TicketHolder {
+  number: number
+  playerId: number
+  nickname: string
+  guaranteed: boolean
+}
+
+export interface TicketBoard {
+  open: boolean
+  tickets: TicketHolder[]
+}
+
 export interface Member {
   id: number
   discordId: string
@@ -272,6 +284,9 @@ export const admin = {
   queue: () => call<Queue>('GET', '/api/admin/queue'),
   rosters: () => call<{ rosters: Roster[] }>('GET', '/api/admin/rosters').then((r) => r.rosters),
   audit: () => call<{ entries: AuditEntry[] }>('GET', '/api/admin/audit').then((r) => r.entries),
+  // The tavern's lucky tickets with their holders, and the sale's state.
+  tickets: () => call<TicketBoard>('GET', '/api/admin/tavern/tickets'),
+  setTicketSale: (open: boolean) => call<{ open: boolean; pending: number }>('PUT', '/api/admin/tavern/tickets', { open }),
   decide: (kind: DecisionKind, id: number, verb: Verb) => call<void>('POST', `/api/admin/${kind}/${id}/${verb}`),
   decideProposal: (teamId: number, playerId: number, verb: Verb) =>
     call<void>('POST', `/api/admin/teams/${teamId}/players/${playerId}/${verb}`),

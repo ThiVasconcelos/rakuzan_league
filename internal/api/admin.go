@@ -10,6 +10,7 @@ import (
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/accounts"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/auth"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/bets"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/ingest"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/mvp"
@@ -167,6 +168,8 @@ func (s *server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/admin/queue", s.requireAdmin(s.adminQueue))
 	mux.HandleFunc("GET /api/admin/rosters", s.requireAdmin(s.adminRosters))
 	mux.HandleFunc("GET /api/admin/audit", s.requireAdmin(s.adminAudit))
+	mux.HandleFunc("GET /api/admin/tavern/tickets", s.requireAdmin(s.adminTickets))
+	mux.HandleFunc("PUT /api/admin/tavern/tickets", s.requireAdmin(s.adminTicketSale))
 
 	// Decisions on the queue, by method expression: s.accounts is read per
 	// request.
@@ -278,6 +281,33 @@ func (s *server) adminRosters(w http.ResponseWriter, r *http.Request) {
 func (s *server) adminAudit(w http.ResponseWriter, r *http.Request) {
 	entries, err := league.AuditLog(r.Context(), s.db, auditPage)
 	s.writePanel(w, http.StatusOK, map[string][]league.AuditEntry{"entries": entries}, err)
+}
+
+// adminTickets lists the tavern's lucky tickets with their holders, by
+// number, and whether the sale is open: {"open", "tickets": [...]}.
+func (s *server) adminTickets(w http.ResponseWriter, r *http.Request) {
+	open, err := s.bets.SaleOpen(r.Context())
+	var tickets []bets.Holder
+	if err == nil {
+		tickets, err = s.bets.Holders(r.Context())
+	}
+	s.writePanel(w, http.StatusOK, map[string]any{"open": open, "tickets": tickets}, err)
+}
+
+// adminTicketSale opens or closes the ticket sale, {"open": true}; the
+// answer counts the players whose free ticket is still theirs to pick.
+func (s *server) adminTicketSale(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Open bool `json:"open"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	pending, err := s.bets.SetSale(r.Context(), body.Open, s.now())
+	if err == nil {
+		s.audit(r, "tavern.tickets", "tavern", map[string]any{"open": body.Open, "pending": pending})
+	}
+	s.writePanel(w, http.StatusOK, map[string]any{"open": body.Open, "pending": pending}, err)
 }
 
 // adminSchedule sets a series' agreed time, {"scheduledAt": "2026-12-09T23:00:00Z"},

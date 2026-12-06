@@ -90,6 +90,7 @@ export interface Rules {
   loanRepayment: number
   loansPerSeason: number
   slot: SlotRules
+  ticket: TicketRules
 }
 
 // One face on a reel.
@@ -133,6 +134,28 @@ export interface SlotState {
   last: Spin[] // newest first
 }
 
+// A lucky ticket (docs/tavern.md): a number only, never a prize.
+export interface Ticket {
+  number: number
+  guaranteed: boolean // the free one, for playing the championship
+  at: string
+}
+
+export interface TicketsState {
+  saleOpen: boolean
+  freeToPick: boolean // played the championship, the sale opened, the free ticket's number still to choose
+  mine: Ticket[]
+  sold: number
+  holders: number
+}
+
+export interface TicketRules {
+  price: number
+  numberFrom: number
+  numberTo: number
+  maxPerBuy: number
+}
+
 export interface Table {
   playerId: number // whose table
   wallet: Wallet
@@ -145,6 +168,7 @@ export interface Table {
   pot: number
   rules: Rules
   slot: SlotState
+  tickets: TicketsState
 }
 
 // The codes the tavern explains; any other is 'internal', a failed request
@@ -168,6 +192,12 @@ const CODES = [
   'loan_limit',
   'slow_down',
   'invalid_coins',
+  'sale_closed',
+  'invalid_tickets',
+  'numbers_out',
+  'no_free_ticket',
+  'invalid_number',
+  'number_taken',
 ] as const
 
 export type ErrorCode = (typeof CODES)[number] | 'internal' | 'network'
@@ -179,6 +209,10 @@ export const placeBet = (seriesId: number, teamId: number, amount: number) =>
   call<Table>('POST', '/api/tavern/bets', { seriesId, teamId, amount })
 export const takeAlms = () => call<Table>('POST', '/api/tavern/alms')
 export const takeLoan = () => call<Table>('POST', '/api/tavern/loan')
+// Lucky tickets bought: the table, the new numbers in it.
+export const buyTickets = (count: number) => call<Table>('POST', '/api/tavern/tickets', { count })
+// The free ticket, with the number its holder chose.
+export const pickFreeTicket = (number: number) => call<Table>('POST', '/api/tavern/tickets/free', { number })
 // One pull of the slot machine's lever with coins in: the spin, not the table.
 export const spinSlot = (coins: number) => call<Spin>('POST', '/api/tavern/slot', { coins })
 

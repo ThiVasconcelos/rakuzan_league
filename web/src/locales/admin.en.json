@@ -21,6 +21,7 @@
       "teams": "Teams",
       "rosters": "Rosters",
       "activity": "Activity",
+      "tavern": "Tavern",
       "admins": "Admins"
     }
   },
@@ -794,5 +795,27 @@
       "duration": "Duration between 10:00 and 90:00.",
       "form": "Complete the marked fields: a player, a champion from the list and whole numbers (0 or more)."
     }
+  },
+  "tavern": {
+    "title": "Lucky tickets",
+    "lead": "The ticket sale opens and closes here. Whoever played the championship gets a free ticket and picks its number; the others cost Krakens. The draw happens off the site.",
+    "open": "Open the sale",
+    "close": "Close the sale",
+    "state": {
+      "open": "Sale open",
+      "closed": "Sale closed"
+    },
+    "opened_one": "Sale open. {{count}} player still picks the free ticket's number.",
+    "opened_other": "Sale open. {{count}} players still pick the free ticket's number.",
+    "closed": "Sale closed. The tickets stay valid.",
+    "confirmOpen": "Open the sale? Whoever played can then pick the free ticket's number.",
+    "confirmClose": "Close the sale?",
+    "number": "Number",
+    "holder": "Player",
+    "kind": "Origin",
+    "bought": "bought",
+    "guaranteed": "guaranteed",
+    "empty": "No ticket yet.",
+    "urn": "Urn"
   }
 }

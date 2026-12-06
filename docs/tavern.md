@@ -96,12 +96,24 @@ Movement is point to point (click or arrow keys), not free WASD.
   300 at first, 1,000 on 2026-12-06, then 500 the same night when the user
   reset every balance to 500 after the slot machine's rules settled — the
   reset was adjusting ledger rows, `refund` up or `fine` down, per player).
+- **Lucky tickets, implemented 2026-12-06:** `tavern_tickets` (number
+  unique per season, random in 1000–9999, `guaranteed` for the free one)
+  and `tavern_ticket_sales` (open per season). The admin panel's Taverna
+  tab opens and closes the sale; once it has opened, every participant
+  with a championship game this season **picks the number of their free
+  ticket** (the user, 2026-12-06: "a galera pode escolher seu primeiro
+  número da sorte"), any free number in the range, once. While
+  open, the window's Bilhetes tab sells them at 100 Krakens each (ledger
+  `ticket`, migration 0023 widened the CHECK), up to 20 a purchase; the
+  tab also shows the player's numbers and how many are in the urn. The
+  admin's list (number, holder) is what gets read out on Discord.
 - **Lucky tickets, after the final:** every 100 Krakens buy one ticket
   with a lucky number (the player chooses how many to buy). **The admin
   opens and closes the sale** (the user, 2026-12-06: "o admin vai liberar
   quando puder comprar") — a switch in the admin panel, never automatic
   on the final's result; closed before the draw. A player who played the
-  championship gets **one guaranteed ticket** even when broke.
+  championship gets **one guaranteed ticket** even when broke, and
+  chooses its number.
   The app lists every ticket and its number; the draws themselves happen
   off the app.
 - **Games:** bets on series wins (below) and the slot machine (its own
@@ -350,6 +362,10 @@ windows close and fines land on time without visitors.
 | `POST /api/tavern/bets` `{seriesId, teamId, amount}` | 200 the table: the bet placed, moved or raised |
 | `POST /api/tavern/alms` | 200 the table: Samira's alms taken |
 | `POST /api/tavern/loan` | 200 the table: Vel'Koz's loan taken |
+| `POST /api/tavern/tickets` `{count}` (1–20) | 200 the table with the new tickets in `tickets.mine`; 409 `sale_closed`, 409 `broke` (not enough Krakens), 400 `invalid_tickets`, 409 `numbers_out` |
+| `GET /api/admin/tavern/tickets` (admin) | 200 `{open, tickets: [{number, playerId, nickname, guaranteed}]}`, by number: the list for the draw |
+| `POST /api/tavern/tickets/free` `{number}` | 200 the table: the free ticket with the number chosen (1000–9999); 409 `no_free_ticket` (never played, the sale never opened, or already picked), 400 `invalid_number`, 409 `number_taken` |
+| `PUT /api/admin/tavern/tickets` `{open}` (admin) | 200 `{open, pending}`: opens or closes the sale; `pending` counts the players whose free ticket's number is still theirs to pick (audit `tavern.tickets`) |
 | `POST /api/tavern/slot` `{coins}` (1–3; an empty body plays one) | 200 the spin (`bets.Spin`: `reels` (three symbol names), `prize` (`jackpot`, `big`, `mid`, `refund`, `rengar`, `lose`, `tax`, `sivir`, `pair-<symbol>`, `none`), `coins`, `cost`, `delta`, `credit`, `free`, `bonus`, `bonusLeft`, `jackpot` (the pool after it), `balance`, `at`), not the table — the screen patches the table from it; 400 `invalid_coins`; 409 `broke` (no Krakens for a paid spin), 429 `slow_down` (one spin a second) |
 
 The table (`bets.Table`):
@@ -359,6 +375,9 @@ The table (`bets.Table`):
 - `slot`: the machine — `{jackpot, freeSpinReady, bonusLeft, bonusCoins,
   spins, net, last}`, `last` the player's latest ten spins (newest first,
   each a `bets.Spin`).
+- `tickets`: `{saleOpen, freeToPick, mine: [{number, guaranteed, at}], sold, holders}`
+  — the lucky tickets (`rules.ticket`: price 100, numbers 1000–9999,
+  20 per purchase).
 - `series`: the ones taking bets, in calendar order — `{seriesId,
   closesAt, sides, myBet, ownTeam, minStake, maxStake}`. `sides` is team A
   then team B, each `{teamId, pool, bettors}`; `myBet` a bet (below) or

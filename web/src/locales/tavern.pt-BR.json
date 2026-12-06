@@ -116,6 +116,7 @@
     "label": "Telas",
     "bets": "Apostas",
     "slot": "Rengarzinho",
+    "tickets": "Bilhetes",
     "rich": "Os ricos do beco"
   },
   "open": {
@@ -281,6 +282,31 @@
     "season_one": "{{spins}} giro nesta temporada, saldo com a máquina: {{net}}.",
     "season_other": "{{spins}} giros nesta temporada, saldo com a máquina: {{net}}."
   },
+  "tickets": {
+    "title": "Bilhetes da sorte",
+    "lead": "Cada bilhete tem um número da sorte. O que o sorteio dá acontece fora daqui, no Discord: o site só guarda os números.",
+    "closed": "A venda ainda não abriu. Quando o admin liberar, cada bilhete custa {{price}} Krakens.",
+    "open": "Venda aberta: {{price}} Krakens por bilhete.",
+    "guaranteed": "Quem jogou o campeonato ganha um bilhete de graça e escolhe o número dele.",
+    "count": "Quantos bilhetes",
+    "cost_one": "Custa {{n}} Kraken.",
+    "cost_other": "Custa {{n}} Krakens.",
+    "buy": "Comprar",
+    "bought_one": "Comprado: {{count}} bilhete novo.",
+    "bought_other": "Comprados: {{count}} bilhetes novos.",
+    "mine": "Seus números",
+    "none": "Você ainda não tem bilhete.",
+    "free": "de graça",
+    "total_one": "{{sold}} bilhete na urna, com {{holders}} jogador.",
+    "total_other": "{{sold}} bilhetes na urna, com {{holders}} jogadores.",
+    "pick": {
+      "title": "Seu bilhete grátis",
+      "lead": "Você jogou o campeonato: escolha o número do seu primeiro bilhete, de {{from}} a {{to}}. Número que já tem dono não vale.",
+      "number": "Número da sorte",
+      "take": "Pegar esse número",
+      "done": "Bilhete grátis com o número {{n}}."
+    }
+  },
   "errors": {
     "unauthorized": "Sua sessão acabou. Entre de novo.",
     "auth_disabled": "O login está desligado agora, e o Garen não joga com estranhos. Volte mais tarde.",
@@ -300,6 +326,12 @@
     "loan_limit": "O Vel'Koz não te empresta mais nada nesta temporada.",
     "slow_down": "Calma. Um giro por segundo.",
     "invalid_coins": "Quantidade de fichas inválida.",
+    "sale_closed": "A venda de bilhetes está fechada.",
+    "invalid_tickets": "Quantidade de bilhetes inválida.",
+    "numbers_out": "Acabaram os números da sorte.",
+    "no_free_ticket": "Não há bilhete grátis para pegar.",
+    "invalid_number": "Número fora da faixa.",
+    "number_taken": "Esse número já tem dono. Tenta outro.",
     "internal": "O sistema bugou. Tente de novo.",
     "network": "O sistema não respondeu. Tente de novo."
   },

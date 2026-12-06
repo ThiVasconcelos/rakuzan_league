@@ -1686,6 +1686,14 @@ readable HTML, never part of the 3D render. Styles: `web/src/tavern/tavern.css`.
   (`aria-current`). The paytable reads "Three (1 coin)" and "Two (MAX)".
   After a spin the rich table is patched from the spin (the table carries
   `playerId`), never refetched.
+- **Tickets** (docs/tavern.md → Lucky tickets; the view shows once the
+  sale opened or the player holds a ticket): the lead, the sale's state
+  with the price, a form (a number field for how many, the cost as its
+  hint, a primary `sm` Buy) while the sale is open, then the player's
+  numbers as gold `--font-score` tiles (a `success` chip on the free one)
+  and the urn's totals. Admin side: the panel's Taverna tab opens or
+  closes the sale (a confirm question first) and lists the urn in a
+  `.table` (number, holder, origin).
 - **The alley's rich:** a `.table` — rank (ties share it), player, Krakens
   in gold, right-aligned; the only richest gets a `gold` "Baron of
   Bilgewater, for now" chip, the viewer's row an accent tint and a "You"

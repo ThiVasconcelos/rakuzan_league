@@ -21,6 +21,7 @@
       "teams": "Times",
       "rosters": "Elencos",
       "activity": "Atividade",
+      "tavern": "Taverna",
       "admins": "Admins"
     }
   },
@@ -794,5 +795,27 @@
       "duration": "Duração entre 10:00 e 90:00.",
       "form": "Complete os campos marcados: jogador, campeão da lista e números inteiros (0 ou mais)."
     }
+  },
+  "tavern": {
+    "title": "Bilhetes da sorte",
+    "lead": "A venda de bilhetes abre e fecha aqui. Quem jogou o campeonato ganha um bilhete de graça e escolhe o número; os outros custam Krakens. O sorteio é fora do site.",
+    "open": "Abrir a venda",
+    "close": "Fechar a venda",
+    "state": {
+      "open": "Venda aberta",
+      "closed": "Venda fechada"
+    },
+    "opened_one": "Venda aberta. {{count}} jogador ainda escolhe o número do bilhete grátis.",
+    "opened_other": "Venda aberta. {{count}} jogadores ainda escolhem o número do bilhete grátis.",
+    "closed": "Venda fechada. Os bilhetes continuam valendo.",
+    "confirmOpen": "Abrir a venda? Quem jogou passa a poder escolher o número do bilhete grátis.",
+    "confirmClose": "Fechar a venda?",
+    "number": "Número",
+    "holder": "Jogador",
+    "kind": "Origem",
+    "bought": "comprado",
+    "guaranteed": "garantido",
+    "empty": "Nenhum bilhete ainda.",
+    "urn": "Urna"
   }
 }

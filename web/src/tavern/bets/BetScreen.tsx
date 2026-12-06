@@ -12,14 +12,15 @@ import { type Fixtures, fixturesOf, useFixtureName } from './fixtures'
 import { Leaderboard } from './Leaderboard'
 import { SeriesBet } from './SeriesBet'
 import { SlotMachine } from './SlotMachine'
+import { Tickets } from './Tickets'
 import { type Write, WriteStatus } from './WriteStatus'
 
 // The bet screen inside the system window (docs/tavern.md): the wallet,
 // Sivir's news, the open series, the broke's way out, the slot machine and
 // the alley's rich.
 
-export type Tab = 'bets' | 'slot' | 'rich'
-const TABS: Tab[] = ['bets', 'slot', 'rich']
+export type Tab = 'bets' | 'slot' | 'tickets' | 'rich'
+const TABS: Tab[] = ['bets', 'slot', 'tickets', 'rich']
 
 // The table is loaded once by the tavern page (useTable), so Sivir's news
 // is read before the window opens and never fetched twice.
@@ -162,8 +163,9 @@ function Board({ table, season, onTable, initialTab }: { table: Table; season: S
 
       <Fines notes={table.notifications} fixtures={fixtures} />
 
-      <div className="segmented bet-screen__tabs" role="group" aria-label={t('tabs.label')}>
-        {TABS.map((id) => (
+      <div className="segmented segmented--row bet-screen__tabs" role="group" aria-label={t('tabs.label')}>
+        {/* The tickets show once the sale opened, or while the player holds some. */}
+        {TABS.filter((id) => id !== 'tickets' || table.tickets.saleOpen || table.tickets.freeToPick || table.tickets.mine.length > 0).map((id) => (
           <button key={id} className="segmented__option" type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>
             {t(`tabs.${id}`)}
           </button>
@@ -199,6 +201,8 @@ function Board({ table, season, onTable, initialTab }: { table: Table; season: S
         </>
       ) : tab === 'slot' ? (
         <SlotMachine table={table} onTable={onTable} />
+      ) : tab === 'tickets' ? (
+        <Tickets table={table} write={write} />
       ) : (
         <Leaderboard table={table} />
       )}
