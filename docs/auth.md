@@ -206,7 +206,7 @@ the index in `players`.
 
 | Status | Codes |
 |---|---|
-| 400 | `invalid_body` (not the JSON expected), `invalid_claim_id`, `invalid_player_id`, `invalid_nickname`, `invalid_riot_id` (not `Name#TAG`, 3–16 and 3–5 characters), `invalid_tag`, `invalid_team_name`, `invalid_color` (the team color rule), `roster_size`, `invalid_position`, `duplicate_nickname`, `duplicate_riot_id`, `duplicate_position`, `missing_position` |
+| 400 | `invalid_body` (not the JSON expected), `invalid_claim_id`, `invalid_player_id`, `invalid_nickname`, `invalid_riot_id` (not `Name#TAG`: up to 16 and 5 characters, any script), `invalid_tag`, `invalid_team_name`, `invalid_color` (the team color rule), `roster_size`, `invalid_position`, `duplicate_nickname`, `duplicate_riot_id`, `duplicate_position` |
 | 404 | `claim_not_found` (another user's claim too), `player_not_found`, `season_not_found` |
 | 409 | `not_pending` (already decided or cancelled), `not_claimable` (neither on a team nor on the free agent board this season), `player_linked`, `not_linked`, `user_linked`, `claim_pending`, `already_registered`, `no_riot_account` (the player has no Riot account linked: no icon check), `no_icon_challenge`, `icon_challenge_expired`, `icon_mismatch`, `nickname_taken`, `riot_id_taken`, `player_rostered`, `tag_taken`, `application_pending` |
 | 422 | `riot_id_not_found`, `riot_account_not_br` |

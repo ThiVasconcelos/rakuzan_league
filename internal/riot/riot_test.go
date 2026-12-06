@@ -17,6 +17,10 @@ func TestParseRiotID(t *testing.T) {
 		{"Pikachu Dormindo#1234", "Pikachu Dormindo", "1234"},
 		{" amo coral # Satin ", "amo coral", "Satin"},
 		{"ナルト#JP1", "ナルト", "JP1"},
+		{"PIT#猫CAT", "PIT", "猫CAT"},
+		{"猫#猫", "猫", "猫"},
+		{"ab#cat", "ab", "cat"},
+		{"pitbull#ab", "pitbull", "ab"},
 		{"", "", ""},
 		{"pitbull", "", ""},
 		{"pitbull#", "", ""},
@@ -24,9 +28,7 @@ func TestParseRiotID(t *testing.T) {
 		{"#", "", ""},
 		{"a#b#c", "", ""},
 		{"pitbull#cat#br", "", ""},
-		{"ab#cat", "", ""},                // game name under 3
 		{"seventeen chars x#cat", "", ""}, // game name over 16
-		{"pitbull#ab", "", ""},            // tag line under 3
 		{"pitbull#abcdef", "", ""},        // tag line over 5
 		{"   #cat", "", ""},               // blank game name
 	}

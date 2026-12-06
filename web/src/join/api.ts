@@ -104,7 +104,6 @@ const CODES = [
   'duplicate_nickname',
   'duplicate_riot_id',
   'duplicate_position',
-  'missing_position',
   'application_pending',
   'riot_unavailable',
   'slow_down',

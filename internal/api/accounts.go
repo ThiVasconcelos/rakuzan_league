@@ -56,7 +56,6 @@ var accountErrors = []struct {
 	{accounts.ErrDuplicateNickname, http.StatusBadRequest, "duplicate_nickname"},
 	{accounts.ErrDuplicateRiotID, http.StatusBadRequest, "duplicate_riot_id"},
 	{accounts.ErrDuplicatePosition, http.StatusBadRequest, "duplicate_position"},
-	{accounts.ErrMissingPosition, http.StatusBadRequest, "missing_position"},
 	{accounts.ErrApplicationPending, http.StatusConflict, "application_pending"},
 	{accounts.ErrRiotUnavailable, http.StatusServiceUnavailable, "riot_unavailable"},
 	{accounts.ErrSlowDown, http.StatusTooManyRequests, "slow_down"},

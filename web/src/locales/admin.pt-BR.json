@@ -540,7 +540,7 @@
     "user_linked": "Essa conta já está vinculada a outro jogador.",
     "invalid_nickname": "Escreva um nick de até 24 caracteres.",
     "nickname_taken": "Esse nick já é de outro jogador.",
-    "invalid_riot_id": "Use o formato Nome#TAG (nome de 3 a 16 caracteres, tag de 3 a 5).",
+    "invalid_riot_id": "Use o formato Nome#TAG (nome de até 16 caracteres, tag de até 5).",
     "riot_id_not_found": "Esse Riot ID não existe.",
     "riot_account_not_br": "Essa conta não joga no servidor BR.",
     "riot_id_taken": "Essa conta da Riot já é de outro jogador.",

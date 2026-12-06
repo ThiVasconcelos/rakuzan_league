@@ -70,9 +70,9 @@ func TestSeedRiotID(t *testing.T) {
 		{"#", false},
 		{"a#b#c", false},
 		{"pitbull#cat#br", false},
-		{"ab#BR1", false},                // name under 3
+		{"ab#BR1", true}, // any length Riot allows, any script
+		{"PIT#猫CAT", true},
 		{"abcdefghijklmnopq#BR1", false}, // name over 16
-		{"pitbull#br", false},            // tag under 3
 		{"pitbull#abcdef", false},        // tag over 5
 	}
 	for _, tt := range tests {

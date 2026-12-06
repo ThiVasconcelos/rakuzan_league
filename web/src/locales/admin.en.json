@@ -540,7 +540,7 @@
     "user_linked": "That account is already linked to another player.",
     "invalid_nickname": "Write a nickname of up to 24 characters.",
     "nickname_taken": "Another player has that nickname.",
-    "invalid_riot_id": "Use the Name#TAG format (a name of 3 to 16 characters, a tag of 3 to 5).",
+    "invalid_riot_id": "Use the Name#TAG format (a name of up to 16 characters, a tag of up to 5).",
     "riot_id_not_found": "That Riot ID does not exist.",
     "riot_account_not_br": "That account does not play on the BR server.",
     "riot_id_taken": "Another player has that Riot account.",

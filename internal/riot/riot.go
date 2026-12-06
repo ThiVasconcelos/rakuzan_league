@@ -30,10 +30,13 @@ type Account struct {
 	TagLine  string `json:"tagLine"`
 }
 
-// Riot ID length limits, in characters: "Name#TAG".
+// Riot ID length limits, in characters (any script: "PIT#猫CAT" is one):
+// Riot's maximums, and no minimum beyond a character each — the user,
+// 2026-12-06: players with names in other scripts were turned away, and a
+// name that is too short for Riot is an account Riot does not find.
 const (
-	minGameName, maxGameName = 3, 16
-	minTagLine, maxTagLine   = 3, 5
+	minGameName, maxGameName = 1, 16
+	minTagLine, maxTagLine   = 1, 5
 )
 
 // ParseRiotID splits a Riot ID, "Name#TAG", into game name and tag line,

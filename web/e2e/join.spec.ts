@@ -386,6 +386,8 @@ test('applies with a team, checking the color live', async ({ page }) => {
   // lands on the player who moves up.
   await flow.getByRole('button', { name: 'Enviar inscrição do time' }).click()
   await expect(riotIdOf(6)).toHaveAttribute('aria-invalid', 'true')
+  // Any row can go, a starter too: an incomplete team may sign up.
+  await expect(flow.getByRole('button', { name: 'Remover jogador 1' })).toBeVisible()
   await flow.getByRole('button', { name: 'Remover jogador 6' }).click()
   await expect(rows).toHaveCount(6)
   await expect(riotIdOf(6)).toHaveValue('Gabi#BR1')
