@@ -49,7 +49,7 @@ import {
 import { ChampionTableBlock } from './ChampionTable'
 import { DetailsPanel } from './DetailsPanel'
 import { ErrorState } from './ErrorState'
-import { HeadlineTiles, RecentForm } from './Headlines'
+import { HeadlineTiles, LengthTable, RecentForm } from './Headlines'
 import { InfoTip } from './InfoTip'
 import { Highlights, PlayerCard } from './PlayerCard'
 import { RoleStrip } from './RoleStrip'
@@ -344,6 +344,9 @@ export default function PlayerPage() {
       )}
       {view === 'ranked' && !unavailable.ranked && numbers?.card.form && (
         <RecentForm form={numbers.card.form} position={positionName(selected)} busy={held} />
+      )}
+      {view === 'ranked' && !unavailable.ranked && numbers?.card.byLength && (
+        <LengthTable byLength={numbers.card.byLength} games={numbers.card.form?.games ?? 0} position={positionName(selected)} busy={held} />
       )}
     </>
   )

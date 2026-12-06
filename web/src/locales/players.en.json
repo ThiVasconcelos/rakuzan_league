@@ -950,6 +950,16 @@
     "delta": "{{value}} vs season",
     "same": "same as the season"
   },
+  "byLength": {
+    "title": "By game length",
+    "caption_one": "{{count}} ranked game as {{position}}, by length: win rate and the role's first number in each band.",
+    "caption_other": "{{count}} ranked games as {{position}}, by length: win rate and the role's first number in each band.",
+    "length": "Length",
+    "games": "Games",
+    "under": "under {{to}} min",
+    "between": "{{from}}–{{to}} min",
+    "from": "{{from}}+ min"
+  },
   "championTable": {
     "title": {
       "ranked": "Champions as {{position}} in ranked",

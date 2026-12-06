@@ -782,6 +782,14 @@ test('rescores the page by role, in the URL, and dims a role under the minimum',
   await expect(form).toContainText('↑+4,8 p.p. vs temporada')
   await expect(page.locator('.form-block').filter({ hasText: 'KDA' })).toContainText('→igual à temporada')
 
+  // By game length: four bands with games, win rate and the role's first tile.
+  const lengths = page.getByRole('table', { name: 'Por duração da partida' })
+  await expect(lengths.getByRole('row')).toHaveCount(5)
+  await expect(lengths.getByRole('row', { name: /^até 25 min/ })).toContainText('38')
+  await expect(lengths.getByRole('row', { name: /^até 25 min/ })).toContainText('63,2%')
+  await expect(lengths.getByRole('row', { name: /^35\+ min/ })).toContainText('55,1%')
+  await expect(page.getByText('200 partidas ranqueadas como Jungle, por duração')).toBeVisible()
+
   // A role under the ranked minimum is dimmed (aria-disabled, which
   // Playwright waits on): a tap explains, never selects.
   const top = strip.getByRole('button', { name: /^Top:/ })
@@ -827,6 +835,7 @@ test('rescores the page by role, in the URL, and dims a role under the minimum',
   const glyph = tiles.getByRole('button', { name: 'Amostra pequena' })
   await expect(glyph).toHaveAccessibleDescription('Amostra pequena (1 jogo): este número ainda pode mudar bastante.')
   await expect(page.locator('.form-blocks')).toHaveCount(0) // ranked only
+  await expect(page.locator('.length-table')).toHaveCount(0)
   expect(await overflow(page)).toBe(0)
   await page.setViewportSize({ width: 320, height: 700 })
   expect(await overflow(page)).toBe(0)

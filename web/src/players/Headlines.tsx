@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatNumber } from '../format'
-import type { Form, FormBlock, Headline, Unit, View } from './api'
+import type { ByLength, Form, FormBlock, Headline, Unit, View } from './api'
 import { formatValue, statKey } from './card'
 import { InfoTip } from './InfoTip'
 import { RefBar, SampleGlyph } from './RefBar'
@@ -146,5 +146,49 @@ function FormItem({ block }: { block: FormBlock }) {
         </dd>
       )}
     </div>
+  )
+}
+
+// Performance by game length (design-manual → Role views): ranked only, the
+// role's games in four length buckets with the win rate and the role's
+// first tile over each — plain numbers, no verdict. The table scrolls
+// inside itself on phones.
+export function LengthTable({ byLength, games, position, busy }: { byLength: ByLength; games: number; position: string; busy: boolean }) {
+  const { t, i18n } = useTranslation('players')
+  const text = useValueText()
+  const key = metricKey(byLength.tile.key)
+  const label = key ? t(`stat.detail.${key}.label`) : byLength.tile.key
+  const bucket = (b: ByLength['buckets'][number]) =>
+    b.to === null ? t('byLength.from', { from: b.from }) : b.from === 0 ? t('byLength.under', { to: b.to }) : t('byLength.between', { from: b.from, to: b.to })
+  return (
+    <section className="player-details__block" aria-labelledby="details-length" aria-busy={busy || undefined}>
+      <h2 className="player-details__title" id="details-length">
+        {t('byLength.title')}
+      </h2>
+      <p className="player-details__note">{t('byLength.caption', { count: games, position })}</p>
+      <div className="table-scroll" role="region" aria-label={t('byLength.title')} tabIndex={0}>
+        <table className="table length-table">
+          <caption className="sr-only">{t('byLength.title')}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('byLength.length')}</th>
+              <th scope="col">{t('byLength.games')}</th>
+              <th scope="col">{t('form.winRate')}</th>
+              <th scope="col">{label}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {byLength.buckets.map((b) => (
+              <tr key={b.from}>
+                <th scope="row">{bucket(b)}</th>
+                <td>{formatNumber(b.games, i18n.language)}</td>
+                <td>{b.winRate === null ? t('stat.missing') : text(b.winRate, 'percent')}</td>
+                <td>{b.value === null ? t('stat.missing') : text(b.value, byLength.tile.unit)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   )
 }

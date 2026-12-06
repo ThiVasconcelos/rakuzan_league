@@ -156,6 +156,15 @@ export const JUNGLE = {
     ['killParticipation', 'percent', 61.5, 58.2],
     ['epicShare', 'percent', 38.4, 41.3],
   ]),
+  byLength: {
+    tile: { key: 'killParticipation', unit: 'percent', agg: 'median' },
+    buckets: [
+      { from: 0, to: 25, games: 38, winRate: 63.2, value: 61 },
+      { from: 25, to: 30, games: 71, winRate: 54.9, value: 58.4 },
+      { from: 30, to: 35, games: 62, winRate: 51.6, value: 57 },
+      { from: 35, to: null, games: 29, winRate: 48.3, value: 55.1 },
+    ],
+  },
 }
 export const MID = {
   headlines: {
@@ -517,6 +526,7 @@ export async function fakeCards(page: Page, { overall = OVERALL, league = true, 
           roles: { ranked: roleGames({ mid: [120, 66], top: [3, 1] }), league: NO_ROLES.league },
           headlines: { ranked: MID.headlines.ranked, league: [] },
           form: MID.form,
+          byLength: null,
         })
         card.player.position = 'mid'
       }

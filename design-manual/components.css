@@ -3607,6 +3607,11 @@ th[aria-sort="ascending"] .sort-button .icon {
   color: var(--color-text-soft);
 }
 
+/* By game length (README → Role views): four rows, numbers never wrap. */
+.length-table :is(th, td) {
+  white-space: nowrap;
+}
+
 /* The details panel's view switch: large, full width on phones; the
    chosen view wears its series color, as does the body's top rule and
    the summary's marker (circle: ranked, square: championship). */

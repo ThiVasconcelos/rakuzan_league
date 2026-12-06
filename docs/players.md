@@ -183,6 +183,9 @@ picked the ideas below ("pode ser 15, … pode implementar tudo menos o 7"
   whole season at the role, a neutral delta (no red/green verdict), shown
   from 40+ games at the role; blocks WR, KDA, KP and the role's first
   headline tile.
+- **By game length:** ranked only, the same 40+ games; four length bands
+  with games, win rate and the role's first headline tile (Stats views,
+  item 7).
 - **Kept out:** no "Top X%" or position among the role's players from
   ranked data, no autofill or off-role labels, no "worst role" wording,
   no per-champion reference (the user dropped it).
@@ -313,8 +316,12 @@ each follows the role strip and the ranked × championship split.
    set by the player on their own page (`PUT /api/me/settings`
    `{sharesTeammates}`, shown on `GET /api/me` as `settings`), read by
    `GET /api/players/{id}/together`. Never called "duo".
-7. **Performance by game length** (ranked only): win rate and the role's
-   first tile by length bucket.
+7. **Performance by game length** — **built 2026-12-06** (ranked only,
+   from 40 games at the role, like the recent form): `byLength` on the
+   card — four bands (under 25, 25–30, 30–35, 35+ minutes) with the
+   games, the win rate and the role's first ranked headline tile over
+   each, a table under the recent form (design-manual → Role views, By
+   game length).
 8. **Games list:** grouped by day, compact rows on phones, pagination.
 9. **Series preview lane by lane:** championship data only (Nota by role,
    championship numbers) and the official rank as text; never on or

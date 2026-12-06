@@ -226,6 +226,23 @@ export interface Card extends Omit<CardFront, 'position'> {
   roles: Record<View, RoleGames[]> // the role strip: each view's games per role, whatever role the card sits at
   headlines: Record<View, Headline[]> // the role's tiles per view; [] when the view has none
   form: Form | null // ranked only; null under 40 games at the role
+  byLength: ByLength | null // ranked only; null under 40 games at the role
+}
+
+// Performance by game length (docs/players.md, Stats views — item 7): the
+// role's ranked games in length buckets, each with its win rate and the
+// role's first headline tile over them.
+export interface ByLength {
+  tile: { key: string; unit: Unit; agg: DetailStat['agg'] }
+  buckets: LengthBucket[]
+}
+
+export interface LengthBucket {
+  from: number // minutes, inclusive
+  to: number | null // exclusive; null: open-ended
+  games: number
+  winRate: number | null // percent; null with no game
+  value: number | null // the tile over the bucket's games; null with no game, or none knowing it
 }
 
 // GET /api/players/{id}/details — the "Mais detalhes" panel.

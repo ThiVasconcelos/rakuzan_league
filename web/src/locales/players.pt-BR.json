@@ -950,6 +950,16 @@
     "delta": "{{value}} vs temporada",
     "same": "igual à temporada"
   },
+  "byLength": {
+    "title": "Por duração da partida",
+    "caption_one": "{{count}} partida ranqueada como {{position}}, por duração: vitórias e o primeiro número da função em cada faixa.",
+    "caption_other": "{{count}} partidas ranqueadas como {{position}}, por duração: vitórias e o primeiro número da função em cada faixa.",
+    "length": "Duração",
+    "games": "Jogos",
+    "under": "até {{to}} min",
+    "between": "{{from}}–{{to}} min",
+    "from": "{{from}}+ min"
+  },
   "championTable": {
     "title": {
       "ranked": "Campeões como {{position}} nas ranqueadas",

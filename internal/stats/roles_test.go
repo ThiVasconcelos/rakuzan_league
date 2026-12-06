@@ -362,3 +362,44 @@ func jsonOf(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
 }
+
+func TestByLength(t *testing.T) {
+	// 40 mid games: 10 of 20 minutes (all won), 10 of 27, 10 of 32 (none
+	// won), 10 of 40; damage per minute rises with the length.
+	var games []game
+	for i := range 40 {
+		minutes := []float64{20, 27, 32, 40}[i/10]
+		games = append(games, game{position: "mid", win: i < 10 || i >= 30, minutes: minutes,
+			values: map[string]float64{"damagePerMin": minutes * 10}})
+	}
+	if b := byLength(games[:39], "mid"); b != nil {
+		t.Errorf("on 39 games = %+v, want none", b)
+	}
+	b := byLength(games, "mid")
+	if b == nil || b.Tile.Key != "damagePerMin" || b.Tile.Unit != unitPerMin || len(b.Buckets) != 4 {
+		t.Fatalf("byLength = %+v", b)
+	}
+	v := func(x float64) *float64 { return &x }
+	to := func(n int) *int { return &n }
+	want := []LengthBucket{
+		{From: 0, To: to(25), Games: 10, WinRate: v(100), Value: v(200)},
+		{From: 25, To: to(30), Games: 10, WinRate: v(0), Value: v(270)},
+		{From: 30, To: to(35), Games: 10, WinRate: v(0), Value: v(320)},
+		{From: 35, To: nil, Games: 10, WinRate: v(100), Value: v(400)},
+	}
+	if !reflect.DeepEqual(b.Buckets, want) {
+		got, _ := json.Marshal(b.Buckets)
+		w, _ := json.Marshal(want)
+		t.Errorf("buckets:\ngot  %s\nwant %s", got, w)
+	}
+	// An empty bucket has no numbers.
+	short := slices.Clone(games)
+	for i := range short {
+		if short[i].minutes == 27 {
+			short[i].minutes = 20
+		}
+	}
+	if b := byLength(short, "mid"); b.Buckets[1].Games != 0 || b.Buckets[1].WinRate != nil || b.Buckets[1].Value != nil {
+		t.Errorf("empty bucket = %+v", b.Buckets[1])
+	}
+}

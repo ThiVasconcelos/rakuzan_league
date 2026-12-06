@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"math"
 	"slices"
 	"strings"
 
@@ -19,11 +20,83 @@ import (
 // card's role.
 //
 //	"headlines": {"ranked": [Headline], "league": [Headline]},   // [] when the view has no game there
-//	"form": Form | null                                          // ranked only
+//	"form": Form | null,                                         // ranked only
+//	"byLength": ByLength | null                                  // ranked only
 type Card struct {
 	cards.Card
 	Headlines Headlines `json:"headlines"`
 	Form      *Form     `json:"form"`
+	ByLength  *ByLength `json:"byLength"`
+}
+
+// Performance by game length (docs/players.md, Stats views, phase 4 — item
+// 7): ranked only, the role's games in length buckets, each with its win
+// rate and the role's first ranked headline tile over them. Shown from
+// formMinGames games at the role, like the recent form.
+//
+//	{"tile": {"key": "csPerMin", "unit": "perMin", "agg": "median"}, "buckets": [
+//	  {"from": 0, "to": 25, "games": 12, "winRate": 58.3, "value": 8.1}, … {"from": 35, "to": null, …}]}
+type ByLength struct {
+	Tile    LengthTile     `json:"tile"`
+	Buckets []LengthBucket `json:"buckets"`
+}
+
+type LengthTile struct {
+	Key  string `json:"key"`
+	Unit string `json:"unit"`
+	Agg  string `json:"agg"`
+}
+
+// LengthBucket is the games from From (inclusive) to To (exclusive) minutes;
+// To nil: open-ended. WinRate and Value are nil with no game, Value also
+// when no game there knows the tile.
+type LengthBucket struct {
+	From    int      `json:"from"`
+	To      *int     `json:"to"`
+	Games   int      `json:"games"`
+	WinRate *float64 `json:"winRate"`
+	Value   *float64 `json:"value"`
+}
+
+// lengthEdges are the buckets' lower bounds in minutes: under 25, 25–30,
+// 30–35, 35 and over.
+var lengthEdges = []int{0, 25, 30, 35}
+
+// byLength is the ByLength of games, the card queue's at the role p; nil
+// under formMinGames of them.
+func byLength(games []game, p league.Position) *ByLength {
+	if len(games) < formMinGames {
+		return nil
+	}
+	tiles := cards.HeadlineTiles(cards.ViewRanked, p)
+	if len(tiles) == 0 {
+		return nil
+	}
+	s, ok := statFor(tiles[0])
+	if !ok {
+		return nil
+	}
+	out := &ByLength{Tile: LengthTile{Key: tiles[0], Unit: s.unit, Agg: s.label(true)}}
+	for i, from := range lengthEdges {
+		b := LengthBucket{From: from}
+		to := math.MaxInt
+		if i+1 < len(lengthEdges) {
+			to = lengthEdges[i+1]
+			b.To = &to
+		}
+		var in []game
+		for _, g := range games {
+			if g.minutes >= float64(from) && g.minutes < float64(to) {
+				in = append(in, g)
+			}
+		}
+		b.Games = len(in)
+		if len(in) > 0 {
+			b.WinRate, b.Value = winRate(in), valueOf(s, in, true)
+		}
+		out.Buckets = append(out.Buckets, b)
+	}
+	return out
 }
 
 // Headlines are each view's headline tiles at the card's position
@@ -111,6 +184,7 @@ func BuildCard(ctx context.Context, db *sql.DB, playerID int64, role league.Posi
 		}
 		out.Headlines.Ranked = v.headlines(position)
 		out.Form = recentForm(gamesAt(v.all, position), position)
+		out.ByLength = byLength(gamesAt(v.all, position), position)
 	}
 	return out, nil
 }

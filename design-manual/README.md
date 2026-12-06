@@ -739,6 +739,12 @@ The players page's "Funções" tab and the player page's role strip
   in `--font-score`, "temporada 52%", and the difference in text with a
   neutral arrow (↑, ↓ or → for no change) in `--color-text-soft` —
   never red or green, never a verdict.
+- **By game length** (`.length-table`; ranked only, from 40 games at the
+  role): under the recent form, a caption and a `.table` in a
+  `.table-scroll` (it scrolls inside itself on phones) of four length
+  bands — under 25 min, 25–30, 30–35, 35+ — with the games, the win rate
+  and the role's first headline tile over each; an empty band shows "—".
+  Plain numbers, no verdict.
 
 ### Team logo
 
