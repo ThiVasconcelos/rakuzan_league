@@ -56,6 +56,8 @@ export interface SlotRules {
   spin: number
   jackpotSeed: number
   jackpotFeed: number
+  jackpotLossShare: number // percent of what the machine takes that goes to the pool
+  jackpotDaily: number // the house's growth per full day since the last hit
   big: number
   mid: number
   lose: number

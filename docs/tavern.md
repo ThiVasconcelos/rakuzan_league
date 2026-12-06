@@ -142,9 +142,14 @@ rules live in `bets.SlotRules`; every value is adjustable.
   | Garen | **Demacia's tax: −5% of the balance** (at least 1) | 2% |
   | Sivir | −35 | 3% |
   | anything else | nothing | the rest, ≈55% |
-- **Progressive jackpot:** starts at 500 and grows **1 Kraken per spin**
-  (free spins included); three Vel'Koz pay the whole pool and it starts
-  over at 500. The pool shows on the machine, counting up.
+- **Progressive jackpot** (global, one pool for the league): starts at
+  500 and grows **1 Kraken per spin** (free spins included), plus **half
+  of what the machine takes** (the spin's cost and the penalties;
+  `JackpotLossShare`), plus **100 a day** for every full day since the
+  last hit (`JackpotDaily`; before any hit, since the machine's first
+  spin) — so it grows even when nobody loses much (the user, 2026-12-06).
+  No cap. Three Vel'Koz pay the whole pool and it starts over at the fixed
+  500. The pool shows on the machine, counting up.
 - **Why this is fun rather than fair:** about 30% of spins pay something
   (hit frequency), the return is around 85–90% of what goes in so a
   balance lasts, the jackpot is visibly growing, and losing spins are
@@ -261,9 +266,10 @@ does; deleting the season removes everything.
 - **Leaderboard:** season balances, richest first, ties by nickname.
 - **Conservation:** grants + alms + loans + slot credits = balances + pot
   + repaid debt + stakes on unsettled series + spins + slot penalties. The
-  jackpot pool is `JackpotSeed` plus the `jackpot` rows (+1 a spin, the
-  rows emptied on a hit); the seed is the house's, created on every reset,
-  never taken from anyone (`bets_test.checkConservation`).
+  jackpot pool is `JackpotSeed` plus the `jackpot` rows (the feed per spin
+  and the loss share, the rows emptied on a hit) plus `JackpotDaily` per
+  full day since the last hit's row; the seed and the daily growth are the
+  house's, created, never taken from anyone (`bets_test.checkConservation`).
 
 ## API
 

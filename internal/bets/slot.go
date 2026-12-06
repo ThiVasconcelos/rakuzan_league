@@ -55,12 +55,18 @@ type SlotRules struct {
 	Spin        int64 `json:"spin"`        // Krakens per spin
 	JackpotSeed int64 `json:"jackpotSeed"` // the pool's floor, where it starts over
 	JackpotFeed int64 `json:"jackpotFeed"` // what every spin adds to the pool
-	Big         int64 `json:"big"`
-	Mid         int64 `json:"mid"`
-	Lose        int64 `json:"lose"`
-	TaxPercent  int64 `json:"taxPercent"` // Garen: of the balance, at least 1
-	Sivir       int64 `json:"sivir"`
-	Pity        int   `json:"pity"` // dry spins before a forced Mid
+	// JackpotLossShare percent of what the machine takes (the spin's cost,
+	// the penalties) goes to the pool; the rest vanishes.
+	JackpotLossShare int64 `json:"jackpotLossShare"`
+	// JackpotDaily is what the house adds for every full day since the
+	// last hit (the first spin, before any): the pool grows even untouched.
+	JackpotDaily int64 `json:"jackpotDaily"`
+	Big          int64 `json:"big"`
+	Mid          int64 `json:"mid"`
+	Lose         int64 `json:"lose"`
+	TaxPercent   int64 `json:"taxPercent"` // Garen: of the balance, at least 1
+	Sivir        int64 `json:"sivir"`
+	Pity         int   `json:"pity"` // dry spins before a forced Mid
 	// Chances per spin, in tenths of a percent (sum ≤ 1000; the rest is
 	// nothing): jackpot, big, mid, refund, lose, tax, sivir.
 	Chances [7]int `json:"chances"`
@@ -72,7 +78,7 @@ type SlotRules struct {
 
 func DefaultSlotRules() SlotRules {
 	return SlotRules{
-		Spin: 5, JackpotSeed: 500, JackpotFeed: 1,
+		Spin: 5, JackpotSeed: 500, JackpotFeed: 1, JackpotLossShare: 50, JackpotDaily: 100,
 		Big: 100, Mid: 25, Lose: 10, TaxPercent: 5, Sivir: 35,
 		Pity:            30,
 		Chances:         [7]int{1, 15, 100, 180, 100, 20, 30},
@@ -238,11 +244,11 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, now time.Time) (S
 		r := e.rand()
 		prize := sr.draw(r, dry >= sr.Pity)
 		reels, nearMiss := sr.render(prize, r)
-		pool, err := o.jackpot()
+		rows, days, err := o.jackpotParts()
 		if err != nil {
 			return err
 		}
-		// The cost, the pool's feed, then the outcome.
+		// The cost, then the outcome.
 		cost := int64(0)
 		if !free {
 			cost = sr.Spin
@@ -250,22 +256,9 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, now time.Time) (S
 				return err
 			}
 		}
-		if _, err := o.add(entry{kind: KindJackpot, amount: sr.JackpotFeed}); err != nil {
-			return err
-		}
-		pool += sr.JackpotFeed
 		after := balance - cost
 		var credit int64
 		switch prize {
-		case PrizeJackpot:
-			// The pool is the seed plus the jackpot rows: the hit empties the
-			// rows, and the house seeds the next pool (the seed is created,
-			// not taken from anyone).
-			credit = pool
-			if _, err := o.add(entry{kind: KindJackpot, amount: sr.JackpotSeed - pool}); err != nil {
-				return err
-			}
-			pool = sr.JackpotSeed
 		case PrizeBig:
 			credit = sr.Big
 		case PrizeMid:
@@ -279,6 +272,24 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, now time.Time) (S
 		case PrizeSivir:
 			credit = -min(sr.Sivir, max(after, 0))
 		}
+		// The pool's feed: every spin's, and a share of what the machine took.
+		feed := sr.JackpotFeed + (cost-min(credit, 0))*sr.JackpotLossShare/100
+		if _, err := o.add(entry{kind: KindJackpot, amount: feed}); err != nil {
+			return err
+		}
+		rows += feed
+		if prize == PrizeJackpot {
+			// The pool is the seed, the jackpot rows and the days' growth: the
+			// hit pays all of it and empties the rows; its row is the anchor
+			// the days count from. The seed and the growth are the house's,
+			// created, never taken from anyone.
+			credit = sr.JackpotSeed + rows + days*sr.JackpotDaily
+			if _, err := o.add(entry{kind: KindJackpot, amount: -rows}); err != nil {
+				return err
+			}
+			rows, days = 0, 0
+		}
+		pool := sr.JackpotSeed + rows + days*sr.JackpotDaily
 		if credit > 0 {
 			if _, err := o.add(entry{player: playerID, kind: KindSlotWin, amount: credit}); err != nil {
 				return err
@@ -305,10 +316,35 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, now time.Time) (S
 	return out, err
 }
 
-// jackpot is the pool now: the seed plus the jackpot rows (feeds and hits).
+// jackpot is the pool now: the seed, the jackpot rows (feeds and hits) and
+// the house's growth for every full day since the last hit — before any,
+// since the machine's first spin; nothing before that.
 func (o *op) jackpot() (int64, error) {
-	sum, err := o.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind = 'jackpot'`)
-	return o.rules.Slot.JackpotSeed + sum, err
+	rows, days, err := o.jackpotParts()
+	return o.rules.Slot.JackpotSeed + rows + days*o.rules.Slot.JackpotDaily, err
+}
+
+func (o *op) jackpotParts() (rows, days int64, err error) {
+	if rows, err = o.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind = 'jackpot'`); err != nil {
+		return 0, 0, err
+	}
+	var anchor sql.NullString
+	if err := o.tx.QueryRowContext(o.ctx, `
+		SELECT COALESCE(
+			(SELECT MAX(created_at) FROM ledger WHERE kind = 'jackpot' AND amount < 0),
+			(SELECT MIN(created_at) FROM ledger WHERE kind = 'jackpot'))`).Scan(&anchor); err != nil {
+		return 0, 0, err
+	}
+	if anchor.Valid {
+		since, err := time.Parse(time.RFC3339, anchor.String)
+		if err != nil {
+			return 0, 0, fmt.Errorf("jackpot anchor: %w", err)
+		}
+		if d := o.now.Sub(since); d > 0 {
+			days = int64(d / (24 * time.Hour))
+		}
+	}
+	return rows, days, nil
 }
 
 // dayStart is the start of now's day in the season's time zone, as stored.

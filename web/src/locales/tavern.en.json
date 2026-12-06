@@ -182,7 +182,7 @@
       "refund": "the spin back",
       "tax": "−{{n}}% of the balance"
     },
-    "paytableNote": "The jackpot starts at {{n}} and grows 1 Kraken with anyone's spin. A hit takes it all and it starts over.",
+    "paytableNote": "The jackpot starts at {{n}} and grows with everyone: 1 Kraken a spin, half of what the machine takes ({{share}}%) and {{daily}} more for every day nobody hits it. A hit takes it all and it starts over.",
     "season_zero": "You have not spun this season yet.",
     "season_one": "{{spins}} spin this season, {{net}} against the machine.",
     "season_other": "{{spins}} spins this season, {{net}} against the machine."

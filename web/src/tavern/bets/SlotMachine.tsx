@@ -287,7 +287,9 @@ function Paytable({ table, n }: { table: Table; n: (v: number) => string }) {
           </li>
         ))}
       </ul>
-      <p className="bet-screen__aside">{t('machine.paytableNote', { n: n(r.jackpotSeed) })}</p>
+      <p className="bet-screen__aside">
+        {t('machine.paytableNote', { n: n(r.jackpotSeed), share: n(r.jackpotLossShare), daily: n(r.jackpotDaily) })}
+      </p>
     </details>
   )
 }

@@ -26,7 +26,7 @@ func TestSlot(t *testing.T) {
 	start := at(2026, time.December, 8, 12)
 	counts := map[bets.Prize]int{}
 	nearMisses, dry, longestDry, free, jackpots := 0, 0, 0, 0, 0
-	pool := rules.JackpotSeed
+	pool := rules.JackpotSeed // the run lasts under a day: no daily growth
 	for i := 0; i < spins; i++ {
 		now := start.Add(time.Duration(i) * 2 * time.Second)
 		s, err := f.e.SpinSlot(t.Context(), koba, now)
@@ -48,7 +48,6 @@ func TestSlot(t *testing.T) {
 				t.Fatalf("spin %d: near miss %v on %s", i, s.Reels, s.Prize)
 			}
 		}
-		pool += rules.JackpotFeed
 		after := s.Balance - s.Credit // the balance once the spin was paid for
 		cost := rules.Spin
 		if s.Free {
@@ -57,6 +56,7 @@ func TestSlot(t *testing.T) {
 		if s.Delta != s.Credit-cost {
 			t.Fatalf("spin %d: delta %d, credit %d, cost %d", i, s.Delta, s.Credit, cost)
 		}
+		pool += rules.JackpotFeed + (cost-min(s.Credit, 0))*rules.JackpotLossShare/100
 		switch s.Prize {
 		case bets.PrizeJackpot:
 			jackpots++
@@ -135,11 +135,34 @@ func TestSlot(t *testing.T) {
 		table.Slot.Net != f.scalar(`SELECT SUM(delta) FROM slot_spins`) {
 		t.Errorf("slot state = %+v, want pool %d, no free spin, %d spins, 10 last", table.Slot, pool, spins)
 	}
-	// The next day the free spin is back.
+	// The next day the free spin is back, and the pool has grown. Days
+	// count from the last hit, or the first spin before any.
 	if table, err = f.e.Table(t.Context(), koba, at(2026, time.December, 9, 1)); err != nil || !table.Slot.FreeSpinReady {
 		t.Errorf("next morning: free spin ready = %v, %v; want true", table.Slot.FreeSpinReady, err)
 	}
+	anchor := start
+	if jackpots > 0 {
+		anchor = f.time(`SELECT MAX(created_at) FROM ledger WHERE kind = 'jackpot' AND amount < 0`)
+	}
+	later := anchor.Add(3*24*time.Hour + time.Hour)
+	if table, err = f.e.Table(t.Context(), koba, later); err != nil || table.Slot.Jackpot != pool+3*rules.JackpotDaily {
+		t.Errorf("three days later: jackpot = %d, %v; want %d", table.Slot.Jackpot, err, pool+3*rules.JackpotDaily)
+	}
 	f.checkConservation()
+}
+
+// time reads a stored stamp.
+func (f *fixture) time(query string) time.Time {
+	f.t.Helper()
+	var s string
+	if err := f.db.QueryRowContext(f.t.Context(), query).Scan(&s); err != nil {
+		f.t.Fatal(err)
+	}
+	at, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return at
 }
 
 func TestSlotPaceAndBroke(t *testing.T) {

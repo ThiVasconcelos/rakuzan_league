@@ -182,7 +182,7 @@
       "refund": "o giro de volta",
       "tax": "−{{n}}% do saldo"
     },
-    "paytableNote": "O jackpot começa em {{n}} e cresce 1 Kraken por giro de qualquer um. Quem acerta leva tudo e ele recomeça.",
+    "paytableNote": "O jackpot começa em {{n}} e cresce com todo mundo: 1 Kraken por giro, metade do que a máquina toma ({{share}}%) e mais {{daily}} por dia sem ninguém acertar. Quem acerta leva tudo e ele recomeça.",
     "season_zero": "Você ainda não girou nesta temporada.",
     "season_one": "{{spins}} giro nesta temporada, saldo com a máquina: {{net}}.",
     "season_other": "{{spins}} giros nesta temporada, saldo com a máquina: {{net}}."
