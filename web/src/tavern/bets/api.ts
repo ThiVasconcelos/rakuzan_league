@@ -71,8 +71,11 @@ export interface SlotRules {
   chances: [number, number, number, number, number, number, number, number, number]
   pairPercent: number
   pairWeights: [number, number, number, number, number, number]
-  boostPercent: number // from two coins: every three of a kind this much likelier
-  pairShare: number // at max coins: a pair pays or takes this percent of three
+  prizeTimes: number // from two coins: the prizes this many times
+  penaltyTimes: number // from two coins: the penalties this many times
+  boostPercent: number // from two coins: a good three of a kind this much likelier
+  badBoostPercent: number // and a bad one this much
+  pairShare: number // at max coins: a good pair pays this percent of three (a bad pair takes the plain penalty)
   pairVelkozPercent: number // the jackpot pair: of the week's pot
   pairVelkozMin: number
 }

@@ -98,12 +98,17 @@ type SlotRules struct {
 	// ball, then the five negatives together (one of them at random).
 	PairWeights [6]int `json:"pairWeights"`
 	// The coin tiers (the user, 2026-12-06): one coin, only three of a
-	// kind pays; from two coins on, every three of a kind (good or bad) is
-	// BoostPercent likelier; at MaxCoins a pair also counts, paying or
-	// taking PairShare percent of what three would (the jackpot pair pays
-	// PairVelkozPercent of the week's pot instead, at least PairVelkozMin;
-	// two Rengar one free spin; two balls nothing).
+	// kind pays. From two coins on, the prizes are PrizeTimes, the
+	// penalties PenaltyTimes, a good three of a kind BoostPercent likelier
+	// and a bad one BadBoostPercent likelier. At MaxCoins the odds and the
+	// multipliers stay, and a pair also counts: a good pair pays PairShare
+	// percent of what three would, a bad pair takes the plain penalty (×1);
+	// the jackpot pair pays PairVelkozPercent of the week's pot instead, at
+	// least PairVelkozMin; two Rengar one free spin; two balls nothing.
+	PrizeTimes        int64 `json:"prizeTimes"`
+	PenaltyTimes      int64 `json:"penaltyTimes"`
 	BoostPercent      int   `json:"boostPercent"`
+	BadBoostPercent   int   `json:"badBoostPercent"`
 	PairShare         int64 `json:"pairShare"`
 	PairVelkozPercent int64 `json:"pairVelkozPercent"`
 	PairVelkozMin     int64 `json:"pairVelkozMin"`
@@ -120,7 +125,7 @@ func DefaultSlotRules() SlotRules {
 		Pity:        30,
 		Chances:     [9]int{2, 20, 100, 180, 20, 40, 10, 15, 3},
 		PairPercent: 40, PairWeights: [6]int{10, 15, 20, 10, 10, 35},
-		BoostPercent: 25, PairShare: 25, PairVelkozPercent: 5, PairVelkozMin: 10,
+		PrizeTimes: 2, PenaltyTimes: 3, BoostPercent: 25, BadBoostPercent: 50, PairShare: 50, PairVelkozPercent: 5, PairVelkozMin: 10,
 		MinInterval: time.Second,
 	}
 }
@@ -165,6 +170,11 @@ type SlotState struct {
 	Last          []Spin    `json:"last"`          // the latest spins, newest first
 }
 
+// bad says a three of a kind takes rather than pays.
+func (p Prize) bad() bool {
+	return p == PrizeLose || p == PrizeTax || p == PrizeSivir || p == PrizeTaxGold
+}
+
 // prizes in the order of SlotRules.Chances.
 var prizes = [9]Prize{PrizeJackpot, PrizeBig, PrizeMid, PrizeRefund, PrizeRengar, PrizeLose, PrizeTax, PrizeSivir, PrizeTaxGold}
 
@@ -202,16 +212,19 @@ func symbolOf(o Prize, r *rand.Rand) Symbol {
 	return ""
 }
 
-// draw picks a prize from the chances: two coins or more make every three
-// of a kind BoostPercent likelier, and the jackpot's chance is per coin,
-// all taken from the rest's share; forced makes it at least Mid. What pays
-// no three of a kind is a pair PairPercent of the time, else nothing.
+// draw picks a prize from the chances: two coins or more make a good three
+// of a kind BoostPercent likelier and a bad one BadBoostPercent likelier,
+// and the jackpot's chance is per coin, all taken from the rest's share;
+// forced makes it at least Mid. What pays no three of a kind is a pair
+// PairPercent of the time, else nothing.
 func (sr SlotRules) draw(r *rand.Rand, coins int, forced bool) Prize {
 	roll := r.IntN(1000)
 	acc := 0
 	for i, c := range sr.Chances {
 		if i == 0 {
 			c *= coins
+		} else if coins >= 2 && prizes[i].bad() {
+			c = c * (100 + sr.BadBoostPercent) / 100
 		} else if coins >= 2 {
 			c = c * (100 + sr.BoostPercent) / 100
 		}
@@ -346,47 +359,54 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 			}
 		}
 		after := balance - cost
+		// From two coins on, the prizes and the penalties are multiplied.
+		prizeTimes, penaltyTimes := int64(1), int64(1)
+		if coins >= 2 {
+			prizeTimes, penaltyTimes = sr.PrizeTimes, sr.PenaltyTimes
+		}
+		take := func(amount int64) int64 { return -min(amount, max(after, 0)) }
+		tax := func(percent int64) int64 { return max(after*percent/100, 1) }
 		var credit int64
 		switch prize {
 		case PrizeBig:
-			credit = sr.Big * int64(coins)
+			credit = sr.Big * prizeTimes
 		case PrizeMid:
-			credit = sr.Mid * int64(coins)
+			credit = sr.Mid * prizeTimes
 		case PrizeRefund:
 			credit = sr.Spin * int64(coins)
 		case PrizeRengar:
 			bonusLeft += sr.BonusSpins
 		case PrizeLose:
-			credit = -min(sr.Lose, max(after, 0))
+			credit = take(sr.Lose * penaltyTimes)
 		case PrizeTax:
-			credit = -min(max(after*sr.TaxPercent/100, 1), max(after, 0))
+			credit = take(tax(sr.TaxPercent * penaltyTimes))
 		case PrizeTaxGold:
-			credit = -min(max(after*sr.TaxGold/100, 1), max(after, 0))
+			credit = take(tax(sr.TaxGold * penaltyTimes))
 		case PrizeSivir:
-			credit = -min(sr.Sivir, max(after, 0))
+			credit = take(sr.Sivir * penaltyTimes)
 		default:
-			// A pair counts at MaxCoins only; below, it is the near miss.
+			// A pair counts at MaxCoins only; below, it is the near miss. A
+			// good pair pays its share of three; a bad one the plain penalty.
 			if coins < sr.MaxCoins {
 				break
 			}
-			share := func(three int64) int64 { return max(three*sr.PairShare/100, 1) }
 			switch PairOf(prize) {
 			case SymbolVelkoz:
 				credit = max(pool*sr.PairVelkozPercent/100, sr.PairVelkozMin)
 			case SymbolGragas:
-				credit = share(sr.Big * int64(coins))
+				credit = max(sr.Big*prizeTimes*sr.PairShare/100, 1)
 			case SymbolKaisa:
-				credit = share(sr.Mid * int64(coins))
+				credit = max(sr.Mid*prizeTimes*sr.PairShare/100, 1)
 			case SymbolRengar:
 				bonusLeft++
 			case SymbolTeemo, SymbolKaisaX:
-				credit = -min(share(sr.Lose), max(after, 0))
+				credit = take(sr.Lose)
 			case SymbolGaren:
-				credit = -min(share(max(after*sr.TaxPercent/100, 1)), max(after, 0))
+				credit = take(tax(sr.TaxPercent))
 			case SymbolGarenG:
-				credit = -min(share(max(after*sr.TaxGold/100, 1)), max(after, 0))
+				credit = take(tax(sr.TaxGold))
 			case SymbolSivir:
-				credit = -min(share(sr.Sivir), max(after, 0))
+				credit = take(sr.Sivir)
 			}
 		}
 		// The week's pot takes every spin's feed and a share of what the

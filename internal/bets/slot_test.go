@@ -79,7 +79,11 @@ func TestSlot(t *testing.T) {
 			}
 		}
 		after := s.Balance - s.Credit // the balance once the spin was paid for
-		shown := pool                 // the pool as the machine showed it before this spin
+		prizeTimes, penaltyTimes := int64(1), int64(1)
+		if s.Coins >= 2 {
+			prizeTimes, penaltyTimes = rules.PrizeTimes, rules.PenaltyTimes
+		}
+		shown := pool // the pool as the machine showed it before this spin
 		pool += rules.JackpotFeed + (cost-min(s.Credit, 0))*rules.JackpotLossShare/100
 		switch s.Prize {
 		case bets.PrizeJackpot:
@@ -91,11 +95,11 @@ func TestSlot(t *testing.T) {
 			}
 			pool = rules.JackpotSeed
 		case bets.PrizeBig:
-			if s.Credit != rules.Big*int64(s.Coins) {
+			if s.Credit != rules.Big*prizeTimes {
 				t.Fatalf("spin %d: big paid %d at %d coins", i, s.Credit, s.Coins)
 			}
 		case bets.PrizeMid:
-			if s.Credit != rules.Mid*int64(s.Coins) {
+			if s.Credit != rules.Mid*prizeTimes {
 				t.Fatalf("spin %d: mid paid %d at %d coins", i, s.Credit, s.Coins)
 			}
 		case bets.PrizeRefund:
@@ -108,20 +112,20 @@ func TestSlot(t *testing.T) {
 				t.Fatalf("spin %d: rengar paid %d, bonus left %d, want %d", i, s.Credit, s.BonusLeft, bonusLeft)
 			}
 		case bets.PrizeLose:
-			if s.Credit != -rules.Lose {
-				t.Fatalf("spin %d: lose took %d", i, s.Credit)
+			if s.Credit != -rules.Lose*penaltyTimes {
+				t.Fatalf("spin %d: lose took %d at %d coins", i, s.Credit, s.Coins)
 			}
 		case bets.PrizeTax:
-			if want := -max(after*rules.TaxPercent/100, 1); s.Credit != want {
+			if want := -max(after*rules.TaxPercent*penaltyTimes/100, 1); s.Credit != want {
 				t.Fatalf("spin %d: tax took %d of %d, want %d", i, s.Credit, after, want)
 			}
 		case bets.PrizeTaxGold:
-			if want := -max(after*rules.TaxGold/100, 1); s.Credit != want {
+			if want := -max(after*rules.TaxGold*penaltyTimes/100, 1); s.Credit != want {
 				t.Fatalf("spin %d: golden tax took %d of %d, want %d", i, s.Credit, after, want)
 			}
 		case bets.PrizeSivir:
-			if s.Credit != -rules.Sivir {
-				t.Fatalf("spin %d: sivir took %d", i, s.Credit)
+			if s.Credit != -rules.Sivir*penaltyTimes {
+				t.Fatalf("spin %d: sivir took %d at %d coins", i, s.Credit, s.Coins)
 			}
 		case bets.PrizeNone:
 			if s.Credit != 0 {
@@ -130,26 +134,25 @@ func TestSlot(t *testing.T) {
 		default:
 			// Pairs count at three coins (the free spin plays one: nothing).
 			var want int64
-			share := func(three int64) int64 { return max(three*rules.PairShare/100, 1) }
 			switch {
 			case s.Coins < rules.MaxCoins:
 			case pair == bets.SymbolVelkoz:
 				want = max(shown*rules.PairVelkozPercent/100, rules.PairVelkozMin)
 			case pair == bets.SymbolGragas:
-				want = share(rules.Big * int64(s.Coins))
+				want = rules.Big * prizeTimes * rules.PairShare / 100
 			case pair == bets.SymbolKaisa:
-				want = share(rules.Mid * int64(s.Coins))
+				want = rules.Mid * prizeTimes * rules.PairShare / 100
 			case pair == bets.SymbolRengar:
 				bonusLeft++
 			case pair == bets.SymbolBall:
 			case pair == bets.SymbolGaren:
-				want = -share(max(after*rules.TaxPercent/100, 1))
+				want = -max(after*rules.TaxPercent/100, 1)
 			case pair == bets.SymbolGarenG:
-				want = -share(max(after*rules.TaxGold/100, 1))
+				want = -max(after*rules.TaxGold/100, 1)
 			case pair == bets.SymbolSivir:
-				want = -share(rules.Sivir)
+				want = -rules.Sivir
 			default:
-				want = -share(rules.Lose)
+				want = -rules.Lose
 			}
 			if s.Credit != want || s.BonusLeft != bonusLeft {
 				t.Fatalf("spin %d: pair of %s paid %d, bonus left %d; want %d, %d", i, pair, s.Credit, s.BonusLeft, want, bonusLeft)
@@ -176,9 +179,12 @@ func TestSlot(t *testing.T) {
 	// three coins triple the jackpot's and boost every other three of a kind).
 	for i, p := range []bets.Prize{bets.PrizeJackpot, bets.PrizeBig, bets.PrizeMid, bets.PrizeRefund, bets.PrizeRengar, bets.PrizeLose, bets.PrizeTax, bets.PrizeSivir, bets.PrizeTaxGold} {
 		want := float64(rules.Chances[i]) / 1000
-		if i == 0 {
+		switch {
+		case i == 0:
 			want *= coins
-		} else {
+		case p == bets.PrizeLose || p == bets.PrizeTax || p == bets.PrizeSivir || p == bets.PrizeTaxGold:
+			want *= float64(100+rules.BadBoostPercent) / 100
+		default:
 			want *= float64(100+rules.BoostPercent) / 100
 		}
 		got := float64(counts[p]) / spins

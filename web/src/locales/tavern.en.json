@@ -158,8 +158,8 @@
     "max": "MAX",
     "tiers": {
       "one": "Only three of a kind pays. A pair is just a near miss.",
-      "more": "Prizes ×{{times}}. Three of a kind {{boost}}% likelier — the good and the bad.",
-      "max": "Prizes ×{{times}}, same odds. A pair counts too: {{share}}% of the prize, or of the penalty."
+      "more": "Prizes ×{{times}}, penalties ×{{penalty}}. A good three of a kind {{boost}}% likelier, a bad one {{bad}}% likelier.",
+      "max": "Same as 2 coins, but a pair counts too: a good one pays half the prize, a bad one takes the plain penalty."
     },
     "pull": "Spin ({{cost}} Krakens)",
     "pullFree": "Spin for free",
@@ -207,15 +207,14 @@
     },
     "paytable": "Paytable",
     "paytableHead": {
-      "three": "Three",
-      "two": "Two ({{max}})",
+      "three": "Three (1 coin)",
+      "two": "Two (MAX)",
       "chance": "Chance"
     },
     "pays": {
       "jackpot": "the jackpot",
       "jackpotPair": "{{n}}% of the jackpot",
       "plus": "+{{n}}",
-      "plusCoin": "+{{n}} a coin",
       "minus": "−{{n}}",
       "refund": "the spin back",
       "nothing": "nothing",
@@ -223,7 +222,7 @@
       "spins_one": "{{count}} free spin",
       "spins_other": "{{count}} free spins"
     },
-    "paytableNote": "Every week has its own jackpot: it starts at {{n}} and grows with everyone — 1 Kraken a spin, everything the machine takes and {{daily}} more a day. A closed week nobody hit joins the queue; the next hit takes the oldest queued one, or this week's (which starts over). With 3 coins the jackpot chance triples.",
+    "paytableNote": "Every week has its own jackpot: it starts at {{n}} and grows with everyone — 1 Kraken a spin, everything the machine takes and {{daily}} more a day. A closed week nobody hit joins the queue; the next hit takes the oldest queued one, or this week's (which starts over). With 3 coins the jackpot chance triples. With 2 or 3 coins a good three of a kind pays ×{{times}} and a bad one takes ×{{penalty}}.",
     "season_zero": "You have not spun this season yet.",
     "season_one": "{{spins}} spin this season, {{net}} against the machine.",
     "season_other": "{{spins}} spins this season, {{net}} against the machine."

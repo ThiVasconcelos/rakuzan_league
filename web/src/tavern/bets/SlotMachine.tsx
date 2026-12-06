@@ -250,8 +250,10 @@ export function SlotMachine({ table, onTable }: Props) {
                 <span className="slot__tier-cost">{n(rules.slot.spin * c)}</span>
                 <span>
                   {t(`machine.tiers.${c === 1 ? 'one' : c === rules.slot.maxCoins ? 'max' : 'more'}`, {
-                    times: n(c),
+                    times: n(rules.slot.prizeTimes),
+                    penalty: n(rules.slot.penaltyTimes),
                     boost: n(rules.slot.boostPercent),
+                    bad: n(rules.slot.badBoostPercent),
                     share: n(rules.slot.pairShare),
                   })}
                 </span>
@@ -356,18 +358,19 @@ function Paytable({ table, n }: { table: Table; n: (v: number) => string }) {
   const { t } = useTranslation('tavern')
   const r = table.rules.slot
   const pct = (tenths: number) => n(tenths / 10) + '%'
-  // The pair column is what MAX coins pay: the share of three at MAX.
-  const share = (three: number) => Math.max(Math.floor((three * r.pairShare) / 100), 1)
+  // Three at one coin (×prizeTimes / ×penaltyTimes from two coins on); a
+  // pair at MAX: a good one its share of three (×prizeTimes), a bad one
+  // the plain penalty.
   const rows: { symbol: Symbol; three: string; two: string; chance: string }[] = [
     { symbol: 'velkoz', three: t('machine.pays.jackpot'), two: t('machine.pays.jackpotPair', { n: n(r.pairVelkozPercent) }), chance: pct(r.chances[0]) },
-    { symbol: 'gragas', three: t('machine.pays.plusCoin', { n: n(r.big) }), two: t('machine.pays.plus', { n: n(share(r.big * r.maxCoins)) }), chance: pct(r.chances[1]) },
-    { symbol: 'kaisa', three: t('machine.pays.plusCoin', { n: n(r.mid) }), two: t('machine.pays.plus', { n: n(share(r.mid * r.maxCoins)) }), chance: pct(r.chances[2]) },
+    { symbol: 'gragas', three: t('machine.pays.plus', { n: n(r.big) }), two: t('machine.pays.plus', { n: n((r.big * r.prizeTimes * r.pairShare) / 100) }), chance: pct(r.chances[1]) },
+    { symbol: 'kaisa', three: t('machine.pays.plus', { n: n(r.mid) }), two: t('machine.pays.plus', { n: n((r.mid * r.prizeTimes * r.pairShare) / 100) }), chance: pct(r.chances[2]) },
     { symbol: 'ball', three: t('machine.pays.refund'), two: t('machine.pays.nothing'), chance: pct(r.chances[3]) },
     { symbol: 'rengar', three: t('machine.pays.spins', { count: r.bonusSpins }), two: t('machine.pays.spins', { count: 1 }), chance: pct(r.chances[4]) },
-    { symbol: 'teemo', three: t('machine.pays.minus', { n: n(r.lose) }), two: t('machine.pays.minus', { n: n(share(r.lose)) }), chance: pct(r.chances[5]) },
-    { symbol: 'garen', three: t('machine.pays.tax', { n: n(r.taxPercent) }), two: t('machine.pays.tax', { n: n((r.taxPercent * r.pairShare) / 100) }), chance: pct(r.chances[6]) },
-    { symbol: 'sivir', three: t('machine.pays.minus', { n: n(r.sivir) }), two: t('machine.pays.minus', { n: n(share(r.sivir)) }), chance: pct(r.chances[7]) },
-    { symbol: 'gareng', three: t('machine.pays.tax', { n: n(r.taxGold) }), two: t('machine.pays.tax', { n: n((r.taxGold * r.pairShare) / 100) }), chance: pct(r.chances[8]) },
+    { symbol: 'teemo', three: t('machine.pays.minus', { n: n(r.lose) }), two: t('machine.pays.minus', { n: n(r.lose) }), chance: pct(r.chances[5]) },
+    { symbol: 'garen', three: t('machine.pays.tax', { n: n(r.taxPercent) }), two: t('machine.pays.tax', { n: n(r.taxPercent) }), chance: pct(r.chances[6]) },
+    { symbol: 'sivir', three: t('machine.pays.minus', { n: n(r.sivir) }), two: t('machine.pays.minus', { n: n(r.sivir) }), chance: pct(r.chances[7]) },
+    { symbol: 'gareng', three: t('machine.pays.tax', { n: n(r.taxGold) }), two: t('machine.pays.tax', { n: n(r.taxGold) }), chance: pct(r.chances[8]) },
   ]
   return (
     <details className="slot__paytable">
@@ -376,7 +379,7 @@ function Paytable({ table, n }: { table: Table; n: (v: number) => string }) {
         <span />
         <span />
         <span>{t('machine.paytableHead.three')}</span>
-        <span>{t('machine.paytableHead.two', { max: t('machine.max') })}</span>
+        <span>{t('machine.paytableHead.two')}</span>
         <span className="slot__paytable-chance">{t('machine.paytableHead.chance')}</span>
       </div>
       <ul>
@@ -397,7 +400,9 @@ function Paytable({ table, n }: { table: Table; n: (v: number) => string }) {
           </li>
         ))}
       </ul>
-      <p className="bet-screen__aside">{t('machine.paytableNote', { n: n(r.jackpotSeed), daily: n(r.jackpotDaily) })}</p>
+      <p className="bet-screen__aside">
+        {t('machine.paytableNote', { n: n(r.jackpotSeed), daily: n(r.jackpotDaily), times: n(r.prizeTimes), penalty: n(r.penaltyTimes) })}
+      </p>
     </details>
   )
 }

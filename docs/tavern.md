@@ -131,13 +131,19 @@ rules live in `bets.SlotRules`; every value is adjustable.
   2026-12-06: "colocar mais moedas"), and the coins are tiers, not just a
   multiplier (the user, later that night):
   - **1 coin (5):** only three of a kind pays; a pair is a near miss.
-  - **2 coins (10):** prizes ×2 (penalties do not scale); every three of a
-    kind, good or bad, is **25% likelier** (`BoostPercent`).
-  - **3 coins, MAX (15):** prizes ×3, the same boosted odds, and **a pair
-    counts**: it pays or takes **25% of what three would** (`PairShare`;
-    the penalties' 25% too, Garen's tax 1.25%); two Vel'Koz pay 5% of the
-    week's pot (at least 10), two Rengar one free spin, two balls nothing.
-  The jackpot's chance is per coin on top (three coins, three times it).
+  - **2 coins (10):** prizes ×2 (`PrizeTimes`), **penalties ×3**
+    (`PenaltyTimes`: −30, −105, the taxes 15% and 30%); a good three of a
+    kind is **25% likelier** (`BoostPercent`), a bad one **50% likelier**
+    (`BadBoostPercent`) — the user: "a ruim é 3x na ficha de 10, e as
+    coisas ruins ficam com chance maior".
+  - **3 coins, MAX (15):** the same multipliers and odds as two coins
+    ("não é prêmio 3x"), and **a pair counts**: a good pair pays **half**
+    of what three would (`PairShare` 50, on the ×2 prize: two Gragas 100,
+    two golden Kai'Sa 25), a bad pair takes the **plain penalty** (×1:
+    −10, −35, 5%, 10%); two Vel'Koz pay 5% of the week's pot (at least
+    10), two Rengar one free spin, two balls nothing.
+  The jackpot's chance is per coin on top (three coins, three times it);
+  the ball still pays the spin back (5 per coin).
   Three reels. The **first spin of each day is free** (one coin; the day
   in the season's time zone): a reason to come back.
 - **Symbols and payouts** (the credit comes on top of the spin's cost,

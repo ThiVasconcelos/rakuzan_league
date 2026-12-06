@@ -1679,7 +1679,7 @@ readable HTML, never part of the 3D render. Styles: `web/src/tavern/tavern.css`.
   "FREE SPINS!" in `--color-success` as banners; Rengar's free-spin mode
   turns the bulbs green and gold. Under the coin picker, one line per
   tier (its cost in gold, what it changes), the picked one on a gold tint
-  (`aria-current`). The paytable gains a "Two (MAX)" column.
+  (`aria-current`). The paytable reads "Three (1 coin)" and "Two (MAX)".
 - **The alley's rich:** a `.table` — rank (ties share it), player, Krakens
   in gold, right-aligned; the only richest gets a `gold` "Baron of
   Bilgewater, for now" chip, the viewer's row an accent tint and a "You"

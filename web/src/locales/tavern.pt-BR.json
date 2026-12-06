@@ -158,8 +158,8 @@
     "max": "MAX",
     "tiers": {
       "one": "Só três iguais paga. Dois iguais é só um \"quase\".",
-      "more": "Prêmios ×{{times}}. Trinca {{boost}}% mais fácil — a boa e a ruim.",
-      "max": "Prêmios ×{{times}}, mesmas chances. Dois iguais também valem: {{share}}% do prêmio, ou do castigo."
+      "more": "Prêmios ×{{times}}, castigos ×{{penalty}}. Trinca boa {{boost}}% mais fácil, trinca ruim {{bad}}% mais fácil.",
+      "max": "Igual às 2 fichas, mas dois iguais também valem: a boa paga metade do prêmio, a ruim cobra o castigo normal."
     },
     "pull": "Girar ({{cost}} Krakens)",
     "pullFree": "Girar de graça",
@@ -207,15 +207,14 @@
     },
     "paytable": "Tabela de prêmios",
     "paytableHead": {
-      "three": "Três",
-      "two": "Dois ({{max}})",
+      "three": "Três (1 ficha)",
+      "two": "Dois (MAX)",
       "chance": "Chance"
     },
     "pays": {
       "jackpot": "o jackpot",
       "jackpotPair": "{{n}}% do jackpot",
       "plus": "+{{n}}",
-      "plusCoin": "+{{n}} por ficha",
       "minus": "−{{n}}",
       "refund": "o giro de volta",
       "nothing": "nada",
@@ -223,7 +222,7 @@
       "spins_one": "{{count}} giro grátis",
       "spins_other": "{{count}} giros grátis"
     },
-    "paytableNote": "Cada semana tem seu jackpot: começa em {{n}} e cresce com todo mundo — 1 Kraken por giro, tudo que a máquina toma e mais {{daily}} por dia. Semana fechada sem acerto vai pra fila; o próximo acerto leva o mais antigo da fila, ou o da semana (que recomeça). Com 3 fichas a chance de jackpot é o triplo.",
+    "paytableNote": "Cada semana tem seu jackpot: começa em {{n}} e cresce com todo mundo — 1 Kraken por giro, tudo que a máquina toma e mais {{daily}} por dia. Semana fechada sem acerto vai pra fila; o próximo acerto leva o mais antigo da fila, ou o da semana (que recomeça). Com 3 fichas a chance de jackpot é o triplo. Com 2 ou 3 fichas, trinca boa paga ×{{times}} e trinca ruim cobra ×{{penalty}}.",
     "season_zero": "Você ainda não girou nesta temporada.",
     "season_one": "{{spins}} giro nesta temporada, saldo com a máquina: {{net}}.",
     "season_other": "{{spins}} giros nesta temporada, saldo com a máquina: {{net}}."
