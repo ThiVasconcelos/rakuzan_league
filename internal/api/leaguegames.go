@@ -13,6 +13,8 @@ import (
 	"github.com/ThiVasconcelos/rakuzan_league/internal/cards"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/ingest"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/mvp"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/stats"
 )
 
 // Championship games (docs/league_rules.md, Championship games): a series'
@@ -79,6 +81,16 @@ type seriesGameView struct {
 	Duration     int            `json:"duration"` // seconds
 	PlayedAt     string         `json:"playedAt"`
 	Players      []gameLineView `json:"players"` // blue side first, by lane
+	// The win and loss standouts (stats.BuildStandouts); null while the
+	// series' MVP poll is open (the list says so) or without league means.
+	Standouts *stats.GameStandouts `json:"standouts"`
+}
+
+// seriesGamesView is the body of GET /api/series/{id}/games: the games and,
+// when the standouts are withheld, why ("poll_open").
+type seriesGamesView struct {
+	Games           []seriesGameView `json:"games"`
+	StandoutsHidden *string          `json:"standoutsHidden"`
 }
 
 type gameLineView struct {
@@ -135,19 +147,48 @@ func gamePath(w http.ResponseWriter, r *http.Request) (seriesID int64, number in
 	return seriesID, number, true
 }
 
-// seriesGames returns {"games": [SeriesGame]}, by number — what the game
-// page shows and the admin panel edits.
+// seriesGames returns {"games": [SeriesGame], "standoutsHidden"}, by number
+// — what the game page shows and the admin panel edits. The standouts
+// (docs/players.md, Stats views — item 5) show once the series' MVP poll
+// has closed, so the vote is not led.
 func (s *server) seriesGames(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id", codeInvalidSeriesID)
 	if !ok {
 		return
 	}
 	games, err := league.Games(r.Context(), s.db, id)
-	views := make([]seriesGameView, 0, len(games))
-	for _, g := range games {
-		views = append(views, newSeriesGameView(g))
+	view := seriesGamesView{Games: make([]seriesGameView, 0, len(games))}
+	var standouts map[int]stats.GameStandouts
+	if err == nil {
+		standouts, err = stats.BuildStandouts(r.Context(), s.db, id)
 	}
-	s.writeGame(w, http.StatusOK, map[string][]seriesGameView{"games": views}, err)
+	if err == nil && len(games) > 0 {
+		view.StandoutsHidden, err = s.standoutsHidden(r, id)
+	}
+	for _, g := range games {
+		v := newSeriesGameView(g)
+		if st, ok := standouts[g.Number]; ok && view.StandoutsHidden == nil && (st.Win != nil || st.Loss != nil) {
+			v.Standouts = &st
+		}
+		view.Games = append(view.Games, v)
+	}
+	s.writeGame(w, http.StatusOK, view, err)
+}
+
+// standoutsHidden says why a series' standouts are withheld: "poll_open"
+// while its MVP poll is open; nil otherwise (closed, or no poll).
+func (s *server) standoutsHidden(r *http.Request, seriesID int64) (*string, error) {
+	polls, err := mvp.Polls(r.Context(), s.db, 0, s.now())
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range polls {
+		if p.Scope == mvp.ScopeSeries && p.SeriesID == seriesID && !p.Closed {
+			reason := "poll_open"
+			return &reason, nil
+		}
+	}
+	return nil, nil
 }
 
 // scoreboardBody is a typed game: playedAt null takes the series' agreed

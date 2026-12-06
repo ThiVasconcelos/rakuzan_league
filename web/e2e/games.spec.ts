@@ -262,8 +262,13 @@ async function fakeSeriesGames(page: Page, request: APIRequestContext) {
     ),
   })
   await page.route('**/api/season', (route) => answer(route, { json: season }))
-  await page.route(`**/api/series/${first.id}/games`, (route) => answer(route, { json: { games: [game(1, first.teamA), game(2, first.teamB)] } }))
-  return { first, a: team(first.teamA), b: team(first.teamB) }
+  // Game 2's standouts: team B's top won it, team A's jungle stood out losing.
+  const games = [
+    { ...game(1, first.teamA), standouts: null },
+    { ...game(2, first.teamB), standouts: { win: { playerId: team(first.teamB).roster[0].playerId, score: 1.42 }, loss: { playerId: team(first.teamA).roster[1].playerId, score: 1.1 } } },
+  ]
+  await page.route(`**/api/series/${first.id}/games`, (route) => answer(route, { json: { games, standoutsHidden: null } }))
+  return { first, a: team(first.teamA), b: team(first.teamB), games }
 }
 
 test('shows a championship game lane by lane, from the series card', async ({ page, request }) => {
@@ -295,16 +300,30 @@ test('shows a championship game lane by lane, from the series card', async ({ pa
   await expect(top).toContainText('+1,2 mil ouro · +30 CS · +3 mil dano')
   await expect(page.getByText(`Totais · ${b.name}`)).toBeVisible()
   await expect(page.getByText(`Totais · ${a.name}`)).toBeVisible()
+  // The standouts: a chip on each line, the pair in a line above the lanes.
+  await expect(top.getByText('Destaque da vitória')).toHaveAttribute('title', '1,42× a média da liga na posição, pelas linhas deste jogo.')
+  await expect(page.locator('.lane').nth(1).getByText('Destaque da derrota')).toBeVisible()
+  await expect(page.getByText(`Destaque da vitória: ${b.roster[0].nickname} · Destaque da derrota: ${a.roster[1].nickname}`)).toBeVisible()
   expect(await overflow(page)).toBe(0)
   await page.setViewportSize({ width: 320, height: 700 })
   expect(await overflow(page)).toBe(0)
   await expect(page.locator('.game-page__bar').getByRole('link', { name: 'Jogos' })).toHaveAttribute('href', '/#schedule')
 })
 
+test('withholds the standouts while the series MVP poll is open', async ({ page, request }) => {
+  const { first, games } = await fakeSeriesGames(page, request)
+  await page.route(`**/api/series/${first.id}/games`, (route) =>
+    answer(route, { json: { games: games.map((g) => ({ ...g, standouts: null })), standoutsHidden: 'poll_open' } }),
+  )
+  await page.goto(`/jogos/${first.id}?jogo=2`)
+  await expect(page.getByText('Os destaques da vitória e da derrota aparecem quando a votação de MVP da série fechar.')).toBeVisible()
+  await expect(page.getByText('Destaque da vitória')).toHaveCount(0)
+})
+
 test('says when a series has no game yet, and when it does not exist', async ({ page, request }) => {
   const season = await (await request.get('/api/season')).json()
   const first = season.stages[0].series[0] as SeasonSeries
-  await page.route(`**/api/series/${first.id}/games`, (route) => answer(route, { json: { games: [] } }))
+  await page.route(`**/api/series/${first.id}/games`, (route) => answer(route, { json: { games: [], standoutsHidden: null } }))
   await page.goto(`/jogos/${first.id}`)
   await expect(page.getByText('Nenhum jogo registrado nesta série ainda.')).toBeVisible()
   await page.goto('/jogos/999')

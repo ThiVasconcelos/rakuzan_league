@@ -13,7 +13,7 @@ import { LANES, type Lane } from '../players/api'
 import { championIcon, formatValue } from '../players/card'
 import { PLAYERS_PATH } from '../routes'
 import { stageTitle, teamStyle } from '../season'
-import { fetchSeriesGames, type GameLine, type GamesCode, gamesErrorOf, type SeriesGame } from './api'
+import { fetchSeriesGames, type GameLine, type GamesCode, gamesErrorOf, type SeriesGame, type Standout } from './api'
 import './games.css'
 
 // The championship game page (docs/players.md, Stats views; design-manual
@@ -27,7 +27,7 @@ import './games.css'
 type GamesState =
   | { status: 'loading' }
   | { status: 'error'; code: GamesCode; forId: number }
-  | { status: 'ready'; games: SeriesGame[]; forId: number }
+  | { status: 'ready'; games: SeriesGame[]; standoutsHidden: 'poll_open' | null; forId: number }
 
 const GAME_PARAM = 'jogo'
 const compact = { notation: 'compact', maximumFractionDigits: 1 } as const
@@ -45,7 +45,7 @@ export default function GamePage() {
     if (!valid) return
     let gone = false
     fetchSeriesGames(id).then(
-      ({ games }) => !gone && setAnswer({ status: 'ready', games, forId: id }),
+      ({ games, standoutsHidden }) => !gone && setAnswer({ status: 'ready', games, standoutsHidden, forId: id }),
       (err: unknown) => !gone && setAnswer({ status: 'error', code: gamesErrorOf(err).code, forId: id }),
     )
     return () => {
@@ -88,7 +88,16 @@ export default function GamePage() {
       body = <p className="game-page__empty">{t('page.notFound')}</p>
     } else {
       const teams = new Map(seasonState.season.teams.map((team) => [team.id, team]))
-      body = <SeriesGames stage={found.stage} series={found.series} teams={teams} timeZone={seasonState.season.timezone} games={state.games} />
+      body = (
+        <SeriesGames
+          stage={found.stage}
+          series={found.series}
+          teams={teams}
+          timeZone={seasonState.season.timezone}
+          games={state.games}
+          standoutsHidden={state.standoutsHidden}
+        />
+      )
     }
   }
 
@@ -123,9 +132,10 @@ interface GamesProps {
   teams: Map<number, Team>
   timeZone: string
   games: SeriesGame[]
+  standoutsHidden: 'poll_open' | null
 }
 
-function SeriesGames({ stage, series, teams, timeZone, games }: GamesProps) {
+function SeriesGames({ stage, series, teams, timeZone, games, standoutsHidden }: GamesProps) {
   const { t } = useTranslation('games')
   const { t: tc } = useTranslation()
   const [params, setParams] = useSearchParams()
@@ -159,14 +169,21 @@ function SeriesGames({ stage, series, teams, timeZone, games }: GamesProps) {
               </button>
             ))}
           </div>
-          {game && <GameView game={game} teams={teams} timeZone={timeZone} />}
+          {game && <GameView game={game} teams={teams} timeZone={timeZone} standoutsHidden={standoutsHidden} />}
         </>
       )}
     </>
   )
 }
 
-function GameView({ game, teams, timeZone }: { game: SeriesGame; teams: Map<number, Team>; timeZone: string }) {
+interface GameViewProps {
+  game: SeriesGame
+  teams: Map<number, Team>
+  timeZone: string
+  standoutsHidden: 'poll_open' | null
+}
+
+function GameView({ game, teams, timeZone, standoutsHidden }: GameViewProps) {
   const { t, i18n } = useTranslation(['games', 'players', 'translation'])
   const lng = i18n.language
   const blue = teams.get(game.blueTeamId)
@@ -175,6 +192,14 @@ function GameView({ game, teams, timeZone }: { game: SeriesGame; teams: Map<numb
   const winner = teams.get(game.winnerTeamId)
   const maxDamage = Math.max(1, ...game.players.map((p) => p.damage))
   const line = (teamId: number | undefined, lane: Lane) => game.players.find((p) => p.teamId === teamId && p.position === lane)
+  // The standout of a line's side, when it is that line.
+  const standoutOf = (l: GameLine | undefined): { kind: 'win' | 'loss'; standout: Standout } | undefined => {
+    if (!l || !game.standouts) return undefined
+    if (game.standouts.win?.playerId === l.playerId) return { kind: 'win', standout: game.standouts.win }
+    if (game.standouts.loss?.playerId === l.playerId) return { kind: 'loss', standout: game.standouts.loss }
+    return undefined
+  }
+  const named = (id: number | undefined) => game.players.find((p) => p.playerId === id)?.nickname ?? ''
 
   return (
     <section className="game-page__game" aria-label={t('tabs.game', { number: game.number })}>
@@ -186,6 +211,18 @@ function GameView({ game, teams, timeZone }: { game: SeriesGame; teams: Map<numb
         {' · '}
         {t(`meta.source.${game.source}`)}
       </p>
+      {game.standouts ? (
+        <p className="game-page__note">
+          {[
+            game.standouts.win && t('standout.line.win', { player: named(game.standouts.win.playerId) }),
+            game.standouts.loss && t('standout.line.loss', { player: named(game.standouts.loss.playerId) }),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      ) : (
+        standoutsHidden === 'poll_open' && <p className="game-page__note">{t('standout.hidden')}</p>
+      )}
       <div className="lane-sides">
         <SideHead side="blue" team={blue} won={game.winnerTeamId === blue?.id} />
         <SideHead side="red" team={red} won={red !== undefined && game.winnerTeamId === red.id} />
@@ -197,8 +234,8 @@ function GameView({ game, teams, timeZone }: { game: SeriesGame; teams: Map<numb
           return (
             <div key={lane} className="lane">
               <span className="lane__name">{t(`position.${lane}`, { ns: 'translation' })}</span>
-              <LineCell side="blue" team={blue} line={a} against={b} maxDamage={maxDamage} />
-              <LineCell side="red" team={red} line={b} against={a} maxDamage={maxDamage} />
+              <LineCell side="blue" team={blue} line={a} against={b} maxDamage={maxDamage} standout={standoutOf(a)} />
+              <LineCell side="red" team={red} line={b} against={a} maxDamage={maxDamage} standout={standoutOf(b)} />
             </div>
           )
         })}
@@ -232,11 +269,12 @@ interface CellProps {
   line?: GameLine
   against?: GameLine // the lane opponent, for the differences
   maxDamage: number
+  standout?: { kind: 'win' | 'loss'; standout: Standout } // when this line is its side's standout
 }
 
 // One player's line of a lane: champion, nickname (a link to the player
 // page), the numbers, then the differences against the lane opponent.
-function LineCell({ side, team, line, against, maxDamage }: CellProps) {
+function LineCell({ side, team, line, against, maxDamage, standout }: CellProps) {
   const { t, i18n } = useTranslation(['games', 'players'])
   const lng = i18n.language
   if (!line) return <p className={`lane__side lane__side--${side} lane__side--missing`}>{t('lane.missing')}</p>
@@ -263,6 +301,11 @@ function LineCell({ side, team, line, against, maxDamage }: CellProps) {
             {line.nickname}
           </Link>
         </span>
+        {standout && (
+          <span className="chip chip--gold lane__standout" title={t('standout.tip', { score: formatNumber(standout.standout.score, lng, { maximumFractionDigits: 2 }) })}>
+            {t(`standout.${standout.kind}`)}
+          </span>
+        )}
       </span>
       <span className="lane__stats">
         {stat(t('games.kda', { ns: 'players' }), t('games.kdaLong', { ns: 'players' }), t('games.kdaValue', { ns: 'players', kills: line.kills, deaths: line.deaths, assists: line.assists }))}

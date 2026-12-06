@@ -14,6 +14,19 @@ export interface SeriesGame {
   duration: number // seconds
   playedAt: string
   players: GameLine[] // blue side first, by lane
+  standouts: { win: Standout | null; loss: Standout | null } | null // null while withheld or without league means
+}
+
+// A side's standout: the line scored highest against the league's means at
+// its position (1 = the mean).
+export interface Standout {
+  playerId: number
+  score: number
+}
+
+export interface SeriesGames {
+  games: SeriesGame[]
+  standoutsHidden: 'poll_open' | null // why the standouts are withheld
 }
 
 export interface GameLine {
@@ -38,6 +51,6 @@ export type GamesCode = (typeof GAMES_CODES)[number] | 'internal' | 'network'
 
 const api = apiClient(GAMES_CODES)
 
-export const fetchSeriesGames = (seriesId: number) => api.call<{ games: SeriesGame[] }>('GET', `/api/series/${seriesId}/games`)
+export const fetchSeriesGames = (seriesId: number) => api.call<SeriesGames>('GET', `/api/series/${seriesId}/games`)
 
 export const gamesErrorOf = api.errorOf

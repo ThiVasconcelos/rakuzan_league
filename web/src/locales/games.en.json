@@ -25,6 +25,16 @@
     "red": "Red side",
     "of": "{{side}} · {{team}}"
   },
+  "standout": {
+    "win": "Win standout",
+    "loss": "Loss standout",
+    "tip": "{{score}}× the league's mean at the position, from this game's lines.",
+    "line": {
+      "win": "Win standout: {{player}}",
+      "loss": "Loss standout: {{player}}"
+    },
+    "hidden": "The win and loss standouts show once the series' MVP poll closes."
+  },
   "lane": {
     "note": "End-of-game differences against the opponent in the same lane: gold, CS and damage to champions.",
     "notRecorded": "not recorded",

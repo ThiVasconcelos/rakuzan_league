@@ -295,9 +295,16 @@ each follows the role strip and the ranked × championship split.
    known only when the gold on both sides is; championship from the typed
    lines). Per game only, never averaged across games to compare
    players.
-5. **Win and loss standout per championship game:** each line scored
-   against the league's mean at its position (so a support can stand
-   out), shown after the series' MVP poll closes.
+5. **Win and loss standout per championship game** — **built
+   2026-12-06**: each line scored against the league's mean at its
+   position (kill participation, damage share, CS, gold and vision per
+   minute as ratios to the mean, deaths per minute inverted, each capped
+   at 3; the score is their mean, 1 = the league's mean there; means need
+   3 players with counting lines at the position), the best line of the
+   winning side and of the losing side; a gold chip on the lane row and a
+   line above the lanes on the game page. Withheld while the series' MVP
+   poll is open (`standoutsHidden: "poll_open"`), so the vote is not led;
+   shown once it closes, or when the series has no poll.
 6. **Played together:** league players who queued together in ranked —
    shown only when both players opt in (it reveals who someone queues
    with); never called "duo".

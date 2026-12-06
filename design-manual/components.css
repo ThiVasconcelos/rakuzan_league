@@ -3897,6 +3897,11 @@ th[aria-sort="ascending"] .sort-button .icon {
   font: var(--font-caption);
 }
 
+/* The side's standout, beside the champion and the name. */
+.lane__standout {
+  flex: none;
+}
+
 .lane__stats {
   display: flex;
   flex-wrap: wrap;

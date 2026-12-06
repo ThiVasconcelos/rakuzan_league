@@ -172,8 +172,20 @@ func TestAdminScoreboard(t *testing.T) {
 		t.Errorf("games = %v", list)
 	}
 	// The same games, public, for the game page; the season counts them.
-	if status, public := h.send(http.MethodGet, "/api/series/1/games", "", nil); status != http.StatusOK || len(public["games"].([]any)) != 1 {
-		t.Errorf("public games = %d %v", status, public)
+	// Standouts: withheld while the series' MVP poll is open (the result
+	// opened it), then none — one game's players at each position give no
+	// league means.
+	status, public := h.send(http.MethodGet, "/api/series/1/games", "", nil)
+	if status != http.StatusOK || len(public["games"].([]any)) != 1 || public["standoutsHidden"] != "poll_open" ||
+		public["games"].([]any)[0].(map[string]any)["standouts"] != nil {
+		t.Errorf("public games with the poll open = %d standoutsHidden %v", status, public["standoutsHidden"])
+	}
+	if _, err := h.db.Exec(`UPDATE mvp_polls SET closes_at = '2000-01-01T00:00:00Z' WHERE series_id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if _, public = h.send(http.MethodGet, "/api/series/1/games", "", nil); public["standoutsHidden"] != nil ||
+		public["games"].([]any)[0].(map[string]any)["standouts"] != nil {
+		t.Errorf("with the poll closed: standoutsHidden = %v, want null and no standout", public["standoutsHidden"])
 	}
 	if status, body := h.send(http.MethodGet, "/api/series/999/games", "", nil); status != http.StatusNotFound || body["error"] != "series_not_found" {
 		t.Errorf("public unknown series = %d %v", status, body)

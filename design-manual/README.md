@@ -917,8 +917,14 @@ title), CS, gold, vision, then the end-of-game differences against the
 lane opponent, signed ("+1.2K gold · −12 CS · +3.1K damage"): the one
 exception to "no other participant's data" — both are league players in
 a championship game. A share a typed scoreboard cannot give reads "not
-recorded", never 0; a lane with no line says so. Numbers never wrap; the
-page never scrolls sideways at 320px.
+recorded", never 0; a lane with no line says so. The game's two
+standouts (docs/players.md, Stats views — item 5) — the line scored
+highest against the league's means at its position on the winning side
+and on the losing side — wear a gold chip beside the name ("Win
+standout", "Loss standout", the score in the title: "1.42× the league's
+mean at the position") and are named in a line above the lanes; while
+the series' MVP poll is open that line says they come once it closes.
+Numbers never wrap; the page never scrolls sideways at 320px.
 
 ### Records
 

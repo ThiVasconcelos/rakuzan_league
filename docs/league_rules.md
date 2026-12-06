@@ -791,7 +791,7 @@ body; `SeriesGame` below):
 
 | Endpoint | Answer |
 |---|---|
-| `GET /api/series/{id}/games` | `{games: [SeriesGame]}`, by number — the game page (docs/players.md, Stats views); the season's `series[].games` counts them |
+| `GET /api/series/{id}/games` | `{games: [SeriesGame], standoutsHidden: "poll_open" \| null}`, by number — the game page (docs/players.md, Stats views); the season's `series[].games` counts them; each game adds `standouts: {win: {playerId, score}, loss: {…}} \| null`, withheld while the series' MVP poll is open |
 | `GET /api/admin/series/{id}/games` | the same, for the admin panel |
 | `PUT /api/admin/series/{id}/games/{n}/scoreboard` | 200 `SeriesGame`; body `{blueTeamId, winnerTeamId, duration, playedAt \| null, players: [{playerId, teamId, position, championId, kills, deaths, assists, cs, gold, damage, visionScore}]}` (10 lines); `playedAt` null takes the series' agreed time, else now |
 | `PUT /api/admin/series/{id}/games/{n}/match` | 200 `SeriesGame`; body `{matchId}` — `BR1_<digits>` (prefix in any case) or the digits alone |

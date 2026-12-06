@@ -25,6 +25,16 @@
     "red": "Lado vermelho",
     "of": "{{side}} · {{team}}"
   },
+  "standout": {
+    "win": "Destaque da vitória",
+    "loss": "Destaque da derrota",
+    "tip": "{{score}}× a média da liga na posição, pelas linhas deste jogo.",
+    "line": {
+      "win": "Destaque da vitória: {{player}}",
+      "loss": "Destaque da derrota: {{player}}"
+    },
+    "hidden": "Os destaques da vitória e da derrota aparecem quando a votação de MVP da série fechar."
+  },
   "lane": {
     "note": "Diferenças no fim do jogo contra o adversário da mesma rota: ouro, CS e dano a campeões.",
     "notRecorded": "não registrado",
