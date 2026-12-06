@@ -34,11 +34,11 @@ const (
 	GameMaxDuration = 90 * 60
 )
 
-// teamLines is how many players a team fields in a game: one per lane.
-const teamLines = 5
+// TeamLines is how many players a team fields in a game: one per lane.
+const TeamLines = 5
 
 // lanePositions are the positions a game line takes, in roster order.
-var lanePositions = Positions[:teamLines]
+var lanePositions = Positions[:TeamLines]
 
 // SeriesGame is one championship game of a series. MatchID is empty for a
 // typed scoreboard.
@@ -84,14 +84,17 @@ type Scoreboard struct {
 }
 
 // MatchGame is a Riot match read for attaching: each line's PUUID and side
-// (Blue) are mapped to the series' rosters; an empty Position takes the
+// (Blue) are mapped to the series' rosters, its TeamID (the match's own
+// team id until then) to the league team; an empty Position takes the
 // player's roster lane.
 type MatchGame struct {
-	MatchID  string
-	Duration int
-	PlayedAt time.Time
-	BlueWon  bool
-	Lines    []MatchLine
+	MatchID        string
+	QueueID        int    // 0: a custom or tournament-code game
+	TournamentCode string // the code a tournament-code game was played with
+	Duration       int
+	PlayedAt       time.Time
+	BlueWon        bool
+	Lines          []MatchLine
 }
 
 type MatchLine struct {
@@ -205,11 +208,11 @@ func SaveScoreboard(ctx context.Context, db *sql.DB, seriesID int64, number int,
 		return SeriesGame{}, err
 	}
 	g := SeriesGame{Number: number, BlueTeamID: sb.BlueTeamID, WinnerTeamID: sb.WinnerTeamID,
-		Duration: sb.Duration, PlayedAt: instant(l.playedAt(sb.PlayedAt, now)), Lines: slices.Clone(sb.Lines)}
+		Duration: sb.Duration, PlayedAt: Instant(l.playedAt(sb.PlayedAt, now)), Lines: slices.Clone(sb.Lines)}
 	for i := range g.Lines { // typed lines carry no share
 		g.Lines[i].KillParticipation, g.Lines[i].DamageShare = nil, nil
 	}
-	setShares(g.Lines)
+	SetShares(g.Lines)
 	err = inTx(ctx, db, func(tx *sql.Tx) error {
 		if err := onRosters(ctx, tx, g.Lines); err != nil {
 			return err
@@ -306,7 +309,7 @@ func (l located) checkScoreboard(sb Scoreboard) error {
 	}
 	inSeries := func(team int64) bool { return team == a || team == b }
 	if !inSeries(sb.BlueTeamID) || !inSeries(sb.WinnerTeamID) ||
-		sb.Duration < GameMinDuration || sb.Duration > GameMaxDuration || len(sb.Lines) != 2*teamLines {
+		sb.Duration < GameMinDuration || sb.Duration > GameMaxDuration || len(sb.Lines) != 2*TeamLines {
 		return ErrInvalidScoreboard
 	}
 	type slot struct {
@@ -333,9 +336,9 @@ func (l located) checkScoreboard(sb Scoreboard) error {
 	return nil // ten distinct slots over two teams and five lanes: five per team
 }
 
-// setShares computes each line's kill participation and damage share
+// SetShares computes each line's kill participation and damage share
 // missing (all of a typed scoreboard's) from its team's totals.
-func setShares(lines []GameLine) {
+func SetShares(lines []GameLine) {
 	kills, damage := map[int64]int{}, map[int64]int{}
 	for _, ln := range lines {
 		kills[ln.TeamID] += ln.Kills
@@ -381,8 +384,8 @@ func (l located) mapMatch(ctx context.Context, tx *sql.Tx, number int, m MatchGa
 	if err != nil {
 		return SeriesGame{}, err
 	}
-	g := SeriesGame{Number: number, MatchID: m.MatchID, Duration: m.Duration, PlayedAt: instant(m.PlayedAt)}
-	if len(m.Lines) != 2*teamLines {
+	g := SeriesGame{Number: number, MatchID: m.MatchID, Duration: m.Duration, PlayedAt: Instant(m.PlayedAt)}
+	if len(m.Lines) != 2*TeamLines {
 		return SeriesGame{}, ErrRosterMismatch
 	}
 	sides := map[bool]int64{} // blue → team
@@ -417,7 +420,7 @@ func (l located) mapMatch(ctx context.Context, tx *sql.Tx, number int, m MatchGa
 		return SeriesGame{}, ErrRosterMismatch
 	}
 	g.BlueTeamID, g.WinnerTeamID = sides[true], sides[m.BlueWon]
-	setShares(g.Lines)
+	SetShares(g.Lines)
 	return g, nil
 }
 

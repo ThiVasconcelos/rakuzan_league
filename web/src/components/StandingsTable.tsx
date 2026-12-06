@@ -9,6 +9,7 @@ const QUALIFICATION_CHIP: Record<Qualification, [string, IconName]> = {
   final: ['chip chip--gold', 'flag'],
   semifinal: ['chip chip--accent', 'check'],
   eliminated: ['chip', 'cross'],
+  withdrawn: ['chip chip--warning', 'alert'],
 }
 
 export function StandingsTable({ season, teams }: { season: Season; teams: Map<number, Team> }) {
@@ -39,7 +40,8 @@ export function StandingsTable({ season, teams }: { season: Season; teams: Map<n
                 <td>{formatNumber(s.gameDiff, i18n.language, { signDisplay: 'exceptZero' })}</td>
                 <td>{n(s.points)}</td>
                 <td>
-                  {started && (
+                  {/* A withdrawal shows whatever the progress: the team left. */}
+                  {(started || s.qualification === 'withdrawn') && (
                     <span className={chip}>
                       <Icon name={icon} />
                       <span className="hide-md-up">{t(`qualification.short.${s.qualification}`)}</span>

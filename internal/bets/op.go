@@ -156,6 +156,12 @@ func (o *op) loadParticipants() error {
 	return rows.Err()
 }
 
+// against reports whether backing team breaks p's rule in the series
+// between teamA and teamB: a player in the series backs their own team.
+func (p participant) against(teamA, teamB, team int64) bool {
+	return slices.ContainsFunc(p.teams, func(own int64) bool { return (own == teamA || own == teamB) && own != team })
+}
+
 func (o *op) participant(id int64) (participant, bool) {
 	i := slices.IndexFunc(o.players, func(p participant) bool { return p.id == id })
 	if i < 0 {
@@ -426,8 +432,11 @@ func (o *op) reverse(series int64) error {
 // the window closed: each winning bet gets its stake back plus a share of
 // the losing pool in proportion to its stake, floored. The flooring's
 // leftover, or the whole pool when nobody backed the winner, goes to the
-// pot. Refunded: what bets rose by after the close, and bets on a team no
-// longer in the series. The final then shares the pot among its winners.
+// pot. Refunded: what bets rose by after the close, bets on a team no
+// longer in the series, and bets against the player's own team, which a
+// pairings change brought into the series after the bet (docs/league_rules.md,
+// Changing a round's pairings). The final then shares the pot among its
+// winners.
 func (o *op) pay(st league.Stage, s league.Series, want settlement) error {
 	placed, err := o.bets(s.ID, want.until)
 	if err != nil {
@@ -440,14 +449,15 @@ func (o *op) pay(st league.Stage, s league.Series, want settlement) error {
 	)
 	for _, b := range placed {
 		refund := b.late
-		switch b.team {
-		case want.winner:
+		p, _ := o.participant(b.player)
+		switch {
+		case b.team != want.teamA && b.team != want.teamB, p.against(want.teamA, want.teamB, b.team):
+			refund += b.stake
+		case b.team == want.winner:
 			winners = append(winners, b)
 			stakes = append(stakes, b.stake)
-		case want.teamA, want.teamB:
-			pool += b.stake
 		default:
-			refund += b.stake
+			pool += b.stake
 		}
 		if _, err := o.add(entry{player: b.player, series: s.ID, kind: KindRefund, amount: refund}); err != nil {
 			return err

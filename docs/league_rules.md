@@ -117,15 +117,139 @@ painel de admin deixa trocar os times da rodada que vão se enfrentar"):
 an admin can change which teams face each other in a regular season
 round, from the Series tab ("Editar confrontos" per round).
 
-- Every team plays exactly once in the round, and never itself; a
-  matchup that another round already holds is warned about, and the
-  admin may still confirm it.
+- Every team plays at most once in the round, and never itself; with an
+  odd number of teams one team has a **bye** (shown as such); the editor
+  can add or remove a series in the round, so a round always has
+  ⌊teams ÷ 2⌋ series. A matchup that another round already holds is
+  warned about, and the admin may still confirm it.
 - Only series without a result: remove the result first. Playoff sides
   stay automatic (from the standings).
 - Changing a series' teams clears its agreed time and the presidents'
   confirmations (they were about another matchup), refunds the tavern
   bets placed on it (the engine already refunds a bet on a team that no
   longer plays the series), and every change goes to the audit log.
+- Settled by the implementation (2026-12-05, adjustable): a series given
+  its two teams in the other order is unchanged — the order means nothing,
+  sides are drawn per game. A changed series also loses its leftover
+  championship games and its tournament codes (they were about another
+  matchup; a code's lobby admits the old teams' players). A bet on a team
+  that left is refunded when the series settles, like any bet on a team
+  no longer in it, and so is a bet a player placed against their own team
+  before it came in; bets on the team that stayed count against the new
+  opponent. A double walkover is never settled (docs/tavern.md), so there
+  every bet is lost, a bet on a team that left included. A series is
+  removed only without a result and before the tavern took a bet on it
+  (its Krakens cannot be undone). Audit:
+  `series.pairings` (`{teamA, teamB, previousA, previousB}`),
+  `series.add` and `series.remove` (`{teamA, teamB}`).
+- API: `PUT /api/admin/stages/{id}/pairings` `{series: [{id, teamA,
+  teamB}], confirmRepeat}` — the whole round: no `id` adds a series, a
+  series left out is removed. 204; 400 `invalid_stage_id`, `not_a_round`,
+  `invalid_pairings` (series count, a team twice or against itself, a
+  series of another round); 404 `stage_not_found`; 409 `has_result`,
+  `has_bets`, and `repeated_matchup` with `repeats: [{seriesId, teamA,
+  teamB, stageId, round, heldBy}]` until `confirmRepeat` is true.
+
+**Managing teams** (the user asked, 2026-12-05: "o admin pode remover
+times do campeonato (removendo players junto ou deixando os selecionados
+como free agent) ou adicionar novos times"; decided by the main session,
+adjustable):
+
+- **Create a team** (admin → Teams): tag, name, color (the team color
+  rule), logo, players by Riot ID or picked from the free agent board;
+  "create from application" pre-fills an approved team application. Only
+  **before the first stage starts** — no team joins a season in progress.
+  The season's calendar (5 rounds) fits up to 6 teams; more teams need
+  more rounds, a calendar change left for the next season.
+- **Remove a team:** a confirm step lists its players, each to "remove
+  from the season" or "become a free agent" (with "select all"); every
+  step is audited.
+  - **No result yet for the team:** its series are deleted; rounds left
+    with an odd number of teams get a bye, and the admin re-pairs with the
+    pairings editor.
+  - **Season under way (a withdrawal):** played results stand; each of its
+    remaining series becomes a walkover win for the opponent, recorded at
+    once; the team stays in the standings marked "withdrawn" and never
+    takes a playoff slot (the next team in the standings does).
+  - Tavern bets on a deleted series are refunded; a walkover settles like
+    any result. MVP polls of deleted series are void.
+- Settled by the implementation (2026-12-05, adjustable): a team's tag,
+  name and color follow one rule for the admin and for a team application
+  (`league.TeamInput`: 2–5 of A–Z and 0–9, 2–32 characters, the team color
+  rule). The tag changes only before the first stage starts; the name and
+  color any time. A withdrawn team is not edited or removed again. The
+  season "starts" at its first stage's Monday 00:00, São Paulo.
+  - Creating: the team and its free agents (each with a position, taken off
+    the board as `signed`) are one write; the players by Riot ID then join
+    one by one through the roster flow — Riot checks each — and the ones it
+    refuses are reported, the team created all the same. The image is
+    uploaded after the team exists (Team images). An application only
+    pre-fills the form and is recorded in the audit; it is offered while no
+    team of the season has its tag.
+  - Removing: every approved player needs a disposition (pending proposals,
+    pending signings and pending Riot ID requests of the team are
+    cancelled); "remove" deletes the roster entry, "free agent" also puts
+    the player on the board, approved. A team's series the tavern took bets
+    on cannot be deleted (its ledger rows stay, as in a pairings change), so
+    such a team withdraws even without a result. A withdrawal writes each
+    remaining series as the opponent's walkover (the series' confirmations
+    and tournament codes go as with any result) and sets `teams.withdrawn_at`
+    (migration 0015). A deletion removes the series first (their words,
+    games, codes, polls and tavern book go with them), then the team (its
+    image, signings and Riot ID requests with it); the rounds keep
+    ⌊teams ÷ 2⌋ series as the pairings editor counts them.
+  - Playoffs: the team's playoff series are the ones the bracket resolves to
+    it at that moment (a semifinal result locks the final's 1st, not the
+    winner's side). Both sides known — the semifinal once the regular season
+    is closed, the final once the semifinal is played — the series is the
+    opponent's walkover like any other; a side still undecided gets no
+    walkover, and the bracket fills the series without the team (the 1st
+    withdrawing before the semifinal moves every slot down one). A playoff
+    series is never deleted. A withdrawn semifinal winner leaves the final's
+    side open rather than taking it.
+  - Standings: a withdrawn team keeps its results but ranks after every
+    team still playing, with qualification `withdrawn` (the chip says so,
+    whatever the progress); the bracket never gives it a slot. The pairings
+    editor treats a withdrawn team's series as fixed — its walkover stands
+    and its opponent is paired no further — and offers only active teams.
+    No roster or image write takes a withdrawn team either (`league.
+    SeasonTeam` answers `team_withdrawn`): it gains no player from the
+    Rosters tab, a proposal or a signing.
+  - Audit: `team.create` (`{tag, name, color, applicationId}`), `team.edit`
+    (`{tag, name, color, previous…}`), `team.remove` and `team.withdraw`
+    (`{tag, name}`), `roster.add` (`{player, position}`) per free agent,
+    `roster.remove` or `roster.release` (`{player}`) per player,
+    `series.remove` (`{teamA, teamB}`) per deleted series and
+    `series.result` (`{forfeit}`) per walkover.
+  - API (Panels): `GET /api/admin/team-applications` — the approved
+    applications still without a team; `POST /api/admin/teams` `{tag, name,
+    color, players: [{nickname, riotId, position}], freeAgents: [{playerId,
+    position}], applicationId}` — 201 `{id, failed: [{index, error}]}`;
+    `PATCH /api/admin/teams/{id}` `{tag, name, color}` — 204;
+    `POST /api/admin/teams/{id}/remove` `{players: {playerId: "remove" |
+    "free_agent"}}` — 200 `{withdrawn, series}`. 400 `invalid_tag`,
+    `invalid_team_name`, `invalid_color`, `invalid_position`,
+    `duplicate_position`, `invalid_disposition`; 404 `team_not_found`; 409
+    `tag_taken`, `not_free_agent`, `season_started`, `team_withdrawn`.
+
+**Team images** (asked by the user, 2026-12-05: "no painel de admin ele
+pode subir imagens dos times"): an admin uploads a team's image from the
+Rosters tab. The browser frames it in a 256×256 square before sending:
+its centered square, which the admin zooms in on, or out until the whole
+image fits (design-manual → Team logo). The server accepts a PNG it can
+decode, at most 512 KB, and keeps it in the database (backups carry it).
+Removing it brings the tag letters back. The images are the teams' own
+art: they never go into the repository.
+
+- The server keeps the image re-encoded — its pixels, at most 512×512,
+  and nothing else the file carried. Uploads and removals go to the
+  audit log.
+- Anyone loads it from `GET /api/teams/{id}/logo` (404 `logo_not_found`
+  without one). A team of `GET /api/season` carries `logoUrl`: that URL
+  with the image's version (`?v=`), which a browser keeps for good — a new
+  image is a new URL — or `null` without an image; `GET /api/players`
+  carries it only when there is one (docs/players.md).
+- The tags show it from the default size up (design-manual → Team logo).
 
 ## Roles
 
@@ -344,7 +468,7 @@ The admin panel (`/admin`) and the president panel (`/painel`). Code:
 - A result written from a panel brings the MVP polls up to date at once.
 
 API: every route needs a signed-in user, same origin and a JSON body on
-writes (docs/auth.md). Admin routes answer 403 `forbidden` to others;
+writes — the team image upload sends its PNG (docs/auth.md). Admin routes answer 403 `forbidden` to others;
 president routes 403 `not_president`. Writes answer 204 unless noted.
 
 | Endpoint | Answer |
@@ -355,11 +479,14 @@ president routes 403 `not_president`. Writes answer 204 unless noted.
 | `POST /api/admin/{claims,free-agents,team-applications,signings,riot-ids}/{id}/{approve,reject}` | decides one (a free agent by player id) |
 | `PUT /api/admin/series/{id}/schedule` `{scheduledAt}` | sets the agreed time; `null` clears it |
 | `PUT /api/admin/series/{id}/result` `{scoreA, scoreB}`, `{forfeit}` or `{doubleWalkover: true}` | records or corrects the result; `DELETE` removes it |
+| `PUT /api/admin/stages/{id}/pairings` `{series, confirmRepeat}` | a regular season round's series: [Changing a round's pairings](#season-202627-calendar-seed) |
 | `POST /api/admin/teams/{id}/players` `{nickname, riotId, position}` | 201 the roster entry |
 | `DELETE /api/admin/teams/{id}/players/{player}` | removes the player from the team |
 | `POST /api/admin/teams/{id}/players/{player}/{approve,reject}` | decides a president's proposal |
 | `PUT /api/admin/teams/{id}/positions` `{positions: {playerId: position}}` | `""` unsets one |
 | `PUT /api/admin/teams/{id}/president` `{playerId}` | `0` leaves the team without one |
+| `PUT /api/admin/teams/{id}/logo`, the PNG itself as `image/png` | sets the team's image (Team images, above); `DELETE` removes it |
+| `GET /api/admin/team-applications`, `POST /api/admin/teams`, `PATCH /api/admin/teams/{id}`, `POST /api/admin/teams/{id}/remove` | the season's teams: [Managing teams](#season-202627-calendar-seed) |
 | `PATCH /api/admin/players/{id}` `{nickname, riotId}` | `""` removes the Riot ID |
 | `POST /api/admin/players/{id}/refresh` | 200 `{linked, ranks, matchIds, matches, complete}` |
 | `GET /api/admin/series/{id}/games`, `PUT …/games/{n}/scoreboard`, `PUT …/games/{n}/match`, `DELETE …/games/{n}`, `GET /api/admin/champions` | a series' championship games: [Championship games](#championship-games) |
@@ -374,13 +501,16 @@ president routes 403 `not_president`. Writes answer 204 unless noted.
 Errors, on top of the auth and accounts ones (docs/auth.md): 400
 `invalid_series_id`, `invalid_team_id`, `invalid_player_id`,
 `invalid_signing_id`, `invalid_request_id`, `invalid_application_id`,
-`outside_week`, `invalid_score`, `not_in_series`; 403 `not_president`;
+`outside_week`, `invalid_score`, `not_in_series`, `invalid_image` (not a
+PNG that decodes whole, over 512 KB or over 512×512), `invalid_disposition`
+(Managing teams); 403 `not_president`;
 404 `series_not_found`, `team_not_found`, `not_on_roster`,
 `request_not_found`, `signing_not_found`; 409 `sides_undecided`,
 `result_recorded`, `needs_winner` (a double walkover on a playoff
 series), `entry_pending` (a pending player can't preside),
 `not_free_agent`, `signing_pending`, `not_collected` (refresh of a player
-whose data is not collected); 429 `slow_down`; 503 `riot_unavailable`
+whose data is not collected), `season_started`, `team_withdrawn` (Managing
+teams); 429 `slow_down`; 503 `riot_unavailable`
 (refresh without the Riot API, or the key rejected).
 
 ## MVP
@@ -536,9 +666,7 @@ every number below).
     equals a bot at 9.5: camps give fixed CS on fixed respawns). The 99
     knot of the open "9.5+" / "9.2+" / "8.2+" bands is the band's top end,
     chosen by the main session. Same knots in both views (ranked median,
-    championship mean). **Support does not enter the CS curve:** its
-    farming axis does not apply; a support's economy is the Gold axis
-    (gold per minute).
+    championship mean). **Support:** its farming axis is shown too (the user, 2026-12-05, reversing the earlier rule: "no caso do sup pode deixar farm, não tira não, só mostra mesmo, tem problema não ser baixo"), on the mid/top knots — low by the role's nature, and that is fine; it keeps no weight in the support's Nota Rakuzan, and a support's economy still reads best on the Gold axis.
   - **Precision ignores games without a hit** (the user, 2026-12-05: "se
     tiver 0 em um game é porque o champ não teve, então desconsidera para o
     cálculo da métrica de precisão, considere só os jogos que têm, mesmo que

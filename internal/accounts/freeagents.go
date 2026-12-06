@@ -28,7 +28,7 @@ type FreeAgent struct {
 // with the same Riot account is reused, nickname included, when no one else
 // holds it; otherwise a new player is created.
 func (s *Service) RegisterFreeAgent(ctx context.Context, userID int64, nickname, riotID string) (FreeAgent, error) {
-	nickname, ok := validName(nickname, 1, maxNickname)
+	nickname, ok := league.ValidName(nickname, 1, maxNickname)
 	if !ok {
 		return FreeAgent{}, ErrInvalidNickname
 	}

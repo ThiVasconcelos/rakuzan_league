@@ -11,11 +11,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
@@ -68,15 +65,17 @@ var (
 	ErrPlayerRostered    = errors.New("accounts: player is on a team of the current season")
 	ErrAlreadyRegistered = errors.New("accounts: user already registered as a free agent this season")
 
-	ErrInvalidTag         = errors.New("accounts: invalid team tag")
-	ErrInvalidName        = errors.New("accounts: invalid team name")
-	ErrInvalidColor       = errors.New("accounts: invalid team color")
-	ErrTagTaken           = errors.New("accounts: team tag taken this season")
+	// A team's tag, name and color follow the league's rules (league.TeamInput).
+	ErrInvalidTag   = league.ErrInvalidTag
+	ErrInvalidName  = league.ErrInvalidTeamName
+	ErrInvalidColor = league.ErrInvalidColor
+	ErrTagTaken     = league.ErrTagTaken
+
 	ErrRosterSize         = errors.New("accounts: roster size out of range")
-	ErrInvalidPosition    = errors.New("accounts: invalid position")
+	ErrInvalidPosition    = league.ErrInvalidPosition // an admin's team creation refuses the same
 	ErrDuplicateNickname  = errors.New("accounts: nickname twice in the roster")
 	ErrDuplicateRiotID    = errors.New("accounts: Riot ID twice in the roster")
-	ErrDuplicatePosition  = errors.New("accounts: starting position twice in the roster")
+	ErrDuplicatePosition  = league.ErrDuplicatePosition
 	ErrMissingPosition    = errors.New("accounts: a starting position is missing")
 	ErrApplicationPending = errors.New("accounts: user already has a pending team application")
 
@@ -273,17 +272,6 @@ func (s *Service) checkRiot(userID int64) error {
 // riotFailed wraps a Riot error as ErrRiotUnavailable, keeping the cause.
 func riotFailed(err error) error {
 	return fmt.Errorf("%w: %w", ErrRiotUnavailable, err)
-}
-
-// validName trims s and checks it is valid UTF-8 of minLen to maxLen
-// characters, without control characters.
-func validName(s string, minLen, maxLen int) (string, bool) {
-	s = strings.TrimSpace(s)
-	if n := utf8.RuneCountInString(s); n < minLen || n > maxLen ||
-		!utf8.ValidString(s) || strings.ContainsFunc(s, unicode.IsControl) {
-		return "", false
-	}
-	return s, true
 }
 
 // instant formats t like every stored instant: RFC 3339 UTC, whole seconds,

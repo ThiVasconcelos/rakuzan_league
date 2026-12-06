@@ -26,12 +26,20 @@ func PlayoffSlots(kind StageKind) (a, b Slot, ok bool) {
 // ResolveBracket fills undecided playoff sides in place. Rank slots resolve
 // once every regular season series is closed; the semifinal winner slot
 // once the semifinal has a result. Sides already set are kept, so a
-// playoff result never moves to another team.
+// playoff result never moves to another team. A withdrawn team never takes
+// a slot (Standings sorts it last anyway): the side stays undecided.
 func ResolveBracket(stages []Stage, standings []Standing) {
 	closed, total := RegularSeasonProgress(stages)
 	resolved := map[Slot]int64{}
+	withdrawn := map[int64]bool{}
+	for _, s := range standings {
+		withdrawn[s.TeamID] = s.Withdrawn
+	}
 	if total > 0 && closed == total {
 		for _, s := range standings {
+			if s.Withdrawn {
+				continue
+			}
 			switch s.Rank {
 			case 1:
 				resolved[SlotRank1] = s.TeamID
@@ -57,8 +65,8 @@ func ResolveBracket(stages []Stage, standings []Standing) {
 			if s.TeamB == 0 {
 				s.TeamB = resolved[slotB]
 			}
-			if stages[i].Kind == StageSemifinal && s.Result != nil {
-				resolved[SlotSemifinalWinner] = s.Winner()
+			if w := s.Winner(); stages[i].Kind == StageSemifinal && w != 0 && !withdrawn[w] {
+				resolved[SlotSemifinalWinner] = w
 			}
 		}
 	}

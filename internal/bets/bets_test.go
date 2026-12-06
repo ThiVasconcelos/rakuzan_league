@@ -1415,3 +1415,52 @@ func TestFreeAgentSigned(t *testing.T) {
 	f.bet("Mike", f.series("JDG", "MDP"), "MDP", 30, round1Tue)
 	f.checkConservation()
 }
+
+// TestPairingsChanged: an admin changes round 1's pairings mid-week
+// (docs/league_rules.md, Changing a round's pairings). The bet on a team
+// that left the series comes back whole when it settles, and so does the
+// bet a KONO player placed on JDG before KONO came in: a player in the
+// series backs their own team. The bets on the team that stayed count
+// against the new opponent.
+func TestPairingsChanged(t *testing.T) {
+	f := newFixture(t)
+	series := f.series("JDG", "MDP")
+	f.bet("Koba", series, "MDP", 50, round1Tue)
+	f.bet("Leo", series, "JDG", 40, round1Tue)
+	f.bet("Sato", series, "JDG", 30, round1Tue)
+	f.bet("Vitinho", series, "JDG", 30, round1Tue) // KONO's, not in the series yet
+
+	f.exec(`INSERT INTO users (id, discord_id, name, created_at, last_login_at) VALUES (1, '1', 'Admin', '', '')`)
+	swap := []league.Pairing{
+		{SeriesID: series, TeamA: f.team("JDG"), TeamB: f.team("KONO")},
+		{SeriesID: f.series("MKOI", "KONO"), TeamA: f.team("MKOI"), TeamB: f.team("MDP")},
+		{SeriesID: f.series("GEN", "ACC"), TeamA: f.team("GEN"), TeamB: f.team("ACC")},
+	}
+	if err := league.SetPairings(t.Context(), f.db, 1, 1, swap, true, round1Tue.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	f.sync(round1Tue.Add(time.Hour))
+	if got := f.flows(series, bets.KindRefund); len(got) != 0 {
+		t.Errorf("refunds before the series settles = %v, want none", got)
+	}
+
+	f.result(series, &league.Result{ScoreA: 2, ScoreB: 1}) // JDG beats KONO
+	f.sync(round1Sun)
+	if got, want := f.flows(series, bets.KindRefund), map[string]int64{"Koba": 50, "Vitinho": 30}; !maps.Equal(got, want) {
+		t.Errorf("refunds = %v, want %v", got, want)
+	}
+	// Nobody backed KONO: the stakes on JDG come back as payouts.
+	if got, want := f.flows(series, bets.KindPayout), map[string]int64{"Leo": 40, "Sato": 30}; !maps.Equal(got, want) {
+		t.Errorf("payouts = %v, want %v", got, want)
+	}
+	for nickname, stake := range map[string]int64{"Koba": 50, "Vitinho": 30} {
+		mine, err := f.e.Bets(t.Context(), f.player(nickname))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(mine) != 1 || mine[0].Outcome != bets.OutcomeRefunded || mine[0].Returned != stake {
+			t.Errorf("%s's bets = %+v, want the one placed refunded", nickname, mine)
+		}
+	}
+	f.checkConservation()
+}

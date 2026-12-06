@@ -23,7 +23,7 @@ const (
 	KindGrant         Kind = "grant"          // starting balance, once per season
 	KindStake         Kind = "stake"          // a bet placed or changed
 	KindPayout        Kind = "payout"         // stake plus share; for the pot, a series' leftover
-	KindRefund        Kind = "refund"         // bet after the close, or on a team that left the series
+	KindRefund        Kind = "refund"         // bet after the close, on a team that left the series, or against one's own
 	KindFine          Kind = "fine"           // Sivir: the player's loss and the pot's gain
 	KindPotPayout     Kind = "pot_payout"     // the pot shared by the final's winners
 	KindLoan          Kind = "loan"           // Vel'Koz lends
@@ -94,10 +94,8 @@ func (e *Engine) PlaceBet(ctx context.Context, playerID, seriesID, teamID, stake
 		if teamID != s.TeamA && teamID != s.TeamB {
 			return ErrNotASide
 		}
-		for _, own := range p.teams {
-			if (own == s.TeamA || own == s.TeamB) && own != teamID {
-				return ErrOwnTeam
-			}
+		if p.against(s.TeamA, s.TeamB, teamID) {
+			return ErrOwnTeam
 		}
 
 		var old int64
@@ -235,8 +233,9 @@ const (
 	// OutcomeLost: it backed the loser, and what it was raised by after the
 	// close came back; or both teams lost (a double walkover, never settled).
 	OutcomeLost Outcome = "lost"
-	// OutcomeRefunded: all of it came back — placed only after the close, or
-	// on a team that no longer plays the series.
+	// OutcomeRefunded: all of it came back — placed only after the close, on
+	// a team that no longer plays the series, or against the player's own
+	// team, which a pairings change brought into it.
 	OutcomeRefunded Outcome = "refunded"
 )
 
@@ -324,8 +323,8 @@ func playerBets(ctx context.Context, q querier, player, season int64) ([]Bet, er
 		b.Returned = won + refunded
 		// Only a winning bet is paid, so a payout means it won. Refunds
 		// cover what was bet after the close, or the whole bet on a team
-		// that left the series: they reach the stake only when none of it
-		// counted.
+		// that left the series or against the player's own: they reach the
+		// stake only when none of it counted.
 		switch {
 		case doubleWalkover:
 			b.Outcome = OutcomeLost

@@ -39,10 +39,12 @@
     "final": "Final",
     "semifinal": "Semifinal",
     "eliminated": "Eliminated",
+    "withdrawn": "Withdrawn",
     "short": {
       "final": "Final",
       "semifinal": "Semi",
-      "eliminated": "Out"
+      "eliminated": "Out",
+      "withdrawn": "Withdrew"
     }
   },
   "schedule": {

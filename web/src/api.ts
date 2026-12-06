@@ -7,7 +7,7 @@ export type StageKind = 'round' | 'semifinal' | 'final'
 export type Position = 'top' | 'jungle' | 'mid' | 'bot' | 'support' | 'substitute'
 // Positions in roster order (internal/league: Positions).
 export const POSITIONS = ['top', 'jungle', 'mid', 'bot', 'support', 'substitute'] as const satisfies readonly Position[]
-export type Qualification = 'final' | 'semifinal' | 'eliminated'
+export type Qualification = 'final' | 'semifinal' | 'eliminated' | 'withdrawn'
 export type Slot = 'rank_1' | 'rank_2' | 'rank_3' | 'semifinal_winner'
 export type SeriesStatus =
   | 'awaiting_schedule'
@@ -40,6 +40,8 @@ export interface Team {
   name: string
   color: string
   textColor: string
+  logoUrl: string | null // the team's image (design-manual → Team logo); null: none, the tag shows the letters
+  withdrawn: boolean // removed during the season: its results stand, it plays no more (docs/league_rules.md, Managing teams)
   roster: RosterEntry[]
 }
 
@@ -111,18 +113,20 @@ let clockSkew = 0
 export const serverNow = () => Date.now() + clockSkew
 
 // The calls of one area, which explains the codes it lists: any other
-// refusal is 'internal'. Every state-changing request is JSON (docs/auth.md);
-// a session that ended meanwhile signs the page out.
+// refusal is 'internal'. Every state-changing request is JSON but a Blob
+// body, sent as it is under its own type — a team image (docs/auth.md); a
+// session that ended meanwhile signs the page out.
 export function apiClient<C extends string>(codes: readonly C[]) {
   type Code = C | 'internal' | 'network'
 
   async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
     let res: Response
     try {
+      const blob = body instanceof Blob
       res = await fetch(url, {
         method,
-        headers: method === 'GET' ? undefined : { 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: method === 'GET' ? undefined : { 'Content-Type': blob ? body.type : 'application/json' },
+        body: body === undefined ? undefined : blob ? body : JSON.stringify(body),
       })
     } catch {
       throw new ApiError<Code>('network')

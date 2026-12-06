@@ -36,6 +36,8 @@ type teamView struct {
 	Name      string       `json:"name"`
 	Color     string       `json:"color"`
 	TextColor string       `json:"textColor"`
+	LogoURL   *string      `json:"logoUrl"`   // the team's image (teamlogos.go); null: none
+	Withdrawn bool         `json:"withdrawn"` // removed during the season (teams.go): its results stand
 	Roster    []rosterView `json:"roster"`
 }
 
@@ -110,8 +112,8 @@ func newSeasonView(s league.Season, now time.Time) (seasonView, error) {
 		if err != nil {
 			return seasonView{}, err
 		}
-		tv := teamView{ID: t.ID, Tag: t.Tag, Name: t.Name, Color: t.Color, TextColor: text,
-			Roster: make([]rosterView, 0, len(t.Roster))}
+		tv := teamView{ID: t.ID, Tag: t.Tag, Name: t.Name, Color: t.Color, TextColor: text, LogoURL: league.TeamLogoURL(t.ID, t.LogoVersion),
+			Withdrawn: t.Withdrawn, Roster: make([]rosterView, 0, len(t.Roster))}
 		for _, r := range t.Roster {
 			tv.Roster = append(tv.Roster, rosterView{
 				PlayerID: r.PlayerID, Nickname: r.Nickname, Position: string(r.Position), President: r.President,
@@ -145,10 +147,10 @@ func newStageView(st league.Stage, now time.Time) stageView {
 	for _, s := range st.Series {
 		sv := seriesView{
 			ID:       s.ID,
-			TeamA:    optionalID(s.TeamA),
-			TeamB:    optionalID(s.TeamB),
+			TeamA:    orNull(s.TeamA),
+			TeamB:    orNull(s.TeamB),
 			Status:   string(s.Status(st, now)),
-			WinnerID: optionalID(s.Winner()),
+			WinnerID: orNull(s.Winner()),
 		}
 		if playoff {
 			sv.SlotA, sv.SlotB = string(slotA), string(slotB)
@@ -167,9 +169,11 @@ func newStageView(st league.Stage, now time.Time) stageView {
 
 func date(t time.Time) string { return t.Format(time.DateOnly) }
 
-func optionalID(id int64) *int64 {
-	if id == 0 {
+// orNull is a pointer to v, nil for its zero value.
+func orNull[T comparable](v T) *T {
+	var zero T
+	if v == zero {
 		return nil
 	}
-	return &id
+	return &v
 }

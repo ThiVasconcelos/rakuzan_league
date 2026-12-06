@@ -189,4 +189,47 @@ func TestResolveBracket(t *testing.T) {
 			t.Errorf("semifinal = %d vs %d, want 4 vs 1", s.TeamA, s.TeamB)
 		}
 	})
+
+	t.Run("a withdrawn semifinal winner leaves the final's side open", func(t *testing.T) {
+		teams := slices.Clone(fourTeams)
+		teams[2].Withdrawn = true // CCC won the semifinal, then withdrew
+		stages := playoffs(Series{TeamA: 2, TeamB: 3, Result: &Result{ScoreA: 1, ScoreB: 3}})
+		ResolveBracket(stages, Standings(teams, stages))
+		if final := stages[3].Series[0]; final.TeamA != 1 || final.TeamB != 0 {
+			t.Errorf("final = %d vs %d, want 1 vs none", final.TeamA, final.TeamB)
+		}
+	})
+}
+
+// A withdrawn team keeps its results but ranks after every team still
+// playing, with its own qualification, and the bracket skips it.
+func TestStandingsWithdrawn(t *testing.T) {
+	teams := slices.Clone(fourTeams)
+	teams[0].Withdrawn = true // AAA won twice before withdrawing
+	stages := []Stage{
+		round(played(1, 2, 2, 0), played(3, 4, 2, 1)),
+		round(played(1, 3, 2, 0), played(2, 4, 2, 1)),
+		{Kind: StageSemifinal, BestOf: 5, Series: []Series{{}}},
+		{Kind: StageFinal, BestOf: 5, Series: []Series{{}}},
+	}
+	got := Standings(teams, stages)
+	var order []int64
+	for _, s := range got {
+		order = append(order, s.TeamID)
+	}
+	if want := []int64{2, 3, 4, 1}; !slices.Equal(order, want) {
+		t.Fatalf("order = %v, want %v", order, want)
+	}
+	if last := got[3]; !last.Withdrawn || last.Rank != 4 || last.Won != 2 || last.Qualification() != Withdrawn {
+		t.Errorf("withdrawn standing = %+v, want rank 4 with its 2 wins and qualification %q", last, Withdrawn)
+	}
+	if q := []Qualification{got[0].Qualification(), got[1].Qualification(), got[2].Qualification()}; !slices.Equal(q,
+		[]Qualification{QualifiesFinal, QualifiesSemifinal, QualifiesSemifinal}) {
+		t.Errorf("qualifications = %v", q)
+	}
+	ResolveBracket(stages, got)
+	semifinal, final := stages[2].Series[0], stages[3].Series[0]
+	if semifinal.TeamA != 3 || semifinal.TeamB != 4 || final.TeamA != 2 {
+		t.Errorf("bracket: semifinal %d × %d, final %d × …; want 3 × 4 and 2", semifinal.TeamA, semifinal.TeamB, final.TeamA)
+	}
 }

@@ -35,11 +35,13 @@ type Break struct {
 }
 
 type Team struct {
-	ID     int64
-	Tag    string
-	Name   string
-	Color  string
-	Roster []RosterEntry
+	ID          int64
+	Tag         string
+	Name        string
+	Color       string
+	LogoVersion string // the team image's version (SetTeamLogo); empty without one
+	Withdrawn   bool   // removed during the season (RemoveTeam): its results stand, it plays no more
+	Roster      []RosterEntry
 }
 
 type RosterEntry struct {

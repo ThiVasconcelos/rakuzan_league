@@ -20,12 +20,12 @@ import (
 
 // Refusals of the roster flows, on top of the ones in accounts.go.
 var (
-	ErrTeamNotFound    = errors.New("accounts: team not found this season")
+	ErrTeamNotFound    = league.ErrTeamNotFound // league.SeasonTeam's refusal
 	ErrNotOnRoster     = errors.New("accounts: player not on the team's roster")
 	ErrEntryPending    = errors.New("accounts: roster entry still pending")
 	ErrRequestNotFound = errors.New("accounts: Riot ID request not found")
 	ErrSigningNotFound = errors.New("accounts: signing not found")
-	ErrNotFreeAgent    = errors.New("accounts: player is not on the free agent board")
+	ErrNotFreeAgent    = league.ErrNotFreeAgent // an admin's team creation refuses the same
 	ErrSigningPending  = errors.New("accounts: player already has a pending signing")
 )
 
@@ -100,7 +100,7 @@ func (s *Service) ProposePlayer(ctx context.Context, presidentID, teamID int64, 
 }
 
 func (s *Service) addPlayer(ctx context.Context, userID, teamID int64, nickname, riotID string, position league.Position, status Status) (RosterPlayer, error) {
-	nickname, ok := validName(nickname, 1, maxNickname)
+	nickname, ok := league.ValidName(nickname, 1, maxNickname)
 	if !ok {
 		return RosterPlayer{}, ErrInvalidNickname
 	}
@@ -111,7 +111,7 @@ func (s *Service) addPlayer(ctx context.Context, userID, teamID int64, nickname,
 	if position != "" && !slices.Contains(league.Positions, position) {
 		return RosterPlayer{}, ErrInvalidPosition
 	}
-	season, err := seasonTeam(ctx, s.db, teamID)
+	season, err := league.SeasonTeam(ctx, s.db, teamID)
 	if err != nil {
 		return RosterPlayer{}, err
 	}
@@ -234,27 +234,6 @@ func markSigned(ctx context.Context, tx *sql.Tx, season, playerID int64) error {
 	return err
 }
 
-// seasonTeam returns the current season's id when teamID is one of its
-// teams.
-func seasonTeam(ctx context.Context, db *sql.DB, teamID int64) (int64, error) {
-	season, err := league.CurrentSeasonID(ctx, db)
-	if errors.Is(err, league.ErrNoSeason) {
-		return 0, ErrTeamNotFound
-	}
-	if err != nil {
-		return 0, err
-	}
-	var ours bool
-	if err := db.QueryRowContext(ctx,
-		`SELECT EXISTS (SELECT 1 FROM teams WHERE id = ? AND season_id = ?)`, teamID, season).Scan(&ours); err != nil {
-		return 0, err
-	}
-	if !ours {
-		return 0, ErrTeamNotFound
-	}
-	return season, nil
-}
-
 // seasonOrNone is the current season's id, 0 without a season: lists of
 // the season are then empty.
 func seasonOrNone(ctx context.Context, db *sql.DB) (int64, error) {
@@ -268,7 +247,7 @@ func seasonOrNone(ctx context.Context, db *sql.DB) (int64, error) {
 // ApproveProposal puts a president's pending player on the team: their Riot
 // data collection starts.
 func (s *Service) ApproveProposal(ctx context.Context, teamID, playerID int64) error {
-	season, err := seasonTeam(ctx, s.db, teamID)
+	season, err := league.SeasonTeam(ctx, s.db, teamID)
 	if err != nil {
 		return err
 	}
@@ -301,7 +280,7 @@ func (s *Service) ApproveProposal(ctx context.Context, teamID, playerID int64) e
 // user, no collected Riot data, as when the proposal created them — is
 // deleted with it, freeing the nickname.
 func (s *Service) RejectProposal(ctx context.Context, teamID, playerID int64) error {
-	if _, err := seasonTeam(ctx, s.db, teamID); err != nil {
+	if _, err := league.SeasonTeam(ctx, s.db, teamID); err != nil {
 		return err
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -349,7 +328,7 @@ func pendingEntry(ctx context.Context, tx *sql.Tx, teamID, playerID int64) error
 // RemovePlayer takes a player off a team of the current season. A free
 // agent the team signed goes back on the board.
 func (s *Service) RemovePlayer(ctx context.Context, teamID, playerID int64) error {
-	season, err := seasonTeam(ctx, s.db, teamID)
+	season, err := league.SeasonTeam(ctx, s.db, teamID)
 	if err != nil {
 		return err
 	}
@@ -395,7 +374,7 @@ func (s *Service) SetPositions(ctx context.Context, teamID int64, positions map[
 			return ErrInvalidPosition
 		}
 	}
-	if _, err := seasonTeam(ctx, s.db, teamID); err != nil {
+	if _, err := league.SeasonTeam(ctx, s.db, teamID); err != nil {
 		return err
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -422,7 +401,7 @@ func (s *Service) SetPositions(ctx context.Context, teamID int64, positions map[
 // SetPresident makes the player, approved on the team, its president; 0
 // leaves the team without one.
 func (s *Service) SetPresident(ctx context.Context, teamID, playerID int64) error {
-	if _, err := seasonTeam(ctx, s.db, teamID); err != nil {
+	if _, err := league.SeasonTeam(ctx, s.db, teamID); err != nil {
 		return err
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -457,7 +436,7 @@ func (s *Service) SetPresident(ctx context.Context, teamID, playerID int64) erro
 // removes it. A new Riot ID is checked like any other and replaces the
 // linked account, so ingest collects the new one.
 func (s *Service) EditPlayer(ctx context.Context, adminID, playerID int64, nickname, riotID string) error {
-	nickname, ok := validName(nickname, 1, maxNickname)
+	nickname, ok := league.ValidName(nickname, 1, maxNickname)
 	if !ok {
 		return ErrInvalidNickname
 	}
@@ -528,7 +507,7 @@ func (s *Service) RequestRiotID(ctx context.Context, presidentID, teamID, player
 	if !ok {
 		return RiotIDRequest{}, ErrInvalidRiotID
 	}
-	if _, err := seasonTeam(ctx, s.db, teamID); err != nil {
+	if _, err := league.SeasonTeam(ctx, s.db, teamID); err != nil {
 		return RiotIDRequest{}, err
 	}
 	var onRoster bool
@@ -679,7 +658,7 @@ func (s *Service) SignFreeAgent(ctx context.Context, presidentID, teamID, player
 	if err != nil {
 		return Signing{}, err
 	}
-	if _, err := seasonTeam(ctx, s.db, teamID); err != nil {
+	if _, err := league.SeasonTeam(ctx, s.db, teamID); err != nil {
 		return Signing{}, err
 	}
 	now := s.now()

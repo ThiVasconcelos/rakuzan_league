@@ -197,30 +197,6 @@ func (f *fixture) freePlayer(nickname, gameName, tagLine string) int64 {
 	return id
 }
 
-func TestValidName(t *testing.T) {
-	tests := []struct {
-		in, want string // want empty: rejected
-	}{
-		{"Pitbull", "Pitbull"},
-		{"  Cenoura Milanesa ", "Cenoura Milanesa"},
-		{"Bulhões", "Bulhões"},
-		{"ナルト", "ナルト"},
-		{"x", "x"},
-		{"", ""},
-		{"   ", ""},
-		{"tab\tinside", ""},
-		{"line\nbreak", ""},
-		{"\xff\xfe", ""},
-		{strings.Repeat("a", maxNickname+1), ""},
-	}
-	for _, tt := range tests {
-		got, ok := validName(tt.in, 1, maxNickname)
-		if ok != (tt.want != "") || got != tt.want {
-			t.Errorf("validName(%q) = %q, %v; want %q", tt.in, got, ok, tt.want)
-		}
-	}
-}
-
 func TestCheckRiotWindow(t *testing.T) {
 	f := newFixture(t, true)
 	for i := range riotChecks {

@@ -37,28 +37,19 @@ type ApplicationPlayer struct {
 // Team application limits: the five starting positions once each, and up to
 // five substitutes.
 const (
-	substitute               league.Position = "substitute"
-	minRoster, maxRoster                     = 5, 10
-	minTag, maxTag                           = 2, 5 // characters, A–Z and 0–9
-	minTeamName, maxTeamName                 = 2, 32
+	substitute           league.Position = "substitute"
+	minRoster, maxRoster                 = 5, 10
 )
 
 // ApplyTeam records the user's team application for the current season,
 // pending an admin. Riot IDs are checked for shape only: they are resolved
 // once the team exists.
 func (s *Service) ApplyTeam(ctx context.Context, userID int64, tag, name, color string, players []ApplicationPlayer) (TeamApplication, error) {
-	app := TeamApplication{Tag: strings.ToUpper(strings.TrimSpace(tag)), Color: strings.ToLower(strings.TrimSpace(color))}
-	if !validTag(app.Tag) {
-		return TeamApplication{}, ErrInvalidTag
+	in, err := league.TeamInput{Tag: tag, Name: name, Color: color}.Validate()
+	if err != nil {
+		return TeamApplication{}, err
 	}
-	var ok bool
-	if app.Name, ok = validName(name, minTeamName, maxTeamName); !ok {
-		return TeamApplication{}, ErrInvalidName
-	}
-	if league.ValidateTeamColor(app.Color) != nil {
-		return TeamApplication{}, ErrInvalidColor
-	}
-	var err error
+	app := TeamApplication{Tag: in.Tag, Name: in.Name, Color: in.Color}
 	if app.Players, err = validRoster(players); err != nil {
 		return TeamApplication{}, err
 	}
@@ -135,19 +126,6 @@ func (s *Service) ApplyTeam(ctx context.Context, userID int64, tag, name, color 
 	return apps[0], nil
 }
 
-// validTag reports whether tag is minTag to maxTag of A–Z and 0–9.
-func validTag(tag string) bool {
-	if len(tag) < minTag || len(tag) > maxTag {
-		return false
-	}
-	for _, r := range tag {
-		if (r < 'A' || r > 'Z') && (r < '0' || r > '9') {
-			return false
-		}
-	}
-	return true
-}
-
 // validRoster checks a team application's players and returns them trimmed,
 // with each Riot ID as Name#TAG.
 func validRoster(players []ApplicationPlayer) ([]ApplicationPlayer, error) {
@@ -159,7 +137,7 @@ func validRoster(players []ApplicationPlayer) ([]ApplicationPlayer, error) {
 	starters := map[league.Position]bool{}
 	for i, p := range players {
 		fail := func(err error) ([]ApplicationPlayer, error) { return nil, &PlayerError{Index: i, Err: err} }
-		nickname, ok := validName(p.Nickname, 1, maxNickname)
+		nickname, ok := league.ValidName(p.Nickname, 1, maxNickname)
 		if !ok {
 			return fail(ErrInvalidNickname)
 		}
@@ -217,6 +195,22 @@ func (s *Service) PendingTeamApplications(ctx context.Context) ([]TeamApplicatio
 		return nil, err
 	}
 	return s.applications(ctx, `a.season_id = ? AND a.status = 'pending' ORDER BY a.id`, season)
+}
+
+// ApprovedTeamApplications returns the approved team applications of the
+// current season no team was created from yet — none of the season's teams
+// has their tag —, oldest first, with their captain: what an admin's "create
+// from application" offers (docs/league_rules.md, Managing teams).
+func (s *Service) ApprovedTeamApplications(ctx context.Context) ([]TeamApplication, error) {
+	season, err := league.CurrentSeasonID(ctx, s.db)
+	if errors.Is(err, league.ErrNoSeason) {
+		return []TeamApplication{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.applications(ctx, `a.season_id = ?1 AND a.status = 'approved'
+		AND NOT EXISTS (SELECT 1 FROM teams t WHERE t.season_id = ?1 AND upper(t.tag) = a.tag) ORDER BY a.id`, season)
 }
 
 // applications loads the team applications matching where, which may end in

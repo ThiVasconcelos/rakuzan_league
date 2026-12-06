@@ -30,6 +30,35 @@ func CurrentSeasonID(ctx context.Context, db *sql.DB) (int64, error) {
 	return id, nil
 }
 
+// ErrTeamNotFound means a team id is not one of the current season's teams.
+var ErrTeamNotFound = errors.New("team not found this season")
+
+// SeasonTeam returns the current season's id when teamID is one of its
+// teams still playing: ErrTeamNotFound otherwise, a database without a
+// season included, and ErrTeamWithdrawn for a team that withdrew — the
+// roster and image writes take it no further.
+func SeasonTeam(ctx context.Context, db *sql.DB, teamID int64) (int64, error) {
+	season, err := CurrentSeasonID(ctx, db)
+	if errors.Is(err, ErrNoSeason) {
+		return 0, ErrTeamNotFound
+	}
+	if err != nil {
+		return 0, err
+	}
+	var withdrawn bool
+	err = db.QueryRowContext(ctx,
+		`SELECT withdrawn_at IS NOT NULL FROM teams WHERE id = ? AND season_id = ?`, teamID, season).Scan(&withdrawn)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return 0, ErrTeamNotFound
+	case err != nil:
+		return 0, fmt.Errorf("find team %d: %w", teamID, err)
+	case withdrawn:
+		return 0, ErrTeamWithdrawn
+	}
+	return season, nil
+}
+
 // LoadCurrentSeason loads the current season with its teams, rosters,
 // stages and series.
 func LoadCurrentSeason(ctx context.Context, db *sql.DB) (Season, error) {
@@ -94,8 +123,10 @@ func loadBreaks(ctx context.Context, db *sql.DB, s Season) ([]Break, error) {
 
 func loadTeams(ctx context.Context, db *sql.DB, seasonID int64) ([]Team, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT t.id, t.tag, t.name, t.color, p.id, p.nickname, r.position, r.is_president
+		SELECT t.id, t.tag, t.name, t.color, COALESCE(l.version, ''), t.withdrawn_at IS NOT NULL,
+		       p.id, p.nickname, r.position, r.is_president
 		FROM teams t
+		LEFT JOIN team_logos l ON l.team_id = t.id
 		LEFT JOIN roster_entries r ON r.team_id = t.id AND r.status = 'approved' -- a proposal is not on the team yet
 		LEFT JOIN players p ON p.id = r.player_id
 		WHERE t.season_id = ?
@@ -114,7 +145,8 @@ func loadTeams(ctx context.Context, db *sql.DB, seasonID int64) ([]Team, error) 
 			position  sql.NullString
 			president sql.NullBool
 		)
-		if err := rows.Scan(&t.ID, &t.Tag, &t.Name, &t.Color, &playerID, &nickname, &position, &president); err != nil {
+		if err := rows.Scan(&t.ID, &t.Tag, &t.Name, &t.Color, &t.LogoVersion, &t.Withdrawn,
+			&playerID, &nickname, &position, &president); err != nil {
 			return nil, err
 		}
 		if len(teams) == 0 || teams[len(teams)-1].ID != t.ID {

@@ -76,6 +76,8 @@ func TestAddPlayer(t *testing.T) {
 		{name: "unknown position", team: teamGEN, nickname: "Newcomer", riotID: "newcomer#new", position: "adc",
 			want: ErrInvalidPosition},
 		{name: "unknown team", team: 99, nickname: "Newcomer", riotID: "newcomer#new", want: ErrTeamNotFound},
+		{name: "withdrawn team", team: teamGEN, nickname: "Newcomer", riotID: "newcomer#new", want: league.ErrTeamWithdrawn,
+			setup: func(f *fixture) { f.exec(`UPDATE teams SET withdrawn_at = '' WHERE id = ?`, teamGEN) }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -123,7 +123,7 @@ func SetSchedule(ctx context.Context, db *sql.DB, seriesID int64, at time.Time) 
 func writeSchedule(ctx context.Context, tx *sql.Tx, seriesID int64, at time.Time) error {
 	var stored sql.NullString
 	if !at.IsZero() {
-		stored = sql.NullString{String: instant(at), Valid: true}
+		stored = sql.NullString{String: Instant(at), Valid: true}
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE series SET scheduled_at = ? WHERE id = ?`, stored, seriesID); err != nil {
 		return err
@@ -316,7 +316,7 @@ func Confirm(ctx context.Context, db *sql.DB, userID, teamID, seriesID int64, ki
 		if err := l.inWeek(at); err != nil {
 			return false, err
 		}
-		scheduled = sql.NullString{String: instant(at), Valid: true}
+		scheduled = sql.NullString{String: Instant(at), Valid: true}
 	case ConfirmResult:
 		if r, err = l.played(scoreA, scoreB); err != nil {
 			return false, err
@@ -333,7 +333,7 @@ func Confirm(ctx context.Context, db *sql.DB, userID, teamID, seriesID int64, ki
 			ON CONFLICT (series_id, team_id, kind) DO UPDATE SET
 				scheduled_at = excluded.scheduled_at, score_a = excluded.score_a, score_b = excluded.score_b,
 				user_id = excluded.user_id, created_at = excluded.created_at`,
-			seriesID, teamID, kind, scheduled, scoreAV, scoreBV, userID, instant(now)); err != nil {
+			seriesID, teamID, kind, scheduled, scoreAV, scoreBV, userID, Instant(now)); err != nil {
 			return err
 		}
 		if err := tx.QueryRowContext(ctx, `
@@ -464,17 +464,28 @@ type AuditUser struct {
 // Audit records a write by the user in the current season's log. detail is
 // marshalled to JSON.
 func Audit(ctx context.Context, db *sql.DB, userID int64, action, subject string, detail any, now time.Time) error {
-	raw, err := json.Marshal(detail)
-	if err != nil {
-		return err
-	}
 	season, err := CurrentSeasonID(ctx, db)
 	if err != nil {
 		return err
 	}
-	_, err = db.ExecContext(ctx, `
+	return audit(ctx, db, season, userID, action, subject, detail, now)
+}
+
+// execer is the database or a transaction.
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// audit records a write in the season's log through ex, so a write can log
+// itself in its own transaction.
+func audit(ctx context.Context, ex execer, season, userID int64, action, subject string, detail any, now time.Time) error {
+	raw, err := json.Marshal(detail)
+	if err != nil {
+		return err
+	}
+	_, err = ex.ExecContext(ctx, `
 		INSERT INTO audit_log (season_id, user_id, action, subject, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		season, userID, action, subject, string(raw), instant(now))
+		season, userID, action, subject, string(raw), Instant(now))
 	return err
 }
 
@@ -525,6 +536,6 @@ func inTx(ctx context.Context, db *sql.DB, fn func(*sql.Tx) error) error {
 	return tx.Commit()
 }
 
-// instant formats t like every stored instant: RFC 3339 UTC, whole seconds,
+// Instant formats t like every stored instant: RFC 3339 UTC, whole seconds,
 // so text comparison is time order.
-func instant(t time.Time) string { return t.UTC().Format(time.RFC3339) }
+func Instant(t time.Time) string { return t.UTC().Format(time.RFC3339) }
