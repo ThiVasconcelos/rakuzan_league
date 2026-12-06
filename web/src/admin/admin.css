@@ -39,6 +39,16 @@
   align-items: center;
 }
 
+/* The head, then the team image's controls (admin): beside it while they
+   fit, below it on phones; a step of theirs takes its own row. */
+.panel-team__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
 .panel-stage__dates {
   color: var(--color-text-muted);
   font: var(--font-small);

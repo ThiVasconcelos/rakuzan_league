@@ -17,6 +17,8 @@
       "label": "Panel section",
       "queue": "Queue",
       "series": "Series",
+      "test": "Test game",
+      "teams": "Teams",
       "rosters": "Rosters",
       "activity": "Activity",
       "admins": "Admins"
@@ -92,6 +94,39 @@
     "official": "Official: both presidents confirmed",
     "waitingOther": "Confirmed — waiting for the other president"
   },
+  "pairings": {
+    "edit": "Edit matchups",
+    "close": "Close matchups",
+    "form": "{{stage}} matchups",
+    "hint": "Each team plays at most one series in the round. Changing a series' teams clears its agreed time and the presidents' confirmations; tavern bets on a team that left the series go back to whoever placed them.",
+    "series": "Series {{n}}",
+    "newSeries": "New series",
+    "sideA": "{{series}}: first team",
+    "sideB": "{{series}}: second team",
+    "pick": "Pick a team",
+    "option": "{{tag}} · {{name}}",
+    "was": "Was {{a}} × {{b}}",
+    "locked": "Has a result: remove it to change the teams.",
+    "add": "Add a series",
+    "remove": "Remove",
+    "removeNamed": "Remove {{series}}",
+    "issues": {
+      "size_one": "The round needs {{count}} series with {{teams}} teams.",
+      "size_other": "The round needs {{count}} series with {{teams}} teams.",
+      "unpicked": "{{series}}: pick both teams.",
+      "self": "{{series}}: {{team}} against itself.",
+      "twice": "{{team}} is in more than one series."
+    },
+    "bye": "Bye this round: {{team}}.",
+    "repeat": {
+      "title": "Repeated matchup",
+      "held": "{{a}} × {{b}} is already in {{stage}}.",
+      "hint": "To avoid the repeat, change that round's matchups too. Saving anyway keeps the repeat."
+    },
+    "save": "Save matchups",
+    "saveAnyway": "Save anyway",
+    "saved": "Matchups saved"
+  },
   "words": {
     "schedule": "Presidents' times",
     "result": "Presidents' results",
@@ -158,6 +193,76 @@
       "partial": "the rest comes with the next collection"
     }
   },
+  "logo": {
+    "upload": "Upload image",
+    "uploadOf": "Upload {{team}}'s image",
+    "remove": "Remove",
+    "removeOf": "Remove {{team}}'s image",
+    "preview": "Preview of {{team}}'s new image",
+    "previewTitle": "New image",
+    "previewHint": "At 256 × 256, as the tags will show it; zoom in on the center or out to fit the whole image. Not saved yet.",
+    "zoom": "Zoom",
+    "zoomValue": "{{zoom}}%",
+    "save": "Save image",
+    "saved": "Image saved",
+    "current": "{{team}}'s current image",
+    "removeWhat": "Remove {{team}}'s image? The tags go back to its letters.",
+    "removeConfirm": "Remove image",
+    "removed": "Image removed"
+  },
+  "teams": {
+    "intro": "The season's teams. A team joins before the first round only. Removing a team deletes its series while it has no result; with a result it withdraws, and its remaining series are walkovers for the opponents.",
+    "started": "The season has started: no team joins now. The name and color can still change.",
+    "new": "New team",
+    "closeNew": "Close new team",
+    "form": "New team",
+    "fromApplication": "From an application",
+    "applicationOption": "{{tag}} · {{name}}, by {{user}}",
+    "fill": "Fill in",
+    "filled": "Fields filled in from {{name}}'s application",
+    "tag": "Tag",
+    "tagHint": "2 to 5 letters or digits.",
+    "tagLocked": "The tag doesn't change while the season is under way.",
+    "name": "Team name",
+    "color": "Team color",
+    "chooseImage": "Choose image",
+    "dropImage": "Drop image",
+    "imagePreview": "Preview of {{team}}'s image",
+    "imageNotSaved": "The image wasn't saved: upload it again from Rosters.",
+    "players": "Players",
+    "player": "Player {{n}}",
+    "removePlayer": "Remove {{nickname}}",
+    "addPlayer": "Add player",
+    "freeAgent": "Free agent",
+    "freeAgentPick": "Free agent from the board",
+    "freeAgentOption": "{{nickname}} · {{riotId}}",
+    "addFreeAgent": "Add free agent",
+    "create": "Create team",
+    "created": "{{name}} created",
+    "failedTitle": "Left out of {{name}}",
+    "failedPlayer": "{{nickname}} ({{riotId}}): {{reason}}",
+    "failedHint": "Fix and add them from Rosters.",
+    "withdrawn": "Withdrawn",
+    "edit": "Edit",
+    "editOf": "Edit {{team}}",
+    "save": "Save",
+    "saved": "Team saved",
+    "remove": "Remove team",
+    "removeOf": "Remove {{team}}",
+    "removeDelete_one": "{{team}} has no result yet: the team and its {{count}} series leave the championship. Rounds left with an odd number of teams get a bye; re-pair them from Series.",
+    "removeDelete_other": "{{team}} has no result yet: the team and its {{count}} series leave the championship. Rounds left with an odd number of teams get a bye; re-pair them from Series.",
+    "removeWithdraw_one": "{{team}} has a result: it withdraws. Its {{count}} remaining series becomes a walkover for the opponent, and the team stays in the standings marked withdrawn.",
+    "removeWithdraw_other": "{{team}} has a result: it withdraws. Each of its {{count}} remaining series becomes a walkover for the opponent, and the team stays in the standings marked withdrawn.",
+    "everyone": "Every player:",
+    "dispositionOf": "What becomes of {{nickname}}",
+    "leave": "Leaves the season",
+    "release": "Becomes a free agent",
+    "noPlayers": "The team has no players on its roster.",
+    "confirmRemove": "Remove {{team}}",
+    "removed": "{{team}} removed",
+    "withdrew_one": "{{team}} withdrew: {{count}} walkover",
+    "withdrew_other": "{{team}} withdrew: {{count}} walkovers"
+  },
   "form": {
     "nickname": "Nickname",
     "nicknameHint": "How the site shows the player. A known player with this account keeps their nickname.",
@@ -194,12 +299,14 @@
   "audit": {
     "empty": "No changes yet.",
     "noTime": "no time",
+    "was": "(was {{a}} × {{b}})",
     "subject": {
       "series": "series {{id}}",
       "team": "team {{id}}",
       "player": "player {{id}}",
       "other": "no. {{id}}",
-      "user": "user {{id}}"
+      "user": "user {{id}}",
+      "test_game": "test game {{id}}"
     },
     "action": {
       "series": {
@@ -208,6 +315,9 @@
         "clear": "removed the result",
         "confirm_schedule": "confirmed the time",
         "confirm_result": "confirmed the result",
+        "pairings": "changed the teams",
+        "add": "added the series",
+        "remove": "removed the series",
         "game": {
           "scoreboard": "saved game",
           "match": "attached a Riot match to game",
@@ -218,7 +328,8 @@
         "add": "added",
         "remove": "removed a player",
         "positions": "changed positions",
-        "president": "set the president"
+        "president": "set the president",
+        "release": "released as a free agent"
       },
       "proposal": {
         "create": "proposed",
@@ -255,7 +366,146 @@
       "admin": {
         "grant": "made an admin",
         "revoke": "revoked admin"
+      },
+      "team": {
+        "logo": {
+          "upload": "uploaded the image",
+          "remove": "removed the image"
+        },
+        "create": "created the team",
+        "edit": "edited the team",
+        "remove": "removed the team",
+        "withdraw": "recorded the team's withdrawal"
+      },
+      "tournament": {
+        "code": "made a tournament code for game"
+      },
+      "test_game": {
+        "create": "created a test game",
+        "delete": "deleted a test game",
+        "match": "read a match into the test game",
+        "code": "made a code for the test game"
       }
+    }
+  },
+  "tournament": {
+    "title": "Tournament codes",
+    "failed": "Couldn't check the tournament codes mode",
+    "retry": "Try again",
+    "off": {
+      "title": "Tournament codes are off",
+      "body": "This server makes no codes: championship games are typed from the post-game screen. A test game still reads a pasted match."
+    },
+    "stub": {
+      "title": "Riot's test codes",
+      "body": "The codes come from Riot's test environment: they open no real lobby and never get a game. They show the screen working."
+    },
+    "real": {
+      "title": "Tournament codes are on",
+      "body": "Each code opens a tournament lobby in the client. The game played in it reaches the series game on its own."
+    }
+  },
+  "codes": {
+    "title": "Tournament codes",
+    "note": {
+      "stub": "One code per game of the series. Test codes: the lobby does not exist and no game comes in.",
+      "real": "One code per game of the series: the players join the lobby with it. The game comes in on its own; the detected winner is only a suggestion for the result."
+    },
+    "game": "Game {{n}}",
+    "generate": "Generate code",
+    "another": "Generate another",
+    "generateFor": "Generate a code for {{game}}",
+    "anotherFor": "Generate another code for {{game}}",
+    "copy": "Copy",
+    "copyOf": "Copy the code of {{what}}",
+    "copied": "Copied",
+    "selected": "Selected: copy it",
+    "made": "Code for game {{n}} made",
+    "state": {
+      "none": "No code yet.",
+      "waiting": "Waiting for a game",
+      "reported": "Riot reported a game at {{when}}: looking the match up",
+      "played_one": "{{count}} game played",
+      "played_other": "{{count}} games played"
+    },
+    "earlier_one": "{{count}} earlier code still counts.",
+    "earlier_other": "{{count}} earlier codes still count.",
+    "missingTitle": "Can't get into the lobby",
+    "missing_one": "No linked Riot account: {{names}}. Link the account and generate another code.",
+    "missing_other": "No linked Riot account: {{names}}. Link the accounts and generate another code.",
+    "playedTitle": "Games the codes played",
+    "won": "{{team}} won",
+    "noWinner": "winner not identified",
+    "played": {
+      "inGame": "Game {{n}}",
+      "unattached": "Not attached",
+      "incomplete": "Remake or unfinished",
+      "moved": "Moved by an admin"
+    },
+    "refusedPending": "A game not attached comes in on its own once the series result is saved.",
+    "refused": "A game not attached waits for the next check or was refused: attach it by ID below to see the reason.",
+    "score": "From the codes: {{a}} {{scoreA}}–{{scoreB}} {{b}}",
+    "matches": "Matches the recorded result",
+    "inDraft": "Check and save the result.",
+    "use": "Use in the result"
+  },
+  "test": {
+    "note": "A game outside the season to try the Riot integration: it counts nowhere — standings, cards, Nota, MVP, tavern. Delete it once done.",
+    "new": "New test game",
+    "name": "Name",
+    "nameHint": "1 to {{max}} characters.",
+    "side": {
+      "blue": "Blue side",
+      "red": "Red side"
+    },
+    "remove": "Remove",
+    "removeFrom": "Remove {{who}} from the {{side}}",
+    "add": {
+      "label": "Add to the {{side}}",
+      "placeholder": "nickname or Name#TAG",
+      "button": "Add",
+      "hint": "A season player or a Riot ID, up to {{max}} a side. Empty: anyone with the code gets in.",
+      "unknown": "Pick a player from the list or write Name#TAG.",
+      "full": "The side already has five.",
+      "twice": "That person is already on a side."
+    },
+    "create": "Create",
+    "created": "Test game created",
+    "empty": "No test games.",
+    "by": "by {{name}} · {{date}}",
+    "chip": {
+      "read": "Match read",
+      "waiting": "Waiting for the game"
+    },
+    "sides": "Sides",
+    "anyone": "Anyone with the code.",
+    "code": "Tournament code",
+    "codeMade": "Code made",
+    "lobby": "Lobby",
+    "lobbyUnavailable": "The lobby's events are not available right now.",
+    "lobbyEmpty": "Nothing has happened in the lobby yet.",
+    "refresh": "Refresh",
+    "match": "Match",
+    "matchId": "Match ID",
+    "matchIdHint": "BR1_ and the digits, or the digits alone. Any finished game on Summoner's Rift: normal, ranked, against bots.",
+    "read": "Read match",
+    "matchRead": "Match read",
+    "boxScore": "Box score",
+    "boxScoreOf": "Box score of match {{match}}",
+    "noneOnSide": "Nobody from the league on this side.",
+    "othersNote": "The other players in the match count only in the team totals the kill participation and damage share come from.",
+    "delete": "Delete",
+    "deleteConfirm": "Delete {{name}}",
+    "deleted": "Test game deleted",
+    "queue": {
+      "custom": "Custom",
+      "draft": "Normal (draft)",
+      "solo": "Ranked Solo/Duo",
+      "blind": "Normal (blind)",
+      "flex": "Ranked Flex",
+      "quickplay": "Quickplay",
+      "coop": "Co-op vs AI",
+      "other": "Queue {{id}}"
     }
   },
   "errors": {
@@ -300,6 +550,13 @@
     "internal": "Something went wrong on the server.",
     "network": "No connection to the server.",
     "needs_winner": "A playoff series needs a winner: postpone it instead.",
+    "invalid_stage_id": "That round isn't valid.",
+    "stage_not_found": "That round no longer exists. Reload the page.",
+    "not_a_round": "Playoff teams come from the table: they can't be changed.",
+    "invalid_pairings": "Each team plays at most one series in the round, never against itself.",
+    "has_result": "A series with a result keeps its teams: remove the result first.",
+    "has_bets": "The tavern already has bets on that series: it can't be removed.",
+    "repeated_matchup": "Another round already has that matchup. Check the warning and save again.",
     "invalid_user_id": "That user isn't valid.",
     "user_not_found": "That person never signed in on the site.",
     "root_admin": "Root admins are set on the server, not in the panel.",
@@ -318,7 +575,22 @@
     "match_attached": "That match is already on another game.",
     "match_not_custom": "That is not a custom game on Summoner's Rift.",
     "match_incomplete": "The match was remade or did not finish.",
-    "roster_mismatch": "The match's ten players are not the two rosters, five per side."
+    "roster_mismatch": "The match's ten players are not the two rosters, five per side.",
+    "invalid_image": "That image can't be used: send a PNG, JPEG or WebP.",
+    "season_started": "The season has started: no team joins or changes its tag now.",
+    "team_withdrawn": "That team already withdrew from the championship.",
+    "invalid_disposition": "Decide what becomes of every player on the team.",
+    "invalid_tag": "The tag is 2 to 5 letters or digits.",
+    "invalid_team_name": "The team name is 2 to 32 characters.",
+    "invalid_color": "That color fails the team color rule.",
+    "tag_taken": "A team of this season already has that tag.",
+    "invalid_series_id": "That series is not valid.",
+    "tournament_off": "Tournament codes are off on this server.",
+    "test_game_not_found": "That test game no longer exists. Reload the page.",
+    "invalid_test_game": "A name of 1 to 60 characters and up to five a side, nobody twice.",
+    "invalid_test_game_id": "That test game is not valid.",
+    "accounts_rejected": "Riot rejected the players' accounts: they were linked under another key. The next collection links them again; try later.",
+    "match_not_rift": "That match was not on Summoner's Rift."
   },
   "admins": {
     "title": "Admins",

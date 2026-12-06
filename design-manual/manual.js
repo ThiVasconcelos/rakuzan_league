@@ -902,6 +902,21 @@
         const value = el("dd", "stat__value", unit(s.value));
         if (s.agg === "total" && s.perGame !== null) value.append(el("span", "stat__per-game", `${formatValue(s.perGame, "count")}/game`));
         cell.append(dt, value);
+        // The reference bar (Role views): the value as a fill from 0, the
+        // reference as a tick, on a scale to 1.25 × the larger of the two.
+        const compared = s.agg === "total" ? s.perGame : s.value;
+        if (s.reference !== null && compared !== null) {
+          const top = Math.max(compared, s.reference, 0) * 1.25 || 1;
+          const at = (v) => `${(Math.min(Math.max(v / top, 0), 1) * 100).toFixed(1)}%`;
+          const bar = el("span", "ref-bar");
+          bar.setAttribute("aria-hidden", "true");
+          bar.style.setProperty("--value", at(compared));
+          bar.style.setProperty("--at", at(s.reference));
+          bar.append(el("span", "ref-bar__fill"), el("span", "ref-bar__tick"));
+          const dd = el("dd");
+          dd.append(bar);
+          cell.append(dd);
+        }
         if (reference) cell.append(el("dd", "stat__ref", `typical ${reference}`));
         grid.append(cell);
       }
@@ -965,17 +980,15 @@
   // Counts, quick links, teaser and pager position, from the same data.
   const teamsOf = (cards) => [...new Map(cards.filter((c) => c.player.team).map((c) => [c.player.team.id, c.player.team])).values()];
   for (const count of document.querySelectorAll("[data-count]")) {
-    const rostered = count.dataset.count === "teams";
-    count.textContent = String(PLAYERS.filter((c) => Boolean(c.player.team) === rostered).length);
+    const kind = count.dataset.count;
+    const rostered = kind === "teams";
+    count.textContent = String(kind === "roles" ? PLAYERS.length : PLAYERS.filter((c) => Boolean(c.player.team) === rostered).length);
   }
   for (const jump of document.querySelectorAll("[data-players-jump]")) {
     for (const team of teamsOf(PLAYERS)) {
-      const link = el("a", "tag");
+      const link = el("a", "team-link");
       link.href = `#${team.tag.toLowerCase()}`;
-      paintTeam(link, team);
-      const tag = el("span", "", team.tag);
-      tag.setAttribute("aria-hidden", "true");
-      link.append(tag, el("span", "sr-only", team.name));
+      link.append(teamTag(team), el("span", "sr-only", team.name));
       jump.append(link);
     }
   }

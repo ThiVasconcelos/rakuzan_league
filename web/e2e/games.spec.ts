@@ -58,6 +58,8 @@ async function openPlayedSeries(page: Page, request: APIRequestContext, { scoreB
           json: { champions: CHAMPIONS.map((name, i) => ({ key: i + 1, id: name.replace(' ', ''), name })) },
         })
       if (path === '/api/admin/queue') return answer(route, { json: QUEUE })
+      if (path === '/api/admin/tournament')
+        return answer(route, { json: { mode: 'off', providerId: null, tournamentId: null, testTournamentId: null, codes: [] } })
       return answer(route, { json: { rosters: [], entries: [], users: [] } })
     }
     sent.push({ call: `${request.method()} ${path}`, body: request.postDataJSON() })

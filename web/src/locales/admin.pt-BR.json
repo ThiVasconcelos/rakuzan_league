@@ -17,6 +17,8 @@
       "label": "Seção do painel",
       "queue": "Fila",
       "series": "Jogos",
+      "test": "Jogo de teste",
+      "teams": "Times",
       "rosters": "Elencos",
       "activity": "Atividade",
       "admins": "Admins"
@@ -92,6 +94,39 @@
     "official": "Oficial: os dois presidentes confirmaram",
     "waitingOther": "Confirmado — aguardando o outro presidente"
   },
+  "pairings": {
+    "edit": "Editar confrontos",
+    "close": "Fechar confrontos",
+    "form": "Confrontos da {{stage}}",
+    "hint": "Cada time joga no máximo uma série na rodada. Trocar os times de uma série limpa o horário combinado e as confirmações dos presidentes; apostas da taverna num time que saiu da série voltam para quem apostou.",
+    "series": "Série {{n}}",
+    "newSeries": "Nova série",
+    "sideA": "{{series}}: primeiro time",
+    "sideB": "{{series}}: segundo time",
+    "pick": "Escolha um time",
+    "option": "{{tag}} · {{name}}",
+    "was": "Era {{a}} × {{b}}",
+    "locked": "Tem resultado: remova o resultado para trocar os times.",
+    "add": "Adicionar série",
+    "remove": "Remover",
+    "removeNamed": "Remover a {{series}}",
+    "issues": {
+      "size_one": "A rodada precisa de {{count}} série com {{teams}} times.",
+      "size_other": "A rodada precisa de {{count}} séries com {{teams}} times.",
+      "unpicked": "{{series}}: escolha os dois times.",
+      "self": "{{series}}: {{team}} contra ele mesmo.",
+      "twice": "{{team}} está em mais de uma série."
+    },
+    "bye": "Folga nesta rodada: {{team}}.",
+    "repeat": {
+      "title": "Confronto repetido",
+      "held": "{{a}} × {{b}} já é jogo da {{stage}}.",
+      "hint": "Para não repetir, troque também os confrontos dessa rodada. Salvar mesmo assim mantém a repetição."
+    },
+    "save": "Salvar confrontos",
+    "saveAnyway": "Salvar mesmo assim",
+    "saved": "Confrontos salvos"
+  },
   "words": {
     "schedule": "Horários dos presidentes",
     "result": "Resultados dos presidentes",
@@ -158,6 +193,76 @@
       "partial": "o resto chega na próxima coleta"
     }
   },
+  "logo": {
+    "upload": "Enviar imagem",
+    "uploadOf": "Enviar imagem de {{team}}",
+    "remove": "Remover",
+    "removeOf": "Remover a imagem de {{team}}",
+    "preview": "Prévia da nova imagem de {{team}}",
+    "previewTitle": "Nova imagem",
+    "previewHint": "Em 256 × 256, como as tags vão mostrar; o zoom aproxima o centro ou encaixa a imagem inteira. Ainda não foi salva.",
+    "zoom": "Zoom",
+    "zoomValue": "{{zoom}}%",
+    "save": "Salvar imagem",
+    "saved": "Imagem salva",
+    "current": "Imagem atual de {{team}}",
+    "removeWhat": "Remover a imagem de {{team}}? As tags voltam a mostrar as letras.",
+    "removeConfirm": "Remover imagem",
+    "removed": "Imagem removida"
+  },
+  "teams": {
+    "intro": "Os times da temporada. Um time só entra antes da primeira rodada. Remover um time apaga as séries dele enquanto não tem resultado; com resultado, vira desistência e as séries que faltam são W.O. para o adversário.",
+    "started": "A temporada começou: nenhum time entra agora. Nome e cor ainda podem mudar.",
+    "new": "Novo time",
+    "closeNew": "Fechar novo time",
+    "form": "Novo time",
+    "fromApplication": "A partir da inscrição",
+    "applicationOption": "{{tag}} · {{name}}, por {{user}}",
+    "fill": "Preencher",
+    "filled": "Campos preenchidos com a inscrição de {{name}}",
+    "tag": "Sigla",
+    "tagHint": "De 2 a 5 letras ou números.",
+    "tagLocked": "A sigla não muda com a temporada em andamento.",
+    "name": "Nome do time",
+    "color": "Cor do time",
+    "chooseImage": "Escolher imagem",
+    "dropImage": "Tirar imagem",
+    "imagePreview": "Prévia da imagem de {{team}}",
+    "imageNotSaved": "A imagem não foi salva: envie de novo em Elencos.",
+    "players": "Jogadores",
+    "player": "Jogador {{n}}",
+    "removePlayer": "Remover {{nickname}}",
+    "addPlayer": "Adicionar jogador",
+    "freeAgent": "Free agent",
+    "freeAgentPick": "Free agent do quadro",
+    "freeAgentOption": "{{nickname}} · {{riotId}}",
+    "addFreeAgent": "Adicionar free agent",
+    "create": "Criar time",
+    "created": "{{name}} criado",
+    "failedTitle": "Ficaram de fora de {{name}}",
+    "failedPlayer": "{{nickname}} ({{riotId}}): {{reason}}",
+    "failedHint": "Corrija e adicione em Elencos.",
+    "withdrawn": "Desistiu",
+    "edit": "Editar",
+    "editOf": "Editar {{team}}",
+    "save": "Salvar",
+    "saved": "Time salvo",
+    "remove": "Remover time",
+    "removeOf": "Remover {{team}}",
+    "removeDelete_one": "{{team}} ainda não tem resultado: o time e sua {{count}} série saem do campeonato. Rodadas que ficarem com número ímpar de times ganham uma folga; ajuste os confrontos em Jogos.",
+    "removeDelete_other": "{{team}} ainda não tem resultado: o time e suas {{count}} séries saem do campeonato. Rodadas que ficarem com número ímpar de times ganham uma folga; ajuste os confrontos em Jogos.",
+    "removeWithdraw_one": "{{team}} já tem resultado: fica como desistente. A {{count}} série que falta vira W.O. para o adversário, e o time continua na tabela marcado como desistente.",
+    "removeWithdraw_other": "{{team}} já tem resultado: fica como desistente. Cada uma das {{count}} séries que faltam vira W.O. para o adversário, e o time continua na tabela marcado como desistente.",
+    "everyone": "Todos os jogadores:",
+    "dispositionOf": "Destino de {{nickname}}",
+    "leave": "Sai da temporada",
+    "release": "Vira free agent",
+    "noPlayers": "O time não tem jogadores no elenco.",
+    "confirmRemove": "Remover {{team}}",
+    "removed": "{{team}} removido",
+    "withdrew_one": "{{team}} desistiu: {{count}} W.O.",
+    "withdrew_other": "{{team}} desistiu: {{count}} W.O."
+  },
   "form": {
     "nickname": "Nick",
     "nicknameHint": "Como o site mostra o jogador. Um jogador que já existe com essa conta mantém o nick dele.",
@@ -194,12 +299,14 @@
   "audit": {
     "empty": "Nenhuma alteração ainda.",
     "noTime": "sem horário",
+    "was": "(antes {{a}} × {{b}})",
     "subject": {
       "series": "série {{id}}",
       "team": "time {{id}}",
       "player": "jogador {{id}}",
       "other": "nº {{id}}",
-      "user": "usuário {{id}}"
+      "user": "usuário {{id}}",
+      "test_game": "jogo de teste {{id}}"
     },
     "action": {
       "series": {
@@ -208,6 +315,9 @@
         "clear": "removeu o resultado",
         "confirm_schedule": "confirmou o horário",
         "confirm_result": "confirmou o resultado",
+        "pairings": "trocou os times",
+        "add": "adicionou a série",
+        "remove": "removeu a série",
         "game": {
           "scoreboard": "salvou o jogo",
           "match": "anexou uma partida da Riot ao jogo",
@@ -218,7 +328,8 @@
         "add": "adicionou",
         "remove": "removeu um jogador",
         "positions": "mudou posições",
-        "president": "definiu o presidente"
+        "president": "definiu o presidente",
+        "release": "liberou como free agent"
       },
       "proposal": {
         "create": "propôs",
@@ -255,7 +366,146 @@
       "admin": {
         "grant": "deu admin",
         "revoke": "tirou o admin"
+      },
+      "team": {
+        "logo": {
+          "upload": "enviou a imagem",
+          "remove": "removeu a imagem"
+        },
+        "create": "criou o time",
+        "edit": "editou o time",
+        "remove": "removeu o time",
+        "withdraw": "registrou a desistência do time"
+      },
+      "tournament": {
+        "code": "gerou um código de torneio para o jogo"
+      },
+      "test_game": {
+        "create": "criou um jogo de teste",
+        "delete": "apagou um jogo de teste",
+        "match": "leu uma partida no jogo de teste",
+        "code": "gerou um código para o jogo de teste"
       }
+    }
+  },
+  "tournament": {
+    "title": "Códigos de torneio",
+    "failed": "Não deu para ver o modo dos códigos de torneio",
+    "retry": "Tentar de novo",
+    "off": {
+      "title": "Códigos de torneio desligados",
+      "body": "Este servidor não gera códigos: os jogos do campeonato são digitados da tela de fim de jogo. Um jogo de teste ainda lê uma partida colada."
+    },
+    "stub": {
+      "title": "Códigos de teste da Riot",
+      "body": "Os códigos vêm do ambiente de teste da Riot: não abrem sala real e nunca recebem uma partida. Servem para ver a tela funcionando."
+    },
+    "real": {
+      "title": "Códigos de torneio ativos",
+      "body": "Cada código abre uma sala de torneio no cliente. A partida jogada nela chega sozinha ao jogo da série."
+    }
+  },
+  "codes": {
+    "title": "Códigos de torneio",
+    "note": {
+      "stub": "Um código por jogo da série. Códigos de teste: a sala não existe e nenhuma partida chega.",
+      "real": "Um código por jogo da série: quem joga entra na sala com ele. A partida chega sozinha; o vencedor detectado é só uma sugestão para o resultado."
+    },
+    "game": "Jogo {{n}}",
+    "generate": "Gerar código",
+    "another": "Gerar outro",
+    "generateFor": "Gerar código do {{game}}",
+    "anotherFor": "Gerar outro código do {{game}}",
+    "copy": "Copiar",
+    "copyOf": "Copiar o código do {{what}}",
+    "copied": "Copiado",
+    "selected": "Selecionado: copie",
+    "made": "Código do jogo {{n}} gerado",
+    "state": {
+      "none": "Sem código ainda.",
+      "waiting": "Aguardando uma partida",
+      "reported": "A Riot avisou uma partida às {{when}}: procurando a partida",
+      "played_one": "{{count}} partida jogada",
+      "played_other": "{{count}} partidas jogadas"
+    },
+    "earlier_one": "{{count}} código anterior ainda conta.",
+    "earlier_other": "{{count}} códigos anteriores ainda contam.",
+    "missingTitle": "Não entram na sala",
+    "missing_one": "Sem conta da Riot vinculada: {{names}}. Vincule a conta e gere outro código.",
+    "missing_other": "Sem conta da Riot vinculada: {{names}}. Vincule as contas e gere outro código.",
+    "playedTitle": "Partidas dos códigos",
+    "won": "{{team}} venceu",
+    "noWinner": "vencedor não identificado",
+    "played": {
+      "inGame": "Jogo {{n}}",
+      "unattached": "Não anexada",
+      "incomplete": "Remake ou incompleta",
+      "moved": "Movida pelo admin"
+    },
+    "refusedPending": "Uma partida não anexada entra sozinha quando o resultado da série for salvo.",
+    "refused": "Uma partida não anexada espera a próxima verificação ou foi recusada: anexe-a pelo ID lá embaixo para ver o motivo.",
+    "score": "Pelos códigos: {{a}} {{scoreA}}–{{scoreB}} {{b}}",
+    "matches": "Igual ao resultado registrado",
+    "inDraft": "Confira e salve o resultado.",
+    "use": "Usar no resultado"
+  },
+  "test": {
+    "note": "Um jogo fora da temporada para testar a integração com a Riot: não conta em nada — tabela, cartas, Nota, MVP, taverna. Apague quando terminar.",
+    "new": "Novo jogo de teste",
+    "name": "Nome",
+    "nameHint": "De 1 a {{max}} caracteres.",
+    "side": {
+      "blue": "Lado azul",
+      "red": "Lado vermelho"
+    },
+    "remove": "Remover",
+    "removeFrom": "Remover {{who}} do {{side}}",
+    "add": {
+      "label": "Adicionar ao {{side}}",
+      "placeholder": "nick ou Nome#TAG",
+      "button": "Adicionar",
+      "hint": "Um jogador da temporada ou um Riot ID, até {{max}} por lado. Vazio: qualquer um com o código entra.",
+      "unknown": "Escolha um jogador da lista ou escreva Nome#TAG.",
+      "full": "O lado já tem cinco.",
+      "twice": "Essa pessoa já está em um lado."
+    },
+    "create": "Criar",
+    "created": "Jogo de teste criado",
+    "empty": "Nenhum jogo de teste.",
+    "by": "por {{name}} · {{date}}",
+    "chip": {
+      "read": "Partida lida",
+      "waiting": "Aguardando a partida"
+    },
+    "sides": "Lados",
+    "anyone": "Qualquer um com o código.",
+    "code": "Código de torneio",
+    "codeMade": "Código gerado",
+    "lobby": "Sala",
+    "lobbyUnavailable": "Os eventos da sala não estão disponíveis agora.",
+    "lobbyEmpty": "Nada aconteceu na sala ainda.",
+    "refresh": "Atualizar",
+    "match": "Partida",
+    "matchId": "ID da partida",
+    "matchIdHint": "BR1_ e os números, ou só os números. Qualquer partida terminada no Summoner's Rift: normal, ranqueada, contra bots.",
+    "read": "Ler partida",
+    "matchRead": "Partida lida",
+    "boxScore": "Placar da partida",
+    "boxScoreOf": "Placar da partida {{match}}",
+    "noneOnSide": "Ninguém da liga neste lado.",
+    "othersNote": "Os outros jogadores da partida só contam nos totais do time, de onde saem a participação em abates e a fatia do dano.",
+    "delete": "Apagar",
+    "deleteConfirm": "Apagar {{name}}",
+    "deleted": "Jogo de teste apagado",
+    "queue": {
+      "custom": "Personalizada",
+      "draft": "Normal (draft)",
+      "solo": "Ranqueada Solo/Duo",
+      "blind": "Normal (às cegas)",
+      "flex": "Ranqueada Flex",
+      "quickplay": "Partida rápida",
+      "coop": "Contra bots",
+      "other": "Fila {{id}}"
     }
   },
   "errors": {
@@ -300,6 +550,13 @@
     "internal": "Algo deu errado no servidor.",
     "network": "Sem conexão com o servidor.",
     "needs_winner": "Série de playoff precisa de um vencedor: adie a série.",
+    "invalid_stage_id": "Essa rodada não é válida.",
+    "stage_not_found": "Essa rodada não existe mais. Recarregue a página.",
+    "not_a_round": "Os times dos playoffs saem da tabela: não dá para trocá-los.",
+    "invalid_pairings": "Cada time joga no máximo uma série na rodada, nunca contra si mesmo.",
+    "has_result": "Uma série com resultado mantém os times: remova o resultado primeiro.",
+    "has_bets": "A taverna já tem apostas nessa série: ela não pode ser removida.",
+    "repeated_matchup": "Outra rodada já tem esse confronto. Confira o aviso e salve de novo.",
     "invalid_user_id": "Esse usuário não é válido.",
     "user_not_found": "Essa pessoa nunca entrou no site.",
     "root_admin": "Admins raiz ficam no servidor, não no painel.",
@@ -318,7 +575,22 @@
     "match_attached": "Essa partida já está em outro jogo.",
     "match_not_custom": "Não é um jogo personalizado no Summoner's Rift.",
     "match_incomplete": "Partida refeita ou não terminada.",
-    "roster_mismatch": "Os dez jogadores da partida não são os elencos dos dois times, cinco de cada lado."
+    "roster_mismatch": "Os dez jogadores da partida não são os elencos dos dois times, cinco de cada lado.",
+    "invalid_image": "Não deu para usar essa imagem: envie um PNG, JPEG ou WebP.",
+    "season_started": "A temporada já começou: nenhum time entra nem troca de sigla agora.",
+    "team_withdrawn": "Esse time já desistiu do campeonato.",
+    "invalid_disposition": "Decida o destino de cada jogador do time.",
+    "invalid_tag": "A sigla tem de 2 a 5 letras ou números.",
+    "invalid_team_name": "O nome do time tem de 2 a 32 caracteres.",
+    "invalid_color": "Essa cor não passa na regra de contraste do time.",
+    "tag_taken": "Já existe um time com essa sigla nesta temporada.",
+    "invalid_series_id": "Essa série não é válida.",
+    "tournament_off": "Os códigos de torneio estão desligados neste servidor.",
+    "test_game_not_found": "Esse jogo de teste não existe mais. Recarregue a página.",
+    "invalid_test_game": "Nome de 1 a 60 caracteres e até cinco por lado, ninguém duas vezes.",
+    "invalid_test_game_id": "Esse jogo de teste não é válido.",
+    "accounts_rejected": "A Riot recusou as contas dos jogadores: elas foram vinculadas com outra chave. A próxima coleta refaz o vínculo; tente depois.",
+    "match_not_rift": "Essa partida não foi no Summoner's Rift."
   },
   "admins": {
     "title": "Admins",

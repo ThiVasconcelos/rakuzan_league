@@ -109,6 +109,15 @@ export type ResultInput = { scoreA: number; scoreB: number } | { forfeit: number
 export type DoubleWalkover = { scoreA: 0; scoreB: 0; doubleWalkover: true }
 export const DOUBLE_WALKOVER: DoubleWalkover = { scoreA: 0, scoreB: 0, doubleWalkover: true }
 
+// A series of a regular season round as the pairings editor sends the
+// whole round: an existing one by id, a new one without; one left out is
+// removed (docs/league_rules.md, Changing a round's pairings).
+export interface Pairing {
+  id?: number
+  teamA: number
+  teamB: number
+}
+
 // Someone who signed in at least once, as the Admins tab lists them
 // (internal/auth/admins.go, docs/auth.md → Roles).
 export interface Member {
@@ -134,6 +143,14 @@ const CODES = [
   'outside_week',
   'invalid_score',
   'needs_winner',
+  // A round's pairings (docs/league_rules.md, Changing a round's pairings).
+  'invalid_stage_id',
+  'stage_not_found',
+  'not_a_round',
+  'invalid_pairings',
+  'has_result',
+  'has_bets',
+  'repeated_matchup',
   'sides_undecided',
   'not_in_series',
   'result_recorded',
@@ -184,6 +201,24 @@ const CODES = [
   'match_not_custom',
   'match_incomplete',
   'roster_mismatch',
+  // Team images (internal/api/teamlogos.go).
+  'invalid_image',
+  // Managing teams (internal/api/teams.go; docs/league_rules.md).
+  'season_started',
+  'team_withdrawn',
+  'invalid_disposition',
+  'invalid_tag',
+  'invalid_team_name',
+  'invalid_color',
+  'tag_taken',
+  // Tournament codes and test games (internal/api/tournament.go).
+  'invalid_series_id',
+  'tournament_off',
+  'test_game_not_found',
+  'invalid_test_game',
+  'invalid_test_game_id',
+  'accounts_rejected',
+  'match_not_rift',
 ] as const
 
 export type ErrorCode = (typeof CODES)[number] | 'internal' | 'network'
@@ -210,10 +245,21 @@ export const admin = {
   result: (seriesId: number, result: ResultInput) =>
     call<void>('PUT', `/api/admin/series/${seriesId}/result`, 'doubleWalkover' in result ? { doubleWalkover: true } : result),
   clearResult: (seriesId: number) => call<void>('DELETE', `/api/admin/series/${seriesId}/result`),
+  pairings: (stageId: number, series: Pairing[], confirmRepeat: boolean) =>
+    call<void>('PUT', `/api/admin/stages/${stageId}/pairings`, { series, confirmRepeat }),
   addPlayer: (teamId: number, player: NewPlayer) => call<RosterPlayer>('POST', `/api/admin/teams/${teamId}/players`, player),
   removePlayer: (teamId: number, playerId: number) => call<void>('DELETE', `/api/admin/teams/${teamId}/players/${playerId}`),
   positions: (teamId: number, positions: Positions) => call<void>('PUT', `/api/admin/teams/${teamId}/positions`, { positions }),
   president: (teamId: number, playerId: number) => call<void>('PUT', `/api/admin/teams/${teamId}/president`, { playerId }),
+  logo: (teamId: number, png: Blob) => call<void>('PUT', `/api/admin/teams/${teamId}/logo`, png), // teamlogos.go
+  removeLogo: (teamId: number) => call<void>('DELETE', `/api/admin/teams/${teamId}/logo`),
+  // Managing teams (internal/api/teams.go).
+  applications: () =>
+    call<{ applications: (TeamApplication & { user: UserRef })[] }>('GET', '/api/admin/team-applications').then((r) => r.applications),
+  createTeam: (team: NewTeam) => call<Created>('POST', '/api/admin/teams', team),
+  editTeam: (teamId: number, team: TeamInput) => call<void>('PATCH', `/api/admin/teams/${teamId}`, team),
+  removeTeam: (teamId: number, players: Record<number, Disposition>) =>
+    call<Removal>('POST', `/api/admin/teams/${teamId}/remove`, { players }),
   editPlayer: (playerId: number, nickname: string, riotId: string) =>
     call<void>('PATCH', `/api/admin/players/${playerId}`, { nickname, riotId }),
   refresh: (playerId: number) => call<Refreshed>('POST', `/api/admin/players/${playerId}/refresh`),
@@ -230,6 +276,117 @@ export const admin = {
     call<SeriesGame>('PUT', `/api/admin/series/${seriesId}/games/${number}/match`, { matchId }),
   deleteGame: (seriesId: number, number: number) => call<void>('DELETE', `/api/admin/series/${seriesId}/games/${number}`),
   champions: () => call<{ champions: ChampionKey[] }>('GET', '/api/admin/champions').then((r) => r.champions),
+  // Tournament codes and test games (internal/api/tournament.go;
+  // docs/riot_data.md, Tournament codes).
+  tournament: () => call<Tournament>('GET', '/api/admin/tournament'),
+  seriesCode: (seriesId: number, number: number) =>
+    call<NewCode>('POST', `/api/admin/series/${seriesId}/games/${number}/code`, {}),
+  testGames: () => call<{ testGames: TestGame[] }>('GET', '/api/admin/test-games').then((r) => r.testGames),
+  createTestGame: (game: TestGameInput) => call<TestGame>('POST', '/api/admin/test-games', game),
+  testGame: (id: number) => call<TestGame>('GET', `/api/admin/test-games/${id}`),
+  deleteTestGame: (id: number) => call<void>('DELETE', `/api/admin/test-games/${id}`),
+  testMatch: (id: number, matchId: string) => call<TestGame>('PUT', `/api/admin/test-games/${id}/match`, { matchId }),
+  testCode: (id: number) => call<NewCode>('POST', `/api/admin/test-games/${id}/code`, {}),
+}
+
+// What tournament codes do on this server: none, Riot's stub (fake codes,
+// no real lobby) or the real API.
+export type TournamentMode = 'off' | 'stub' | 'real'
+
+export interface Tournament {
+  mode: TournamentMode
+  providerId: number | null
+  tournamentId: number | null
+  testTournamentId: number | null
+  codes: TournamentCode[] // newest first
+}
+
+// A game a code's lobby played; winnerTeamId is a suggestion, never the
+// series result; game is the series game holding the match now.
+export interface CodeGame {
+  matchId: string
+  playedAt: string
+  complete: boolean
+  winnerTeamId: number | null
+  attachedAt: string | null
+  game: number | null
+}
+
+export interface TournamentCode {
+  code: string
+  mode: TournamentMode
+  seriesId: number | null
+  game: number | null
+  testGameId: number | null
+  createdAt: string
+  callbackAt: string | null
+  checkedAt: string | null
+  games: CodeGame[] // oldest first
+  superseded: boolean
+}
+
+// Someone a new code cannot let in: a player without a linked account, or
+// a Riot ID Riot does not know.
+export interface Missing {
+  playerId: number | null
+  nickname: string | null
+  riotId: string | null
+  teamId: number | null
+}
+
+export interface NewCode {
+  code: TournamentCode
+  missing: Missing[]
+}
+
+export interface Participant {
+  playerId: number | null
+  nickname: string | null
+  riotId: string | null
+  linked: boolean // Riot knows the account
+}
+
+export type Side = 'blue' | 'red'
+
+// A test game's line: a championship line's columns, by side; only league
+// players and the Riot IDs the admin named are stored.
+export interface TestLine extends GameStats {
+  playerId: number | null
+  nickname: string | null
+  riotId: string | null
+  side: Side
+  win: boolean
+  position: Position | null
+  champion: { id: string; name: string }
+  killParticipation: number | null
+  damageShare: number | null
+}
+
+export interface LobbyEvent {
+  at: string | null
+  type: string
+  playerId: number | null
+  nickname: string | null
+  riotId: string | null
+}
+
+export interface TestGame {
+  id: number
+  name: string
+  createdAt: string
+  createdBy: { id: number; name: string }
+  sides: [Participant[], Participant[]]
+  code: TournamentCode | null // the newest
+  match: { matchId: string; queueId: number; duration: number; winner: Side; playedAt: string; attachedAt: string } | null
+  lines: TestLine[] | null // null in the list
+  lobbyEvents: LobbyEvent[] | null // only while the code has played no game, and Riot answered
+}
+
+export type TestEntry = { playerId: number } | { riotId: string }
+
+export interface TestGameInput {
+  name: string
+  sides: [TestEntry[], TestEntry[]]
 }
 
 export const president = {
@@ -304,6 +461,40 @@ export interface NewPlayer {
   nickname: string
   riotId: string
   position: Position | ''
+}
+
+// Managing teams (docs/league_rules.md, Managing teams; internal/league/teams.go).
+export interface TeamInput {
+  tag: string
+  name: string
+  color: string
+}
+
+// A team to create: players by Riot ID, approved free agents by player id
+// with their position, and the approved team application it comes from (0:
+// none).
+export interface NewTeam extends TeamInput {
+  players: NewPlayer[]
+  freeAgents: { playerId: number; position: Position | '' }[]
+  applicationId: number
+}
+
+// The new team's id and the players by Riot ID the roster flow refused, by
+// their index in the body: the team exists without them.
+export interface Created {
+  id: number
+  failed: { index: number; error: string }[]
+}
+
+// What becomes of a player when their team is removed.
+export type Disposition = 'remove' | 'free_agent'
+
+// What a removal did: a withdrawal (the team stays, its remaining series
+// walkovers) or a deletion (the team and its series gone), and how many
+// series it touched.
+export interface Removal {
+  withdrawn: boolean
+  series: number
 }
 
 // Positions by player id; '' unsets one.

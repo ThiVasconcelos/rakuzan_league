@@ -123,6 +123,7 @@ and tracking where the style needs it.
 | `--font-small` | Footer, secondary lines |
 | `--font-caption` | Form labels, table headers, hints |
 | `--font-chip` | Chips |
+| `--font-code` | A tournament code, a match ID (monospace) |
 | `--font-jersey` | The player card's overall rating (the big number) |
 
 Every number in a table or score uses `font-variant-numeric:
@@ -208,6 +209,7 @@ standings chips open with their icon, then the label — never one alone.
 | Standings | Final spot | `gold` | `flag` |
 | Standings | Semifinal spot | `accent` | `check` |
 | Standings | Eliminated | neutral | `cross` |
+| Standings | Withdrawn (the team left the season; shown whatever the progress) | `warning` | `alert` |
 | Calendar | Past | neutral | — |
 | Calendar | This week (a break: now; the reserve day, a phase: today) | `gold` | — |
 | Calendar | Up next | `accent` | — |
@@ -226,6 +228,11 @@ standings chips open with their icon, then the label — never one alone.
 | Tavern rich | You (the viewer's row) | `accent` | — |
 | Game list | Win | `success` | `check` |
 | Game list | Loss | neutral | `cross` |
+| Code game | In a series game ("Game 2") | `success` | `check` |
+| Code game | Not attached (no result yet, or refused) | `warning` | `alert` |
+| Code game | Remake or unfinished; moved by an admin | neutral | `cross` |
+| Test game | Match read | `success` | `check` |
+| Test game | Code waiting for its game | `accent` | `hourglass` |
 
 ### Icon
 
@@ -240,7 +247,8 @@ visible label; an icon-only control (the picker's month arrows) carries an
 
 Circle in the team color with the derived text color. Sizes: default
 (36px) and `lg` (56px, team header). Shown without the full name, it
-carries the name as its accessible name.
+carries the name as its accessible name. A team's image fills it from
+the default size up (Team logo).
 
 ### Team link
 
@@ -347,73 +355,68 @@ only shows them, and only once one exists.
 
 ### Player card
 
-A collectible card that flips. **One fixed size** (decided 2026-12-05):
-width up to 340px and a trading-card ratio (63:88), the same for every
-card and for both faces, so flipping never changes the card's size and
-cards side by side line up. A face whose content is taller than the card
-scrolls inside itself (thin scrollbar in the surface tokens, a fade at the
-cut edge, keyboard-scrollable, scroll back to the top on each flip); the
-front is laid out to fit without scrolling.
+A collectible card with **one face — it does not flip** (the user,
+2026-12-05: "bota o eixo na frente e deixa a cartinha sem flip mesmo …
+porque em si o cara consegue ver em mais detalhes"). Width up to 340px;
+the same size for every player, and it **fits without scrolling** on a
+phone and on a desktop (the user: "tô achando o scroll ruim no PC"). An
+inner scroll is only a fallback for very short viewports. Everything that
+does not fit lives on the player page beside the card or in "Mais
+detalhes".
 
-- **Front:** champion art (main champion's loading art) filling what the
-  text leaves, with the **Nota Rakuzan** in its top-left corner, FIFA
-  style: the number in `--font-jersey` — the card's one big number,
-  1–99 (55–99 in practice), from championship games only
-  (docs/riot_data.md, "Card scoring v2") —, under it the "Nota Rakuzan"
-  label with its info tip, a "Provisional" tag while it rests on 3–5
-  games, then the position. Before enough championship games the corner
-  shows a muted "–"; its tip (and the screen-reader text) says the rating
-  comes after the first championship games, and why it is still waiting
-  (fewer than 3 games, or fewer than 3 players at the position). The team
-  tag (or the "Free agent" chip) sits in the art's top-right corner. No
-  jersey number (decided 2026-12-05: a small number in that corner read
-  as a rating). Below the art: nickname (one line, ellipsized), Riot ID,
-  solo/duo rank as Riot reports it ("Flex" added when the card fell back
-  to flex), three season stats each with its info tip, flip button.
-  Background glows in the team color; `--pattern-court` draws faint
-  half-court lines behind it — the Rakuzan identity.
-- **No Riot account:** a silhouette instead of the art, "no Riot account
-  linked" instead of the stats; the corner still shows the Nota Rakuzan
-  (or "–"). The card still flips once the player has championship games:
-  the back shows the championship series alone.
-- **Back:** a head (title, and the focused series' queue and games:
-  "Solo/Duo · 200 games", "Championship · 4 games"), then what scrolls:
-  the series switch, the radar, the view's line (which games and how they
-  are aggregated — ranked: the median, leaning toward 60 with few games,
-  fixed references; championship: the mean, leaning toward the league's
-  average at the position; flex adds that it uses the solo/duo
-  references), top champions (icon, games, win rate, KDA) and positive
-  highlights ("Standout Vision · 92 (Ranked)"). Pinned under it, "More
-  details" (opens the details panel) and the flip button.
-- **Series switch:** a segmented control across the back, Ranked |
-  Championship, only when both series exist; it picks the **focused**
-  series — the one whose numbers the axis labels show, drawn on top —
-  while the other stays faint behind it (Data viz). Ranked is focused
-  first when it has a value. Without championship games, no switch and
-  one muted line: "no championship games yet".
+- **Top:** the champion art (main champion's loading art) as a short band,
+  with the **Nota Rakuzan** in its top-left corner, FIFA style: the number
+  in `--font-jersey` — the card's one big number, 1–99 (55–99 in
+  practice), from championship games only (docs/riot_data.md, "Card
+  scoring v2") —, the "Nota Rakuzan" label with its info tip, a
+  "Provisional" tag while it rests on 3–5 games, then the position.
+  Before enough championship games the corner shows a muted "–" whose tip
+  (and screen-reader text) says when the rating comes and why it waits.
+  The team tag (or the "Free agent" chip) sits in the art's top-right
+  corner. No jersey number. Background glows in the team color;
+  `--pattern-court` draws faint half-court lines behind the card — the
+  Rakuzan identity.
+- **Identity line:** nickname (one line, ellipsized), Riot ID, solo/duo
+  rank as Riot reports it ("Flex" added when the card fell back to flex).
+- **Radar, the card's body:** the series switch (Ranked | Championship,
+  only when both exist; otherwise one muted line "no championship games
+  yet") above the radar; the radar takes the rest of the card's middle.
+  Its head names the focused series' queue and games ("Solo/Duo · 200
+  games"); the view's line (which games, how they are aggregated) lives in
+  its info tip.
+- **Footer:** the three season stats (KDA, CS/min, win rate), each with
+  its info tip, and the "Mais detalhes" button.
+- **No Riot account:** a silhouette instead of the art and "no Riot
+  account linked" instead of the ranked radar; the corner still shows the
+  Nota Rakuzan (or "–"); with championship games the radar shows the
+  championship series alone.
+- **Every role shows all nine axes** (the user, 2026-12-05, reversing the earlier rule: "no caso do sup pode deixar farm, não tira não, só mostra mesmo, tem problema não ser baixo"): a support's farming is drawn like any axis, usually low. Should an axis ever come back `not_applicable`, it is left out of the shape rather than drawn empty; an axis with too few games still shows with its "–" and reason.
+- **Series switch:** it picks the **focused** series — the one whose
+  numbers the axis labels show, drawn on top — while the other stays faint
+  behind it (Data viz). It is the player page's view (Role views → Page
+  view): ranked first when it has a value.
 - **Radar:** two series on one 1–99 scale (docs/league_rules.md, Player
-  cards): nine axes — standard ones (Damage, Survival, Farming, Gold,
-  Vision) against fixed anchors, league-referenced ones (Fighting, Early
-  game, Precision, Evasion) with a low end from the league's lobbies;
-  each axis's tip says which, even where no series has a value. Farming
-  does not apply to a support: a gap whose tip says so. Each label shows
-  the axis, the focused score and, on a standard axis, the headline's
-  real value ("Farming 74 · 8.3 CS/min"); an axis with no value shows a
-  muted "—" and is a gap in the shape, never a 0. Highlights wrap inside
-  the card rather than run past its edge.
-- **Motion:** 3D flip (`--duration-flip`); on pointer devices the card
-  tilts toward the pointer with a foil sheen; the radar series grow from
-  the center (`--duration-draw`), one after the other. All off under
-  reduced motion.
-- **Accessibility:** the hidden face is `inert`; focus moves to the other
-  face's flip button. The back's scrolling part is a focusable region
-  named by the back's title, so the keyboard scrolls it.
+  cards): the standard axes (Damage, Survival, Farming, Gold, Vision)
+  against fixed anchors, the league-referenced ones (Fighting, Early game,
+  Precision, Evasion) with a low end from the league's lobbies; each
+  axis's tip says which. Each label shows the axis, the focused score and,
+  on a standard axis, the headline's real value ("Farming 74 · 8.3
+  CS/min"); an axis with no value shows a muted "—" and is a gap in the
+  shape, never a 0. Labels never overflow the card: they shorten ("Início")
+  before they wrap.
+- **Motion:** on pointer devices the card tilts toward the pointer with a
+  foil sheen; the radar series grow from the center (`--duration-draw`),
+  one after the other; a view or role switch redraws them. All off under
+  reduced motion. No flip, so `--duration-flip` is no longer used.
+- **Accessibility:** one face, read top to bottom; the radar has a text
+  alternative (each axis with its score and real value); the switch is a
+  segmented control with `aria-pressed`.
 - **Policy:** stats are shown as measured; the Nota Rakuzan comes only
   from the league's own championship games, never from ranked, and its
   tip carries the caption that it is not a Riot ranking or MMR (Riot
   forbids MMR/ELO-style alternatives to its ladder; wording in
   docs/riot_data.md). The ranked axes are never averaged into a number.
-  Highlights are positive only (no shaming).
+  Highlights (on the player page) are positive only (no shaming).
 - **In the manual:** real cards of four league players, from
   `data/players.js` — the JSON of `GET /api/players/{id}/card` (v2), and
   one player's `/details` and `/games` for the details panel, generated
@@ -481,6 +484,18 @@ Riot account shows the silhouette and the "no Riot account" line instead.
   — no tilt under reduced motion.
 - It carries the same `view-transition-name` as the big card, so opening
   it morphs one into the other (Motion).
+- **Mini radar beside the nickname** (the user, 2026-12-05: "só mostra os
+  eixos na cartinha quando tá no tamanho real, não na miniatura … na
+  miniatura podemos colocar ele pequeno ao lado do nick … deixe a UI/UX
+  boa"): the radar's shape alone, about the nickname's height times two
+  (no labels, no numbers, no grid rings beyond the outer one), in the
+  focused series' color — a glance at the player's style. Hover or focus
+  (pointer devices) shows a tip with the three strongest axes and their
+  scores and real values; the link's accessible name carries the same
+  summary ("forte em Visão 92, Farm 80, Luta 74"). Without enough data:
+  no mini radar (never an empty shape). Below 360px wide it hides before
+  the nickname loses room. The full radar, with labels and values, lives
+  only on the big card.
 
 ### Players grid
 
@@ -490,11 +505,13 @@ mini card in a grid has the same size (the rows stretch them; nickname
 and stats never grow a card — long text truncates with its full value in
 the accessible name).
 
-- **Tabs:** a segmented control, Teams / Free agents, each option with its
-  count (`.segmented__count`); the tab lives in the URL
-  (`?aba=free-agents`), so links and Back restore it. Beside it, a search
-  field that filters both tabs by nickname or Riot ID, ignoring case and
-  accents.
+- **Tabs:** a segmented control, Teams / Free agents / Roles (Role
+  views), each option with its count (`.segmented__count`); the tab lives
+  in the URL (`?aba=free-agents`, `?aba=funcoes`), so links and Back
+  restore it. Below `md` it is `.segmented--row` (Segmented control): the
+  three tabs share one row across the page, 320px too — never two rows in
+  one pill. Beside it, a search field that filters every tab by nickname or
+  Riot ID, ignoring case and accents.
 - **Teams:** first a row of tag links, one per team (`#gen` anchors);
   then one group per team, in standings order — the large tag, the name as
   a heading, the player count and the president, a rule in the team color,
@@ -603,28 +620,151 @@ marks, recessive grid.
 The players page's "Funções" tab and the player page's role strip
 (docs/players.md, Per-role views — the contract and the numbers).
 
-- **Role strip:** five fixed rows (top → support): role icon, a share bar
-  in a neutral fill, "48 jogos · 27V-21D · 56%"; the selected row
-  outlined; rows under the minimum dimmed with an info tooltip; on phones
-  a five-segment strip inside 390px. Switching role animates the radar
-  like a view switch (off under reduced motion).
+- **Role icon** (`.role-icon`; `web/src/players/RoleIcon.tsx`, the
+  manual's sprite repeats the drawings): our own line drawings on the
+  Icon grid (24 units, 2px round strokes, `currentColor`) — top, mid and
+  bot as their lane over a faint minimap frame, jungle a pine, support a
+  shield. Never Riot's position art. Always beside the role's name, which
+  carries the meaning. The **role mark** (`.role-mark`) is the icon in a
+  `--color-surface-2` circle at the team tag's sizes (`lg` in a role
+  group's header).
+- **Page view** (`?visao=campeonato`; ranked when absent, championship
+  for a player with no Riot account): the player page's numbers come from
+  one view at a time. The role block opens with the switch "Ranqueadas |
+  Camp", each option with its games at the role; the card back's series
+  switch is the same choice. A link from the Funções tab to a role
+  measured in championship games opens on it.
+- **Role strip** (`.role-strip`, a `role="group"` named "Role"): five
+  fixed rows (top → support): role icon and name, a share bar in a
+  neutral fill (the role's games ÷ the view's), "48 jogos · 27V-21D ·
+  56%"; the selected row is a pressed button outlined in the accent; the
+  default is the view's main role (the radar series' position). A row
+  under the minimum (ranked under 15 games, championship 0) is dimmed and
+  `aria-disabled`: tapping it opens its info tooltip (the count and the
+  rule) instead of selecting it. Below `md` the strip is five segments
+  side by side — icon, name and games — inside 390px (320px too), and one
+  line under it repeats the selected role's numbers in full. Switching
+  role grows the radar's series again from the center (off under reduced
+  motion), and everything below follows: the Nota, tiles, Mais detalhes,
+  the champion table and recent form. A selected role this view does not
+  offer stays outlined and the blocks below say why — but a view with no
+  game at all (no Riot account, no championship game yet) says nothing
+  about the role: its blocks show the view's own empty state, since no
+  other role would help. While the chosen role loads, the tiles and recent
+  form keep the last role's numbers at the dimmed rows' opacity
+  (`aria-busy`), so nothing below them moves.
 - **Funções tab:** a third option of the players page's segmented
-  control; each role group has its name (and icon) as heading and its
-  count; mini cards carry the role numbers and a share chip ("Mid · 80%
-  do camp", "pelo elenco", "por ranked"); a sort switch (Nome | Nota
-  Rakuzan), Nome selected.
-- **Sample size:** every rate with its n; a low-sample glyph (muted, with
-  a tooltip) where the `small` flag is set — specify it here before use.
-- **Headline tiles:** four compact tiles (label, value, the typical value
-  as a tick on a short bar, n).
-- **Reference tick:** a thin bar with a tick for the reference (and, on a
-  radar axis's panel, floor / typical / excellence ticks) — never the
-  league-lowest anchor of the Nota.
-- **Champion table:** a sortable table (`aria-sort` on headers), sticky
-  first column on phones inside its own scroll container (the page never
-  scrolls sideways); rows that set the filter are links.
-- **Recent form:** four small blocks, each "last 20 vs season" with a
-  neutral arrow and the difference in text — never red/green alone.
+  control (`?aba=funcoes`), with its count. A row of role links (role
+  icon and name, anchors `#top` … `#support`) like the team links, then
+  one group per role in fixed order — the role mark, the name as heading,
+  the player count — and "Sem função ainda" (`#sem-funcao`) last. A role
+  with no player keeps its group with one muted line; a search keeps only
+  the groups it found players in. Beside the search, a sort switch
+  (segmented, "Nome | Nota Rakuzan", in the URL as `?ordem=nota`), Nome
+  selected; Nota puts players without one last, by name.
+- **Role mini card** (`.mini-card` in a role group): the art of the main
+  champion at that role, the Nota in the corner and the team tag as
+  usual; under the nickname a share chip — "Mid · 80% do camp" (measured
+  in championship games), "Mid · pelo elenco" (the roster position),
+  "Mid · por ranked" (a free agent's main ranked role) —, a muted
+  "também: Top 30%" line for a second role with 20%+ of those games,
+  then two stats: the games at the role, named by where they come from
+  ("Camp" or "Ranqueadas"), and the win rate there. The card links to
+  the player page on that role (`?funcao=mid`, plus `?visao=campeonato`
+  for a championship role); previous / next there walk the role group in
+  the tab's order (the list key carries it: `de=funcoes-mid` by name,
+  `de=funcoes-mid-nota` by the Nota, and Back returns to that order),
+  opening each neighbor as its card does — unless the visitor picked
+  another role or view on the page, which the walk keeps.
+- **Sample size:** every rate with its n beside it. The **low-sample
+  glyph** (`.sample`) marks a number resting on a small sample (the API's
+  `small` flag: ranked under 30 games, championship under 6): the radar's
+  hollow marker as a 10px ring in `--color-text-muted`, a 24px button
+  with a 44px hit area on coarse pointers, its accessible name "Small
+  sample" and an info tooltip with the count ("Small sample (4 games):
+  this number can still move a lot"). Inside another button (a radar
+  label) it is drawn but `aria-hidden`; the label's tip says it in words.
+- **Headline tiles** (`.headline-tiles`): four compact tiles between the
+  Nota and "More details", 2 × 2 below `md`, four across from `md` when
+  the column has room (`repeat(auto-fit, minmax(…))`): the metric's name
+  with its info tip — the "More details" stat's own words, one source for
+  both (recent form's blocks too) —, the value in `--font-score` (with the
+  low-sample glyph when small), a reference bar, and "típico 6,5 · 48
+  jogos" (championship: "liga 6,5"). A value the role lacks shows "—"
+  and "dados insuficientes". Colors stay neutral: no tile says good or
+  bad.
+- **Reference bar** (`.ref-bar`): a 4px track on `--color-surface-1`
+  (`--color-line` on a surface-1 tile), the value as a fill from 0 in
+  `--color-text-soft`, and the reference as a 2px tick taller than the
+  track in `--color-text` — one linear scale from 0 to 1.25 × the larger
+  of the two, so the fill ends left of the tick when the value is under
+  the reference. A negative value draws no fill. Decorative
+  (`aria-hidden`): the text beside it carries both numbers. In "More
+  details" every stat with a reference has one under its value. The
+  **number-line variant** (`.ref-bar--line`) is for a radar axis's tip:
+  no fill, the floor, typical and excellence as three ticks (short,
+  medium, tall) and the value as the series' marker (circle or square in
+  its color) on a scale from the smallest to the largest of the four,
+  with "floor 5.5 · typical 6.9 · excellence 9.2" written under it —
+  from the benchmarks, never the Nota's league-lowest anchor.
+- **Champion table** (`.champ-table`): champion, games, W-L, WR, KDA,
+  CS/min, damage/min, KP and % of games leaving lane ahead, at the page's
+  role and view; most games first. Each header is a button inside its
+  `th` (`aria-sort` on the `th`; a small chevron shows the direction);
+  pressing it sorts by that column, again reverses it. A row whose
+  champion the view's filter offers (ranked: 10+ games there; any count
+  in the championship view) has its champion as a link that opens More
+  details filtered to it; the others are plain text. The table sits in
+  its own scroll container (`.table-scroll`: `overflow-x: auto`, focusable,
+  named by the table) with the champion column sticky on
+  `--color-bg`, so the page never scrolls sideways. The first six rows,
+  then "Mostrar todos (N)". Missing values are "—".
+- **Recent form** (`.form-blocks`; ranked only, from 40 games at the
+  role): a caption "Últimos 20 jogos vs os 312 da temporada como Mid",
+  then four small blocks (2 × 2 below `md`): the name, the last-20 value
+  in `--font-score`, "temporada 52%", and the difference in text with a
+  neutral arrow (↑, ↓ or → for no change) in `--color-text-soft` —
+  never red or green, never a verdict.
+
+### Team logo
+
+A team's uploaded image (docs/league_rules.md, Team images) inside its
+tag circle. From the default tag size up (36px: team headers, the
+standings, the players page's groups and quick links, the player card,
+the series cards; `lg`) the circle shows the image, cropped round, on the
+team color, with the team name as its accessible name; the small tags
+(28px: fixtures, mini cards, ballot rows, the presidents' words) keep the
+letters, which stay readable at that size. Without an image, or while it
+fails to load, every tag shows the letters, as today. One exception for
+now: the join flow's claim steps (pick, confirm, pending) keep the
+letters, the same in all three — a pending claim's team comes from the
+accounts API with its color alone.
+
+- **Size rule (`.tag--logo`):** the tag is its own size container, so
+  the rule follows the size a place gives it — no list of places to keep.
+  Letters stay in the tag under the image, hidden from 36px up.
+- **Admin (`.team-logo`):** in the Rosters tab each team's head shows the
+  image (or the letters) in its tag, then "Enviar imagem" (ghost, `sm`)
+  and, with an image, "Remover" (danger, `sm`) — beside the head while
+  they fit, below it on phones. "Enviar imagem" opens a file picker (PNG,
+  JPEG or WebP) and a panel form opens below the head: the image as the
+  tags will show it, in a round preview (`--logo-preview`, on the team
+  color), "Nova imagem" and a line saying it is not saved yet, then the
+  zoom, then "Salvar imagem" (primary) and "Cancelar".
+  "Remover" opens the same form with the current image, a sentence saying
+  the tags go back to the letters, "Remover imagem" (danger) and
+  "Cancelar". A step's confirm button takes the focus; closing it gives
+  the focus back. A file the browser can't read, or the server refuses,
+  is one error line.
+- **Zoom (`.team-logo__zoom`):** a labeled native slider (the accent
+  color, at most `--zoom-max` wide; 36px tall, 44px on touch screens)
+  with its value beside it in tabular figures. 100% — where it opens —
+  is the file's centered square filling the circle; it goes up to 300%
+  (the center magnified: a small mark in a big picture) and down to the
+  whole file inside the square (a tall or wide logo kept whole), the
+  space around it left transparent, so the team color shows there in
+  every tag. The preview redraws as it moves; what goes up is the
+  preview's 256×256 pixels, as a PNG.
 
 ### Details panel
 
@@ -647,7 +787,11 @@ reference; the timeline; the latest games.
     a large segmented control "Ranqueadas | Camp" with each option's game
     count; it is **always shown** — with no championship game yet, Camp
     stays selectable and opens its empty state (what will fill it and
-    when), never a hidden option.
+    when), never a hidden option. The counts are the games at the page's
+    role in each view; the panel follows the page's role (`?funcao=`),
+    and a role the view does not offer (ranked under 15 games there) shows
+    one muted line with its count instead of the numbers; a view with no
+    game at all opens its own empty state, whatever the role.
   - Each view wears its series color from the radar — ranked
     `--color-series-1`, championship `--color-series-2` — on the selected
     option, a top rule of the panel body and the summary line's marker,
@@ -703,9 +847,10 @@ Farm and gold, Vision, Objectives, Early game) in the details panel.
   measures, how it is aggregated — median, mean, % of games, total with a
   per-game rate, ratio of totals —, over how many games, the reference,
   and which radar axis it feeds), the value in `--font-score` (a total
-  adds its per-game rate), and the reference in muted caption ("typical
-  42.9%", "league 42.9%"). Low values look like any other: no color says
-  good or bad.
+  adds its per-game rate), a reference bar (Role views) when it has a
+  reference, and the reference in muted caption ("typical 42.9%",
+  "league 42.9%"), with "n 12" when the stat rests on fewer games than
+  the view. Low values look like any other: no color says good or bad.
 
 ### Game list
 
@@ -718,6 +863,23 @@ Abbreviated headers carry their full name. The game cell stays a table
 cell (its divider lines up) with the icon, never squeezed, beside the
 words; the meta line wraps, so the table fits 320px. Never another
 participant's data or a Riot ID read from a stored match.
+
+### Box score
+
+A game's lines as the championship will show them, first used by the
+admin's test games (`.box-score`). A muted meta line — match ID, queue,
+duration, when it was played — then one `.table` in a `.table-scroll`
+(a focusable region named after the match): the player (champion icon
+and name, then the nickname or the Riot ID the admin typed, and the
+position), K/D/A, CS, gold, damage, vision, kill participation and damage
+share, with the Game list's headers (an abbreviation carries its full
+name). A `tbody` per side, blue first, opened by a row naming the side
+with its result chip (the Game list's Win / Loss). The player column
+sticks while the rest scrolls, on the surface the table sits on, and so
+does each side's name with its chip; numbers never wrap. Only league players and the Riot IDs the admin named are
+shown ([riot_data.md](../docs/riot_data.md), Riot policy constraints): a
+side with none is one muted line, and a note under the table says the
+others count only in the team totals the shares come from.
 
 ### Rift map
 
@@ -737,6 +899,16 @@ month views). A `role="group"` with an `aria-label`, holding buttons with
 `aria-pressed`; icon + label, never icon only. The pressed option takes
 the accent fill. The choice is remembered per browser; storage access is
 wrapped in try/catch, and blocked storage falls back to the default view.
+When an option's accessible name says more than its text (a count in
+words), it starts with the visible label ("Camp, 4 jogos do campeonato"),
+so a voice command naming the label finds it.
+
+- `.segmented--fill`: below `md` two options per row, an odd last one
+  across the row (Panels → Tabs).
+- `.segmented--row`: below `md` every option in one row of equal
+  columns across the width, each its label over its count, with
+  `--space-1` padding — three options fit 320px; from `md` the usual
+  pill. For three short options at most (the players page's tabs).
 
 ### Basketball
 
@@ -887,7 +1059,7 @@ here, never inline on public pages.
   "President"), the title in `--font-display-lg`; the president's team tag
   (`lg`) and name beside it.
 - **Tabs (admin):** a segmented control, Queue (with its count), Series,
-  Rosters, Activity, Admins; the tab lives in the URL (`?aba=`). Below
+  Test game, Teams, Rosters, Activity, Admins; the tab lives in the URL (`?aba=`). Below
   `md` `.segmented--fill` lays the options out two per row, an odd last
   one across the row — it never scrolls sideways.
 - **Queue:** one group per kind (claims, free agents, team applications,
@@ -906,6 +1078,80 @@ here, never inline on public pages.
   with Save and Remove. Each part opens with the presidents' words on it
   (`.series-edit__words`): each team's confirmation or "waiting", a warning
   line when they differ, and "Use" to take one as the draft.
+- **Pairings editor (`.pairings-edit`, admin):** who plays whom in a
+  regular season round (docs/league_rules.md, Changing a round's
+  pairings). Under each round's title, before its series cards, "Edit
+  matchups" (ghost, `sm`, `aria-expanded`) opens it; a playoff stage has
+  none, its sides come from the standings. Open, it is a single-column
+  panel form: a muted line on what a change does (the agreed time and the
+  presidents' words go, bets on a team that left come back), then a list
+  with a row per series (`.pairings-edit__row` inside the list item, a
+  group named after the series): its
+  name, then the two sides, each a team tag following the pick and a
+  select of the season's teams ("JDG · Já Deu Gala"), "×" between them —
+  side by side from `md`, stacked below it. A changed row carries a chip
+  with the matchup it had ("Was JDG × MDP"); a series with a result shows
+  its teams as text (tag and name) instead of selects, with "Remove the
+  result to change its teams" under them. A round has ⌊teams ÷ 2⌋
+  series: with fewer, "Add a series" (ghost, `sm`) under the rows adds one
+  with the first two teams left out; with more, each row without a result
+  has Remove (ghost, `sm`, named after the series). Below the rows, live,
+  one line each with the alert icon in `--color-danger`: the series count
+  the teams need, a side not picked, a team against itself, a team in two
+  series. With an odd number of teams the one left out is a muted line,
+  "Bye this round: Kono". A matchup another round already holds is a
+  `warning` notice naming it and the round, and what avoids it (change
+  that round too). Save (primary) waits for a change and a valid round; with a
+  repeat it reads "Save anyway" — the notice right above is the question
+  — and confirms the repeat. Cancel (ghost) drops the draft and closes.
+  A save closes the editor, reloads the series, and leaves "Matchups
+  saved" beside the button, which takes the focus back.
+- **Teams editor (`.teams-edit`, admin, its own tab):** the season's
+  teams (docs/league_rules.md, Managing teams; asked 2026-12-05: "o admin
+  pode remover times do campeonato … ou adicionar novos times"). A muted
+  line on what the tab does, then "New team" (primary, `sm`,
+  `aria-expanded`) until the first stage's Monday; from then on a muted
+  line says no team joins a season under way, and the button is gone.
+  *New team* is a single-column panel form: with approved team
+  applications left, a row "From an application" — a select of them
+  ("NOVA · Nova Esports, by Nelly") and "Fill in" (ghost, `sm`), which
+  fills the fields below and replaces the players; the fields (tag, name,
+  the team color with the join page's color check — its verdict line
+  reads live), the image ("Choose image", ghost `sm`; once picked, the
+  round preview with the zoom of the Team logo editor and "Drop image",
+  ghost `sm`); then *Players* (a `fieldset`, `.teams-edit__players`): a
+  row per player (`.teams-edit__player`) — nickname, Riot ID and
+  position, or, for a free agent picked from the board, their nickname
+  and Riot ID as text with a Free agent chip (`accent`) and the position
+  — each with Remove (ghost, `sm`, named after the player); under the
+  rows "Add player" (ghost, `sm`) and, while the board has anyone, a
+  select of the free agents with "Add free agent" (ghost, `sm`). Create
+  (primary, `sm`), Cancel and the status line. A player Riot refused does
+  not stop the team: the form closes, the status says the team was
+  created, and a `warning` notice above the list names each player left
+  out and why — the admin adds them from Rosters.
+  *The list* (`.teams-edit__list`): a card per team, in standings order
+  (`.teams-edit__team`): the `lg` tag, the name (`.teams-edit__name`) and
+  tag, the player count chip and, for a withdrawn team, the Withdrawn
+  chip (Chip table); then Edit (ghost, `sm`) and Remove team (danger,
+  `sm`), both named after the team, neither on a withdrawn team. Edit
+  opens a panel form under the head: tag (disabled once the season
+  started, its hint saying so), name, color with the check, Save
+  (primary) and Cancel. Remove team opens the confirm step
+  (`.teams-edit__remove`, a group named after the team) with the confirm
+  button focused: one sentence on what follows — with no result yet, the
+  team and its series go and the rounds left odd get a bye, re-paired
+  from Series; with a result, the team withdraws, each remaining series
+  a walkover for the opponent, and it stays in the standings marked
+  withdrawn —; then "Every player:" with "Leaves the season" and "Becomes
+  a free agent" (ghost, `sm`) setting all rows, and the players
+  (`.teams-edit__dispositions`), each a row with the nickname and a
+  two-option segmented control (Leaves the season · Becomes a free
+  agent, `aria-pressed`, named after the player); "Remove {name}"
+  (danger) and Cancel. A removal closes the step, reloads the season and
+  rosters, and says what happened ("Kono removed" or "Kono withdrew: 4
+  walkovers") in the card's status line. Below `md` every row stacks;
+  from `md` a player row is one line, fields side by side.
 - **Score pick (`.score-pick`):** every valid score of the best-of as a
   segmented option between the two tags, team A's sweep first (BO3: 2–0,
   2–1, 1–2, 0–2); each option's accessible name names both teams' games, so
@@ -935,6 +1181,67 @@ here, never inline on public pages.
   text keyboard (a phone's numeric pad has no ":"). A failed load of the
   games or the champions is the panel's error state with a retry, never
   an empty form.
+- **Mode banner (tournament codes):** atop the Series and Test game tabs,
+  a notice with a title saying what codes do on this server
+  (docs/riot_data.md, Tournament codes): *off* (default notice) — no
+  codes, championship games are typed, a test game still reads a pasted
+  match; *stub* (`warning`) — Riot's test codes, which open no real lobby
+  and never get a game; *real* (default notice) — each code opens a
+  tournament lobby in the client and its game comes in on its own. A
+  failed load of the mode is the same notice as a `warning` with Retry
+  (ghost, `sm`): the series stay editable.
+- **Tournament codes (`.codes`, admin):** a part of the open series
+  editor, across both columns, between Result and the Games editor, while
+  codes are on (stub or real) and both sides are known. A row per game of
+  the best-of (`.codes__game`): "Game n" as a caption, the code value,
+  then Generate code (ghost, `sm`; "Generate another" once there is one,
+  each named after its game), and the lobby in one muted line, icon +
+  words: no code yet; waiting for a game (hourglass); Riot reported a game
+  at hh:mm, the match is being looked up (clock); n games played (check);
+  then "n earlier codes still count" when it replaced some. A new code's
+  `missing` — players with no linked Riot account, who can't get in — is
+  a `warning` notice under its row, and the write's status line sits
+  there too. Under the rows, the games the series' codes played, oldest
+  first (`.codes__played`): when and the match ID, the detected winner
+  (its tag and "won", or "winner not identified") and the state chip
+  (Chip table); a game not attached says why under the list (no result
+  yet, or refused; attach it by ID below to see the reason). Last, the
+  score those winners make, "From the codes: JDG 2–1 MDP"
+  (`.codes__score`): a full score of the best-of gets "Use in the result"
+  (ghost, `sm`), which puts it in the Result's draft — never saved on its
+  own, the line then says to check and save; the recorded result already
+  reads "Matches the recorded result" with a check; a score short of the
+  wins needed is the line alone.
+- **Code value (`.code-value`):** the code in `--font-code` on
+  `--color-surface-2`, breaking anywhere (a stub code is 45 characters),
+  selecting whole on a tap; then Copy (ghost, `sm`, named after what it
+  copies) and a polite status — "Copied", or, when the browser refuses the
+  clipboard, the code selected and "Selected: copy it".
+- **Test game (admin, its own tab):** a game outside the season to try
+  the Riot pipeline (docs/riot_data.md, Test games). The mode banner, a
+  muted line on what a test game is (it never counts anywhere; delete it
+  once done), then "New test game" (primary, `sm`, `aria-expanded`),
+  which opens a panel form (`.test-game__form`: wider tracks than the
+  default, so the name and the two sides sit in three columns where they
+  fit and stack on phones): the name (1–60 characters) and the two sides,
+  Blue and Red, each a `fieldset` (`.test-side`): its people as rows —
+  the nickname or the Riot ID typed, and Remove (ghost, `sm`, named after
+  them) — then one field with the season's players as suggestions ("a
+  nickname or Name#TAG") and Add (ghost, `sm`); up to five a side, nobody
+  twice, the error under the field. Create (primary) and Cancel. Below,
+  the test games, newest first, each in the series editor's card: the
+  name, "by {admin} · {date}", its chip (Chip table) and the Open toggle.
+  Open, it loads the game: the sides (two lists side by side from `md`,
+  each person with "account found" or "account not found yet"); the
+  tournament code while codes are on or it has one — the code value,
+  Generate code / Generate another, the missing notice and, while the
+  code has played no game, the lobby's events, oldest first (time and
+  what happened), with Refresh (ghost, `sm`): one Riot request each, never
+  on a timer; the match — the match ID and Read match (primary, `sm`),
+  any finished game on Summoner's Rift —; the box score of the match
+  read; last Delete (danger, confirms in place). A refusal (Riot down or
+  off, no such match, another map, codes off, Riot rejecting the
+  accounts) is the panel status line of the write that met it.
 - **Roster editor (`.member`):** one row per player — the nickname links to
   their page; under it the Riot ID and whether data collection found the
   account (check) or not yet; a pending chip for proposals and pending Riot
@@ -1195,7 +1502,8 @@ Never `toFixed` or string concatenation for a number shown to people.
   (`/cdn/{v}/img/champion/{Id}.png`) in lists, loading art
   (`/cdn/img/champion/loading/{Id}_0.jpg`, portrait) on player cards.
   `{Id}` is the internal ID from `champion.json` (Wukong is `MonkeyKing`).
-- Data Dragon has no position icons; positions are text.
+- Data Dragon has no position icons; positions are text, with our own
+  role icons beside the name where a role is the subject (Role views).
 - Riot's game art is allowed; Riot's logos are not.
 
 ## Not designed yet

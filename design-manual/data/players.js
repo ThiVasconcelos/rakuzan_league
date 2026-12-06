@@ -1,6 +1,7 @@
 // Real player cards: Pitbull, Bigode, Jovi and Gala, plus Koba (no Riot
-// account yet) for that state — the JSON of GET /api/players/{id}/card (v2)
-// — and Pitbull's "Mais detalhes" (GET /api/players/{id}/details?view=ranked
+// account yet) for that state — the JSON of GET /api/players/{id}/card (v2,
+// with each view's games per role, the role's headline tiles and recent
+// form) — and Pitbull's "Mais detalhes" (GET /api/players/{id}/details?view=ranked
 // and /games?view=ranked), from a copy of the league database, 2026-12-05.
 // Generated, never edited by hand (README.md, Player card). A classic script
 // that sets globals, so index.html also works from file://.
@@ -62,14 +63,24 @@ window.MANUAL_PLAYERS = [
                 "value": 50,
                 "unit": "percent",
                 "agg": "median",
-                "score": 60
+                "score": 60,
+                "anchors": {
+                  "floor": 31.7,
+                  "typical": 50,
+                  "excellence": 72
+                }
               },
               {
                 "key": "takedownsPerMin",
                 "value": 0.54,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 62
+                "score": 62,
+                "anchors": {
+                  "floor": 0.26,
+                  "typical": 0.53,
+                  "excellence": 0.71
+                }
               }
             ]
           },
@@ -84,14 +95,24 @@ window.MANUAL_PLAYERS = [
                 "value": 714.1,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 64
+                "score": 64,
+                "anchors": {
+                  "floor": 365,
+                  "typical": 685,
+                  "excellence": 930
+                }
               },
               {
                 "key": "damageShare",
                 "value": 19.5,
                 "unit": "percent",
                 "agg": "median",
-                "score": 66
+                "score": 66,
+                "anchors": {
+                  "floor": 12,
+                  "typical": 18.6,
+                  "excellence": 24
+                }
               }
             ]
           },
@@ -106,14 +127,24 @@ window.MANUAL_PLAYERS = [
                 "value": 0.23,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 56
+                "score": 56,
+                "anchors": {
+                  "floor": 0.34,
+                  "typical": 0.21,
+                  "excellence": 0.13
+                }
               },
               {
                 "key": "deadShare",
                 "value": 11.1,
                 "unit": "percent",
                 "agg": "median",
-                "score": 57
+                "score": 57,
+                "anchors": {
+                  "floor": 18,
+                  "typical": 10.4,
+                  "excellence": 6
+                }
               }
             ]
           },
@@ -128,7 +159,12 @@ window.MANUAL_PLAYERS = [
                 "value": 6.75,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 78
+                "score": 78,
+                "anchors": {
+                  "floor": 5,
+                  "typical": 6.13,
+                  "excellence": 8.2
+                }
               }
             ]
           },
@@ -143,7 +179,12 @@ window.MANUAL_PLAYERS = [
                 "value": 453.13,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 62
+                "score": 62,
+                "anchors": {
+                  "floor": 360,
+                  "typical": 450,
+                  "excellence": 505
+                }
               }
             ]
           },
@@ -158,21 +199,36 @@ window.MANUAL_PLAYERS = [
                 "value": 0.96,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 64
+                "score": 64,
+                "anchors": {
+                  "floor": 0.51,
+                  "typical": 0.87,
+                  "excellence": 1.8
+                }
               },
               {
                 "key": "controlWardsPerMin",
                 "value": 0.03,
                 "unit": "perMin",
                 "agg": "mean",
-                "score": 45
+                "score": 45,
+                "anchors": {
+                  "floor": 0,
+                  "typical": 0.06,
+                  "excellence": 0.29
+                }
               },
               {
                 "key": "wardsKilledPerMin",
                 "value": 0.12,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 61
+                "score": 61,
+                "anchors": {
+                  "floor": 0,
+                  "typical": 0.11,
+                  "excellence": 0.39
+                }
               }
             ]
           },
@@ -187,21 +243,36 @@ window.MANUAL_PLAYERS = [
                 "value": 63.48,
                 "unit": "count",
                 "agg": "median",
-                "score": 52
+                "score": 52,
+                "anchors": {
+                  "floor": 54,
+                  "typical": 67.5,
+                  "excellence": 78
+                }
               },
               {
                 "key": "maxCsLead",
                 "value": 17,
                 "unit": "count",
                 "agg": "median",
-                "score": 56
+                "score": 56,
+                "anchors": {
+                  "floor": 4,
+                  "typical": 19.25,
+                  "excellence": 39.71
+                }
               },
               {
                 "key": "laningLead",
                 "value": 6.2,
                 "unit": "percent",
                 "agg": "mean",
-                "score": 47
+                "score": 47,
+                "anchors": {
+                  "floor": 0,
+                  "typical": 11.1,
+                  "excellence": 41.1
+                }
               }
             ]
           },
@@ -216,7 +287,12 @@ window.MANUAL_PLAYERS = [
                 "value": 0.85,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 67
+                "score": 67,
+                "anchors": {
+                  "floor": 0.28,
+                  "typical": 0.74,
+                  "excellence": 1.34
+                }
               }
             ]
           },
@@ -231,14 +307,24 @@ window.MANUAL_PLAYERS = [
                 "value": 0.74,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 60
+                "score": 60,
+                "anchors": {
+                  "floor": 0.21,
+                  "typical": 0.75,
+                  "excellence": 1.38
+                }
               },
               {
                 "key": "quickDodgesPerMin",
                 "value": 0.08,
                 "unit": "perMin",
                 "agg": "mean",
-                "score": 62
+                "score": 62,
+                "anchors": {
+                  "floor": 0,
+                  "typical": 0.08,
+                  "excellence": 0.15
+                }
               }
             ]
           }
@@ -274,35 +360,148 @@ window.MANUAL_PLAYERS = [
       {
         "kind": "champion",
         "champion": {
-          "id": "Quinn",
-          "name": "Quinn"
+          "id": "Shyvana",
+          "name": "Shyvana"
         },
-        "games": 15,
-        "winRate": 66.7
-      },
-      {
-        "kind": "champion",
-        "champion": {
-          "id": "Fiddlesticks",
-          "name": "Fiddlesticks"
-        },
-        "games": 20,
-        "winRate": 65
-      },
-      {
-        "kind": "champion",
-        "champion": {
-          "id": "Graves",
-          "name": "Graves"
-        },
-        "games": 11,
-        "winRate": 63.6
+        "games": 32,
+        "winRate": 62.5
       },
       {
         "kind": "pentakills",
-        "count": 3
+        "count": 2
       }
-    ]
+    ],
+    "roles": {
+      "ranked": [
+        {
+          "position": "top",
+          "games": 93,
+          "wins": 43
+        },
+        {
+          "position": "jungle",
+          "games": 200,
+          "wins": 104
+        },
+        {
+          "position": "mid",
+          "games": 165,
+          "wins": 81
+        },
+        {
+          "position": "bot",
+          "games": 51,
+          "wins": 23
+        },
+        {
+          "position": "support",
+          "games": 55,
+          "wins": 26
+        }
+      ],
+      "league": [
+        {
+          "position": "top",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "jungle",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "mid",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "bot",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "support",
+          "games": 0,
+          "wins": 0
+        }
+      ]
+    },
+    "headlines": {
+      "ranked": [
+        {
+          "key": "killParticipation",
+          "value": 50,
+          "unit": "percent",
+          "agg": "median",
+          "games": 200,
+          "reference": 50,
+          "small": false
+        },
+        {
+          "key": "epicShare",
+          "value": 92.3,
+          "unit": "percent",
+          "agg": "mean",
+          "games": 166,
+          "reference": 95.7,
+          "small": false
+        },
+        {
+          "key": "gankKills",
+          "value": 1.33,
+          "unit": "count",
+          "agg": "mean",
+          "games": 200,
+          "reference": 1.33,
+          "small": false
+        },
+        {
+          "key": "csPerMin",
+          "value": 6.75,
+          "unit": "perMin",
+          "agg": "median",
+          "games": 200,
+          "reference": 6.72,
+          "small": false
+        }
+      ],
+      "league": []
+    },
+    "form": {
+      "recent": 20,
+      "games": 200,
+      "blocks": [
+        {
+          "key": "winRate",
+          "unit": "percent",
+          "agg": "rate",
+          "recent": 40,
+          "season": 52
+        },
+        {
+          "key": "kda",
+          "unit": "ratio",
+          "agg": "ratio",
+          "recent": 2.05,
+          "season": 2.38
+        },
+        {
+          "key": "killParticipation",
+          "unit": "percent",
+          "agg": "median",
+          "recent": 50.7,
+          "season": 50
+        },
+        {
+          "key": "epicShare",
+          "unit": "percent",
+          "agg": "mean",
+          "recent": 91.7,
+          "season": 92.3
+        }
+      ]
+    }
   },
   {
     "status": "ok",
@@ -361,14 +560,24 @@ window.MANUAL_PLAYERS = [
                 "value": 31,
                 "unit": "percent",
                 "agg": "median",
-                "score": 54
+                "score": 54,
+                "anchors": {
+                  "floor": 16.7,
+                  "typical": 34.4,
+                  "excellence": 51
+                }
               },
               {
                 "key": "takedownsPerMin",
                 "value": 0.32,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 54
+                "score": 54,
+                "anchors": {
+                  "floor": 0.15,
+                  "typical": 0.37,
+                  "excellence": 0.52
+                }
               }
             ]
           },
@@ -383,14 +592,24 @@ window.MANUAL_PLAYERS = [
                 "value": 717.57,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 54
+                "score": 54,
+                "anchors": {
+                  "floor": 455,
+                  "typical": 785,
+                  "excellence": 980
+                }
               },
               {
                 "key": "damageShare",
                 "value": 20.6,
                 "unit": "percent",
                 "agg": "median",
-                "score": 56
+                "score": 56,
+                "anchors": {
+                  "floor": 14,
+                  "typical": 21.5,
+                  "excellence": 26
+                }
               }
             ]
           },
@@ -405,14 +624,24 @@ window.MANUAL_PLAYERS = [
                 "value": 0.16,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 83
+                "score": 83,
+                "anchors": {
+                  "floor": 0.36,
+                  "typical": 0.21,
+                  "excellence": 0.13
+                }
               },
               {
                 "key": "deadShare",
                 "value": 8.7,
                 "unit": "percent",
                 "agg": "median",
-                "score": 82
+                "score": 82,
+                "anchors": {
+                  "floor": 19,
+                  "typical": 11.7,
+                  "excellence": 6.5
+                }
               }
             ]
           },
@@ -427,7 +656,12 @@ window.MANUAL_PLAYERS = [
                 "value": 7.81,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 80
+                "score": 80,
+                "anchors": {
+                  "floor": 5.46,
+                  "typical": 6.93,
+                  "excellence": 9.2
+                }
               }
             ]
           },
@@ -442,7 +676,12 @@ window.MANUAL_PLAYERS = [
                 "value": 405.6,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 59
+                "score": 59,
+                "anchors": {
+                  "floor": 325,
+                  "typical": 410,
+                  "excellence": 460
+                }
               }
             ]
           },
@@ -457,21 +696,36 @@ window.MANUAL_PLAYERS = [
                 "value": 0.77,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 60
+                "score": 60,
+                "anchors": {
+                  "floor": 0.47,
+                  "typical": 0.76,
+                  "excellence": 1.35
+                }
               },
               {
                 "key": "controlWardsPerMin",
                 "value": 0,
                 "unit": "perMin",
                 "agg": "mean",
-                "score": 30
+                "score": 30,
+                "anchors": {
+                  "floor": 0,
+                  "typical": 0.02,
+                  "excellence": 0.15
+                }
               },
               {
                 "key": "wardsKilledPerMin",
                 "value": 0.04,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 62
+                "score": 62,
+                "anchors": {
+                  "floor": 0,
+                  "typical": 0.04,
+                  "excellence": 0.18
+                }
               }
             ]
           },
@@ -486,21 +740,36 @@ window.MANUAL_PLAYERS = [
                 "value": 75,
                 "unit": "count",
                 "agg": "median",
-                "score": 69
+                "score": 69,
+                "anchors": {
+                  "floor": 51,
+                  "typical": 70,
+                  "excellence": 91
+                }
               },
               {
                 "key": "maxCsLead",
                 "value": 19,
                 "unit": "count",
                 "agg": "median",
-                "score": 57
+                "score": 57,
+                "anchors": {
+                  "floor": 1,
+                  "typical": 21,
+                  "excellence": 41.7
+                }
               },
               {
                 "key": "laningLead",
                 "value": 15.5,
                 "unit": "percent",
                 "agg": "mean",
-                "score": 55
+                "score": 55,
+                "anchors": {
+                  "floor": 0,
+                  "typical": 18.7,
+                  "excellence": 48.7
+                }
               }
             ]
           },
@@ -515,7 +784,12 @@ window.MANUAL_PLAYERS = [
                 "value": 0.47,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 46
+                "score": 46,
+                "anchors": {
+                  "floor": 0.22,
+                  "typical": 0.74,
+                  "excellence": 1.33
+                }
               }
             ]
           },
@@ -530,14 +804,24 @@ window.MANUAL_PLAYERS = [
                 "value": 0.64,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 62
+                "score": 62,
+                "anchors": {
+                  "floor": 0.12,
+                  "typical": 0.61,
+                  "excellence": 1.24
+                }
               },
               {
                 "key": "quickDodgesPerMin",
                 "value": 0.08,
                 "unit": "perMin",
                 "agg": "mean",
-                "score": 64
+                "score": 64,
+                "anchors": {
+                  "floor": 0,
+                  "typical": 0.07,
+                  "excellence": 0.14
+                }
               }
             ]
           }
@@ -594,22 +878,153 @@ window.MANUAL_PLAYERS = [
       {
         "kind": "champion",
         "champion": {
-          "id": "MonkeyKing",
-          "name": "Wukong"
-        },
-        "games": 17,
-        "winRate": 64.7
-      },
-      {
-        "kind": "champion",
-        "champion": {
           "id": "Garen",
           "name": "Garen"
         },
         "games": 72,
         "winRate": 61.1
+      },
+      {
+        "kind": "champion",
+        "champion": {
+          "id": "MonkeyKing",
+          "name": "Wukong"
+        },
+        "games": 15,
+        "winRate": 60
       }
-    ]
+    ],
+    "roles": {
+      "ranked": [
+        {
+          "position": "top",
+          "games": 306,
+          "wins": 159
+        },
+        {
+          "position": "jungle",
+          "games": 10,
+          "wins": 4
+        },
+        {
+          "position": "mid",
+          "games": 8,
+          "wins": 5
+        },
+        {
+          "position": "bot",
+          "games": 1,
+          "wins": 1
+        },
+        {
+          "position": "support",
+          "games": 8,
+          "wins": 2
+        }
+      ],
+      "league": [
+        {
+          "position": "top",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "jungle",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "mid",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "bot",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "support",
+          "games": 0,
+          "wins": 0
+        }
+      ]
+    },
+    "headlines": {
+      "ranked": [
+        {
+          "key": "laningLead",
+          "value": 15.5,
+          "unit": "percent",
+          "agg": "rate",
+          "games": 304,
+          "reference": 18.7,
+          "small": false
+        },
+        {
+          "key": "csPerMin",
+          "value": 7.81,
+          "unit": "perMin",
+          "agg": "median",
+          "games": 306,
+          "reference": 7.12,
+          "small": false
+        },
+        {
+          "key": "damageShare",
+          "value": 20.6,
+          "unit": "percent",
+          "agg": "median",
+          "games": 306,
+          "reference": 21.5,
+          "small": false
+        },
+        {
+          "key": "maxCsLead",
+          "value": 19,
+          "unit": "count",
+          "agg": "median",
+          "games": 305,
+          "reference": 21,
+          "small": false
+        }
+      ],
+      "league": []
+    },
+    "form": {
+      "recent": 20,
+      "games": 306,
+      "blocks": [
+        {
+          "key": "winRate",
+          "unit": "percent",
+          "agg": "rate",
+          "recent": 35,
+          "season": 52
+        },
+        {
+          "key": "kda",
+          "unit": "ratio",
+          "agg": "ratio",
+          "recent": 1.48,
+          "season": 2.04
+        },
+        {
+          "key": "killParticipation",
+          "unit": "percent",
+          "agg": "median",
+          "recent": 35.3,
+          "season": 31
+        },
+        {
+          "key": "laningLead",
+          "unit": "percent",
+          "agg": "rate",
+          "recent": 5,
+          "season": 15.5
+        }
+      ]
+    }
   },
   {
     "status": "ok",
@@ -668,14 +1083,24 @@ window.MANUAL_PLAYERS = [
                 "value": 51,
                 "unit": "percent",
                 "agg": "median",
-                "score": 65
+                "score": 65,
+                "anchors": {
+                  "floor": 29.6,
+                  "typical": 48.7,
+                  "excellence": 65
+                }
               },
               {
                 "key": "takedownsPerMin",
                 "value": 0.56,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 67
+                "score": 67,
+                "anchors": {
+                  "floor": 0.23,
+                  "typical": 0.53,
+                  "excellence": 0.71
+                }
               }
             ]
           },
@@ -690,14 +1115,24 @@ window.MANUAL_PLAYERS = [
                 "value": 884.57,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 63
+                "score": 63,
+                "anchors": {
+                  "floor": 475,
+                  "typical": 865,
+                  "excellence": 1090
+                }
               },
               {
                 "key": "damageShare",
                 "value": 24.7,
                 "unit": "percent",
                 "agg": "median",
-                "score": 67
+                "score": 67,
+                "anchors": {
+                  "floor": 15,
+                  "typical": 23.5,
+                  "excellence": 30
+                }
               }
             ]
           },
@@ -712,14 +1147,24 @@ window.MANUAL_PLAYERS = [
                 "value": 0.26,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 53
+                "score": 53,
+                "anchors": {
+                  "floor": 0.37,
+                  "typical": 0.23,
+                  "excellence": 0.14
+                }
               },
               {
                 "key": "deadShare",
                 "value": 11.6,
                 "unit": "percent",
                 "agg": "median",
-                "score": 55
+                "score": 55,
+                "anchors": {
+                  "floor": 17,
+                  "typical": 10.6,
+                  "excellence": 6.5
+                }
               }
             ]
           },
@@ -734,7 +1179,12 @@ window.MANUAL_PLAYERS = [
                 "value": 6.98,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 47
+                "score": 47,
+                "anchors": {
+                  "floor": 6.08,
+                  "typical": 7.63,
+                  "excellence": 10
+                }
               }
             ]
           },
@@ -749,7 +1199,12 @@ window.MANUAL_PLAYERS = [
                 "value": 476.95,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 59
+                "score": 59,
+                "anchors": {
+                  "floor": 375,
+                  "typical": 480,
+                  "excellence": 535
+                }
               }
             ]
           },
@@ -764,21 +1219,36 @@ window.MANUAL_PLAYERS = [
                 "value": 0.47,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 42
+                "score": 42,
+                "anchors": {
+                  "floor": 0.36,
+                  "typical": 0.62,
+                  "excellence": 1.35
+                }
               },
               {
                 "key": "controlWardsPerMin",
                 "value": 0,
                 "unit": "perMin",
                 "agg": "mean",
-                "score": 30
+                "score": 30,
+                "anchors": {
+                  "floor": 0,
+                  "typical": 0.02,
+                  "excellence": 0.15
+                }
               },
               {
                 "key": "wardsKilledPerMin",
                 "value": 0.08,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 61
+                "score": 61,
+                "anchors": {
+                  "floor": 0,
+                  "typical": 0.07,
+                  "excellence": 0.35
+                }
               }
             ]
           },
@@ -793,21 +1263,36 @@ window.MANUAL_PLAYERS = [
                 "value": 59,
                 "unit": "count",
                 "agg": "median",
-                "score": 52
+                "score": 52,
+                "anchors": {
+                  "floor": 48,
+                  "typical": 63,
+                  "excellence": 91
+                }
               },
               {
                 "key": "maxCsLead",
                 "value": 18.5,
                 "unit": "count",
                 "agg": "median",
-                "score": 58
+                "score": 58,
+                "anchors": {
+                  "floor": 1,
+                  "typical": 19.8,
+                  "excellence": 38.34
+                }
               },
               {
                 "key": "laningLead",
                 "value": 10.4,
                 "unit": "percent",
                 "agg": "mean",
-                "score": 56
+                "score": 56,
+                "anchors": {
+                  "floor": 0,
+                  "typical": 12.1,
+                  "excellence": 42.1
+                }
               }
             ]
           },
@@ -822,7 +1307,12 @@ window.MANUAL_PLAYERS = [
                 "value": 1.26,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 62
+                "score": 62,
+                "anchors": {
+                  "floor": 0.44,
+                  "typical": 1.18,
+                  "excellence": 2.88
+                }
               }
             ]
           },
@@ -837,14 +1327,24 @@ window.MANUAL_PLAYERS = [
                 "value": 0.94,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 62
+                "score": 62,
+                "anchors": {
+                  "floor": 0.31,
+                  "typical": 0.89,
+                  "excellence": 1.72
+                }
               },
               {
                 "key": "quickDodgesPerMin",
                 "value": 0.11,
                 "unit": "perMin",
                 "agg": "mean",
-                "score": 71
+                "score": 71,
+                "anchors": {
+                  "floor": 0,
+                  "typical": 0.09,
+                  "excellence": 0.18
+                }
               }
             ]
           }
@@ -899,7 +1399,138 @@ window.MANUAL_PLAYERS = [
         "kind": "pentakills",
         "count": 1
       }
-    ]
+    ],
+    "roles": {
+      "ranked": [
+        {
+          "position": "top",
+          "games": 38,
+          "wins": 22
+        },
+        {
+          "position": "jungle",
+          "games": 122,
+          "wins": 63
+        },
+        {
+          "position": "mid",
+          "games": 51,
+          "wins": 28
+        },
+        {
+          "position": "bot",
+          "games": 245,
+          "wins": 121
+        },
+        {
+          "position": "support",
+          "games": 15,
+          "wins": 4
+        }
+      ],
+      "league": [
+        {
+          "position": "top",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "jungle",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "mid",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "bot",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "support",
+          "games": 0,
+          "wins": 0
+        }
+      ]
+    },
+    "headlines": {
+      "ranked": [
+        {
+          "key": "csPerMin",
+          "value": 6.98,
+          "unit": "perMin",
+          "agg": "median",
+          "games": 245,
+          "reference": 7.46,
+          "small": false
+        },
+        {
+          "key": "damageShare",
+          "value": 24.7,
+          "unit": "percent",
+          "agg": "median",
+          "games": 245,
+          "reference": 23.5,
+          "small": false
+        },
+        {
+          "key": "goldPerMin",
+          "value": 476.95,
+          "unit": "perMin",
+          "agg": "median",
+          "games": 245,
+          "reference": 478.2,
+          "small": false
+        },
+        {
+          "key": "damagePerMin",
+          "value": 884.57,
+          "unit": "perMin",
+          "agg": "median",
+          "games": 245,
+          "reference": 864.8,
+          "small": false
+        }
+      ],
+      "league": []
+    },
+    "form": {
+      "recent": 20,
+      "games": 245,
+      "blocks": [
+        {
+          "key": "winRate",
+          "unit": "percent",
+          "agg": "rate",
+          "recent": 60,
+          "season": 49.4
+        },
+        {
+          "key": "kda",
+          "unit": "ratio",
+          "agg": "ratio",
+          "recent": 2.68,
+          "season": 2.24
+        },
+        {
+          "key": "killParticipation",
+          "unit": "percent",
+          "agg": "median",
+          "recent": 50.5,
+          "season": 51
+        },
+        {
+          "key": "csPerMin",
+          "unit": "perMin",
+          "agg": "median",
+          "recent": 7.64,
+          "season": 6.98
+        }
+      ]
+    }
   },
   {
     "status": "ok",
@@ -958,14 +1589,24 @@ window.MANUAL_PLAYERS = [
                 "value": 61.3,
                 "unit": "percent",
                 "agg": "median",
-                "score": 81
+                "score": 81,
+                "anchors": {
+                  "floor": 29.6,
+                  "typical": 48.7,
+                  "excellence": 65
+                }
               },
               {
                 "key": "takedownsPerMin",
                 "value": 0.77,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 95
+                "score": 95,
+                "anchors": {
+                  "floor": 0.23,
+                  "typical": 0.53,
+                  "excellence": 0.71
+                }
               }
             ]
           },
@@ -980,14 +1621,24 @@ window.MANUAL_PLAYERS = [
                 "value": 1211.39,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 99
+                "score": 99,
+                "anchors": {
+                  "floor": 475,
+                  "typical": 865,
+                  "excellence": 1090
+                }
               },
               {
                 "key": "damageShare",
                 "value": 30.9,
                 "unit": "percent",
                 "agg": "median",
-                "score": 92
+                "score": 92,
+                "anchors": {
+                  "floor": 15,
+                  "typical": 23.5,
+                  "excellence": 30
+                }
               }
             ]
           },
@@ -1002,14 +1653,24 @@ window.MANUAL_PLAYERS = [
                 "value": 0.27,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 54
+                "score": 54,
+                "anchors": {
+                  "floor": 0.37,
+                  "typical": 0.23,
+                  "excellence": 0.14
+                }
               },
               {
                 "key": "deadShare",
                 "value": 13.4,
                 "unit": "percent",
                 "agg": "median",
-                "score": 50
+                "score": 50,
+                "anchors": {
+                  "floor": 17,
+                  "typical": 10.6,
+                  "excellence": 6.5
+                }
               }
             ]
           },
@@ -1024,7 +1685,12 @@ window.MANUAL_PLAYERS = [
                 "value": 8.23,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 74
+                "score": 74,
+                "anchors": {
+                  "floor": 6.08,
+                  "typical": 7.63,
+                  "excellence": 10
+                }
               }
             ]
           },
@@ -1039,7 +1705,12 @@ window.MANUAL_PLAYERS = [
                 "value": 589.49,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 99
+                "score": 99,
+                "anchors": {
+                  "floor": 375,
+                  "typical": 480,
+                  "excellence": 535
+                }
               }
             ]
           },
@@ -1054,21 +1725,36 @@ window.MANUAL_PLAYERS = [
                 "value": 0.61,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 59
+                "score": 59,
+                "anchors": {
+                  "floor": 0.36,
+                  "typical": 0.62,
+                  "excellence": 1.35
+                }
               },
               {
                 "key": "controlWardsPerMin",
                 "value": 0,
                 "unit": "perMin",
                 "agg": "mean",
-                "score": 32
+                "score": 32,
+                "anchors": {
+                  "floor": 0,
+                  "typical": 0.02,
+                  "excellence": 0.15
+                }
               },
               {
                 "key": "wardsKilledPerMin",
                 "value": 0.13,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 66
+                "score": 66,
+                "anchors": {
+                  "floor": 0,
+                  "typical": 0.07,
+                  "excellence": 0.35
+                }
               }
             ]
           },
@@ -1083,21 +1769,36 @@ window.MANUAL_PLAYERS = [
                 "value": 67,
                 "unit": "count",
                 "agg": "median",
-                "score": 64
+                "score": 64,
+                "anchors": {
+                  "floor": 48,
+                  "typical": 63,
+                  "excellence": 91
+                }
               },
               {
                 "key": "maxCsLead",
                 "value": 53,
                 "unit": "count",
                 "agg": "median",
-                "score": 99
+                "score": 99,
+                "anchors": {
+                  "floor": 1,
+                  "typical": 19.8,
+                  "excellence": 38.34
+                }
               },
               {
                 "key": "laningLead",
                 "value": 22.2,
                 "unit": "percent",
                 "agg": "mean",
-                "score": 70
+                "score": 70,
+                "anchors": {
+                  "floor": 0,
+                  "typical": 12.1,
+                  "excellence": 42.1
+                }
               }
             ]
           },
@@ -1112,7 +1813,12 @@ window.MANUAL_PLAYERS = [
                 "value": 0.77,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 47
+                "score": 47,
+                "anchors": {
+                  "floor": 0.44,
+                  "typical": 1.18,
+                  "excellence": 2.88
+                }
               }
             ]
           },
@@ -1127,14 +1833,24 @@ window.MANUAL_PLAYERS = [
                 "value": 0.94,
                 "unit": "perMin",
                 "agg": "median",
-                "score": 62
+                "score": 62,
+                "anchors": {
+                  "floor": 0.31,
+                  "typical": 0.89,
+                  "excellence": 1.72
+                }
               },
               {
                 "key": "quickDodgesPerMin",
                 "value": 0.13,
                 "unit": "perMin",
                 "agg": "mean",
-                "score": 75
+                "score": 75,
+                "anchors": {
+                  "floor": 0,
+                  "typical": 0.09,
+                  "excellence": 0.18
+                }
               }
             ]
           }
@@ -1198,7 +1914,105 @@ window.MANUAL_PLAYERS = [
         "kind": "pentakills",
         "count": 2
       }
-    ]
+    ],
+    "roles": {
+      "ranked": [
+        {
+          "position": "top",
+          "games": 6,
+          "wins": 1
+        },
+        {
+          "position": "jungle",
+          "games": 8,
+          "wins": 5
+        },
+        {
+          "position": "mid",
+          "games": 1,
+          "wins": 0
+        },
+        {
+          "position": "bot",
+          "games": 27,
+          "wins": 15
+        },
+        {
+          "position": "support",
+          "games": 0,
+          "wins": 0
+        }
+      ],
+      "league": [
+        {
+          "position": "top",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "jungle",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "mid",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "bot",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "support",
+          "games": 0,
+          "wins": 0
+        }
+      ]
+    },
+    "headlines": {
+      "ranked": [
+        {
+          "key": "csPerMin",
+          "value": 8.23,
+          "unit": "perMin",
+          "agg": "median",
+          "games": 27,
+          "reference": 7.46,
+          "small": true
+        },
+        {
+          "key": "damageShare",
+          "value": 30.9,
+          "unit": "percent",
+          "agg": "median",
+          "games": 27,
+          "reference": 23.5,
+          "small": true
+        },
+        {
+          "key": "goldPerMin",
+          "value": 589.49,
+          "unit": "perMin",
+          "agg": "median",
+          "games": 27,
+          "reference": 478.2,
+          "small": true
+        },
+        {
+          "key": "damagePerMin",
+          "value": 1211.39,
+          "unit": "perMin",
+          "agg": "median",
+          "games": 27,
+          "reference": 864.8,
+          "small": true
+        }
+      ],
+      "league": []
+    },
+    "form": null
   },
   {
     "status": "no_riot_account",
@@ -1237,7 +2051,68 @@ window.MANUAL_PLAYERS = [
       "league": null
     },
     "topChampions": [],
-    "highlights": []
+    "highlights": [],
+    "roles": {
+      "ranked": [
+        {
+          "position": "top",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "jungle",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "mid",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "bot",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "support",
+          "games": 0,
+          "wins": 0
+        }
+      ],
+      "league": [
+        {
+          "position": "top",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "jungle",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "mid",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "bot",
+          "games": 0,
+          "wins": 0
+        },
+        {
+          "position": "support",
+          "games": 0,
+          "wins": 0
+        }
+      ]
+    },
+    "headlines": {
+      "ranked": [],
+      "league": []
+    },
+    "form": null
   }
 ];
 window.MANUAL_DETAILS = {
@@ -1246,7 +2121,35 @@ window.MANUAL_DETAILS = {
     "status": "ok",
     "queue": "solo",
     "position": "jungle",
+    "champion": null,
     "games": 200,
+    "roles": [
+      {
+        "position": "top",
+        "games": 93,
+        "wins": 43
+      },
+      {
+        "position": "jungle",
+        "games": 200,
+        "wins": 104
+      },
+      {
+        "position": "mid",
+        "games": 165,
+        "wins": 81
+      },
+      {
+        "position": "bot",
+        "games": 51,
+        "wins": 23
+      },
+      {
+        "position": "support",
+        "games": 55,
+        "wins": 26
+      }
+    ],
     "benchmark": "2026.1",
     "groups": [
       {
@@ -1466,9 +2369,9 @@ window.MANUAL_DETAILS = {
             "key": "skillshotsHitPerMin",
             "agg": "median",
             "unit": "perMin",
-            "value": 0.63,
+            "value": 0.85,
             "perGame": null,
-            "games": 200,
+            "games": 138,
             "reference": 0.74,
             "axis": "precision"
           },
@@ -1476,9 +2379,9 @@ window.MANUAL_DETAILS = {
             "key": "earlySkillshotsHit",
             "agg": "median",
             "unit": "count",
-            "value": 2,
+            "value": 3,
             "perGame": null,
-            "games": 200,
+            "games": 138,
             "reference": null,
             "axis": null
           },
@@ -1916,6 +2819,16 @@ window.MANUAL_DETAILS = {
             "games": 200,
             "reference": 0.16,
             "axis": null
+          },
+          {
+            "key": "controlWardsPerMin",
+            "agg": "mean",
+            "unit": "perMin",
+            "value": 0.03,
+            "perGame": null,
+            "games": 200,
+            "reference": 0.05,
+            "axis": "vision"
           },
           {
             "key": "controlWardsBought",
@@ -3086,7 +3999,64 @@ window.MANUAL_DETAILS = {
           ]
         ]
       }
-    }
+    },
+    "champions": [
+      {
+        "id": "Shyvana",
+        "name": "Shyvana",
+        "position": "jungle",
+        "games": 32
+      },
+      {
+        "id": "Velkoz",
+        "name": "Vel'Koz",
+        "position": "mid",
+        "games": 22
+      },
+      {
+        "id": "MasterYi",
+        "name": "Master Yi",
+        "position": "jungle",
+        "games": 20
+      },
+      {
+        "id": "Rengar",
+        "name": "Rengar",
+        "position": "jungle",
+        "games": 18
+      },
+      {
+        "id": "Vayne",
+        "name": "Vayne",
+        "position": "mid",
+        "games": 13
+      },
+      {
+        "id": "Veigar",
+        "name": "Veigar",
+        "position": "mid",
+        "games": 13
+      },
+      {
+        "id": "XinZhao",
+        "name": "Xin Zhao",
+        "position": "jungle",
+        "games": 13
+      },
+      {
+        "id": "Annie",
+        "name": "Annie",
+        "position": "mid",
+        "games": 12
+      },
+      {
+        "id": "Talon",
+        "name": "Talon",
+        "position": "jungle",
+        "games": 10
+      }
+    ],
+    "minChampionGames": 10
   },
   "games": [
     {

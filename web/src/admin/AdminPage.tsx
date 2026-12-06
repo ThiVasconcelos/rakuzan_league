@@ -18,16 +18,29 @@ import {
   type Member,
   type Queue as QueueData,
   type Roster,
+  type Tournament,
   useLoad,
 } from './api'
+import { PairingsEditor } from './PairingsEditor'
 import { LoadError, PanelHead, PanelPage, Refused } from './Panel'
 import { disputed, workOrder } from './model'
 import { Queue } from './Queue'
 import { RosterEditor } from './RosterEditor'
-import { SeriesEditor } from './SeriesEditor'
+import { SeriesEditor, type TournamentState } from './SeriesEditor'
+import { TeamsEditor } from './TeamsEditor'
+import { TestGames } from './TestGames'
+import { ModeBanner } from './TournamentCodes'
 
 // The tabs and their value in the URL (?aba=).
-const TABS = { queue: 'fila', series: 'jogos', rosters: 'elencos', activity: 'atividade', admins: 'admins' } as const
+const TABS = {
+  queue: 'fila',
+  series: 'jogos',
+  test: 'teste',
+  teams: 'times',
+  rosters: 'elencos',
+  activity: 'atividade',
+  admins: 'admins',
+} as const
 type Tab = keyof typeof TABS
 const TAB_KEYS = Object.keys(TABS) as Tab[]
 
@@ -51,6 +64,7 @@ function AdminPanel({ me }: { me: number }) {
   const [rosters, reloadRosters] = useLoad(admin.rosters, tab === 'rosters' || tab === 'activity')
   const [audit, reloadAudit] = useLoad(admin.audit, tab === 'activity')
   const [members, reloadMembers] = useLoad(admin.members, tab === 'admins')
+  const [tournament, reloadTournament] = useLoad(admin.tournament, tab === 'series' || tab === 'test')
 
   const pending =
     queue.status === 'ready'
@@ -86,8 +100,15 @@ function AdminPanel({ me }: { me: number }) {
         <AdminTab
           tab={tab}
           season={season.value}
-          load={{ queue, rosters, audit, members }}
-          reload={{ season: reloadSeason, queue: reloadQueue, rosters: reloadRosters, audit: reloadAudit, members: reloadMembers }}
+          load={{ queue, rosters, audit, members, tournament }}
+          reload={{
+            season: reloadSeason,
+            queue: reloadQueue,
+            rosters: reloadRosters,
+            audit: reloadAudit,
+            members: reloadMembers,
+            tournament: reloadTournament,
+          }}
           openSeries={Number(params.get('serie')) || undefined}
           me={me}
         />
@@ -101,6 +122,7 @@ type Loads = {
   rosters: Loadable<Roster[]>
   audit: Loadable<AuditEntry[]>
   members: Loadable<Member[]>
+  tournament: Loadable<Tournament>
 }
 
 interface TabProps {
@@ -125,18 +147,39 @@ function AdminTab({ tab, season, load, reload, openSeries, me }: TabProps) {
 
   if (tab === 'series') {
     const words = load.queue.status === 'ready' ? load.queue.value.confirmations : []
+    // The editors get the codes only while they are on (stub or real).
+    const tournament: TournamentState | undefined =
+      load.tournament.status === 'ready' && (load.tournament.value.mode === 'stub' || load.tournament.value.mode === 'real')
+        ? { mode: load.tournament.value.mode, codes: load.tournament.value.codes, reload: reload.tournament }
+        : undefined
     return (
-      <SeriesBoard
+      <div className="panel-stack">
+        <ModeBanner tournament={load.tournament} retry={reload.tournament} />
+        <SeriesBoard
+          season={season}
+          teams={teams}
+          words={words}
+          openSeries={openSeries}
+          tournament={tournament}
+          onSaved={async () => {
+            await Promise.all([reload.season(), reload.queue()])
+          }}
+        />
+      </div>
+    )
+  }
+
+  if (tab === 'test') return <TestGames season={season} tournament={load.tournament} reloadTournament={reload.tournament} />
+
+  if (tab === 'teams')
+    return (
+      <TeamsEditor
         season={season}
-        teams={teams}
-        words={words}
-        openSeries={openSeries}
         onSaved={async () => {
-          await Promise.all([reload.season(), reload.queue()])
+          await Promise.all([reload.season(), reload.rosters(), reload.queue()])
         }}
       />
     )
-  }
 
   if (tab === 'admins') {
     if (load.members.status === 'error') return <LoadError code={load.members.code} retry={reload.members} />
@@ -201,11 +244,12 @@ interface BoardProps {
   teams: Map<number, Team>
   words: Confirmation[]
   openSeries?: number
+  tournament?: TournamentState
   onSaved: () => Promise<void>
 }
 
 // Every series by stage, in work order, each with its editor.
-function SeriesBoard({ season, teams, words, openSeries, onSaved }: BoardProps) {
+function SeriesBoard({ season, teams, words, openSeries, tournament, onSaved }: BoardProps) {
   const { t: tc, i18n } = useTranslation()
   const { t } = useTranslation('admin')
   const [today] = useState(() => zonedParts(new Date(), season.timezone).date)
@@ -229,8 +273,10 @@ function SeriesBoard({ season, teams, words, openSeries, onSaved }: BoardProps) 
               })}
             </span>
           </h2>
+          {stage.kind === 'round' && <PairingsEditor season={season} stage={stage} teams={teams} onSaved={onSaved} />}
           {stage.series.map((series) => (
-            <div key={series.id} id={`serie-${series.id}`}>
+            // New teams start the series' editor over: its draft was about another matchup.
+            <div key={`${series.id}-${series.teamA}-${series.teamB}`} id={`serie-${series.id}`}>
               <SeriesEditor
                 mode="admin"
                 season={season}
@@ -239,6 +285,7 @@ function SeriesBoard({ season, teams, words, openSeries, onSaved }: BoardProps) 
                 teams={teams}
                 words={words.filter((w) => w.seriesId === series.id)}
                 initiallyOpen={series.id === openSeries}
+                tournament={tournament}
                 onSaved={onSaved}
               />
             </div>

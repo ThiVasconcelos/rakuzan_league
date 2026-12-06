@@ -30,6 +30,12 @@
       <symbol id="i-cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
       <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></symbol>
       <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></symbol>
+      <!-- Role icons: the same drawings as web/src/players/RoleIcon.tsx. -->
+      <symbol id="i-role-top" viewBox="0 0 24 24"><rect class="role-icon__frame" x="3" y="3" width="18" height="18" rx="2" /><path d="M7 17V7h10" /></symbol>
+      <symbol id="i-role-jungle" viewBox="0 0 24 24"><path d="M12 3 7 10h3l-4 6h12l-4-6h3ZM12 16v5" /></symbol>
+      <symbol id="i-role-mid" viewBox="0 0 24 24"><rect class="role-icon__frame" x="3" y="3" width="18" height="18" rx="2" /><path d="M7 17 17 7" /></symbol>
+      <symbol id="i-role-bot" viewBox="0 0 24 24"><rect class="role-icon__frame" x="3" y="3" width="18" height="18" rx="2" /><path d="M7 17h10V7" /></symbol>
+      <symbol id="i-role-support" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6Z" /></symbol>
       <!-- Manual only: the swatch copy button. -->
       <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></symbol>
     </svg>
@@ -298,6 +304,16 @@
               <figcaption><strong class="manual-do__verdict"><svg class="icon" aria-hidden="true"><use href="#i-cross" /></svg>Don't</strong>Pick it by hand: white on MDP's yellow measured 1.96:1.</figcaption>
             </figure>
           </div>
+          <div class="manual-row" id="team-logo">
+            <span class="tag tag--logo" data-team="MKOI" aria-hidden="true"><img class="tag__logo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 10 52 22v20L32 54 12 42V22z' fill='%23f3f3f5'/%3E%3Cpath d='M32 20 43 27v12l-11 7-11-7V27z' fill='%230c0c0e'/%3E%3C/svg%3E" alt="Muxxi e Koitados" /><span class="tag__letters">MKOI</span></span>
+            <span class="tag tag--lg tag--logo" data-team="MKOI" aria-hidden="true"><img class="tag__logo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 10 52 22v20L32 54 12 42V22z' fill='%23f3f3f5'/%3E%3Cpath d='M32 20 43 27v12l-11 7-11-7V27z' fill='%230c0c0e'/%3E%3C/svg%3E" alt="Muxxi e Koitados" /><span class="tag__letters">MKOI</span></span>
+            <span class="fixture"><span class="tag tag--logo" data-team="MKOI" aria-hidden="true"><img class="tag__logo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 10 52 22v20L32 54 12 42V22z' fill='%23f3f3f5'/%3E%3C/svg%3E" alt="Muxxi e Koitados" /><span class="tag__letters">MKOI</span></span></span>
+          </div>
+          <p class="manual-note">
+            Team logo: the team's image fills the tag on the team color from the default size up; a small tag (a
+            fixture's, right) keeps the letters. The mark here is a placeholder — team images live in the database,
+            never in the repository.
+          </p>
         </div>
 
         <div class="manual-group">
@@ -1014,16 +1030,20 @@
         <div class="manual-group" id="players-grid">
           <h3 class="manual-group__title">Players grid</h3>
           <p class="manual-note manual-note--lead">
-            The players page: two tabs (in the URL) with their counts, a search that filters both, quick links to
-            each team, then one group per team in standings order (anchor: the lowercase tag).
+            The players page: three tabs (in the URL) with their counts — one row below md, each count under its
+            label —, a search that filters every tab, quick links to each team, then one group per team in standings
+            order (anchor: the lowercase tag).
           </p>
           <div class="manual-row">
-            <div class="segmented" role="group" aria-label="Show">
+            <div class="segmented segmented--row" role="group" aria-label="Show">
               <button type="button" class="segmented__option" aria-pressed="true">
                 Teams <span class="segmented__count" data-count="teams"></span>
               </button>
               <button type="button" class="segmented__option" aria-pressed="false">
                 Free agents <span class="segmented__count" data-count="free-agents"></span>
+              </button>
+              <button type="button" class="segmented__option" aria-pressed="false">
+                Roles <span class="segmented__count" data-count="roles"></span>
               </button>
             </div>
             <label class="field">
@@ -1151,13 +1171,18 @@
           <p class="manual-note manual-note--lead">
             "Mais detalhes", from <code>data/players.js</code> (the JSON of <code>GET /api/players/{id}/details</code>
             and <code>/games</code>): in the app a dialog in the URL — full screen on phones, a large panel from md —
-            with the view switch (only with championship games). Here in place: the champion filter, the summary,
-            the stat groups (the first two open), the timeline section and the latest games (five shown; from md
-            every column).
+            with the view switch always shown ("Ranqueadas | Camp", each with its games at the role; the chosen view
+            wears its series color, as do the body's top rule and the summary's marker). Here in place: the champion
+            filter, the summary, the stat groups (the first two open, each stat with its reference bar), the timeline
+            section and the latest games (five shown; from md every column).
           </p>
           <div class="details-panel-demo" data-details-panel>
             <h4 class="dialog__title">More details</h4>
-            <div class="details-panel__body">
+            <div class="segmented details-panel__views manual-gap" role="group" aria-label="Series">
+              <button type="button" class="segmented__option" data-view="ranked" aria-pressed="true" aria-label="Ranked, 200 games">Ranked <span class="segmented__count">200</span></button>
+              <button type="button" class="segmented__option" data-view="league" aria-pressed="false" aria-label="League, 0 championship games">League <span class="segmented__count">0</span></button>
+            </div>
+            <div class="details-panel__body" data-view="ranked">
               <div class="champion-filter">
                 <span class="champion-filter__label" data-info-demo="Champion" data-info-words="Only champions with 10 or more Solo/Duo games at one position show: with fewer, a median says little. Each counts at the position you played it most (shown on its button when it is another one); picking it recomputes the numbers from its games there alone, beside that position's reference.">Champion</span>
                 <div class="segmented segmented--scroll" role="group" aria-label="Champion">
@@ -1170,6 +1195,142 @@
               </div>
             </div>
           </div>
+        </div>
+
+<div class="manual-group" id="role-views">
+          <h3 class="manual-group__title">Role views</h3>
+          <p class="manual-note manual-note--lead">
+            The players page's Funções tab and the player page's role strip (README → Role views), with
+            illustrative numbers; the real roles, tiles and form ride on the cards in <code>data/players.js</code>. Role
+            icons are our own drawings; the role mark holds one at the team tag's sizes. Every bar is neutral: no number is painted
+            good or bad.
+          </p>
+          <div class="manual-row">
+            <span class="role-mark role-mark--lg"><svg class="icon role-icon" aria-hidden="true"><use href="#i-role-top" /></svg></span>
+            <span class="role-mark"><svg class="icon role-icon" aria-hidden="true"><use href="#i-role-jungle" /></svg></span>
+            <span class="role-mark"><svg class="icon role-icon" aria-hidden="true"><use href="#i-role-mid" /></svg></span>
+            <span class="role-mark"><svg class="icon role-icon" aria-hidden="true"><use href="#i-role-bot" /></svg></span>
+            <span class="role-mark"><svg class="icon role-icon" aria-hidden="true"><use href="#i-role-support" /></svg></span>
+          </div>
+
+          <p class="manual-note">
+            Role strip: the page's view switch, then five fixed roles with their share of the view's games. Under
+            the ranked minimum a role is dimmed and its tap explains why; below md the strip is five segments and a
+            line with the chosen role's numbers.
+          </p>
+          <section class="player-role manual-gap" style="max-width: 36rem" aria-label="Role strip">
+            <div class="player-role__head">
+              <h4 class="player-details__title">Roles</h4>
+              <div class="segmented" role="group" aria-label="Series">
+                <button type="button" class="segmented__option" data-view="ranked" aria-pressed="true">Ranked <span class="segmented__count">200</span></button>
+                <button type="button" class="segmented__option" data-view="league" aria-pressed="false">League <span class="segmented__count">4</span></button>
+              </div>
+            </div>
+            <div class="role-strip" role="group" aria-label="Role">
+              <button type="button" class="role-strip__row" aria-disabled="true" aria-pressed="false" aria-label="Top: 9 games · 4W-5L · 44%"><svg class="icon role-icon" aria-hidden="true"><use href="#i-role-top" /></svg><span class="role-strip__name">Top</span><span class="role-strip__bar" aria-hidden="true"><span style="--share: 3%"></span></span><span class="role-strip__games">9</span><span class="role-strip__numbers">9 games · 4W-5L · 44%</span></button>
+              <button type="button" class="role-strip__row" aria-pressed="true" aria-label="Jungle: 200 games · 110W-90L · 55%"><svg class="icon role-icon" aria-hidden="true"><use href="#i-role-jungle" /></svg><span class="role-strip__name">Jungle</span><span class="role-strip__bar" aria-hidden="true"><span style="--share: 72%"></span></span><span class="role-strip__games">200</span><span class="role-strip__numbers">200 games · 110W-90L · 55%</span></button>
+              <button type="button" class="role-strip__row" aria-pressed="false" aria-label="Mid: 60 games · 33W-27L · 55%"><svg class="icon role-icon" aria-hidden="true"><use href="#i-role-mid" /></svg><span class="role-strip__name">Mid</span><span class="role-strip__bar" aria-hidden="true"><span style="--share: 21%"></span></span><span class="role-strip__games">60</span><span class="role-strip__numbers">60 games · 33W-27L · 55%</span></button>
+              <button type="button" class="role-strip__row" aria-disabled="true" aria-pressed="false" aria-label="Bot: 10 games · 4W-6L · 40%"><svg class="icon role-icon" aria-hidden="true"><use href="#i-role-bot" /></svg><span class="role-strip__name">Bot</span><span class="role-strip__bar" aria-hidden="true"><span style="--share: 4%"></span></span><span class="role-strip__games">10</span><span class="role-strip__numbers">10 games · 4W-6L · 40%</span></button>
+              <button type="button" class="role-strip__row" aria-disabled="true" aria-pressed="false" aria-label="Support: 0 ranked games"><svg class="icon role-icon" aria-hidden="true"><use href="#i-role-support" /></svg><span class="role-strip__name">Support</span><span class="role-strip__bar" aria-hidden="true"><span style="--share: 0%"></span></span><span class="role-strip__games">0</span><span class="role-strip__numbers">0 ranked games</span></button>
+            </div>
+            <p class="role-strip__selected" aria-hidden="true">Jungle · 200 games · 110W-90L · 55%</p>
+          </section>
+
+          <p class="manual-note">
+            Headline tiles: four numbers chosen by the role, each with its reference bar (the value as a fill, the
+            typical value as a tick) and its n; a small sample carries the low-sample glyph.
+          </p>
+          <div class="player-details manual-gap" style="max-width: 36rem">
+            <dl class="headline-tiles">
+              <div class="headline-tile"><dt class="headline-tile__label">Kill participation</dt><dd class="headline-tile__value">58.2%</dd><dd><span class="ref-bar" aria-hidden="true" style="--value: 80%; --at: 70.1%"><span class="ref-bar__fill"></span><span class="ref-bar__tick"></span></span></dd><dd class="headline-tile__ref">typical 51% · 200 games</dd></div>
+              <div class="headline-tile"><dt class="headline-tile__label">Epic objectives</dt><dd class="headline-tile__value">41.3%</dd><dd><span class="ref-bar" aria-hidden="true" style="--value: 80%; --at: 73.6%"><span class="ref-bar__fill"></span><span class="ref-bar__tick"></span></span></dd><dd class="headline-tile__ref">typical 38% · 200 games</dd></div>
+              <div class="headline-tile"><dt class="headline-tile__label">Gank kills</dt><dd class="headline-tile__value">2.1</dd><dd><span class="ref-bar" aria-hidden="true" style="--value: 80%; --at: 68.6%"><span class="ref-bar__fill"></span><span class="ref-bar__tick"></span></span></dd><dd class="headline-tile__ref">typical 1.8 · 200 games</dd></div>
+              <div class="headline-tile"><dt class="headline-tile__label">CS/min</dt><dd class="headline-tile__value">6.9/min <span class="sample" role="img" aria-label="Small sample"></span></dd><dd><span class="ref-bar" aria-hidden="true" style="--value: 80%; --at: 70.7%"><span class="ref-bar__fill"></span><span class="ref-bar__tick"></span></span></dd><dd class="headline-tile__ref">league 6.1/min · 4 games</dd></div>
+            </dl>
+          </div>
+
+          <p class="manual-note">
+            Number line, in a radar axis's tip: the floor, typical and excellence ticks from the benchmarks and the
+            value as the series' marker — never the Nota's league-lowest anchor.
+          </p>
+          <div class="info-tip manual-gap" style="position: static; max-width: var(--tip-max)">
+            <strong>Farming</strong> Minions and monsters per minute, on your position's scale.
+            <span class="info-tip__metric">8.3 CS/min<span class="ref-bar ref-bar--line" aria-hidden="true"><span class="ref-bar__tick" data-anchor="floor" style="--at: 0%"></span><span class="ref-bar__tick" data-anchor="typical" style="--at: 31.3%"></span><span class="ref-bar__tick" data-anchor="excellence" style="--at: 96.9%"></span><span class="ref-bar__mark" data-series="ranked" style="--at: 100%"></span></span><span class="ref-bar__legend">floor 5.1 · typical 6.1 · excellence 8.2</span></span>
+          </div>
+
+          <p class="manual-note">
+            Champion table: sortable headers (aria-sort), its own scroll container with the champion column sticky;
+            a champion with 10+ ranked games links to More details filtered to it.
+          </p>
+          <div class="table-scroll manual-gap" style="max-width: 36rem" role="region" aria-label="Champions as Jungle in ranked" tabindex="0">
+            <table class="table champ-table">
+              <thead>
+                <tr>
+                  <th scope="col"><button type="button" class="sort-button">Champion<svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg></button></th>
+                  <th scope="col" aria-sort="descending"><button type="button" class="sort-button"><abbr title="Games">Games</abbr><svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg></button></th>
+                  <th scope="col"><button type="button" class="sort-button"><abbr title="Wins and losses">W-L</abbr><svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg></button></th>
+                  <th scope="col"><button type="button" class="sort-button"><abbr title="Win rate">WR</abbr><svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg></button></th>
+                  <th scope="col"><button type="button" class="sort-button"><abbr title="(Kills + assists) ÷ deaths">KDA</abbr><svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg></button></th>
+                  <th scope="col"><button type="button" class="sort-button"><abbr title="CS per minute">CS/min</abbr><svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg></button></th>
+                  <th scope="col"><button type="button" class="sort-button"><abbr title="Damage to champions per minute">Dmg/min</abbr><svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg></button></th>
+                  <th scope="col"><button type="button" class="sort-button"><abbr title="Kill participation">KP</abbr><svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg></button></th>
+                  <th scope="col"><button type="button" class="sort-button"><abbr title="Games leaving lane ahead">Ahead</abbr><svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg></button></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row"><a class="champ-table__champ" href="#details-panel"><span class="champ-row__icon" aria-hidden="true"><span>Sh</span><img data-champion-icon="Shyvana" alt="" /></span><span class="champ-table__name">Shyvana</span></a></th><td>35</td><td>20-15</td><td>57.1%</td><td>2.51</td><td>6.6</td><td>590</td><td>57.1%</td><td>40%</td></tr>
+                <tr><th scope="row"><a class="champ-table__champ" href="#details-panel"><span class="champ-row__icon" aria-hidden="true"><span>Nu</span><img data-champion-icon="Nunu" alt="" /></span><span class="champ-table__name">Nunu &amp; Willump</span></a></th><td>20</td><td>13-7</td><td>65%</td><td>3.02</td><td>5.9</td><td>410</td><td>63.4%</td><td>35%</td></tr>
+                <tr><th scope="row"><span class="champ-table__champ"><span class="champ-row__icon" aria-hidden="true"><span>Ki</span><img data-champion-icon="Kindred" alt="" /></span><span class="champ-table__name">Kindred</span></span></th><td>4</td><td>3-1</td><td>75%</td><td>4.1</td><td>6.8</td><td>720</td><td>60%</td><td>50%</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p class="manual-note">
+            Recent form (ranked, from 40 games at the role): last 20 against the season, a neutral arrow and the
+            difference in words.
+          </p>
+          <div class="player-details manual-gap" style="max-width: 36rem">
+            <dl class="form-blocks">
+              <div class="form-block"><dt>Win rate</dt><dd class="form-block__recent">55%</dd><dd class="form-block__season">season 50.2%</dd><dd class="form-block__delta"><span aria-hidden="true">↑</span>+4.8 pts vs season</dd></div>
+              <div class="form-block"><dt>KDA</dt><dd class="form-block__recent">2.31</dd><dd class="form-block__season">season 2.31</dd><dd class="form-block__delta"><span aria-hidden="true">→</span>same as the season</dd></div>
+              <div class="form-block"><dt>Kill participation</dt><dd class="form-block__recent">61.5%</dd><dd class="form-block__season">season 58.2%</dd><dd class="form-block__delta"><span aria-hidden="true">↑</span>+3.3 pts vs season</dd></div>
+              <div class="form-block"><dt>Epic objectives</dt><dd class="form-block__recent">38.4%</dd><dd class="form-block__season">season 41.3%</dd><dd class="form-block__delta"><span aria-hidden="true">↓</span>-2.9 pts vs season</dd></div>
+            </dl>
+          </div>
+
+          <p class="manual-note">
+            Funções tab: one group per role (the role mark, name and count); a role mini card shows its share chip,
+            a second role with 20%+ of those games, and the games and win rate at the role.
+          </p>
+          <section class="players-group players-group--role" aria-labelledby="manual-role-group">
+            <header class="players-group__head">
+              <span class="role-mark role-mark--lg" aria-hidden="true"><svg class="icon role-icon"><use href="#i-role-jungle" /></svg></span>
+              <div>
+                <h4 class="players-group__title" id="manual-role-group">Jungle</h4>
+                <p class="players-group__meta">1 player</p>
+              </div>
+            </header>
+            <ul class="players-grid">
+              <li>
+                <a class="mini-card" href="#role-views" data-team="GEN">
+                  <div class="mini-card__art">
+                    <img data-champion-art="Shyvana" alt="" />
+                    <span class="mini-card__overall" aria-hidden="true">68</span>
+                    <span class="tag mini-card__team" data-team="GEN" aria-hidden="true">GEN</span>
+                  </div>
+                  <div class="mini-card__body">
+                    <span class="mini-card__name">Pitbull</span>
+                    <span class="chip mini-card__share">Jungle · 80% in league</span>
+                    <span class="mini-card__also">also: Mid 20%</span>
+                    <dl class="mini-card__stats mini-card__stats--two">
+                      <div><dt>In league</dt><dd>4</dd></div>
+                      <div><dt>Win rate</dt><dd>75%</dd></div>
+                    </dl>
+                  </div>
+                </a>
+              </li>
+            </ul>
+          </section>
         </div>
 
         <div class="manual-group" id="join-page">
@@ -1394,6 +1555,7 @@
             <div class="segmented segmented--fill" role="group" aria-label="Panel section">
               <button type="button" class="segmented__option" aria-pressed="true">Queue <span class="segmented__count">3</span></button>
               <button type="button" class="segmented__option" aria-pressed="false">Series</button>
+              <button type="button" class="segmented__option" aria-pressed="false">Test game</button>
               <button type="button" class="segmented__option" aria-pressed="false">Rosters</button>
               <button type="button" class="segmented__option" aria-pressed="false">Activity</button>
               <button type="button" class="segmented__option" aria-pressed="false">Admins</button>
@@ -1465,6 +1627,126 @@
             </div>
           </article>
           <p class="manual-note">Series editor: the time (picker limited to the stage week) and the result, each under the presidents' words on it — only valid scores of the best-of can be picked.</p>
+
+          <div class="pairings-edit">
+            <div class="panel-actions">
+              <button class="btn btn--ghost btn--sm" type="button" aria-expanded="true">Close matchups</button>
+            </div>
+            <form class="panel-form pairings-edit__form" aria-label="Round 1 matchups">
+              <p class="text-muted">Each team plays at most one series in the round. Changing a series' teams clears its agreed time and the presidents' confirmations.</p>
+              <ol class="pairings-edit__rows">
+                <li><div class="pairings-edit__row" role="group" aria-label="Series 1">
+                  <div class="pairings-edit__head"><span class="pairings-edit__name">Series 1</span><span class="chip chip--accent">Was JDG × MDP</span></div>
+                  <div class="pairings-edit__sides">
+                    <span class="pairings-edit__side"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span><select class="input" aria-label="Series 1: first team"><option>JDG · Já Deu Gala</option></select></span>
+                    <span class="pairings-edit__versus" aria-hidden="true">×</span>
+                    <span class="pairings-edit__side"><span class="tag" data-team="KONO" aria-hidden="true">KONO</span><select class="input" aria-label="Series 1: second team"><option>KONO · Kono</option></select></span>
+                  </div>
+                </div></li>
+                <li><div class="pairings-edit__row" role="group" aria-label="Series 2">
+                  <div class="pairings-edit__head"><span class="pairings-edit__name">Series 2</span></div>
+                  <div class="pairings-edit__sides">
+                    <span class="pairings-edit__side"><span class="tag" data-team="GEN" aria-hidden="true">GEN</span>Geralmente é Noob</span>
+                    <span class="pairings-edit__versus" aria-hidden="true">×</span>
+                    <span class="pairings-edit__side"><span class="tag" data-team="ACC" aria-hidden="true">ACC</span>Acchetta</span>
+                  </div>
+                  <p class="text-muted">Has a result: remove it to change the teams.</p>
+                </div></li>
+              </ol>
+              <ul class="pairings-edit__issues"><li><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg>KONO is in more than one series.</li></ul>
+              <div class="notice notice--warning">
+                <strong class="notice__title">Repeated matchup</strong>
+                <p>JDG × KONO is already in Round 2.</p>
+                <p>To avoid the repeat, change that round's matchups too. Saving anyway keeps the repeat.</p>
+              </div>
+              <div class="panel-actions">
+                <button class="btn btn--primary btn--sm" type="button">Save anyway</button>
+                <button class="btn btn--ghost btn--sm" type="button">Cancel</button>
+              </div>
+            </form>
+          </div>
+          <p class="manual-note">Pairings editor: a regular season round's series, two team selects each (the tag follows the pick), side by side from md; a series with a result shows its teams as text. What breaks the round shows live in danger; a matchup another round holds is a warning, and Save becomes "Save anyway". (An invalid round and a repeat never show together; both are here for reference.)</p>
+          <div class="teams-edit">
+            <p class="text-muted">The season's teams. A team joins before the first round only; removing one deletes its series while it has no result, and withdraws it with walkovers once it has.</p>
+            <div class="panel-actions"><button class="btn btn--primary btn--sm" type="button" aria-expanded="true">New team</button></div>
+            <form class="panel-form teams-edit__form" aria-label="New team">
+              <div class="panel-actions">
+                <label class="field"><span class="field__label">From an application</span><select class="input"><option>NOVA · Nova Esports, by Nelly</option></select></label>
+                <button class="btn btn--ghost btn--sm" type="button">Fill in</button>
+              </div>
+              <div class="teams-edit__fields">
+                <div class="field"><label class="field__label" for="manual-team-tag">Tag</label><input class="input" id="manual-team-tag" value="NOVA" /><span class="field__hint">2 to 5 letters or digits.</span></div>
+                <div class="field"><label class="field__label" for="manual-team-name">Team name</label><input class="input" id="manual-team-name" value="Nova Esports" /></div>
+                <div class="field">
+                  <label class="field__label" for="manual-team-color">Team color</label>
+                  <div class="color-check"><input class="color-check__input" id="manual-team-color" type="color" value="#2e6afe" /><span class="tag tag--lg" style="--team: #2e6afe; --team-fg: #ffffff" aria-hidden="true">NOVA</span><code class="color-check__hex">#2e6afe</code></div>
+                  <p class="color-check__verdict color-check__verdict--pass"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Good: the tag reads well (5.2:1) and the color stands out from the page (3.4:1).</p>
+                </div>
+              </div>
+              <div class="teams-edit__logo">
+                <span class="tag tag--lg team-logo__preview" style="--team: #2e6afe; --team-fg: #ffffff" aria-hidden="true">NOVA</span>
+                <div class="team-logo__zoom"><label for="manual-team-zoom">Zoom</label><input id="manual-team-zoom" type="range" min="34" max="300" value="100" /><output for="manual-team-zoom" aria-hidden="true">100%</output></div>
+                <button class="btn btn--ghost btn--sm" type="button">Drop image</button>
+              </div>
+              <fieldset class="teams-edit__players">
+                <legend>Players</legend>
+                <div class="teams-edit__player">
+                  <div class="field"><label class="field__label" for="manual-team-p1">Nickname</label><input class="input" id="manual-team-p1" value="Ana" /></div>
+                  <div class="field"><label class="field__label" for="manual-team-r1">Riot ID</label><input class="input" id="manual-team-r1" value="Ana#BR1" /></div>
+                  <label class="field"><span class="field__label">Position</span><select class="input"><option>Top</option></select></label>
+                  <button class="btn btn--ghost btn--sm" type="button" aria-label="Remove Ana">Remove</button>
+                </div>
+                <div class="teams-edit__player">
+                  <span class="teams-edit__who">Zed <span class="text-muted">zed#br1</span> <span class="chip chip--accent">Free agent</span></span>
+                  <label class="field"><span class="field__label">Position</span><select class="input"><option>Position to set</option></select></label>
+                  <button class="btn btn--ghost btn--sm" type="button" aria-label="Remove Zed">Remove</button>
+                </div>
+              </fieldset>
+              <div class="panel-actions">
+                <button class="btn btn--ghost btn--sm" type="button">Add player</button>
+                <label class="field"><span class="sr-only">Free agent</span><select class="input input--sm"><option>Yone · yone#br1</option></select></label>
+                <button class="btn btn--ghost btn--sm" type="button">Add free agent</button>
+              </div>
+              <div class="panel-actions">
+                <button class="btn btn--primary btn--sm" type="button">Create team</button>
+                <button class="btn btn--ghost btn--sm" type="button">Cancel</button>
+              </div>
+            </form>
+            <div class="teams-edit__list">
+              <article class="card teams-edit__team">
+                <div class="teams-edit__head">
+                  <span class="tag tag--lg" data-team="KONO" aria-hidden="true">KONO</span>
+                  <span class="teams-edit__name">Kono</span>
+                  <span class="chip">3 players</span>
+                  <span class="chip chip--warning"><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg>Withdrawn</span>
+                </div>
+              </article>
+              <article class="card teams-edit__team">
+                <div class="teams-edit__head">
+                  <span class="tag tag--lg" data-team="MDP" aria-hidden="true">MDP</span>
+                  <span class="teams-edit__name">Mandioquinha Palha</span>
+                  <span class="chip">5 players</span>
+                </div>
+                <div class="panel-actions">
+                  <button class="btn btn--ghost btn--sm" type="button">Edit</button>
+                  <button class="btn btn--danger btn--sm" type="button">Remove team</button>
+                </div>
+                <div class="panel-form teams-edit__remove" role="group" aria-label="Remove Mandioquinha Palha">
+                  <p>Mandioquinha Palha has a result: it withdraws. Its 4 remaining series become walkovers for the opponents, and it stays in the standings marked withdrawn.</p>
+                  <div class="panel-actions"><span class="text-muted">Every player:</span><button class="btn btn--ghost btn--sm" type="button">Leaves the season</button><button class="btn btn--ghost btn--sm" type="button">Becomes a free agent</button></div>
+                  <ul class="teams-edit__dispositions">
+                    <li class="teams-edit__disposition">Kyppe<div class="segmented" role="group" aria-label="Kyppe"><button type="button" class="segmented__option" aria-pressed="true">Leaves the season</button><button type="button" class="segmented__option" aria-pressed="false">Becomes a free agent</button></div></li>
+                    <li class="teams-edit__disposition">Bulhões<div class="segmented" role="group" aria-label="Bulhões"><button type="button" class="segmented__option" aria-pressed="false">Leaves the season</button><button type="button" class="segmented__option" aria-pressed="true">Becomes a free agent</button></div></li>
+                  </ul>
+                  <div class="panel-actions">
+                    <button class="btn btn--danger btn--sm" type="button">Remove Mandioquinha Palha</button>
+                    <button class="btn btn--ghost btn--sm" type="button">Cancel</button>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+          <p class="manual-note">Teams editor: the create form (an application fills it in; players by Riot ID or picked from the free agent board; the image with its zoom), then a card per team — a withdrawn one keeps its chip and loses its buttons; Remove team opens the confirm step with a disposition per player.</p>
 
           <article class="series-edit">
             <div class="series-edit__head">
@@ -1552,6 +1834,168 @@
             </div>
           </article>
           <p class="manual-note">Games editor: a played series' championship games for the player cards — one option per game the score allows (a check on a saved one), a game left beyond a corrected score as a warning with Remove, then the post-game numbers per lane (two lanes shown; the panel has five per team, both teams) and the Riot match attach.</p>
+
+          <div class="notice notice--warning" role="group" aria-label="Tournament codes">
+            <strong class="notice__title">Riot's test codes</strong>
+            <p>The codes come from Riot's test environment: they open no real lobby and never get a game. They show the screen working.</p>
+          </div>
+          <p class="manual-note">Mode banner: atop the Series and Test game tabs — off (default notice), stub (warning, shown), real (default notice); a failed load is a warning with Retry.</p>
+
+          <article class="series-edit">
+            <div class="series-edit__head">
+              <span class="fixture"><span class="fixture__teams"><span class="tag" data-team="JDG" aria-hidden="true">JDG</span><span class="fixture__vs" aria-hidden="true">×</span><span class="tag" data-team="MDP" aria-hidden="true">MDP</span><span class="sr-only">Já Deu Gala versus Mandioquinha Palha</span></span><span class="fixture__meta">Sat 12/12 21:00</span></span>
+              <span class="chip chip--accent"><svg class="icon" aria-hidden="true"><use href="#i-hourglass" /></svg>Awaiting result</span>
+              <button class="btn btn--ghost btn--sm series-edit__toggle" type="button" aria-expanded="true">Close</button>
+            </div>
+            <div class="series-edit__body">
+              <div class="series-edit__part codes" role="group" aria-label="Tournament codes">
+                <span class="series-edit__label">Tournament codes</span>
+                <p class="text-muted">One code per game of the series: the players join the lobby with it. The game comes in on its own; the detected winner is only a suggestion for the result.</p>
+                <ol class="codes__games">
+                  <li class="codes__game" role="group" aria-label="Game 1">
+                    <div class="codes__row">
+                      <span class="codes__name">Game 1</span>
+                      <span class="code-value"><code>BR05138-e082e957-5c69-455c-9de8-a31c7d57428a</code><button class="btn btn--ghost btn--sm" type="button" aria-label="Copy the code of Game 1">Copy</button><span class="panel-status" role="status"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Copied</span></span>
+                      <button class="btn btn--ghost btn--sm" type="button" aria-label="Generate another code for Game 1">Generate another</button>
+                    </div>
+                    <span class="codes__state"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>2 games played</span>
+                    <span class="codes__state">1 earlier code still counts.</span>
+                  </li>
+                  <li class="codes__game" role="group" aria-label="Game 2">
+                    <div class="codes__row">
+                      <span class="codes__name">Game 2</span>
+                      <span class="code-value"><code>BR05138-1a2b3c4d-9f8e-4d7c-b6a5-0e1f2a3b4c5d</code><button class="btn btn--ghost btn--sm" type="button" aria-label="Copy the code of Game 2">Copy</button><span class="panel-status" role="status"></span></span>
+                      <button class="btn btn--ghost btn--sm" type="button" aria-label="Generate another code for Game 2">Generate another</button>
+                    </div>
+                    <span class="codes__state"><svg class="icon" aria-hidden="true"><use href="#i-clock" /></svg>Riot reported a game at 22:41: looking the match up</span>
+                    <div class="notice notice--warning" role="group" aria-label="Can't get into the lobby">
+                      <strong class="notice__title">Can't get into the lobby</strong>
+                      <p>No linked Riot account: Rookie. Link the account and generate another code.</p>
+                    </div>
+                    <span class="panel-status" role="status"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Code for game 2 made</span>
+                  </li>
+                  <li class="codes__game" role="group" aria-label="Game 3">
+                    <div class="codes__row">
+                      <span class="codes__name">Game 3</span>
+                      <button class="btn btn--ghost btn--sm" type="button" aria-label="Generate a code for Game 3">Generate code</button>
+                    </div>
+                    <span class="codes__state">No code yet.</span>
+                  </li>
+                </ol>
+                <span class="series-edit__label">Games the codes played</span>
+                <ol class="codes__played">
+                  <li><time datetime="2026-12-12T21:12:00-03:00">Sat 12/12 21:12</time><span class="codes__match">BR1_3310192592</span><span class="tag" data-team="JDG" aria-hidden="true">JDG</span>Já Deu Gala won<span class="chip chip--success"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Game 1</span></li>
+                  <li><time datetime="2026-12-12T21:48:00-03:00">Sat 12/12 21:48</time><span class="codes__match">BR1_3310201177</span><span class="chip"><svg class="icon" aria-hidden="true"><use href="#i-cross" /></svg>Remake or unfinished</span></li>
+                  <li><time datetime="2026-12-12T22:40:00-03:00">Sat 12/12 22:40</time><span class="codes__match">BR1_3310215508</span><span class="tag" data-team="MDP" aria-hidden="true">MDP</span>Mandioquinha Palha won<span class="chip chip--warning"><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg>Not attached</span></li>
+                </ol>
+                <p class="text-muted">A game not attached waits for the series result or was refused: attach it by ID below to see the reason.</p>
+                <div class="codes__score"><span>From the codes: JDG 1–1 MDP</span></div>
+              </div>
+            </div>
+          </article>
+          <p class="manual-note">Tournament codes: a part of the open series editor across both columns while codes are on — a row per game of the best-of with its code value (breaks anywhere; Copy with a polite status), Generate code / Generate another and the lobby's state; a new code's missing players as a warning. Then the games the codes played, oldest first, each with its detected winner and state chip, and the score those winners make — a full score gets "Use in the result".</p>
+
+          <form class="panel-form test-game__form" aria-label="New test game">
+            <div class="field">
+              <label class="field__label" for="manual-test-name">Name</label>
+              <input id="manual-test-name" class="input" value="Pipeline check" autocomplete="off" aria-describedby="manual-test-name-hint" />
+              <span class="field__hint" id="manual-test-name-hint">1 to 60 characters.</span>
+            </div>
+            <fieldset class="test-side">
+              <legend>Blue side</legend>
+              <ul class="test-side__people">
+                <li>Pitbull<button class="btn btn--ghost btn--sm" type="button" aria-label="Remove Pitbull from the Blue side">Remove</button></li>
+                <li>gala#zone<button class="btn btn--ghost btn--sm" type="button" aria-label="Remove gala#zone from the Blue side">Remove</button></li>
+              </ul>
+              <div class="field">
+                <label class="field__label" for="manual-test-blue">Add to the Blue side</label>
+                <div class="test-side__add"><input id="manual-test-blue" class="input input--sm" placeholder="nickname or Name#TAG" autocomplete="off" aria-describedby="manual-test-blue-hint" /><button class="btn btn--ghost btn--sm" type="button" disabled>Add</button></div>
+                <span class="field__hint" id="manual-test-blue-hint">A season player or a Riot ID, up to 5 a side. Empty: anyone with the code gets in.</span>
+              </div>
+            </fieldset>
+            <fieldset class="test-side">
+              <legend>Red side</legend>
+              <div class="field">
+                <label class="field__label" for="manual-test-red">Add to the Red side</label>
+                <div class="test-side__add"><input id="manual-test-red" class="input input--sm" value="jovi" autocomplete="off" aria-invalid="true" aria-describedby="manual-test-red-hint" /><button class="btn btn--ghost btn--sm" type="button">Add</button></div>
+                <span class="field__error" id="manual-test-red-hint">Pick a player from the list or write Name#TAG.</span>
+              </div>
+            </fieldset>
+            <div class="panel-actions">
+              <button class="btn btn--primary btn--sm" type="button">Create</button>
+              <button class="btn btn--ghost btn--sm" type="button">Cancel</button>
+            </div>
+          </form>
+          <p class="manual-note">Test game form: the name and two sides, each the people added (Remove named after them) and a field with the season's players as suggestions or a Riot ID; the error sits under the field.</p>
+
+          <article class="series-edit" aria-label="Pipeline check">
+            <div class="series-edit__head">
+              <span class="test-game__title"><strong>Pipeline check</strong><span class="text-muted">by Thiago · Sat 05/12 20:31</span></span>
+              <span class="chip chip--success"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Match read</span>
+              <button class="btn btn--ghost btn--sm series-edit__toggle" type="button" aria-expanded="true">Close</button>
+            </div>
+            <div class="series-edit__body">
+              <div class="series-edit__part test-game__wide">
+                <span class="series-edit__label">Sides</span>
+                <div class="test-game__sides">
+                  <ul class="test-game__side" aria-label="Blue side">
+                    <li class="series-edit__label">Blue side</li>
+                    <li class="test-game__person">Pitbull<span><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Account found</span></li>
+                    <li class="test-game__person">gala#zone<span><svg class="icon" aria-hidden="true"><use href="#i-hourglass" /></svg>Account not found yet</span></li>
+                  </ul>
+                  <ul class="test-game__side" aria-label="Red side">
+                    <li class="series-edit__label">Red side</li>
+                    <li class="text-muted">Anyone with the code.</li>
+                  </ul>
+                </div>
+              </div>
+              <div class="series-edit__part">
+                <span class="series-edit__label">Tournament code</span>
+                <span class="code-value"><code>STUB05138-e082e957-5c69-455c-9de8-a31c7d57428a</code><button class="btn btn--ghost btn--sm" type="button" aria-label="Copy the code of Pipeline check">Copy</button><span class="panel-status" role="status"></span></span>
+                <div class="panel-actions"><button class="btn btn--ghost btn--sm" type="button">Generate another</button></div>
+                <span class="series-edit__label">Lobby</span>
+                <ol class="test-game__events" aria-label="Lobby">
+                  <li><time datetime="2026-12-05T20:31:06Z">Sat 05/12 17:31</time><span>PracticeGameCreatedEvent</span></li>
+                  <li><time datetime="2026-12-05T20:33:10Z">Sat 05/12 17:33</time><span>ChampSelectStartedEvent</span></li>
+                  <li><time datetime="2026-12-05T20:36:42Z">Sat 05/12 17:36</time><span>GameAllocationStartedEvent</span></li>
+                </ol>
+                <div class="panel-actions"><button class="btn btn--ghost btn--sm" type="button">Refresh</button></div>
+              </div>
+              <form class="series-edit__part">
+                <span class="series-edit__label">Match</span>
+                <div class="field">
+                  <label class="field__label" for="manual-test-match">Match ID</label>
+                  <input id="manual-test-match" class="input" value="BR1_3310192592" autocomplete="off" aria-describedby="manual-test-match-hint" />
+                  <span class="field__hint" id="manual-test-match-hint">BR1_ and the digits, or the digits alone. Any finished game on Summoner's Rift: normal, ranked, against bots.</span>
+                </div>
+                <div class="panel-actions"><button class="btn btn--primary btn--sm" type="button">Read match</button><span class="panel-status" role="status"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Match read</span></div>
+              </form>
+              <div class="box-score">
+                <span class="series-edit__label">Box score</span>
+                <p class="box-score__meta">BR1_3310192592 · Ranked Solo/Duo · 31:42 · Sat 05/12 19:02</p>
+                <div class="table-scroll" role="region" aria-label="Box score of match BR1_3310192592" tabindex="0">
+                  <table class="table">
+                    <caption class="sr-only">Box score of match BR1_3310192592</caption>
+                    <thead><tr><th scope="col">Player</th><th scope="col"><abbr title="Kills / deaths / assists">K/D/A</abbr></th><th scope="col">CS</th><th scope="col">Gold</th><th scope="col">Damage</th><th scope="col">Vision</th><th scope="col"><abbr title="Kill participation">KP</abbr></th><th scope="col"><abbr title="Share of the team's damage">Dmg %</abbr></th></tr></thead>
+                    <tbody>
+                      <tr class="box-score__side"><th scope="rowgroup" colspan="8"><span>Blue side<span class="chip chip--success"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Win</span></span></th></tr>
+                      <tr><th scope="row"><span class="box-score__who"><span class="champ-row__icon" aria-hidden="true"><span>Ga</span></span><span class="box-score__names"><span>Garen</span><span class="box-score__player">Pitbull · Top</span></span></span></th><td>7/2/9</td><td>241</td><td>14.2K</td><td>26.1K</td><td>22</td><td>61.5%</td><td>28.3%</td></tr>
+                      <tr><th scope="row"><span class="box-score__who"><span class="champ-row__icon" aria-hidden="true"><span>Lu</span></span><span class="box-score__names"><span>Lux</span><span class="box-score__player">gala#zone · Support</span></span></span></th><td>2/4/18</td><td>38</td><td>9.1K</td><td>12.4K</td><td>74</td><td>76.9%</td><td>13.4%</td></tr>
+                    </tbody>
+                    <tbody>
+                      <tr class="box-score__side"><th scope="rowgroup" colspan="8"><span>Red side<span class="chip"><svg class="icon" aria-hidden="true"><use href="#i-cross" /></svg>Loss</span></span></th></tr>
+                      <tr><td class="box-score__none" colspan="8">Nobody from the league on this side.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p class="box-score__note">The other players in the match count only in the team totals the kill participation and damage share come from.</p>
+              </div>
+              <div class="panel-actions test-game__wide">
+                <button class="btn btn--danger btn--sm" type="button">Delete</button>
+              </div>
+            </div>
+          </article>
+          <p class="manual-note">Test game, open: the sides with whether Riot knows each account, the code with the lobby's events (Refresh asks Riot once), the match to read, the box score (README → Box score: league players and named Riot IDs only, a side with none in one muted line) and Delete, which confirms in place.</p>
 
           <ul class="member-list">
             <li class="member">

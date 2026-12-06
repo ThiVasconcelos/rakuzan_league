@@ -142,6 +142,11 @@ code {
   margin-top: var(--space-4);
 }
 
+/* A second demo after a group's do / don't pair (Team logo). */
+.manual-dos + .manual-row {
+  margin-top: var(--space-6);
+}
+
 /* Player cards side by side: one size, so they line up. */
 .manual-cards {
   align-items: flex-start;

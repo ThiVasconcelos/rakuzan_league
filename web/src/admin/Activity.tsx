@@ -12,6 +12,9 @@ const ACTIONS = [
   'series.clear',
   'series.confirm_schedule',
   'series.confirm_result',
+  'series.pairings', // league/pairings.go
+  'series.add',
+  'series.remove',
   'series.game.scoreboard', // leaguegames.go
   'series.game.match',
   'series.game.delete',
@@ -41,6 +44,18 @@ const ACTIONS = [
   'riot_id.reject',
   'admin.grant',
   'admin.revoke',
+  'team.logo.upload', // teamlogos.go
+  'team.logo.remove',
+  'tournament.code', // tournament.go
+  'test_game.create',
+  'test_game.delete',
+  'test_game.match',
+  'test_game.code',
+  'team.create', // league/teams.go
+  'team.edit',
+  'team.remove',
+  'team.withdraw',
+  'roster.release',
 ] as const
 
 const isAction = (action: string): action is (typeof ACTIONS)[number] => ACTIONS.some((a) => a === action)
@@ -74,6 +89,7 @@ export function Activity({ entries, season, teams, rosters }: Props) {
     if (kind === 'team') return teams.get(id)?.name ?? t('audit.subject.team', { id })
     if (kind === 'player') return nicknames.get(id) ?? t('audit.subject.player', { id })
     if (kind === 'user') return typeof entry.detail?.name === 'string' ? entry.detail.name : t('audit.subject.user', { id })
+    if (kind === 'test_game') return typeof entry.detail?.name === 'string' ? entry.detail.name : t('audit.subject.test_game', { id })
     return t('audit.subject.other', { id })
   }
 
@@ -81,12 +97,24 @@ export function Activity({ entries, season, teams, rosters }: Props) {
   function detail(entry: AuditEntry): string | null {
     const d = entry.detail ?? {}
     const n = (x: unknown) => formatNumber(Number(x), lng)
-    if (typeof d.game === 'number') return typeof d.matchId === 'string' ? `${n(d.game)} · ${d.matchId}` : n(d.game)
+    const tag = (x: unknown) => teams.get(Number(x))?.tag ?? '?'
+    // A pairings change: the matchup it had; a removed series: its own.
+    if (typeof d.previousA === 'number') return t('audit.was', { a: tag(d.previousA), b: tag(d.previousB) })
+    if (entry.action === 'series.remove') return `${tag(d.teamA)} × ${tag(d.teamB)}`
+    // A series game with its match ID or the code made for it.
+    if (typeof d.game === 'number') {
+      const value = typeof d.matchId === 'string' ? d.matchId : typeof d.code === 'string' ? d.code : null
+      return value === null ? n(d.game) : `${n(d.game)} · ${value}`
+    }
+    if (typeof d.matchId === 'string') return d.matchId
+    if (typeof d.code === 'string') return d.code
     if (typeof d.forfeit === 'number') return t('score.noShow', { team: teams.get(d.forfeit)?.tag ?? '?' })
     if (d.doubleWalkover === true) return t('score.bothNoShow')
     if (d.scoreA !== undefined && d.scoreB !== undefined) return `${n(d.scoreA)}–${n(d.scoreB)}`
     if ('scheduledAt' in d) return typeof d.scheduledAt === 'string' ? when(d.scheduledAt) : t('audit.noTime')
     if (typeof d.nickname === 'string') return d.nickname
+    // A team created, edited or removed: its tag and name.
+    if (typeof d.tag === 'string' && typeof d.name === 'string') return `${d.tag} · ${d.name}`
     if (typeof d.riotId === 'string') return d.riotId
     if (typeof d.playerId === 'number' || typeof d.player === 'number')
       return nicknames.get(Number(d.playerId ?? d.player)) ?? null

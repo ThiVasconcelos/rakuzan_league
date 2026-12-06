@@ -429,6 +429,37 @@ figure {
   font: var(--font-tag-lg);
 }
 
+/* Team logo (README → Team logo) — the team's image fills the circle on the
+   team color. The tag is its own size container: from --tag-md the image
+   shows, below it (the small tags) the letters under it do. 36px is
+   --tag-md: a container query can't read a token. */
+.tag--logo {
+  container: tag / size;
+}
+
+.tag--logo > * {
+  grid-area: 1 / 1;
+}
+
+.tag__logo {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+@container tag (width >= 36px) {
+  .tag__letters {
+    visibility: hidden;
+  }
+}
+
+@container tag (width < 36px) {
+  .tag__logo {
+    display: none;
+  }
+}
+
 /* Team link — tag and name as one link to the team on the players page.
    :where() keeps it at zero specificity: the place it sits in (series side,
    standings cell, fixture) sets layout and color, muted losers included. */
@@ -1853,6 +1884,14 @@ dialog.ballot:not([open]) {
   transform: scale(1);
 }
 
+/* A series drawn anew on a shown radar (another role) grows from the
+   center too. */
+@starting-style {
+  .radar[data-shown] .radar__series {
+    transform: scale(0);
+  }
+}
+
 .radar__series--back {
   opacity: 0.5;
 }
@@ -2217,8 +2256,10 @@ dialog.ballot:not([open]) {
   gap: var(--space-2);
 }
 
-.players-jump .tag {
-  text-decoration: none;
+/* Each link is its tag (a team link): the focus ring circles it. */
+.players-jump .team-link {
+  display: grid;
+  border-radius: 50%;
 }
 
 @media (pointer: coarse) {
@@ -2834,6 +2875,658 @@ dialog.details-panel:not([open]) {
   color: var(--color-text-muted);
   font: var(--font-caption);
   font-variant-numeric: tabular-nums;
+}
+
+.stat .ref-bar {
+  margin-block: var(--space-1);
+}
+
+/* Role views (README → Role views): role icons and marks, the player
+   page's role strip, headline tiles, reference bars, the champion table,
+   recent form and the low-sample glyph. Neutral colors throughout: no
+   number is painted good or bad. */
+
+/* Role icon — our own drawings on the Icon grid; the lane icons draw a
+   faint minimap frame under their lane. */
+.role-icon__frame {
+  opacity: 0.35;
+  stroke-width: 1.5;
+}
+
+/* Role mark — the role icon in a circle, at the team tag's sizes. */
+.role-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--tag-md);
+  height: var(--tag-md);
+  border-radius: 50%;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+.role-mark .icon {
+  width: var(--space-5);
+  height: var(--space-5);
+}
+
+.role-mark--lg {
+  width: var(--tag-lg);
+  height: var(--tag-lg);
+}
+
+.role-mark--lg .icon {
+  width: var(--space-8);
+  height: var(--space-8);
+}
+
+/* A role group on the players page: its rule in the text color, not a
+   team's. */
+.players-group--role {
+  --team: var(--color-border-control);
+}
+
+/* Low-sample glyph — the radar's hollow marker as a button with a tip. */
+.sample {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  vertical-align: middle;
+  cursor: help;
+}
+
+.sample::after,
+.sample-mark {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.sample:hover,
+.sample[data-open] {
+  color: var(--color-text);
+}
+
+/* Drawn inside another button (a radar label's score): decorative. */
+.radar__label-score .sample-mark {
+  width: 8px;
+  height: 8px;
+  margin-left: 3px;
+  color: var(--color-text-muted);
+  vertical-align: middle;
+}
+
+@media (pointer: coarse) {
+  .sample::before {
+    content: "";
+    position: absolute;
+    inset: calc((var(--control-height) - 24px) / -2);
+  }
+}
+
+/* The role block on the player page: its title, the view switch, the
+   strip and the selected role's line. */
+.player-role {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.player-role__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* Role strip — five fixed roles; five segments below md, rows from md. */
+.role-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.role-strip__row {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-1);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+  color: var(--color-text-soft);
+  font: var(--font-chip);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.role-strip__row:hover:not([aria-disabled="true"]) {
+  border-color: var(--color-border-control);
+  color: var(--color-text);
+}
+
+.role-strip__row[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+.role-strip__row[aria-disabled="true"] {
+  color: var(--color-text-muted);
+  cursor: help;
+}
+
+.role-strip__row[aria-disabled="true"] > :not(.role-strip__games) {
+  opacity: 0.55;
+}
+
+.role-strip__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.role-strip__games {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.role-strip__row[aria-pressed="true"] .role-strip__games {
+  color: var(--color-text-soft);
+}
+
+.role-strip__numbers {
+  display: none;
+}
+
+/* The share bar: the role's games ÷ the view's, in a neutral fill. */
+.role-strip__bar {
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+}
+
+.role-strip__bar > span {
+  display: block;
+  width: var(--share, 0%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-text-muted);
+}
+
+.role-strip__row[aria-pressed="true"] .role-strip__bar {
+  background: var(--color-line);
+}
+
+.role-strip__row[aria-pressed="true"] .role-strip__bar > span {
+  background: var(--color-text-soft);
+}
+
+/* Below md: the selected role's numbers in full, under the segments. */
+.role-strip__selected {
+  margin: 0;
+  color: var(--color-text-soft);
+  font: var(--font-small);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 768px) {
+  .role-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .role-strip__row {
+    grid-template-columns: auto minmax(5.5rem, auto) minmax(4rem, 1fr) auto;
+    align-items: center;
+    justify-items: start;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    font: var(--font-label);
+    text-align: left;
+  }
+
+  .role-strip__games {
+    display: none;
+  }
+
+  .role-strip__numbers {
+    display: block;
+    color: var(--color-text-soft);
+    font: var(--font-small);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .role-strip__row[aria-disabled="true"] .role-strip__numbers {
+    color: var(--color-text-muted);
+  }
+
+  .role-strip__selected {
+    display: none;
+  }
+}
+
+/* A role the view does not offer, or no tiles yet: one muted line. */
+.player-role__note {
+  color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+/* The last role's tiles or form while the chosen role loads: dimmed like a
+   role strip row the view does not offer. */
+.player-details__block[aria-busy="true"] {
+  opacity: 0.55;
+}
+
+/* Headline tiles — four numbers chosen by the role: 2 × 2, four across
+   once the details column has room for them. */
+.player-details {
+  container: details / inline-size;
+}
+
+.headline-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+@container details (min-width: 40rem) {
+  .headline-tiles,
+  .form-blocks {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.headline-tile {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+.headline-tile__label {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-1);
+  color: var(--color-text-soft);
+  font: var(--font-caption);
+}
+
+.headline-tile__label .info {
+  margin: -4px -6px 0 0;
+}
+
+.headline-tile__value {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font: var(--font-score);
+  font-variant-numeric: tabular-nums;
+}
+
+.headline-tile__value[data-missing] {
+  color: var(--color-text-muted);
+}
+
+.headline-tile__ref {
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.headline-tile .ref-bar {
+  --ref-track: var(--color-line);
+}
+
+/* Reference bar — the value as a fill from 0, the reference as a tick. */
+.ref-bar {
+  --ref-track: var(--color-surface-1);
+  position: relative;
+  display: block;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--ref-track);
+}
+
+.ref-bar__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--value, 0%);
+  border-radius: inherit;
+  background: var(--color-text-soft);
+}
+
+.ref-bar__tick {
+  position: absolute;
+  top: -4px;
+  left: var(--at, 0%);
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--color-text);
+}
+
+/* Number line — a radar axis's metric: floor, typical and excellence
+   ticks (short, medium, tall) and the value as the series' marker. */
+.ref-bar--line {
+  --ref-track: var(--color-line);
+  height: 2px;
+  margin: var(--space-3) 6px var(--space-1);
+}
+
+.ref-bar--line .ref-bar__tick {
+  top: -3px;
+  height: 8px;
+  background: var(--color-text-soft);
+}
+
+.ref-bar__tick[data-anchor="typical"] {
+  top: -5px;
+  height: 12px;
+}
+
+.ref-bar__tick[data-anchor="excellence"] {
+  top: -7px;
+  height: 16px;
+}
+
+.ref-bar__mark {
+  position: absolute;
+  top: 50%;
+  left: var(--at, 0%);
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--color-surface-2);
+  border-radius: 50%;
+  background: var(--color-series-1);
+  translate: -50% -50%;
+}
+
+.ref-bar__mark[data-series="league"] {
+  border-radius: 2px;
+  background: var(--color-series-2);
+}
+
+.ref-bar__legend {
+  display: block;
+  color: var(--color-text-muted);
+  font: var(--font-chip);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A metric's number line inside a radar axis's tip. */
+.info-tip__metric {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--color-text);
+}
+
+/* A table that may be wider than the screen scrolls inside itself, never
+   the page; a soft edge on the right says more columns wait there (it
+   scrolls away at the end). --scroll-surface: the surface it sits on. */
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  background:
+    linear-gradient(to left, var(--scroll-surface, var(--color-bg)) 40%, transparent) right / var(--space-8) 100% no-repeat local,
+    linear-gradient(to left, color-mix(in srgb, var(--color-text) var(--tint-subtle), transparent), transparent) right / var(--space-4) 100% no-repeat scroll;
+  scrollbar-color: var(--color-border-control) transparent;
+  scrollbar-width: thin;
+}
+
+/* Champion table — sortable; the champion column sticks while the rest
+   scrolls. Numbers never wrap. */
+.champ-table :is(th, td) {
+  padding-inline: var(--space-1);
+  white-space: nowrap;
+}
+
+.champ-table :is(td, tbody th) {
+  font: var(--font-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.champ-table th:first-child,
+.champ-table td:first-child {
+  z-index: 1;
+  position: sticky;
+  left: 0;
+  background: var(--color-bg);
+  text-align: left;
+}
+
+.champ-table thead th {
+  white-space: nowrap;
+}
+
+.champ-table__champ {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 9rem;
+}
+
+.champ-table__champ .champ-row__icon {
+  width: var(--space-6);
+  height: var(--space-6);
+}
+
+.champ-table__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.champ-table__champ {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+a.champ-table__champ:hover {
+  color: var(--color-accent-hover);
+}
+
+/* A sortable header: the whole cell is the button; a chevron shows the
+   direction of the sorted column. */
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sort-button:hover,
+th[aria-sort] .sort-button {
+  color: var(--color-text);
+}
+
+.sort-button .icon {
+  display: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  stroke-width: 2.5;
+}
+
+th[aria-sort] .sort-button .icon {
+  display: block;
+  rotate: 90deg;
+}
+
+th[aria-sort="ascending"] .sort-button .icon {
+  rotate: -90deg;
+}
+
+@media (pointer: coarse) {
+  .sort-button {
+    min-height: var(--control-height);
+  }
+}
+
+/* Recent form — last 20 against the season, a neutral arrow and the
+   difference in words. */
+.form-blocks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.form-block {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+.form-block dt {
+  color: var(--color-text-soft);
+  font: var(--font-caption);
+}
+
+.form-block dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.form-block__recent {
+  font: var(--font-score);
+}
+
+.form-block__season,
+.form-block__delta {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.form-block__delta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-soft);
+}
+
+/* The details panel's view switch: large, full width on phones; the
+   chosen view wears its series color, as does the body's top rule and
+   the summary's marker (circle: ranked, square: championship). */
+.details-panel > .details-panel__views {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-self: stretch;
+  border-radius: var(--radius-lg);
+}
+
+.details-panel__views .segmented__option {
+  justify-content: center;
+  min-height: var(--control-height);
+}
+
+.segmented__option[data-view="ranked"][aria-pressed="true"] {
+  background: var(--color-series-1);
+  color: var(--color-on-accent);
+}
+
+.segmented__option[data-view="league"][aria-pressed="true"] {
+  background: var(--color-series-2);
+  color: var(--color-on-accent);
+}
+
+.details-panel__body[data-view] {
+  border-top: 3px solid var(--series);
+  padding-top: var(--space-4);
+}
+
+.details-panel__body[data-view="ranked"] {
+  --series: var(--color-series-1);
+}
+
+.details-panel__body[data-view="league"] {
+  --series: var(--color-series-2);
+}
+
+.details-panel__summary::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--space-2);
+  border-radius: 50%;
+  background: var(--series);
+}
+
+.details-panel__body[data-view="league"] .details-panel__summary::before {
+  border-radius: 2px;
+}
+
+@media (min-width: 768px) {
+  .details-panel > .details-panel__views {
+    display: inline-flex;
+    align-self: start;
+    border-radius: var(--radius-pill);
+  }
+
+  .details-panel__views .segmented__option {
+    padding-inline: var(--space-6);
+  }
+}
+
+/* A role mini card: the share chip and the second role under the name. */
+.mini-card__share {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mini-card__also {
+  margin-top: calc(-1 * var(--space-1));
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.mini-card__stats--two {
+  grid-template-columns: repeat(2, auto);
 }
 
 /* Charts in the panel: a title with its tip, the plot, a table twin. Marks
@@ -4439,6 +5132,40 @@ button.cal__cell:hover {
   }
 }
 
+/* A segmented control whose options share one row: below md equal columns
+   across the width, each option its label over its count, so three fit a
+   320px phone; from md the usual pill. */
+.segmented--row {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  width: 100%;
+  border-radius: var(--radius-lg);
+}
+
+.segmented--row .segmented__option {
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+}
+
+@media (min-width: 768px) {
+  .segmented--row {
+    display: inline-flex;
+    width: auto;
+    border-radius: var(--radius-pill);
+  }
+
+  .segmented--row .segmented__option {
+    flex-direction: row;
+    gap: var(--space-2);
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-pill);
+  }
+}
+
 .panel-actions {
   display: flex;
   flex-wrap: wrap;
@@ -4557,6 +5284,94 @@ button.cal__cell:hover {
   }
 }
 
+/* Pairings editor — a regular season round's matchups, edited together. */
+.pairings-edit {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* One column: the rows, the notices and the actions stack. */
+.panel-form.pairings-edit__form {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pairings-edit__rows {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pairings-edit__row {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+
+.pairings-edit__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pairings-edit__name {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+  text-transform: uppercase;
+}
+
+/* The two sides stacked below md, the × between them under the tags. */
+.pairings-edit__sides {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.pairings-edit__side {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  font: var(--font-label);
+}
+
+.pairings-edit__side .input {
+  min-width: 0;
+}
+
+.pairings-edit__versus {
+  width: var(--tag-md);
+  color: var(--color-text-muted);
+  font: var(--font-label);
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .pairings-edit__sides {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+  }
+}
+
+/* What breaks the round, live: one line each. */
+.pairings-edit__issues {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-danger);
+  font: var(--font-small);
+}
+
+.pairings-edit__issues li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 /* Score pick — the valid scores of a best-of between the two tags. */
 .score-pick {
   display: flex;
@@ -4655,6 +5470,323 @@ button.cal__cell:hover {
     grid-column: auto;
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
+}
+
+/* Tournament codes (README → Panels) — a series' code per game, the games
+   its codes played and the score their winners make. */
+.codes {
+  display: grid;
+  grid-column: 1 / -1;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+.codes__games,
+.codes__played {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One game: its name, the code and the buttons on a row that wraps; the
+   lobby line, a missing notice and the status under them. */
+.codes__game {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+
+.codes__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.codes__name {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+  text-transform: uppercase;
+}
+
+/* One line, icon + words: the words wrap beside the icon, never under it. */
+.codes__state {
+  display: flex;
+  align-items: start;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+.codes__state .icon {
+  margin-top: calc((1.5em - var(--space-4)) / 2);
+}
+
+.codes__played > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  color: var(--color-text-soft);
+  font: var(--font-small);
+}
+
+.codes__played .tag {
+  width: var(--tag-sm);
+  height: var(--tag-sm);
+}
+
+.codes__match {
+  font: var(--font-code);
+  overflow-wrap: anywhere;
+}
+
+.codes__score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  font: var(--font-label);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Code value — a code to copy: it breaks anywhere, a tap selects it whole. */
+.code-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.code-value code {
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: var(--font-code);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* Test game form — the name and the two sides: three columns when they fit
+   (the sides need room for a name and a button), one on phones. */
+.panel-form.test-game__form {
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+}
+
+/* Test game — a side's people, then the field that adds one. */
+.test-side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.test-side > legend {
+  margin-bottom: var(--space-1);
+  font: var(--font-label);
+}
+
+.test-side__people {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.test-side__people > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-left: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  font: var(--font-label);
+  overflow-wrap: anywhere;
+}
+
+.test-side__add {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.test-side__add .input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A test game card's head: the name over who made it and when. */
+.test-game__title {
+  display: grid;
+  min-width: 0;
+  font: var(--font-title);
+  overflow-wrap: anywhere;
+}
+
+.test-game__title > .text-muted {
+  font: var(--font-small);
+  text-transform: none;
+}
+
+/* An open test game's sides: each person and whether Riot knows the
+   account. */
+.test-game__sides {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.test-game__side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--font-small);
+}
+
+.test-game__person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.test-game__person > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.test-game__person .icon {
+  width: var(--space-3);
+  height: var(--space-3);
+}
+
+/* The lobby's events, oldest first: when, then what happened. */
+.test-game__events {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--font-small);
+}
+
+.test-game__events > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.test-game__events time {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.test-game__wide {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 768px) {
+  .test-game__sides {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Box score (README → Box score) — a game's lines by side in one table
+   that scrolls inside itself, the player column held. */
+.box-score {
+  --scroll-surface: var(--color-surface-1);
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.box-score__meta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+.box-score .table :is(th, td) {
+  padding-inline: var(--space-2);
+  white-space: nowrap;
+}
+
+.box-score .table :is(td, tbody th) {
+  padding-block: var(--space-2);
+  font: var(--font-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.box-score .table :is(thead th:first-child, tbody th[scope="row"]) {
+  z-index: 1;
+  position: sticky;
+  left: 0;
+  background: var(--scroll-surface);
+  text-align: left;
+}
+
+/* A side's opening row: its name and result chip, held at the left of
+   the scroll like the player column (the row spans the whole table, so
+   the base table rule would center it off-screen on a phone). */
+.box-score .table .box-score__side th {
+  padding-top: var(--space-3);
+  text-align: left;
+}
+
+.box-score__side span {
+  position: sticky;
+  left: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.box-score__none {
+  color: var(--color-text-muted);
+  font-weight: 400;
+  text-align: left;
+}
+
+.box-score__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.box-score__names {
+  display: grid;
+}
+
+.box-score__player {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.box-score__note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--font-caption);
 }
 
 /* Roster editor — one row per player: who, then the controls. */
@@ -4765,6 +5897,205 @@ a.member__name:hover {
     grid-column: 2;
     justify-content: flex-end;
   }
+}
+
+/* Team logo editor (README → Team logo) — the admin's Upload and Remove on
+   a roster's head. A step — the crop's preview, or the remove confirm —
+   opens across the head's row as a panel form led by the image, round. */
+.team-logo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The status stays in the page for screen readers; empty, it takes no room. */
+.team-logo > .panel-status:empty {
+  margin-inline-start: calc(-1 * var(--space-2));
+}
+
+.panel-form.team-logo__form {
+  flex-basis: 100%;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.team-logo__preview {
+  width: var(--logo-preview);
+  height: var(--logo-preview);
+  font: var(--font-tag-lg);
+}
+
+.team-logo__body {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.team-logo__title {
+  font: var(--font-label);
+}
+
+.team-logo__hint {
+  color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+/* Zoom — the label above, the slider and its value on one row. */
+.team-logo__zoom {
+  display: grid;
+  grid-template-columns: minmax(0, var(--zoom-max)) auto;
+  justify-content: start;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.team-logo__zoom label {
+  grid-column: 1 / -1;
+  font: var(--font-label);
+}
+
+.team-logo__zoom input {
+  width: 100%;
+  height: var(--control-height-sm);
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.team-logo__zoom output {
+  min-width: 4ch;
+  color: var(--color-text-muted);
+  font: var(--font-small);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+@media (pointer: coarse) {
+  .team-logo__zoom input {
+    height: var(--control-height);
+  }
+}
+
+/* Teams editor — the season's teams: a create form, then a card per team
+   with its edit form or its removal confirm step (README → Panels). */
+.teams-edit {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* One column: the application row, the fields, the players and the
+   actions stack; the fields wrap among themselves. */
+.panel-form.teams-edit__form {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.teams-edit__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  align-items: start;
+  gap: var(--space-3);
+}
+
+/* The image: the round preview beside the zoom, as the Team logo editor. */
+.teams-edit__logo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.teams-edit__players {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.teams-edit__players > legend {
+  padding: 0;
+  font: var(--font-label);
+}
+
+/* A player row: the fields stacked below md, one line from md; a free
+   agent's nickname and Riot ID are text. */
+.teams-edit__player {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+
+.teams-edit__player .field {
+  min-width: 0;
+}
+
+.teams-edit__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font: var(--font-label);
+}
+
+.teams-edit__who .text-muted {
+  font: var(--font-small);
+}
+
+@media (min-width: 768px) {
+  .teams-edit__player {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .teams-edit__player .teams-edit__who {
+    grid-column: span 2;
+    align-self: center;
+  }
+}
+
+.teams-edit__list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.teams-edit__team {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.teams-edit__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.teams-edit__name {
+  font: var(--font-title);
+  text-transform: uppercase;
+}
+
+/* The removal's players: the nickname, then its two dispositions. */
+.teams-edit__dispositions {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.teams-edit__disposition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-line);
+  font: var(--font-label);
 }
 
 /* Panel form — a dashed box of fields that wrap, actions on a row below. */
