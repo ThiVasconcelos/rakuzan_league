@@ -251,6 +251,21 @@ art: they never go into the repository.
   carries it only when there is one (docs/players.md).
 - The tags show it from the default size up (design-manual → Team logo).
 
+**Card images** (asked by the admins through the user, 2026-12-06: "deixar
+o admin alterar a foto da cartinha"): an admin uploads a player's image
+from the Rosters tab, under the player's row ("Imagem da carta"). The
+browser frames it in 4:3 (640×480) before sending — its centered crop,
+zoomed in or out until the whole image fits (design-manual → Card image).
+The server accepts a PNG it can decode, at most 1 MB and 1024×768, keeps
+it re-encoded in the database (backups carry it; never the repository),
+and the player's card — the big one and the mini card — shows it in place
+of the main champion's art; the "Main · champion" caption stays. Removing
+it brings the art back. Only admins upload or remove; uploads and removals
+go to the audit log (`player.image.upload|remove`). Anyone loads it from
+`GET /api/players/{id}/image` (404 `image_not_found` without one); a card
+front (`GET /api/players`, a player's profile) carries `imageUrl` — that
+URL with the image's version — only when there is one.
+
 ## Roles
 
 Everyone signs in with Discord. Admins are the root allowlist
@@ -513,6 +528,13 @@ The admin panel (`/admin`) and the president panel (`/painel`). Code:
   `release_not_found`/`trade_not_found`/`not_on_roster`/`team_not_found`,
   409 `release_pending`/`trade_pending`/`president_entry`/`not_pending`,
   400 `same_team`.
+- **Refresh (guarded, the user, 2026-12-06):** one refresh runs at a
+  time (409 `refresh_busy` meanwhile), a player refreshed in the last 5
+  minutes waits (429 `refresh_cooldown`, whatever the last outcome), and
+  one refresh fetches at most 20 matches and 10 timelines — the rest
+  comes with the next collection run (`complete: false`). The app's Riot
+  budget (100 requests per 2 minutes) stays shared with the collection
+  run rather than burnt by clicks.
 - **Refresh:** an admin collects one approved player's Riot data at once —
   account link, rank, new matches — for up to 12 s; the next collection
   run finishes what is left. It shares the collector's Riot client and
@@ -542,6 +564,7 @@ president routes 403 `not_president`. Writes answer 204 unless noted.
 | `PUT /api/admin/teams/{id}/positions` `{positions: {playerId: position}}` | `""` unsets one |
 | `PUT /api/admin/teams/{id}/president` `{playerId}` | `0` leaves the team without one |
 | `PUT /api/admin/teams/{id}/logo`, the PNG itself as `image/png` | sets the team's image (Team images, above); `DELETE` removes it |
+| `PUT /api/admin/players/{id}/image`, the PNG itself as `image/png` | sets the player's card image (Card images, above); `DELETE` removes it |
 | `GET /api/admin/team-applications`, `POST /api/admin/teams`, `PATCH /api/admin/teams/{id}`, `POST /api/admin/teams/{id}/remove` | the season's teams: [Managing teams](#season-202627-calendar-seed) |
 | `PATCH /api/admin/players/{id}` `{nickname, riotId}` | `""` removes the Riot ID |
 | `POST /api/admin/players/{id}/refresh` | 200 `{linked, ranks, matchIds, matches, complete}` |

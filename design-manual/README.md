@@ -993,6 +993,26 @@ champions faced — icon and name, games, W-L, win rate — most games first,
 then by name; the one place an opponent's champion is shown, never a
 name.
 
+### Card image
+
+A player's uploaded image (docs/league_rules.md, Card images) in place
+of the main champion's art, on the big card's art band and the mini
+card's art alike: `object-fit: cover`, framed a little above center
+(`.player-card__photo`, `.mini-card__photo`), under the same scrims, the
+Nota corner, the team tag, the position and the "Main · champion"
+caption as before. Without one, the champion art as today.
+
+- **Admin (`.card-image`):** under each approved player's controls in
+  the Rosters tab, "Imagem da carta" (ghost, `sm`; "Trocar imagem da
+  carta" once there is one) and "Remover imagem". The upload opens a
+  file picker (PNG, JPEG or WebP) and a `.panel-form` below the row: the
+  4:3 preview (`--card-image-preview` wide, on `--color-surface-2`),
+  "Nova imagem da carta" and a line saying it is not saved yet, the zoom
+  (Team logo → Zoom, over the 4:3 frame), then "Salvar imagem" (primary)
+  and "Cancelar". Remove shows the current image, a sentence saying the
+  champion art comes back, "Remover imagem" (danger) and "Cancelar". The
+  confirm button takes the focus. Below 480px the form stacks.
+
 ### Badges
 
 Positive badges only (the user, 2026-12-05), as small gold chips (Chip)
@@ -1431,6 +1451,12 @@ here, never inline on public pages.
   row below the fields, and so does a note (a direct `<p>`).
 - **Activity (`.audit`):** the latest panel writes, newest first: when
   (tabular), who, what in a sentence, and on what.
+- **Fresh while open:** the admin's queue and the president's panel
+  reload themselves every 30 s while the tab is visible, and the moment
+  the tab comes back into view or the window is focused (the user,
+  2026-12-06: "a fila só atualiza se eu atualizar a página") — the counts
+  and rows follow what other admins, presidents and players do, with no
+  spinner: a stale value stays on screen until the fresh one lands.
 - **Admins (admin):** one line on where admins come from (and that
   anyone linked to a player is unlinked here too — and anyone not linked
   can be linked by hand: "Vincular a jogador" (ghost, `sm`) opens, in the

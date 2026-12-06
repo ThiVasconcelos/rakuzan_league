@@ -73,6 +73,7 @@ function rosterPlayer(id: number, nickname: string, extra: object = {}) {
     user: null,
     proposedBy: null,
     proposedAt: null,
+    imageUrl: null,
     pendingRiotId: null,
     ...extra,
   }
@@ -662,6 +663,61 @@ function makePng(w: number, h: number, color: (x: number, y: number) => number[]
   const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
   return Buffer.concat([signature, chunk('IHDR', header), chunk('IDAT', deflateSync(pixels)), chunk('IEND', Buffer.alloc(0))])
 }
+
+test("uploads a player's card image framed in 4:3, and removes it", async ({ page, request, browserName }) => {
+  const ids = await seasonIds(request)
+  const sent: { call: string; type?: string; size: number }[] = []
+  let image = false // what the faked server keeps
+  const koba = () => rosterPlayer(21, 'Koba', { riotId: 'koba#br1', imageUrl: image ? '/api/players/21/image?v=e2e' : null })
+  const rosters = () => Object.values(ids.teams).map((team) => ({ team, players: team.tag === 'GEN' ? [koba()] : [] }))
+  await signIn(page, ADMIN)
+  await page.route('**/api/players/21/image*', (route) => answer(route, { body: makePng(640, 480, () => [30, 60, 220]), contentType: 'image/png' }))
+  await page.route('**/api/admin/**', async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (request.method() === 'GET' && path === '/api/admin/rosters') return answer(route, { json: { rosters: rosters() } })
+    if (request.method() === 'GET')
+      return answer(route, {
+        json: { claims: [], freeAgents: [], teamApplications: [], signings: [], proposals: [], riotIds: [], confirmations: [], releases: [], trades: [] },
+      })
+    sent.push({ call: `${request.method()} ${path}`, type: request.headers()['content-type'], size: request.postDataBuffer()?.length ?? 0 })
+    image = request.method() === 'PUT'
+    return answer(route, { status: 204 })
+  })
+
+  await page.goto('/admin?aba=elencos')
+  const row = page.locator('.member').filter({ hasText: 'Koba' })
+  const controls = row.locator('.card-image')
+  await expect(controls.getByRole('button', { name: 'Enviar imagem da carta de Koba' })).toHaveText('Imagem da carta')
+  await expect(controls.getByRole('button', { name: 'Remover a imagem da carta de Koba' })).toHaveCount(0)
+
+  // Pick a wide file: the preview opens at 100% and the slider goes down to the whole image.
+  const chooser = page.waitForEvent('filechooser')
+  await controls.getByRole('button', { name: 'Enviar imagem da carta de Koba' }).click()
+  await (await chooser).setFiles({ name: 'koba.png', mimeType: 'image/png', buffer: makePng(800, 300, () => [220, 30, 30]) })
+  const form = row.getByRole('group', { name: 'Prévia da nova imagem da carta de Koba' })
+  await expect(form.getByRole('img', { name: 'Prévia da nova imagem da carta de Koba' })).toBeVisible()
+  const zoom = form.getByRole('slider', { name: 'Zoom' })
+  await expect(zoom).toHaveValue('100')
+  await expect(zoom).toHaveAttribute('min', '50') // 800×300 in 640×480: fits at half the cover scale
+  await expect(form.getByRole('button', { name: 'Salvar imagem' })).toBeFocused()
+  expect(await overflow(page)).toBe(0)
+  await form.getByRole('button', { name: 'Salvar imagem' }).click()
+  await expect(row.getByText('Imagem da carta de Koba salva')).toBeVisible()
+  await expect(controls.getByRole('button', { name: 'Enviar imagem da carta de Koba' })).toHaveText('Trocar imagem da carta')
+
+  // Removing: a confirm step with the current image.
+  await controls.getByRole('button', { name: 'Remover a imagem da carta de Koba' }).click()
+  const removal = row.getByRole('group', { name: 'Remover a imagem da carta de Koba' })
+  await expect(removal.getByRole('img', { name: 'Imagem atual da carta de Koba' })).toBeVisible()
+  await removal.getByRole('button', { name: 'Remover imagem' }).click()
+  await expect(row.getByText('Imagem da carta de Koba removida')).toBeVisible()
+  await expect(controls.getByRole('button', { name: 'Enviar imagem da carta de Koba' })).toHaveText('Imagem da carta')
+
+  expect(sent.map((s) => s.call)).toEqual(['PUT /api/admin/players/21/image', 'DELETE /api/admin/players/21/image'])
+  expect(sent[0].type).toBe('image/png')
+  if (browserName !== 'webkit') expect(sent[0].size).toBeGreaterThan(0) // WebKit hands no Blob body to a route
+})
 
 test('uploads a team image framed by its zoom, shows it in the tags, and removes it', async ({ page, request, browserName }) => {
   const ids = await seasonIds(request)

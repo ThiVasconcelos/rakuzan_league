@@ -19,7 +19,7 @@ import {
   type Queue as QueueData,
   type Roster,
   type Tournament,
-  useLoad,
+  useLoad, useRefreshing,
 } from './api'
 import { PairingsEditor } from './PairingsEditor'
 import { LoadError, PanelHead, PanelPage, Refused } from './Panel'
@@ -65,6 +65,7 @@ function AdminPanel({ me }: { me: number }) {
   const tab = TAB_KEYS.find((k) => TABS[k] === params.get('aba')) ?? 'queue'
   const [season, reloadSeason] = useLoad(getSeason)
   const [queue, reloadQueue] = useLoad(admin.queue)
+  useRefreshing(reloadQueue) // the queue follows what other admins and the players do
   const [rosters, reloadRosters] = useLoad(admin.rosters, tab === 'rosters' || tab === 'activity')
   const [audit, reloadAudit] = useLoad(admin.audit, tab === 'activity')
   const [members, reloadMembers] = useLoad(admin.members, tab === 'admins')

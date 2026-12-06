@@ -30,6 +30,8 @@ const ACTIONS = [
   'player.refresh',
   'player.link', // accounts.go
   'player.unlink',
+  'player.image.upload', // playerimages.go
+  'player.image.remove',
   'player.approve',
   'player.reject',
   'claim.approve',

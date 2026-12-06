@@ -61,6 +61,7 @@ func (in *Ingester) FetchTimelines(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	ids = in.capIDs(ids, refreshTimelineCap)
 	stored := 0
 	for _, id := range ids {
 		err := in.FetchTimeline(ctx, id)

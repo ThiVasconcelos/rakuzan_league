@@ -217,6 +217,22 @@
     "removeConfirm": "Remover imagem",
     "removed": "Imagem removida"
   },
+  "image": {
+    "upload": "Imagem da carta",
+    "replace": "Trocar imagem da carta",
+    "uploadOf": "Enviar imagem da carta de {{nickname}}",
+    "remove": "Remover imagem",
+    "removeOf": "Remover a imagem da carta de {{nickname}}",
+    "preview": "Prévia da nova imagem da carta de {{nickname}}",
+    "previewTitle": "Nova imagem da carta",
+    "previewHint": "Em 4:3, como a carta mostra; o zoom aproxima o centro ou encaixa a imagem inteira. Ainda não foi salva.",
+    "save": "Salvar imagem",
+    "saved": "Imagem da carta de {{nickname}} salva",
+    "current": "Imagem atual da carta de {{nickname}}",
+    "removeWhat": "Remover a imagem da carta de {{nickname}}? A carta volta a mostrar a arte do campeão principal.",
+    "removeConfirm": "Remover imagem",
+    "removed": "Imagem da carta de {{nickname}} removida"
+  },
   "teams": {
     "intro": "Os times da temporada. Um time só entra antes da primeira rodada. Remover um time apaga as séries dele enquanto não tem resultado; com resultado, vira desistência e as séries que faltam são W.O. para o adversário.",
     "started": "A temporada começou: nenhum time entra agora. Nome e cor ainda podem mudar.",
@@ -394,7 +410,11 @@
         "link": "vinculou uma conta do Discord a",
         "unlink": "desvinculou uma conta do Discord de",
         "approve": "aprovou o free agent",
-        "reject": "recusou o free agent"
+        "reject": "recusou o free agent",
+        "image": {
+          "upload": "enviou a imagem da carta de",
+          "remove": "removeu a imagem da carta de"
+        }
       },
       "claim": {
         "approve": "aprovou um vínculo",
@@ -658,7 +678,9 @@
     "invalid_test_game": "Nome de 1 a 60 caracteres e até cinco por lado, ninguém duas vezes.",
     "invalid_test_game_id": "Esse jogo de teste não é válido.",
     "accounts_rejected": "A Riot recusou as contas dos jogadores: elas foram vinculadas com outra chave. A próxima coleta refaz o vínculo; tente depois.",
-    "match_not_rift": "Essa partida não foi no Summoner's Rift."
+    "match_not_rift": "Essa partida não foi no Summoner's Rift.",
+    "refresh_busy": "Outra atualização está em andamento. Espere ela terminar.",
+    "refresh_cooldown": "Esse jogador foi atualizado há pouco. Espere alguns minutos: o resto chega na coleta automática."
   },
   "admins": {
     "title": "Admins",

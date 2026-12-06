@@ -43,6 +43,8 @@ type RosterPlayer struct {
 	ProposedAt *string  `json:"proposedAt"`
 	// PendingRiotID is the Riot ID a president asked for, waiting for an admin.
 	PendingRiotID *string `json:"pendingRiotId"`
+	// ImageURL is the card image an admin uploaded (league.PlayerImageURL); null without one.
+	ImageURL *string `json:"imageUrl"`
 }
 
 // Roster is a team of the current season with every entry, pending ones
@@ -945,7 +947,8 @@ func (s *Service) rosterRows(ctx context.Context, where string, args ...any) ([]
 		       r.position, r.is_president, r.status, r.proposed_at,
 		       u.id, u.discord_id, u.name, pb.id, pb.discord_id, pb.name,
 		       (SELECT q.riot_game_name || '#' || q.riot_tag_line FROM riot_id_requests q
-		        WHERE q.player_id = p.id AND q.status = 'pending')
+		        WHERE q.player_id = p.id AND q.status = 'pending'),
+		       (SELECT i.version FROM player_images i WHERE i.player_id = p.id)
 		FROM teams t
 		LEFT JOIN roster_entries r ON r.team_id = t.id
 		LEFT JOIN players p ON p.id = r.player_id
@@ -963,6 +966,7 @@ func (s *Service) rosterRows(ctx context.Context, where string, args ...any) ([]
 			playerID                           sql.NullInt64
 			nickname, riotID, position, status sql.NullString
 			proposedAt, pendingRiotID          sql.NullString
+			imageVersion                       sql.NullString
 			riotLinked, president              sql.NullBool
 			userID, proposerID                 sql.NullInt64
 			discordID, userName                sql.NullString
@@ -971,7 +975,7 @@ func (s *Service) rosterRows(ctx context.Context, where string, args ...any) ([]
 		if err := rows.Scan(&r.Team.ID, &r.Team.Tag, &r.Team.Name, &r.Team.Color,
 			&playerID, &nickname, &riotID, &riotLinked, &position, &president, &status, &proposedAt,
 			&userID, &discordID, &userName, &proposerID, &proposerDiscordID, &proposerName,
-			&pendingRiotID); err != nil {
+			&pendingRiotID, &imageVersion); err != nil {
 			return nil, err
 		}
 		if playerID.Valid {
@@ -979,6 +983,7 @@ func (s *Service) rosterRows(ctx context.Context, where string, args ...any) ([]
 			r.Slug = league.Slug(nickname.String)
 			r.RiotLinked, r.President, r.Status = riotLinked.Bool, president.Bool, Status(status.String)
 			r.ProposedAt, r.PendingRiotID = nullable(proposedAt), nullable(pendingRiotID)
+			r.ImageURL = league.PlayerImageURL(playerID.Int64, imageVersion.String)
 			if position.Valid {
 				pos := league.Position(position.String)
 				r.Position = &pos

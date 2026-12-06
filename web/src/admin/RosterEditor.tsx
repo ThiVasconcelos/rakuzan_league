@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon'
 import { TeamLink } from '../components/TeamTag'
 import { formatNumber } from '../format'
 import { TextField } from '../join/TextField'
+import { PlayerImageEditor } from './PlayerImageEditor'
 import { PLAYERS_PATH } from '../routes'
 import { admin, codeOf, type ErrorCode, type NewPlayer, type Positions, president, type Refreshed, type Release, type Roster, type RosterPlayer, type UserRef } from './api'
 import { useAction } from './action'
@@ -363,6 +364,7 @@ function MemberRow({ mode, team, player: p, release, position, positionError, on
           </div>
         </div>
       )}
+      {mode === 'admin' && !pending && <PlayerImageEditor player={p} onSaved={onSaved} />}
     </li>
   )
 }

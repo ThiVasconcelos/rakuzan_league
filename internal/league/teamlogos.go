@@ -1,14 +1,12 @@
 package league
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"image/png"
 	"strconv"
 )
 
@@ -86,24 +84,7 @@ func TeamLogoURL(teamID int64, version string) *string {
 }
 
 // reencodeLogo decodes an uploaded image — ErrInvalidLogo unless it is a
-// whole PNG within the limits — and encodes its pixels again.
+// whole PNG within the limits — and encodes its pixels again (reencodePNG).
 func reencodeLogo(data []byte) ([]byte, error) {
-	if len(data) > MaxLogoBytes {
-		return nil, ErrInvalidLogo
-	}
-	// The header first: a small file must not make the decoder allocate a
-	// huge image.
-	cfg, err := png.DecodeConfig(bytes.NewReader(data))
-	if err != nil || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > MaxLogoSide || cfg.Height > MaxLogoSide {
-		return nil, ErrInvalidLogo
-	}
-	img, err := png.Decode(bytes.NewReader(data))
-	if err != nil {
-		return nil, ErrInvalidLogo
-	}
-	var out bytes.Buffer
-	if err := (&png.Encoder{CompressionLevel: png.BestCompression}).Encode(&out, img); err != nil {
-		return nil, fmt.Errorf("encode team image: %w", err)
-	}
-	return out.Bytes(), nil
+	return reencodePNG(data, MaxLogoBytes, MaxLogoSide, MaxLogoSide, ErrInvalidLogo)
 }

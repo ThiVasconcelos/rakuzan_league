@@ -123,6 +123,7 @@ export interface CardFront {
   rank: Rank | null
   stats: Stats
   mainChampion: Champion | null
+  imageUrl?: string // the card image an admin uploaded, in place of the main champion's art
   overall: Overall
 }
 

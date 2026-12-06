@@ -23,6 +23,7 @@ export interface RosterPlayer extends PlayerRef {
   proposedBy: UserRef | null
   proposedAt: string | null
   pendingRiotId: string | null // a president's Riot ID waiting for an admin
+  imageUrl: string | null // the card image an admin uploaded
 }
 
 export interface Roster {
@@ -192,6 +193,8 @@ const CODES = [
   'not_free_agent',
   'signing_pending',
   'not_collected',
+  'refresh_busy',
+  'refresh_cooldown',
   'claim_not_found',
   'free_agent_not_found',
   'application_not_found',
@@ -284,6 +287,8 @@ export const admin = {
   positions: (teamId: number, positions: Positions) => call<void>('PUT', `/api/admin/teams/${teamId}/positions`, { positions }),
   president: (teamId: number, playerId: number) => call<void>('PUT', `/api/admin/teams/${teamId}/president`, { playerId }),
   logo: (teamId: number, png: Blob) => call<void>('PUT', `/api/admin/teams/${teamId}/logo`, png), // teamlogos.go
+  playerImage: (playerId: number, png: Blob) => call<void>('PUT', `/api/admin/players/${playerId}/image`, png), // playerimages.go
+  removePlayerImage: (playerId: number) => call<void>('DELETE', `/api/admin/players/${playerId}/image`),
   removeLogo: (teamId: number) => call<void>('DELETE', `/api/admin/teams/${teamId}/logo`),
   // Managing teams (internal/api/teams.go).
   applications: () =>
@@ -556,6 +561,27 @@ export type Loadable<T> = { status: 'loading' } | { status: 'error'; code: Error
 // shown until the new answer lands, so a write never flashes the page. A
 // failed reload keeps the last answer. load must be stable: a module-level
 // function.
+// Keeps a loaded value fresh while the page is open (the user, 2026-12-06:
+// "a fila só atualiza se eu atualizar a página"): reload runs every
+// `every` ms while the tab is visible, and again the moment the tab comes
+// back into view or the window is focused. Off while enabled is false.
+export function useRefreshing(reload: () => Promise<void>, every = 30_000, enabled = true) {
+  useEffect(() => {
+    if (!enabled) return
+    const tick = () => {
+      if (document.visibilityState === 'visible') void reload()
+    }
+    const id = window.setInterval(tick, every)
+    document.addEventListener('visibilitychange', tick)
+    window.addEventListener('focus', tick)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', tick)
+      window.removeEventListener('focus', tick)
+    }
+  }, [reload, every, enabled])
+}
+
 export function useLoad<T>(load: () => Promise<T>, enabled = true): [Loadable<T>, () => Promise<void>] {
   const [state, setState] = useState<Loadable<T>>({ status: 'loading' })
   const latest = useRef(0)

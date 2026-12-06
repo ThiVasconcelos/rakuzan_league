@@ -1434,7 +1434,12 @@ snapshot the solo and flex league-v4 entries that changed, page queue 420
 and 440 match IDs from `RANKED_SINCE` on, fetch each new detail of a
 player in scope once, newest first, derive the card rows (`cards.Sync`,
 then the details panel's `stats.Sync`), and fetch the timelines in scope
-([Timelines](#timelines)). An admin's refresh of one player runs the same
+([Timelines](#timelines)). An admin's refresh of one player is guarded
+(the user, 2026-12-06): one at a time (409 `refresh_busy`), a 5-minute
+cooldown per player (429 `refresh_cooldown`), and at most 20 matches and
+10 timelines per refresh (`complete: false` leaves the rest to the next
+run) — so clicks never burn the 100-per-2-minutes budget the collection
+run shares. It runs the same
 passes; its `stats.Sync` derives that player's rows only.
 
 - `server ingest` makes one run and exits. `server serve` makes one at

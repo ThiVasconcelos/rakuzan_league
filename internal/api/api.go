@@ -38,6 +38,7 @@ type server struct {
 
 	accounts   *accounts.Service   // claims, free agents, team applications
 	ingest     *ingest.Ingester    // the admin's Riot refresh of one player; nil: Riot off
+	refreshes  refreshGuard        // one admin refresh at a time, a cooldown per player (admin.go)
 	bets       *bets.Engine        // the tavern
 	tournament *tournament.Service // tournament codes and test games
 }
@@ -97,17 +98,18 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/me", s.me)
 	mux.HandleFunc("PUT /api/me/settings", s.requireUser(s.setSettings))
 	// One file per area registers its own routes.
-	s.playerRoutes(mux)     // players.go
-	s.accountRoutes(mux)    // accounts.go
-	s.adminRoutes(mux)      // admin.go
-	s.presidentRoutes(mux)  // president.go
-	s.mvpRoutes(mux)        // mvp.go
-	s.tavernRoutes(mux)     // tavern.go
-	s.leagueGameRoutes(mux) // leaguegames.go
-	s.detailRoutes(mux)     // details.go
-	s.teamLogoRoutes(mux)   // teamlogos.go
-	s.teamRoutes(mux)       // teams.go
-	s.tournamentRoutes(mux) // tournament.go
+	s.playerRoutes(mux)      // players.go
+	s.accountRoutes(mux)     // accounts.go
+	s.adminRoutes(mux)       // admin.go
+	s.presidentRoutes(mux)   // president.go
+	s.mvpRoutes(mux)         // mvp.go
+	s.tavernRoutes(mux)      // tavern.go
+	s.leagueGameRoutes(mux)  // leaguegames.go
+	s.detailRoutes(mux)      // details.go
+	s.teamLogoRoutes(mux)    // teamlogos.go
+	s.playerImageRoutes(mux) // playerimages.go
+	s.teamRoutes(mux)        // teams.go
+	s.tournamentRoutes(mux)  // tournament.go
 	return mux
 }
 

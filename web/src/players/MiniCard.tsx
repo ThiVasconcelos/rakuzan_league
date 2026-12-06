@@ -49,7 +49,9 @@ export function MiniCard({ player, to, onOpen, byRole }: Props) {
       onClick={(event) => onOpen(event, to)}
     >
       <div className="mini-card__art">
-        {mainChampion ? (
+        {player.imageUrl ? (
+          <img className="mini-card__photo" src={player.imageUrl} alt="" loading="lazy" onError={hideOnError} />
+        ) : mainChampion ? (
           <img src={championArt(mainChampion.id)} alt="" loading="lazy" onError={hideOnError} />
         ) : (
           <Silhouette className="mini-card__silhouette" />

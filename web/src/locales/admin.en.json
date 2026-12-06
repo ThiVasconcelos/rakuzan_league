@@ -217,6 +217,22 @@
     "removeConfirm": "Remove image",
     "removed": "Image removed"
   },
+  "image": {
+    "upload": "Card image",
+    "replace": "Replace card image",
+    "uploadOf": "Upload {{nickname}}'s card image",
+    "remove": "Remove image",
+    "removeOf": "Remove {{nickname}}'s card image",
+    "preview": "Preview of {{nickname}}'s new card image",
+    "previewTitle": "New card image",
+    "previewHint": "In 4:3, as the card shows it; the zoom magnifies the center or fits the whole image. Not saved yet.",
+    "save": "Save image",
+    "saved": "{{nickname}}'s card image saved",
+    "current": "{{nickname}}'s current card image",
+    "removeWhat": "Remove {{nickname}}'s card image? The card shows the main champion's art again.",
+    "removeConfirm": "Remove image",
+    "removed": "{{nickname}}'s card image removed"
+  },
   "teams": {
     "intro": "The season's teams. A team joins before the first round only. Removing a team deletes its series while it has no result; with a result it withdraws, and its remaining series are walkovers for the opponents.",
     "started": "The season has started: no team joins now. The name and color can still change.",
@@ -394,7 +410,11 @@
         "link": "linked a Discord account to",
         "unlink": "unlinked a Discord account from",
         "approve": "approved the free agent",
-        "reject": "rejected the free agent"
+        "reject": "rejected the free agent",
+        "image": {
+          "upload": "uploaded the card image of",
+          "remove": "removed the card image of"
+        }
       },
       "claim": {
         "approve": "approved a claim",
@@ -658,7 +678,9 @@
     "invalid_test_game": "A name of 1 to 60 characters and up to five a side, nobody twice.",
     "invalid_test_game_id": "That test game is not valid.",
     "accounts_rejected": "Riot rejected the players' accounts: they were linked under another key. The next collection links them again; try later.",
-    "match_not_rift": "That match was not on Summoner's Rift."
+    "match_not_rift": "That match was not on Summoner's Rift.",
+    "refresh_busy": "Another refresh is running. Wait for it to finish.",
+    "refresh_cooldown": "This player was refreshed a moment ago. Wait a few minutes: the rest comes with the automatic collection."
   },
   "admins": {
     "title": "Admins",

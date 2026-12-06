@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/accounts"
@@ -32,6 +33,49 @@ const (
 	codeInvalidStageID       = "invalid_stage_id"
 	codeRepeatedMatchup      = "repeated_matchup"
 )
+
+// A refresh guard (the user, 2026-12-06: "avalie bem o botão de atualizar
+// dados"): one refresh runs at a time, so clicks on several players never
+// stampede the shared Riot limiter and starve the collection run; a player
+// refreshed lately waits refreshCooldown before another, whatever the
+// outcome; and a refresh fetches at most a few matches (ingest.Refresh),
+// the rest coming with the next run.
+const refreshCooldown = 5 * time.Minute
+
+var (
+	errRefreshBusy     = errors.New("api: a refresh is already running")
+	errRefreshCooldown = errors.New("api: the player was refreshed lately")
+)
+
+type refreshGuard struct {
+	mu      sync.Mutex
+	running bool
+	last    map[int64]time.Time
+}
+
+// begin takes the guard for playerID at now; the caller ends it once done.
+func (g *refreshGuard) begin(playerID int64, now time.Time) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.running {
+		return errRefreshBusy
+	}
+	if g.last == nil {
+		g.last = map[int64]time.Time{}
+	}
+	if at, ok := g.last[playerID]; ok && now.Sub(at) < refreshCooldown {
+		return errRefreshCooldown
+	}
+	g.last[playerID] = now
+	g.running = true
+	return nil
+}
+
+func (g *refreshGuard) end() {
+	g.mu.Lock()
+	g.running = false
+	g.mu.Unlock()
+}
 
 // refreshTime bounds an admin's Riot refresh of a player, under the HTTP
 // server's 15 s write timeout; the next collection run finishes the rest.
@@ -75,6 +119,8 @@ var panelErrors = []struct {
 	{accounts.ErrNotFreeAgent, http.StatusConflict, "not_free_agent"},
 	{accounts.ErrSigningPending, http.StatusConflict, "signing_pending"},
 	{ingest.ErrNotCollected, http.StatusConflict, "not_collected"},
+	{errRefreshBusy, http.StatusConflict, "refresh_busy"},
+	{errRefreshCooldown, http.StatusTooManyRequests, "refresh_cooldown"},
 	{riot.ErrRateLimited, http.StatusTooManyRequests, "slow_down"},
 	{riot.ErrKeyRejected, http.StatusServiceUnavailable, "riot_unavailable"},
 	{auth.ErrUserNotFound, http.StatusNotFound, "user_not_found"},
@@ -82,7 +128,9 @@ var panelErrors = []struct {
 	{auth.ErrAlreadyAdmin, http.StatusConflict, "already_admin"},
 	{auth.ErrNotGranted, http.StatusConflict, "not_granted"},
 	{auth.ErrOwnGrant, http.StatusConflict, "own_grant"},
-	{league.ErrInvalidLogo, http.StatusBadRequest, "invalid_image"}, // teamlogos.go
+	{league.ErrInvalidLogo, http.StatusBadRequest, "invalid_image"},  // teamlogos.go
+	{league.ErrInvalidImage, http.StatusBadRequest, "invalid_image"}, // playerimages.go
+	{league.ErrPlayerNotFound, http.StatusNotFound, codePlayerNotFound},
 }
 
 // writePanel answers a panel request like writeAccounts, with the panels'
@@ -475,6 +523,11 @@ func (s *server) adminRefresh(w http.ResponseWriter, r *http.Request) {
 		s.writePanel(w, 0, nil, accounts.ErrRiotUnavailable)
 		return
 	}
+	if err := s.refreshes.begin(id, s.now()); err != nil {
+		s.writePanel(w, 0, nil, err)
+		return
+	}
+	defer s.refreshes.end()
 	ctx, cancel := context.WithTimeout(r.Context(), refreshTime)
 	defer cancel()
 	done, err := s.ingest.Refresh(ctx, id)

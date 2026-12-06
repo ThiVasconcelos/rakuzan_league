@@ -45,6 +45,17 @@ type Ingester struct {
 	since  time.Time // start of the ranked season to collect
 	now    func() time.Time
 	only   int64 // non-zero: the one player in scope (Refresh)
+	capped *bool // set when a pass left work for the next run (a Refresh's caps); nil in a run
+}
+
+// capIDs keeps at most limit ids when in is a capped refresh, and notes
+// that work was left.
+func (in *Ingester) capIDs(ids []string, limit int) []string {
+	if in.capped == nil || len(ids) <= limit {
+		return ids
+	}
+	*in.capped = true
+	return ids[:limit]
 }
 
 // New returns an Ingester that collects ranked games played from since on.
@@ -434,6 +445,7 @@ func (in *Ingester) FetchMatches(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	ids = in.capIDs(ids, refreshMatchCap)
 	stored := 0
 	for _, id := range ids {
 		raw, err := in.riot.Match(ctx, id)

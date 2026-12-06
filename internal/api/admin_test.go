@@ -562,3 +562,34 @@ func TestAdminPairings(t *testing.T) {
 		t.Errorf("pairings audit = %v, want series 2 then 1", subjects)
 	}
 }
+
+// The refresh guard: a player refreshed lately waits the cooldown, whatever
+// the outcome; a refresh running holds every other one off.
+func TestRefreshGuard(t *testing.T) {
+	h := newAdminHarness(t)
+	h.s.ingest = ingest.New(h.db, riot.New("test-key"), h.s.log, time.Time{})
+	path := "/api/admin/players/999999/refresh" // unknown: refused before any Riot call
+	if status, body := h.send(http.MethodPost, path, "", h.nelly); status != http.StatusConflict || body["error"] != "not_collected" {
+		t.Fatalf("first refresh = %d %v", status, body)
+	}
+	if status, body := h.send(http.MethodPost, path, "", h.nelly); status != http.StatusTooManyRequests || body["error"] != "refresh_cooldown" {
+		t.Errorf("second refresh within the cooldown = %d %v", status, body)
+	}
+	if status, body := h.send(http.MethodPost, "/api/admin/players/999998/refresh", "", h.nelly); status != http.StatusConflict || body["error"] != "not_collected" {
+		t.Errorf("another player = %d %v", status, body)
+	}
+	h.s.refreshes.running = true
+	if status, body := h.send(http.MethodPost, "/api/admin/players/999997/refresh", "", h.nelly); status != http.StatusConflict || body["error"] != "refresh_busy" {
+		t.Errorf("while one runs = %d %v", status, body)
+	}
+	h.s.refreshes.end()
+	g := &refreshGuard{}
+	now := time.Now()
+	if err := g.begin(1, now); err != nil {
+		t.Fatal(err)
+	}
+	g.end()
+	if err := g.begin(1, now.Add(refreshCooldown)); err != nil {
+		t.Errorf("after the cooldown: %v", err)
+	}
+}

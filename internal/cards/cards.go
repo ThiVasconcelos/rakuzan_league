@@ -56,13 +56,16 @@ const (
 // league (null with no championship game this season). roles counts each
 // view's games per role, whatever role the card sits at.
 type Card struct {
-	Status       Status          `json:"status"`
-	Player       Player          `json:"player"`
-	Queue        *string         `json:"queue"`
-	Games        int             `json:"games"`
-	Rank         *Rank           `json:"rank"`
-	Stats        Stats           `json:"stats"`
-	MainChampion *Champion       `json:"mainChampion"`
+	Status       Status    `json:"status"`
+	Player       Player    `json:"player"`
+	Queue        *string   `json:"queue"`
+	Games        int       `json:"games"`
+	Rank         *Rank     `json:"rank"`
+	Stats        Stats     `json:"stats"`
+	MainChampion *Champion `json:"mainChampion"`
+	// ImageURL is the card image an admin uploaded (league.PlayerImageURL),
+	// shown in place of the main champion's art; absent without one.
+	ImageURL     *string         `json:"imageUrl,omitempty"`
 	Overall      Overall         `json:"overall"`
 	Axes         CardAxes        `json:"axes"`
 	TopChampions []ChampionStats `json:"topChampions"`
@@ -179,6 +182,11 @@ func Build(ctx context.Context, db *sql.DB, playerID int64, role league.Position
 	b := Bench()
 	card.Axes.Benchmark = b.Version
 	card.TopChampions = []ChampionStats{}
+	if version, err := league.PlayerImageVersion(ctx, db, playerID); err != nil {
+		return Card{}, err
+	} else {
+		card.ImageURL = league.PlayerImageURL(playerID, version)
+	}
 	if self.puuid != "" {
 		// Before the championship view: an attached Riot game reads its
 		// card_games row.

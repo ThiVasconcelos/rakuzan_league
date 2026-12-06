@@ -318,7 +318,9 @@ export function PlayerCard({ front, profile, onDetails, view, onView, role }: Pr
     >
       <div className="player-card__tilt" ref={tilt} onPointerMove={onPointerMove} onPointerLeave={onPointerLeave}>
         <div className="player-card__art">
-          {mainChampion ? (
+          {front.imageUrl ? (
+            <img className="player-card__photo" src={front.imageUrl} alt="" onError={hideOnError} />
+          ) : mainChampion ? (
             <>
               <span className="player-card__art-initial" aria-hidden="true">
                 {front.nickname.slice(0, 1)}

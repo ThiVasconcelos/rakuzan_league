@@ -21,12 +21,23 @@ type Refreshed struct {
 	Complete bool `json:"complete"`
 }
 
+// The most matches and timelines one refresh fetches (the user,
+// 2026-12-06: the button must not burn the app's Riot budget — 100
+// requests per 2 minutes, shared with the collection run); the rest comes
+// with the next run, and Complete says so.
+const (
+	refreshMatchCap    = 20
+	refreshTimelineCap = 10
+)
+
 // Refresh runs every collection pass (Run) for one player now, on an
-// admin's request. A deadline on ctx ends it early without an error, with
-// Complete false; other errors are Run's.
+// admin's request, fetching at most refreshMatchCap matches and
+// refreshTimelineCap timelines. A deadline on ctx ends it early without an
+// error, with Complete false; other errors are Run's.
 func (in *Ingester) Refresh(ctx context.Context, playerID int64) (Refreshed, error) {
 	one := *in
 	one.only = playerID
+	one.capped = new(bool)
 	players, err := one.players(ctx)
 	if err != nil {
 		return Refreshed{}, err
@@ -50,6 +61,9 @@ func (in *Ingester) Refresh(ctx context.Context, playerID int64) (Refreshed, err
 		if err != nil {
 			return r, err
 		}
+	}
+	if *one.capped {
+		r.Complete = false
 	}
 	// A fresh context: the refresh's may be over, and this read is cheap.
 	err = in.db.QueryRowContext(context.WithoutCancel(ctx),

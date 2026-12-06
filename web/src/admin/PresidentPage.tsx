@@ -7,7 +7,7 @@ import { zonedParts } from '../dates'
 import { StatusChip } from '../join/RequestList'
 import type { PlayerSummary } from '../players/api'
 import { PLAYERS_PATH } from '../routes'
-import { getSeason, type PresidentPanel, president, type Signing, useLoad } from './api'
+import { getSeason, type PresidentPanel, president, type Signing, useLoad, useRefreshing } from './api'
 import { workOrder } from './model'
 import { useAction } from './action'
 import { ActionStatus, LoadError, PanelHead, PanelPage, Refused } from './Panel'
@@ -26,6 +26,7 @@ export default function PresidentPage() {
 function PresidentGate() {
   const { t } = useTranslation('admin')
   const [panel, reloadPanel] = useLoad(president.panel)
+  useRefreshing(reloadPanel) // the other presidents' words and offers arrive without a reload
   const [season, reloadSeason] = useLoad(getSeason)
 
   if (panel.status === 'error')

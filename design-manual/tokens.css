@@ -110,6 +110,7 @@
   --tag-lg: 56px;
   --profile-icon: 96px; /* the claim's icon check */
   --logo-preview: 96px; /* the admin's round preview of a team image */
+  --card-image-preview: 160px; /* the admin's 4:3 preview of a card image, its width */
   --zoom-max: 288px; /* the team image zoom slider's widest */
   --search-max: 360px; /* a search field's widest */
   --card-max: 340px; /* the player card's widest */

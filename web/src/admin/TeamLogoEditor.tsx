@@ -4,7 +4,7 @@ import type { Team } from '../api'
 import { teamStyle } from '../season'
 import { admin } from './api'
 import { type Action, type Run, useAction } from './action'
-import { decodeLogo, drawLogo, fitZoom, LOGO_TYPES, logoPng, MAX_ZOOM, SIDE } from './logo'
+import { decodeLogo, drawLogo, fitZoom, type Frame, LOGO_TYPES, logoPng, MAX_ZOOM, SIDE } from './logo'
 import { ActionStatus } from './Panel'
 
 // The preview: the SIDE × SIDE pixels that go up, redrawn as the zoom moves.
@@ -22,11 +22,12 @@ interface ZoomProps {
   zoom: number
   onChange: (zoom: number) => void
   disabled?: boolean
+  frame?: Frame // the square by default
 }
 
 // The zoom slider (design-manual → Team logo, Zoom): from the whole file
 // fitting up to MAX_ZOOM, its value beside it.
-export function LogoZoom({ bitmap, zoom, onChange, disabled }: ZoomProps) {
+export function LogoZoom({ bitmap, zoom, onChange, disabled, frame }: ZoomProps) {
   const { t } = useTranslation('admin')
   const id = useId()
   return (
@@ -35,7 +36,7 @@ export function LogoZoom({ bitmap, zoom, onChange, disabled }: ZoomProps) {
       <input
         id={id}
         type="range"
-        min={fitZoom(bitmap)}
+        min={fitZoom(bitmap, frame)}
         max={MAX_ZOOM}
         step={1}
         value={zoom}

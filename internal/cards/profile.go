@@ -20,6 +20,7 @@ type Front struct {
 	Rank         *Rank     `json:"rank"`
 	Stats        Stats     `json:"stats"`
 	MainChampion *Champion `json:"mainChampion"`
+	ImageURL     *string   `json:"imageUrl,omitempty"` // the card image an admin uploaded (league.PlayerImageURL)
 	Overall      Overall   `json:"overall"`
 	Role         Role      `json:"role"`
 	// Radar feeds the mini card's small radar (design-manual → Mini card):
@@ -111,10 +112,15 @@ func Fronts(ctx context.Context, db *sql.DB, players []league.SeasonPlayer) (map
 	if err != nil {
 		return nil, err
 	}
+	images, err := league.PlayerImageVersions(ctx, db)
+	if err != nil {
+		return nil, err
+	}
 	for id, f := range out {
 		f.Overall = champ.overall(id, "")
 		f.Role = roleOf(champ.played(id), champ.positions[id], roster[id], ranked[id], lane[id])
 		f.Radar = frontRadar(axes[id], champ.series(id, ""))
+		f.ImageURL = league.PlayerImageURL(id, images[id])
 		out[id] = f
 	}
 	return out, nil
