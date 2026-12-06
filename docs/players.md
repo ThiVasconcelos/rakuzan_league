@@ -327,9 +327,14 @@ each follows the role strip and the ranked × championship split.
    compact rows below `md`, and "Mostrar mais (10 de 312)" under the
    list appending the next ten (`offset` and `total` on
    `GET /api/players/{id}/games`).
-9. **Series preview lane by lane:** championship data only (Nota by role,
-   championship numbers) and the official rank as text; never on or
-   linked from the tavern's bet screen.
+9. **Series preview lane by lane** — **built 2026-12-06** on the game
+   page, above the games (design-manual → Game page): the two rosters'
+   starters paired by position, from `GET /api/players` — the Nota
+   Rakuzan, the championship games and wins at the role and the main
+   champion there (the list's `role` when its source is the
+   championship), the official rank as text; never ranked numbers. Never
+   on or linked from the tavern's bet screen (the tavern links no series
+   page).
 10. **Championship stats by role and the championship champion meta:**
     neutral order (by name or by games, never "worst").
 11. **Minute control on the kills/deaths map:** a time range filter.

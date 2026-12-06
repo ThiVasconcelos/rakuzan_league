@@ -912,7 +912,15 @@ others count only in the team totals the shares come from.
 A championship game, lane by lane (`/jogos/{seriesId}?jogo=n`; the
 user's phase 4 list, docs/players.md): a Back link to the home's games,
 the stage name, the two teams as the title and the series card (teams,
-score, status, its MVP poll), then one segmented option per game entered
+score, status, its MVP poll), then the **series preview** — the two
+rosters' starters side by side at each position in the same `.lane`
+rows: the nickname as a link, the official rank as text, the Nota
+Rakuzan, and, when the player's role comes from championship games, the
+championship games and wins there and the main champion; otherwise a
+muted "no championship game at this role yet"; a lane with no starter
+says so. Championship data only — never ranked numbers —, and never on
+or linked from the tavern's bet screen. Then one segmented option per
+game entered
 (`aria-pressed`, the number in the URL so a link opens that game). The
 game: a muted meta line (date and time in the season's time zone,
 duration, the winner, whether the admin typed it or Riot read it), the

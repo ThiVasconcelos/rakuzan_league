@@ -25,6 +25,18 @@
     "red": "Lado vermelho",
     "of": "{{side}} · {{team}}"
   },
+  "preview": {
+    "title": "Prévia rota a rota",
+    "note": "Só dados do campeonato: a Nota Rakuzan, jogos e vitórias na função nesta temporada e o campeão mais jogado. O elo é o oficial da Riot, em texto.",
+    "nobody": "Sem titular nesta rota",
+    "nota": "Nota",
+    "championship": "Camp.",
+    "championshipLong": "Jogos do campeonato nesta função · vitórias",
+    "record": "{{games}} jogos · {{wins}}V",
+    "main": "Main",
+    "mainLong": "Campeão mais jogado nesta função no campeonato",
+    "noGames": "Sem jogos do campeonato nesta função ainda"
+  },
   "standout": {
     "win": "Destaque da vitória",
     "loss": "Destaque da derrota",

@@ -25,6 +25,18 @@
     "red": "Red side",
     "of": "{{side}} · {{team}}"
   },
+  "preview": {
+    "title": "Lane by lane preview",
+    "note": "Championship data only: the Nota Rakuzan, games and wins at the role this season and the most played champion. The rank is Riot's official one, as text.",
+    "nobody": "No starter at this lane",
+    "nota": "Nota",
+    "championship": "Champ.",
+    "championshipLong": "Championship games at this role · wins",
+    "record": "{{games}} games · {{wins}}W",
+    "main": "Main",
+    "mainLong": "Most played champion at this role in the championship",
+    "noGames": "No championship game at this role yet"
+  },
   "standout": {
     "win": "Win standout",
     "loss": "Loss standout",

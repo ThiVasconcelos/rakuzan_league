@@ -262,6 +262,24 @@ async function fakeSeriesGames(page: Page, request: APIRequestContext) {
     ),
   })
   await page.route('**/api/season', (route) => answer(route, { json: season }))
+  // The rosters by lane for the preview: roster order is top … support;
+  // team A's top has championship games, a Nota and a rank; team B has
+  // no support.
+  const list = await (await request.get('/api/players')).json()
+  for (const tid of [first.teamA, first.teamB]) {
+    team(tid).roster.forEach((r: { playerId: number }, i: number) => {
+      const p = list.players.find((x: { id: number }) => x.id === r.playerId)
+      if (!p) return
+      p.position = tid === first.teamB && i === 4 ? null : lanes[i]
+      if (tid === first.teamA && i === 0)
+        Object.assign(p, {
+          rank: { tier: 'DIAMOND', division: 'I', lp: 25, wins: 100, losses: 90 },
+          overall: { value: 72, status: 'ok', position: 'top', games: 3, peers: 4 },
+          role: { position: 'top', source: 'league', games: 3, wins: 2, share: 100, champion: { id: 'Garen', name: 'Garen' }, also: null },
+        })
+    })
+  }
+  await page.route('**/api/players', (route) => answer(route, { json: list }))
   // Game 2's standouts: team B's top won it, team A's jungle stood out losing.
   const games = [
     { ...game(1, first.teamA), standouts: null },
@@ -278,6 +296,18 @@ test('shows a championship game lane by lane, from the series card', async ({ pa
   await expect(page).toHaveURL(new RegExp(`/jogos/${first.id}$`))
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${a.name} × ${b.name}`)
   await expect(page.getByText('Rodada 1')).toBeVisible()
+  // The preview: both rosters lane by lane, championship data and the rank as text.
+  const preview = page.getByRole('region', { name: 'Prévia rota a rota' })
+  await expect(preview.locator('.lane')).toHaveCount(5)
+  const topLane = preview.locator('.lane').first()
+  await expect(topLane.getByRole('link', { name: a.roster[0].nickname })).toHaveAttribute('href', new RegExp(`/jogadores/${a.roster[0].playerId}-`))
+  await expect(topLane).toContainText('Diamante I · 25 PDL')
+  await expect(topLane).toContainText('Nota72')
+  await expect(topLane).toContainText('3 jogos · 2V')
+  await expect(topLane).toContainText('Garen')
+  await expect(topLane).toContainText('Sem ranque') // team B's top: no rank, no championship game yet
+  await expect(topLane).toContainText('Sem jogos do campeonato nesta função ainda')
+  await expect(preview.locator('.lane').last()).toContainText('Sem titular nesta rota') // nobody at support on team B
   const tabs = page.getByRole('group', { name: 'Jogo da série' })
   await expect(tabs.getByRole('button', { name: 'Jogo 1' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByText('Placar digitado pelo admin')).toBeVisible()
@@ -289,7 +319,7 @@ test('shows a championship game lane by lane, from the series card', async ({ pa
   await expect(page.getByText('Partida lida da Riot')).toBeVisible()
   await expect(page.getByText(`Lado azul · ${b.name}`)).toBeVisible()
   await expect(page.getByText(`Lado vermelho · ${a.name}`)).toBeVisible()
-  const top = page.locator('.lane').first()
+  const top = page.getByRole('region', { name: 'Jogo 2' }).locator('.lane').first()
   await expect(top).toContainText('Top')
   await expect(top).toContainText('Urgot') // team B's top, blue
   await expect(top).toContainText('Annie') // team A's top, red
@@ -302,7 +332,7 @@ test('shows a championship game lane by lane, from the series card', async ({ pa
   await expect(page.getByText(`Totais · ${a.name}`)).toBeVisible()
   // The standouts: a chip on each line, the pair in a line above the lanes.
   await expect(top.getByText('Destaque da vitória')).toHaveAttribute('title', '1,42× a média da liga na posição, pelas linhas deste jogo.')
-  await expect(page.locator('.lane').nth(1).getByText('Destaque da derrota')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Jogo 2' }).locator('.lane').nth(1).getByText('Destaque da derrota')).toBeVisible()
   await expect(page.getByText(`Destaque da vitória: ${b.roster[0].nickname} · Destaque da derrota: ${a.roster[1].nickname}`)).toBeVisible()
   expect(await overflow(page)).toBe(0)
   await page.setViewportSize({ width: 320, height: 700 })

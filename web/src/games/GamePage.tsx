@@ -14,6 +14,7 @@ import { championIcon, formatValue } from '../players/card'
 import { PLAYERS_PATH } from '../routes'
 import { stageTitle, teamStyle } from '../season'
 import { fetchSeriesGames, type GameLine, type GamesCode, gamesErrorOf, type SeriesGame, type Standout } from './api'
+import { SeriesPreview } from './Preview'
 import './games.css'
 
 // The championship game page (docs/players.md, Stats views; design-manual
@@ -158,6 +159,7 @@ function SeriesGames({ stage, series, teams, timeZone, games, standoutsHidden }:
         <h1 className="game-page__title">{t('page.title', { a: name(teamA, series.slotA), b: name(teamB, series.slotB) })}</h1>
         <SeriesCard series={series} bestOf={stage.bestOf} timeZone={timeZone} teams={teams} order={0} />
       </header>
+      <SeriesPreview teamA={teamA} teamB={teamB} />
       {games.length === 0 ? (
         <p className="game-page__empty">{t('page.noGames')}</p>
       ) : (
