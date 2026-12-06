@@ -11,10 +11,10 @@
   "badge": {
     "game": {
       "deathless": { "label": "Sem mortes", "tip": "Terminou o jogo sem morrer." },
-      "pentakill": { "label": "Penta", "tip_one": "{{count}} pentakill neste jogo.", "tip_other": "{{count}} pentakills neste jogo." },
+      "pentakill": { "label": "Pentakill", "tip_one": "{{count}} pentakill neste jogo.", "tip_other": "{{count}} pentakills neste jogo." },
       "perfectGame": { "label": "Perfeito", "tip": "Jogo perfeito segundo a Riot: sem mortes e com participação alta." },
       "objectiveSteal": { "label": "Roubo", "tip_one": "{{count}} objetivo roubado neste jogo.", "tip_other": "{{count}} objetivos roubados neste jogo." },
-      "firstBlood": { "label": "1º sangue", "tip": "Participou do primeiro abate do jogo." }
+      "firstBlood": { "label": "First Blood", "tip": "Participou do First Blood, o primeiro abate do jogo." }
     },
     "tile": {
       "tip": "{{name}}: {{value}} · típico {{reference}}",

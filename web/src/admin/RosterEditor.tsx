@@ -21,7 +21,6 @@ import {
 } from './api'
 import { useAction } from './action'
 import { ActionStatus } from './Panel'
-import { TeamLogoEditor } from './TeamLogoEditor'
 
 type Mode = 'admin' | 'president'
 
@@ -69,7 +68,6 @@ export function RosterEditor({ mode, roster, team, onSaved }: Props) {
           <TeamLink team={team} className="panel-team__link" />
           <span className="chip">{t('roster.count', { count: roster.players.length })}</span>
         </h2>
-        {mode === 'admin' && <TeamLogoEditor team={team} onSaved={onSaved} />}
       </div>
       {players.length === 0 ? (
         <p className="text-muted">{t('roster.empty')}</p>

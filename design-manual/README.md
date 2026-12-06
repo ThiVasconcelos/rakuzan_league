@@ -763,10 +763,11 @@ accounts API with its color alone.
 - **Size rule (`.tag--logo`):** the tag is its own size container, so
   the rule follows the size a place gives it — no list of places to keep.
   Letters stay in the tag under the image, hidden from 36px up.
-- **Admin (`.team-logo`):** in the Rosters tab each team's head shows the
-  image (or the letters) in its tag, then "Enviar imagem" (ghost, `sm`)
-  and, with an image, "Remover" (danger, `sm`) — beside the head while
-  they fit, below it on phones. "Enviar imagem" opens a file picker (PNG,
+- **Admin (`.team-logo`):** in the Teams tab (the user, 2026-12-06:
+  "essa parte de enviar imagem devia ser em times") each team's card
+  shows the image (or the letters) in its head's tag, then "Enviar
+  imagem" (ghost, `sm`) and, with an image, "Remover" (danger, `sm`),
+  under the head and above Edit / Remove. "Enviar imagem" opens a file picker (PNG,
   JPEG or WebP) and a panel form opens below the head: the image as the
   tags will show it, in a round preview (`--logo-preview`, on the team
   color), "Nova imagem" and a line saying it is not saved yet, then the
@@ -966,11 +967,13 @@ Positive badges only (the user, 2026-12-05), as small gold chips (Chip)
 with the number in their title — never a verdict, never a "bad" badge,
 no "comeback" (it would need the team's gold per minute, which is not
 kept). **Per game** (`.game-list__badges`, under the game's meta line in
-the Game list, in short words so the table still fits 320px):
-"Deathless" (no death with a takedown), "Penta" (how many), "Perfect"
-(Riot's perfect game), "Steal" (objectives stolen, how many) and "1st
-blood" (took part), from what the match keeps, the full words and the
-number in the title; a typed scoreboard knows deaths only. **On the profile** (`.headline-tile__badge`): a
+the Game list; the chips may wrap so the table still fits 320px): "Sem
+mortes" (no death with a takedown), "Pentakill" (how many), "Perfeito"
+(Riot's perfect game), "Roubo" (objectives stolen, how many) and "First
+Blood" (took part) — the game's own English words stay in both languages
+(the user, 2026-12-06: "não traduz first blood, fica muito feio") —,
+from what the match keeps, the full words and the number in the title; a
+typed scoreboard knows deaths only. **On the profile** (`.headline-tile__badge`): a
 headline tile whose value stands 15% past the position's typical value
 (15% under it for deaths per minute), not on a small sample, earns its
 name — "Farmer" for CS/min, "Lane boss" for the laning lead, "Sharp eye"

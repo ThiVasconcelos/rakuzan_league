@@ -659,12 +659,12 @@ test('uploads a team image framed by its zoom, shows it in the tags, and removes
     return answer(route, { status: 204 })
   })
 
-  await page.goto('/admin?aba=elencos')
-  const section = page.locator('#team-gen')
-  const head = section.getByRole('heading', { level: 2 })
+  await page.goto('/admin?aba=times')
+  const section = page.locator('.teams-edit__team').filter({ has: page.getByText('Geralmente é Noob', { exact: true }) })
+  const head = section.locator('.teams-edit__head')
   await expect(head).toContainText('Geralmente é Noob')
   await expect(head.locator('.tag')).toHaveText('GEN')
-  await expect(section.getByRole('button', { name: /^Remover/ })).toHaveCount(0)
+  await expect(section.getByRole('button', { name: 'Remover a imagem de Geralmente é Noob' })).toHaveCount(0)
   const upload = section.getByRole('button', { name: 'Enviar imagem de Geralmente é Noob' })
   const controls = section.locator('.team-logo') // its status: the roster's own sits below
   const pick = async (file: { name: string; mimeType: string; buffer: Buffer }) => {
@@ -749,8 +749,11 @@ test('uploads a team image framed by its zoom, shows it in the tags, and removes
     expect([kept[0], reddish(kept[1])]).toEqual([0, true])
   }
   await expect(head.locator('.tag__letters')).toBeHidden()
-  await expect(page.getByRole('navigation', { name: 'Ir para o time' }).locator('img')).toHaveCount(1)
   expect(await overflow(page)).toBe(0)
+  // The Rosters tab's team links show it too; then back to the team's card.
+  await page.goto('/admin?aba=elencos')
+  await expect(page.getByRole('navigation', { name: 'Ir para o time' }).locator('img')).toHaveCount(1)
+  await page.goto('/admin?aba=times')
 
   // Remove asks first, saying what follows; then the letters are back.
   await section.getByRole('button', { name: 'Remover a imagem de Geralmente é Noob' }).click()

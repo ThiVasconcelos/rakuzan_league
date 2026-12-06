@@ -1040,8 +1040,8 @@ test('shows positive badges on game rows and on a headline tile', async ({ page,
   const games = panel.getByRole('table', { name: 'Últimos jogos, do mais novo ao mais antigo' })
   const rows = gameRows(games)
   const first = rows.nth(0)
-  await expect(first.getByText('Penta')).toHaveAttribute('title', '2 pentakills neste jogo.')
-  await expect(first.getByText('1º sangue')).toHaveAttribute('title', 'Participou do primeiro abate do jogo.')
+  await expect(first.getByText('Pentakill')).toHaveAttribute('title', '2 pentakills neste jogo.')
+  await expect(first.getByText('First Blood')).toHaveAttribute('title', 'Participou do First Blood, o primeiro abate do jogo.')
   await expect(rows.nth(1).locator('.game-list__badges')).toHaveCount(0)
   // End-of-game gold: against the lane and the team's, each only when known.
   await expect(first).toContainText('-1,2 mil vs rota · time +4 mil')

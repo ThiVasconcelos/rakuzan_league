@@ -12,7 +12,7 @@ import { admin, type Disposition, type ErrorCode, type NewPlayer, president, typ
 import { useAction } from './action'
 import { ActionStatus } from './Panel'
 import { decodeLogo, LOGO_TYPES, logoPng } from './logo'
-import { LogoCanvas, LogoZoom } from './TeamLogoEditor'
+import { LogoCanvas, LogoZoom, TeamLogoEditor } from './TeamLogoEditor'
 
 // The Teams tab (design-manual → Panels, Teams editor; docs/league_rules.md,
 // Managing teams): a team joins before the first stage starts; any team is
@@ -507,6 +507,7 @@ function TeamCard({ season, team, started, onSaved }: CardProps) {
           </span>
         )}
       </div>
+      {!team.withdrawn && <TeamLogoEditor team={team} onSaved={onSaved} />}
       {!team.withdrawn && (
         <div className="panel-actions">
           <button
