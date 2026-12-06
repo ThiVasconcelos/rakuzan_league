@@ -1577,7 +1577,9 @@ app limit background work leaves.
 
 ### Test games
 
-Admin → "Jogo de teste": a game outside the season that never counts
+Admin → "Jogo de teste" (off the tab bar until the Tournament API is
+approved — the user, 2026-12-06; `/admin?aba=teste` opens it): a game
+outside the season that never counts
 anywhere — its own tables (`test_games`, `test_game_sides`,
 `test_game_lines`), never `riot_matches`, `player_matches`, `card_games` or
 `series_games`, so no standing, card, Nota, MVP or tavern reads it.

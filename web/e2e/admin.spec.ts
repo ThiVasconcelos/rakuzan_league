@@ -1310,8 +1310,11 @@ test('says tournament codes are off and offers none, while a test game still rea
   await expect(card.getByRole('button', { name: 'Salvar resultado' })).toBeVisible()
   await expect(card.getByRole('group', { name: 'Códigos de torneio' })).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Jogo de teste' }).click()
-  await expect(page).toHaveURL(/aba=teste/)
+  // The test game tab is off the bar until the Tournament API is approved;
+  // its URL still opens it.
+  await expect(page.getByRole('button', { name: 'Jogo de teste' })).toHaveCount(0)
+  await page.goto('/admin?aba=teste')
+  await expect(page.getByRole('button', { name: 'Jogo de teste' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('group', { name: 'Códigos de torneio' })).toContainText('Códigos de torneio desligados')
   const game = page.getByRole('article', { name: 'Sem código' })
   await game.getByRole('button', { name: 'Abrir' }).click()

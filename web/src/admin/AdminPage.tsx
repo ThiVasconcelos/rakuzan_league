@@ -43,6 +43,10 @@ const TABS = {
 } as const
 type Tab = keyof typeof TABS
 const TAB_KEYS = Object.keys(TABS) as Tab[]
+// Tabs kept out of the bar until their feature is on: the test game waits
+// for the Tournament API approval (the user, 2026-12-06); ?aba=teste still
+// opens it.
+const HIDDEN_TABS: Tab[] = ['test']
 
 // The admin panel (design-manual → Panels): the approvals queue, series,
 // rosters, the activity log and the admins. Admins only.
@@ -82,7 +86,7 @@ function AdminPanel({ me }: { me: number }) {
     <>
       <PanelHead role={t('admin.role')} title={t('admin.title')}>
         <div className="segmented segmented--fill" role="group" aria-label={t('admin.tabs.label')}>
-          {TAB_KEYS.map((k) => (
+          {TAB_KEYS.filter((k) => !HIDDEN_TABS.includes(k) || k === tab).map((k) => (
             <button key={k} type="button" className="segmented__option" aria-pressed={tab === k} onClick={() => select(k)}>
               {t(`admin.tabs.${k}`)}
               {k === 'queue' && pending !== null && <span className="segmented__count">{pending}</span>}
