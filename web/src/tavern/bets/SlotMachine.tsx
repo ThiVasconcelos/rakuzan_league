@@ -338,7 +338,7 @@ function Result({ spin, n, rules }: { spin: Spin; n: (v: number) => string; rule
     <span className="slot__result-text" data-prize={spin.prize}>
       {spin.prize === 'jackpot' && <span className="slot__banner">{t('machine.jackpotBanner')}</span>}
       {spin.prize !== 'jackpot' && big && <span className="slot__banner slot__banner--big">{t('machine.bigWin')}</span>}
-      {(spin.prize === 'rengar' || spin.prize === 'pair-rengar') && (
+      {(spin.prize === 'rengar' || (spin.prize === 'pair-rengar' && spin.coins >= rules.maxCoins)) && (
         <span className="slot__banner slot__banner--bonus">{t('machine.bonusBanner')}</span>
       )}
       {pairOf(spin.prize) !== null && spin.coins < rules.maxCoins
