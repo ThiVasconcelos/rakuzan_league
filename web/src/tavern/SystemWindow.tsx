@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BetScreen } from './bets/BetScreen'
+import { BetScreen, type Tab, type TableProps } from './bets/BetScreen'
 
-interface Props {
+interface Props extends TableProps {
   open: boolean
   onClose: () => void
+  // The view the window opens on (the slot machine from its cabinet).
+  tab?: Tab
   // Shown under the greeting (the phone fallback explains itself here).
   note?: string
   // The skip toggle; omitted until it is available.
@@ -13,8 +15,8 @@ interface Props {
 
 // The isekai "system window" at Garen's table (docs/tavern.md): a real
 // modal dialog over the scene, so it is readable and keyboard friendly.
-// The bet screen mounts each time it opens, so Sivir's news is fresh.
-export function SystemWindow({ open, onClose, note, skip }: Props) {
+// The bet screen mounts each time it opens, on the view asked for.
+export function SystemWindow({ open, onClose, tab, note, skip, state, show, retry }: Props) {
   const { t } = useTranslation(['tavern', 'translation'])
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
@@ -42,7 +44,7 @@ export function SystemWindow({ open, onClose, note, skip }: Props) {
       <p className="system-window__lead">{t('system.greeting')}</p>
       {note && <p className="system-window__note">{note}</p>}
 
-      {open && <BetScreen />}
+      {open && <BetScreen state={state} show={show} retry={retry} tab={tab} />}
 
       {skip && (
         <div className="system-window__section">

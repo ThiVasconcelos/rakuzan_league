@@ -92,6 +92,13 @@
   max-width: calc(var(--container-max) / 2);
 }
 
+/* Who to talk to at a stop: ghost buttons under the caption. */
+.tavern__talk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 /* The system window: a glowing, translucent panel over the scene. */
 .system-window {
   width: min(600px, 100vw - 2 * var(--gutter));

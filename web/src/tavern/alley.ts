@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 import { box, brickTexture, bulb, canvasTexture, cobbleTexture, glow, haloSprite, haloTexture, neonKraken, place, plankTexture, random } from './kit'
 import type { Look } from './pixel'
-import type { Stage, Stop, View } from './world'
+import type { Stage, Stop, View, Who } from './world'
 
 // Scene 1: a narrow alley at night — purple string lights, a flickering lamp
 // post over the trash, a wet street — and the speakeasy's door on the right
@@ -428,6 +428,8 @@ export function buildAlley(): Stage & { door: Door } {
   tail.add(place(box(0.03, 0.03, 0.32, fur), 0, 0, -0.16))
   cat.add(place(tail, 0.06, 0.05, -0.08, 0.6))
   scene.add(place(cat, -2.3, 0.79, -0.9, 0.7))
+  let catPoke = -10 // when the cat was last addressed (seconds)
+  let clock = 0
 
   // A manhole that steams.
   scene.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.02, 14), darkMetal), MANHOLE.x, 0.006, MANHOLE.z))
@@ -532,7 +534,11 @@ export function buildAlley(): Stage & { door: Door } {
     resize(width: number, height: number) {
       wet.getRenderTarget().setSize(width, height)
     },
+    poke(who: Who) {
+      if (who === 'cat') catPoke = clock
+    },
     update(time: number, _delta: number, motion: boolean) {
+      clock = time
       if (pendingKnock) {
         knockAt = time
         pendingKnock = false
@@ -559,8 +565,12 @@ export function buildAlley(): Stage & { door: Door } {
       signLight.intensity = stutter ? 2 : 6
       purpleLights.forEach((light, i) => (light.intensity = 9 + Math.sin(time * 2 + i * 1.7) * 1.2))
 
-      tail.rotation.y = Math.sin(time * 1.7) * 0.5
-      const catBlink = time % 4.3 < 0.12
+      // Addressed, the cat sits up, flicks its tail fast and stares.
+      const poked = time - catPoke
+      const stare = poked < 2.5
+      cat.position.y = 0.79 + (poked < 0.5 ? Math.sin(poked * Math.PI * 2) * 0.05 : 0)
+      tail.rotation.y = Math.sin(time * (stare ? 9 : 1.7)) * 0.5
+      const catBlink = !stare && time % 4.3 < 0.12
       const doormanBlink = time % 3.1 < 0.1
       catEyes.forEach((eye) => (eye.scale.y = catBlink ? 0.1 : 1))
       doormanEyes.scale.y = doormanBlink ? 0.1 : 1

@@ -60,6 +60,19 @@ Movement is point to point (click or arrow keys), not free WASD.
    - Samira — hands out alms to the broke;
    - Sivir — steals from those who did not bet;
    - Garen at the table.
+   Each stop has **company to talk to** (the user, 2026-12-06: better flow
+   and choices inside the bar, no free movement): a "Talk to X" button per
+   regular shows one of their lines (random, `talk.<who>.N`) and the model
+   hops with a nod; the cat in the alley answers as Neeko would. By the
+   fire, Vel'Koz's loan and Samira's alms open the window straight on the
+   bets view; a **slot machine cabinet** by the right wall (its own stop,
+   between the floor and the table) opens it on the Rengarzinho view.
+   **Sivir's robbery:** the table is read once when the page loads; if it
+   carries fines, then on walking in Sivir steps up to the door, the
+   caption says how much she took ("Quem não aposta, paga, meu bem."),
+   and she slips back — once per visit. On a phone (no scene) only the
+   notice in the window says it. The models have no rig (bind pose), so
+   "alive" is procedural: breathing, a slow sway, the hop when addressed.
 4. Walking up to Garen's table opens the bet screen: balance, open series,
    bets, notifications. It is an isekai-style magic **system window** —
    a glowing, translucent panel floating in front of you, with the tavern

@@ -1631,7 +1631,11 @@ readable HTML, never part of the 3D render. Styles: `web/src/tavern/tavern.css`.
   the alley pot in gold `--font-score`. Labels are accent captions.
 - **Sivir's news:** a `warning` notice on top, read as an alert: the total
   stolen as its title, then the series without a bet.
-- **Views:** a segmented control, Bets / Slot machine / The alley's rich.
+- **Views:** a segmented control, Bets / Slot machine / The alley's rich;
+  the window opens on the view the scene asked for (the cabinet opens the
+  slot machine). The walk's dialogue box gains a row of ghost `sm` "Talk
+  to X" buttons under the caption at stops with company; a line said
+  replaces the caption until the next stop.
 - **Series card:** the stage as an accent caption, the fixture by tags
   ("JDG × MDP") in `--font-title`, the closing time with the clock icon,
   and the player's bet as an `accent` chip. Then the sides: two radio

@@ -7,7 +7,11 @@ import { buildTavern } from './room'
 // The walk (docs/tavern.md): two stages joined by the door, a camera on
 // rails between fixed stops, and the tweens that drive every transition.
 
-export type StopId = 'mouth' | 'lamps' | 'door' | 'inside' | 'bar' | 'floor' | 'table'
+export type StopId = 'mouth' | 'lamps' | 'door' | 'inside' | 'bar' | 'floor' | 'machine' | 'table'
+
+// Who can be spoken to on the walk (the cat in the alley, the regulars
+// inside); each pokes a model when addressed.
+export type Who = 'cat' | 'gragas' | 'kaisa' | 'velkoz' | 'samira' | 'sivir' | 'garen'
 
 // A camera spot: where it stands and what it looks at.
 export interface View {
@@ -25,6 +29,8 @@ export interface Stage {
   stops: Stop[]
   // Per-frame animation; `motion` is false under reduced motion.
   update(time: number, delta: number, motion: boolean): void
+  // Someone was addressed: a nod, a hop.
+  poke?(who: Who): void
   resize?(width: number, height: number): void
   dispose?(): void
 }
@@ -154,6 +160,21 @@ export class World {
     this.pixel.fade = 0
     this.moving = false
     this.options.onStop(this.stop)
+  }
+
+  // Addressing someone: the stage animates them.
+  talk(who: Who) {
+    this.stage.poke?.(who)
+  }
+
+  // Sivir robs you at the door: she steps up to the camera, stays a
+  // moment, and slips back into the shadows (the caption says how much).
+  async robbery() {
+    this.moving = true
+    await this.tween(0.9, (k) => this.tavern.sivirAt(smooth(k)))
+    await this.tween(1.8, () => {})
+    await this.tween(0.8, (k) => this.tavern.sivirAt(1 - smooth(k)))
+    this.moving = false
   }
 
   // Skip mode: straight to the last stop of the tavern.

@@ -8,12 +8,66 @@
   },
   "stops": {
     "mouth": "Um beco escuro. Garoa fina, chão molhado, luzes roxas balançando no fio.",
-    "lamps": "Lixo, um gato preto, um poste que pisca. Ninguém por perto. Quase ninguém.",
+    "lamps": "Lixo, um gato preto que te olha demais, um poste que pisca. Ninguém por perto. Quase ninguém.",
     "door": "Uma porta pesada, sem placa e sem maçaneta. Só um kraken de neon em cima.",
     "inside": "Calor, fumaça e cheiro de cerveja. Bem-vindo à Taverna do Kraken.",
-    "bar": "Gragas cuida do balcão. Kai'Sa bebe sozinha e não quer papo.",
-    "floor": "Vel'Koz flutua no canto anotando dívidas. Sivir observa das sombras. Samira se esquenta perto da lareira.",
-    "table": "Garen te espera na mesa dele."
+    "bar": "Gragas cuida do balcão. Kai'Sa bebe sozinha e não quer papo. Dá pra puxar assunto mesmo assim.",
+    "floor": "Vel'Koz flutua no canto anotando dívidas. Sivir observa das sombras. Samira se esquenta perto da lareira. Com quem você fala?",
+    "machine": "Encostada na parede, uma máquina piscando rosa e azul: o jogo do Rengarzinho. A alavanca te chama.",
+    "table": "Garen te espera na mesa dele. Ele já sabe quem apostou."
+  },
+  "talk": {
+    "label": "Com quem falar",
+    "with": "Falar com {{who}}",
+    "play": "Jogar no Rengarzinho",
+    "robbery": "A Sivir passa por você sem fazer barulho, sorri e some com {{n}} Krakens. \"Quem não aposta, paga, meu bem.\"",
+    "names": {
+      "cat": "o gato",
+      "gragas": "Gragas",
+      "kaisa": "Kai'Sa",
+      "velkoz": "Vel'Koz",
+      "samira": "Samira",
+      "sivir": "Sivir",
+      "garen": "Garen"
+    },
+    "ask": {
+      "velkoz": "Pedir fiado ao Vel'Koz",
+      "samira": "Pedir esmola à Samira"
+    },
+    "cat": {
+      "1": "O gato te encara, pisca devagar e muda de cor por um segundo. Deve ter sido a luz.",
+      "2": "\"Miau.\" A cauda balança rápido demais para um gato comum. \"...miau?\"",
+      "3": "O gato boceja. Por um instante você jura que ele tinha dentes de Neeko. Melhor seguir.",
+      "4": "\"Sha-sha-sha.\" O gato ri? Gatos não riem. Esse riu."
+    },
+    "gragas": {
+      "1": "\"O de sempre? Não tem o de sempre. Tem o que sobrou do barril, e sobrou pouco.\"",
+      "2": "\"Vai apostar hoje? O Garen anota quem não aposta. E a Sivir cobra.\"",
+      "3": "\"Bebeu, apostou, perdeu, voltou. É o ciclo da taverna. Bem-vindo de novo.\""
+    },
+    "kaisa": {
+      "1": "Kai'Sa nem vira a cabeça. \"Não.\"",
+      "2": "\"Se a máquina ali piscar dourado pra você, corre. Comigo ela só pisca cinza.\"",
+      "3": "\"A gente aposta, o Vazio cobra. É igual em todo lugar.\" Ela termina o copo."
+    },
+    "velkoz": {
+      "1": "\"Fiado? Cinquenta agora, setenta e cinco depois. Eu nunca esqueço. Eu nunca esqueci nada, na verdade.\"",
+      "2": "\"Seu saldo é um dado interessante. Zero é um dado ainda mais interessante.\"",
+      "3": "\"Toda dívida é conhecimento. Toda dívida comigo é conhecimento meu.\" Os tentáculos balançam."
+    },
+    "samira": {
+      "1": "\"Zerou? Vem cá, uma vez por semana eu salvo quem se afundou. Vinte Krakens. Não gasta tudo de uma vez — ou gasta, eu não sou sua mãe.\"",
+      "2": "\"Estilo é apostar tudo e sorrir quando dá errado. Eu dou a esmola, o sorriso é por sua conta.\"",
+      "3": "\"A lareira é de graça. O resto aqui, não.\""
+    },
+    "sivir": {
+      "1": "\"Não apostou na série? Eu reparei. Eu sempre reparo.\" Ela sorri.",
+      "2": "\"Trabalho honesto: tirar de quem fica em cima do muro. Aposta e eu te deixo em paz.\"",
+      "3": "\"Dez por cento de tudo que passa por aqui é meu. O resto é negociável.\""
+    },
+    "garen": {
+      "1": "\"Senta. Hoje tem série. Você sabe o que acontece com quem não aposta.\""
+    }
   },
   "door": {
     "knock": "Bater na porta",

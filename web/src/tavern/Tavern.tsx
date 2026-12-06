@@ -1,18 +1,30 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { formatNumber } from '../format'
+import { type Table, type TableState, useTable } from './bets/api'
+import type { Tab } from './bets/BetScreen'
 import { isPassword, readFlag, writeFlag } from './progress'
 import { SystemWindow } from './SystemWindow'
-import { type StopId, World } from './world'
+import { type StopId, type Who, World } from './world'
 import './tavern.css'
 
 // The tavern (docs/tavern.md). Desktop gets the first-person walk; narrow
 // or touch screens, and browsers without WebGL, skip it: the password,
-// then the table.
+// then the table. The table (balance, Sivir's news) is read once here, so
+// the walk can stage the robbery before the window opens.
 
 const DESKTOP = '(min-width: 768px) and (pointer: fine)'
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
 const FIRST_STOPS: readonly StopId[] = ['mouth', 'inside']
+
+// Who is at each stop, to talk to; how many lines each has (talk.<who>.N).
+const COMPANY: Partial<Record<StopId, readonly Who[]>> = {
+  lamps: ['cat'],
+  bar: ['gragas', 'kaisa'],
+  floor: ['velkoz', 'samira', 'sivir'],
+}
+const LINES: Record<Who, number> = { cat: 4, gragas: 3, kaisa: 3, velkoz: 3, samira: 3, sivir: 3, garen: 1 }
 
 function useMedia(query: string) {
   return useSyncExternalStore(
@@ -25,24 +37,42 @@ function useMedia(query: string) {
   )
 }
 
+// What Sivir stole since the last visit: the fines the table carries.
+function stolen(state: TableState): number {
+  if (state.status !== 'ready') return 0
+  return -state.table.notifications.filter((n) => n.kind === 'fine').reduce((sum, n) => sum + n.amount, 0)
+}
+
 export default function Tavern() {
   const desktop = useMedia(DESKTOP)
   const [webgl, setWebgl] = useState(true)
   const noWebgl = useCallback(() => setWebgl(false), [])
-  return desktop && webgl ? <Walk onFail={noWebgl} /> : <Fallback />
+  const [state, show, retry] = useTable()
+  const table = { state, show, retry }
+  return desktop && webgl ? <Walk onFail={noWebgl} table={table} /> : <Fallback table={table} />
+}
+
+interface TableHandle {
+  state: TableState
+  show: (table: Table) => void
+  retry: () => void
 }
 
 type DoorState = 'closed' | 'knocking' | 'ask' | 'wrong' | 'right' | 'known'
 
-function Walk({ onFail }: { onFail: () => void }) {
-  const { t } = useTranslation('tavern')
+function Walk({ onFail, table }: { onFail: () => void; table: TableHandle }) {
+  const { t, i18n } = useTranslation('tavern')
   const stage = useRef<HTMLDivElement>(null)
   const world = useRef<World | null>(null)
   const [stop, setStop] = useState<StopId>('mouth')
   const [moving, setMoving] = useState(false)
   const [door, setDoor] = useState<DoorState>('closed')
   const [systemOpen, setSystemOpen] = useState(false)
+  const [tab, setTab] = useState<Tab>('bets')
   const [skip, setSkip] = useState(() => readFlag('skip'))
+  // A line someone just said, shown in place of the stop's caption.
+  const [said, setSaid] = useState<string | null>(null)
+  const robbed = useRef(false)
 
   useEffect(() => {
     let created: World
@@ -52,8 +82,10 @@ function Walk({ onFail }: { onFail: () => void }) {
         onStop: (id) => {
           setStop(id)
           setMoving(false)
+          setSaid(null)
           if (id === 'table') {
             writeFlag('walked', true)
+            setTab('bets')
             setSystemOpen(true)
           }
         },
@@ -73,10 +105,25 @@ function Walk({ onFail }: { onFail: () => void }) {
     }
   }, [onFail])
 
+  const open = (view: Tab) => {
+    setTab(view)
+    setSystemOpen(true)
+  }
+
+  // Through the door. Inside, Sivir robs whoever skipped a bet: she steps
+  // up, the caption says how much, and she slips away (once per visit).
   const enter = async () => {
     setMoving(true)
     await world.current?.enter()
     setDoor('closed')
+    const amount = stolen(table.state)
+    if (amount > 0 && !robbed.current && world.current) {
+      robbed.current = true
+      setMoving(true)
+      setSaid(t('talk.robbery', { n: formatNumber(amount, i18n.language) }))
+      await world.current.robbery()
+      setMoving(false)
+    }
   }
 
   const knock = async () => {
@@ -107,7 +154,7 @@ function Walk({ onFail }: { onFail: () => void }) {
     if (stop === 'door') {
       if (door === 'closed') void knock()
     } else if (stop === 'table') {
-      setSystemOpen(true)
+      open('bets')
     } else if (world.current.walk(1)) {
       setMoving(true)
     }
@@ -125,6 +172,15 @@ function Walk({ onFail }: { onFail: () => void }) {
     } else if (world.current.walk(-1)) {
       setMoving(true)
     }
+  }
+
+  // Addressing someone: they react, and say one of their lines.
+  const talk = (who: Who) => {
+    if (busy) return
+    world.current?.talk(who)
+    // The lines are typed keys; the pick is random, so the key is built.
+    const n = String(1 + Math.floor(Math.random() * LINES[who])) as '1'
+    setSaid(t(`talk.${who}.${n}`))
   }
 
   // Arrows and Space walk, unless a control has focus and wants the key.
@@ -146,7 +202,8 @@ function Walk({ onFail }: { onFail: () => void }) {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const caption = door === 'closed' ? t(`stops.${stop}`) : t(`door.${door}`)
+  const caption = door !== 'closed' ? t(`door.${door}`) : (said ?? t(`stops.${stop}`))
+  const company = door === 'closed' ? (COMPANY[stop] ?? []) : []
 
   return (
     <main className="tavern">
@@ -161,6 +218,30 @@ function Walk({ onFail }: { onFail: () => void }) {
           {caption}
         </p>
         {(door === 'ask' || door === 'wrong') && <Slot wrong={door === 'wrong'} onAnswer={answer} />}
+        {(company.length > 0 || stop === 'machine') && (
+          <div className="tavern__talk" role="group" aria-label={t('talk.label')}>
+            {company.map((who) => (
+              <button key={who} className="btn btn--ghost btn--sm" type="button" disabled={busy} onClick={() => talk(who)}>
+                {t('talk.with', { who: t(`talk.names.${who}`) })}
+              </button>
+            ))}
+            {stop === 'floor' && (
+              <>
+                <button className="btn btn--ghost btn--sm" type="button" disabled={busy} onClick={() => open('bets')}>
+                  {t('talk.ask.velkoz')}
+                </button>
+                <button className="btn btn--ghost btn--sm" type="button" disabled={busy} onClick={() => open('bets')}>
+                  {t('talk.ask.samira')}
+                </button>
+              </>
+            )}
+            {stop === 'machine' && (
+              <button className="btn btn--primary btn--sm" type="button" disabled={busy} onClick={() => open('slot')}>
+                {t('talk.play')}
+              </button>
+            )}
+          </div>
+        )}
         <div className="tavern__actions">
           <button className="btn btn--ghost btn--sm" type="button" onClick={back} disabled={busy || (door === 'closed' && FIRST_STOPS.includes(stop))}>
             {t('walk.back')}
@@ -185,6 +266,8 @@ function Walk({ onFail }: { onFail: () => void }) {
       <SystemWindow
         open={systemOpen}
         onClose={() => setSystemOpen(false)}
+        tab={tab}
+        {...table}
         skip={{
           on: skip,
           onChange: (on) => {
@@ -198,8 +281,9 @@ function Walk({ onFail }: { onFail: () => void }) {
 }
 
 // Phones, tablets and browsers without WebGL: no walk. The password is
-// still asked once, then the system window; closing it leaves a way back in.
-function Fallback() {
+// still asked once, then the system window; closing it leaves a way back
+// in. Sivir's robbery is the news in the window, with no scene.
+function Fallback({ table }: { table: TableHandle }) {
   const { t } = useTranslation('tavern')
   const [known, setKnown] = useState(() => readFlag('known'))
   const [wrong, setWrong] = useState(false)
@@ -228,7 +312,7 @@ function Fallback() {
           {t('system.reopen')}
         </button>
       )}
-      <SystemWindow open={open} onClose={() => setOpen(false)} note={t('fallback.note')} />
+      <SystemWindow open={open} onClose={() => setOpen(false)} note={t('fallback.note')} {...table} />
     </main>
   )
 }

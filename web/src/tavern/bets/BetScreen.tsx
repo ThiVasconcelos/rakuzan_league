@@ -7,7 +7,7 @@ import { rememberSignInPage, SIGN_IN_URL } from '../../auth/useMe'
 import { Icon } from '../../components/Icon'
 import { formatDateTime, formatNumber } from '../../format'
 import { JOIN_PATH } from '../../routes'
-import { type ErrorCode, errorOf, type Notification, type Outcome, type Table, takeAlms, takeLoan, useTable } from './api'
+import { type ErrorCode, errorOf, type Notification, type Outcome, type Table, type TableState, takeAlms, takeLoan } from './api'
 import { type Fixtures, fixturesOf, useFixtureName } from './fixtures'
 import { Leaderboard } from './Leaderboard'
 import { SeriesBet } from './SeriesBet'
@@ -18,15 +18,22 @@ import { type Write, WriteStatus } from './WriteStatus'
 // Sivir's news, the open series, the broke's way out, the slot machine and
 // the alley's rich.
 
-type Tab = 'bets' | 'slot' | 'rich'
+export type Tab = 'bets' | 'slot' | 'rich'
 const TABS: Tab[] = ['bets', 'slot', 'rich']
+
+// The table is loaded once by the tavern page (useTable), so Sivir's news
+// is read before the window opens and never fetched twice.
+export interface TableProps {
+  state: TableState
+  show: (table: Table) => void
+  retry: () => void
+}
 
 // The broke's two ways out, each a write of its own.
 const CLAIMS = ['alms', 'loan'] as const
 
-export function BetScreen() {
+export function BetScreen({ state: table, show, retry, tab }: TableProps & { tab?: Tab }) {
   const { t } = useTranslation(['tavern', 'translation'])
-  const [table, show, retry] = useTable()
   const [season, retrySeason] = useSeason()
 
   if (table.status === 'error') return <Gate code={table.code} retry={retry} />
@@ -42,7 +49,7 @@ export function BetScreen() {
         </span>
       </div>
     )
-  return <Board table={table.table} season={season.season} onTable={show} />
+  return <Board table={table.table} season={season.season} onTable={show} initialTab={tab} />
 }
 
 // Why the table stays closed, and the way in when there is one.
@@ -98,9 +105,9 @@ function Failed({ message, retry }: { message: string; retry: () => void }) {
   )
 }
 
-function Board({ table, season, onTable }: { table: Table; season: Season; onTable: (table: Table) => void }) {
+function Board({ table, season, onTable, initialTab }: { table: Table; season: Season; onTable: (table: Table) => void; initialTab?: Tab }) {
   const { t, i18n } = useTranslation('tavern')
-  const [tab, setTab] = useState<Tab>('bets')
+  const [tab, setTab] = useState<Tab>(initialTab ?? 'bets')
   const fixtures = useMemo(() => fixturesOf(season), [season])
   const n = (value: number) => formatNumber(value, i18n.language)
 

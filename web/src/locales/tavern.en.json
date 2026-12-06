@@ -8,12 +8,66 @@
   },
   "stops": {
     "mouth": "A dark alley. Light drizzle, wet ground, purple lights swaying on the wire.",
-    "lamps": "Trash, a black cat, a flickering street lamp. Nobody around. Almost nobody.",
+    "lamps": "Trash, a black cat that stares too long, a flickering street lamp. Nobody around. Almost nobody.",
     "door": "A heavy door: no sign, no handle. Just a neon kraken above it.",
     "inside": "Heat, smoke and the smell of beer. Welcome to the Kraken's Tavern.",
-    "bar": "Gragas runs the bar. Kai'Sa drinks alone and wants no small talk.",
-    "floor": "Vel'Koz floats in the corner, keeping tabs on debts. Sivir watches from the shadows. Samira warms up by the fire.",
-    "table": "Garen is waiting at his table."
+    "bar": "Gragas runs the bar. Kai'Sa drinks alone and wants no small talk. You can try anyway.",
+    "floor": "Vel'Koz floats in the corner, keeping tabs on debts. Sivir watches from the shadows. Samira warms up by the fire. Who do you talk to?",
+    "machine": "Against the wall, a machine blinking pink and blue: Rengarzinho's game. The lever is calling.",
+    "table": "Garen is waiting at his table. He already knows who bet."
+  },
+  "talk": {
+    "label": "Who to talk to",
+    "with": "Talk to {{who}}",
+    "play": "Play Rengarzinho's game",
+    "robbery": "Sivir brushes past you without a sound, smiles, and vanishes with {{n}} Krakens. \"Whoever doesn't bet pays, darling.\"",
+    "names": {
+      "cat": "the cat",
+      "gragas": "Gragas",
+      "kaisa": "Kai'Sa",
+      "velkoz": "Vel'Koz",
+      "samira": "Samira",
+      "sivir": "Sivir",
+      "garen": "Garen"
+    },
+    "ask": {
+      "velkoz": "Ask Vel'Koz for a loan",
+      "samira": "Ask Samira for alms"
+    },
+    "cat": {
+      "1": "The cat stares, blinks slowly, and changes color for a second. Must have been the light.",
+      "2": "\"Meow.\" The tail flicks too fast for an ordinary cat. \"...meow?\"",
+      "3": "The cat yawns. For an instant you swear it had Neeko's teeth. Better move on.",
+      "4": "\"Sha-sha-sha.\" Did the cat laugh? Cats don't laugh. This one did."
+    },
+    "gragas": {
+      "1": "\"The usual? There is no usual. There's what's left in the barrel, and it isn't much.\"",
+      "2": "\"Betting today? Garen writes down who doesn't. And Sivir collects.\"",
+      "3": "\"Drank, bet, lost, came back. The tavern cycle. Welcome back.\""
+    },
+    "kaisa": {
+      "1": "Kai'Sa doesn't even turn her head. \"No.\"",
+      "2": "\"If that machine blinks gold at you, run. At me it only blinks grey.\"",
+      "3": "\"We bet, the Void collects. Same everywhere.\" She finishes her glass."
+    },
+    "velkoz": {
+      "1": "\"A loan? Fifty now, seventy-five later. I never forget. I have never forgotten anything, in fact.\"",
+      "2": "\"Your balance is an interesting datum. Zero is an even more interesting one.\"",
+      "3": "\"Every debt is knowledge. Every debt to me is my knowledge.\" The tentacles sway."
+    },
+    "samira": {
+      "1": "\"Hit zero? Come here, once a week I save whoever sank. Twenty Krakens. Don't spend it all at once — or do, I'm not your mother.\"",
+      "2": "\"Style is betting it all and smiling when it goes wrong. I hand out the alms, the smile is on you.\"",
+      "3": "\"The fire is free. Nothing else here is.\""
+    },
+    "sivir": {
+      "1": "\"Didn't bet on the series? I noticed. I always notice.\" She smiles.",
+      "2": "\"Honest work: taking from whoever sits on the fence. Bet and I leave you alone.\"",
+      "3": "\"Ten percent of everything that passes through here is mine. The rest is negotiable.\""
+    },
+    "garen": {
+      "1": "\"Sit. There's a series today. You know what happens to those who don't bet.\""
+    }
   },
   "door": {
     "knock": "Knock on the door",

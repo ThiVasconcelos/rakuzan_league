@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { box, brickTexture, bulb, disposeTree, glow, haloTexture, neonKraken, place, plankTexture, random } from './kit'
 import type { Look } from './pixel'
-import type { Stage, Stop } from './world'
+import type { Stage, Stop, Who } from './world'
 
 // Scene 2: the Kraken's tavern — a warm brick speakeasy. Gragas runs the
 // bar, Kai'Sa drinks at it, Vel'Koz floats in a corner, Sivir lurks under
@@ -46,13 +46,26 @@ const BAR_X = -3.7
 const GAREN_TABLE = new THREE.Vector3(2.0, 0, -3.9)
 const FIRE = new THREE.Vector3(4.5, 0, -HALF)
 
+// The slot machine's cabinet, against the right wall by the fireplace.
+const MACHINE = new THREE.Vector3(HALF - 0.45, 0, -1.6)
+
 const STOPS: Stop[] = [
   { id: 'inside', position: new THREE.Vector3(0.2, 1.65, 5.0), target: new THREE.Vector3(0, 1.6, -3) },
   { id: 'bar', position: new THREE.Vector3(-1.0, 1.6, 2.9), target: new THREE.Vector3(-4.4, 1.45, -0.6) },
   { id: 'floor', position: new THREE.Vector3(0.6, 1.6, 2.0), target: new THREE.Vector3(0.8, 1.7, -5) },
+  { id: 'machine', position: new THREE.Vector3(3.6, 1.55, -0.4), target: new THREE.Vector3(MACHINE.x, 1.3, MACHINE.z) },
   // Garen on the left third, leaving room for the system window.
   { id: 'table', position: new THREE.Vector3(1.3, 1.5, -1.5), target: new THREE.Vector3(3.2, 1.45, -4.8) },
 ]
+
+// Where Sivir stands when she robs you at the door: in front of the
+// first stop, facing it.
+const ROBBERY = new THREE.Vector3(-0.3, 0, 3.2)
+
+export interface TavernStage extends Stage {
+  // Sivir between her corner (0) and the door (1).
+  sivirAt(k: number): void
+}
 
 interface Regular {
   model: string
@@ -64,7 +77,7 @@ interface Regular {
 
 // Champion scales bring everyone near 1.8 m beside human-sized furniture.
 const REGULARS: Regular[] = [
-  { model: 'garen', position: new THREE.Vector3(2.0, 0, -4.75), faces: STOPS[3].position, scale: 0.8 },
+  { model: 'garen', position: new THREE.Vector3(2.0, 0, -4.75), faces: STOPS[4].position, scale: 0.8 },
   { model: 'gragas', position: new THREE.Vector3(-4.75, 0, -0.7), faces: new THREE.Vector3(0, 0, 1.5), scale: 0.95 },
   { model: 'kaisa', position: new THREE.Vector3(-2.95, 0, -2.5), faces: STOPS[1].position, scale: 0.8 },
   { model: 'sivir', position: new THREE.Vector3(-0.5, 0, -5.35), faces: new THREE.Vector3(0.5, 0, 2), scale: 0.88 },
@@ -85,7 +98,7 @@ function chair(wood: THREE.Material) {
   return g
 }
 
-export function buildTavern(): Stage {
+export function buildTavern(): TavernStage {
   const scene = new THREE.Scene()
   scene.background = new THREE.Color('#0b0605')
   scene.fog = new THREE.FogExp2('#1c0e08', 0.045)
@@ -249,6 +262,31 @@ export function buildTavern(): Stage {
     if (z === 4.0) barrel.rotation.x = Math.PI / 2
   }
 
+  // The slot machine: a cabinet with three little reels, a gold trim and
+  // pink and cyan bulbs chasing around its face (the Rengarzinho).
+  const cabinet = new THREE.Group()
+  cabinet.add(place(box(0.9, 1.9, 0.5, lambert('#2f1a3f')), 0, 0.95, 0))
+  cabinet.add(place(box(0.95, 0.06, 0.55, brass), 0, 1.93, 0))
+  cabinet.add(place(box(0.8, 0.5, 0.04, lambert('#0b0605')), 0, 1.25, 0.26))
+  for (const dx of [-0.24, 0, 0.24]) {
+    cabinet.add(place(box(0.2, 0.3, 0.02, lambert('#e8e2dc')), dx, 1.25, 0.29))
+    cabinet.add(place(box(0.14, 0.14, 0.01, lambert('#8a4123')), dx, 1.25, 0.3))
+  }
+  cabinet.add(place(box(0.7, 0.18, 0.03, glow('#e05aa6', 2.5)), 0, 1.68, 0.26)) // the marquee
+  cabinet.add(place(box(0.5, 0.12, 0.06, brass), 0, 0.85, 0.27)) // the coin tray
+  const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 6), iron)
+  cabinet.add(place(lever, 0.52, 1.35, 0.1))
+  cabinet.add(place(new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), glow('#d2443a', 2)), 0.52, 1.6, 0.1))
+  const bulbs = Array.from({ length: 10 }, (_, i) => {
+    const pink = i % 2 === 0
+    const b = place(new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 4), glow(pink ? '#e05aa6' : '#3cc2ae', 3)), -0.4 + (i % 5) * 0.2, i < 5 ? 1.85 : 1.0, 0.27)
+    cabinet.add(b)
+    return b
+  })
+  const machineLight = new THREE.PointLight('#e05aa6', 5, 4, 2)
+  cabinet.add(place(machineLight, 0, 1.4, 0.8))
+  scene.add(place(cabinet, MACHINE.x, 0, MACHINE.z, -Math.PI / 2))
+
   // Vel'Koz's own glow, so the corner reads.
   const voidLight = new THREE.PointLight('#b25cff', 7, 5, 2)
   scene.add(place(voidLight, VELKOZ.x + 0.7, VELKOZ.y - 0.3, VELKOZ.z + 0.9))
@@ -257,6 +295,11 @@ export function buildTavern(): Stage {
   const loanShark = new THREE.Group()
   scene.add(place(loanShark, VELKOZ.x, VELKOZ.y, VELKOZ.z, Math.atan2(-VELKOZ.x, -VELKOZ.z)))
   const breathing: THREE.Object3D[] = []
+  const models = new Map<string, THREE.Object3D>()
+  // A poke: when it started (seconds), per model; the hop lasts POKE s.
+  const pokes = new Map<string, number>()
+  const POKE = 0.7
+  let clock = 0
   let disposed = false
   const loader = new GLTFLoader()
   const load = (model: string, add: (model: THREE.Object3D) => void) =>
@@ -282,6 +325,7 @@ export function buildTavern(): Stage {
       const { position, faces } = regular
       scene.add(place(model, position.x, position.y, position.z, Math.atan2(faces.x - position.x, faces.z - position.z)))
       breathing.push(model)
+      models.set(regular.model, model)
     })
   }
   load('velkoz', (model) => {
@@ -289,18 +333,53 @@ export function buildTavern(): Stage {
     // Its feet are the tentacle tips: hang it from the eye instead.
     model.position.y = -0.5 * 3.25 * 0.75
     loanShark.add(model)
+    models.set('velkoz', loanShark)
   })
+  const sivirHome = REGULARS.find((r) => r.model === 'sivir')!
+  const sivirHomeYaw = Math.atan2(sivirHome.faces.x - sivirHome.position.x, sivirHome.faces.z - sivirHome.position.z)
+  const robberyYaw = Math.atan2(STOPS[0].position.x - ROBBERY.x, STOPS[0].position.z - ROBBERY.z)
 
   return {
     scene,
     look: LOOK,
     stops: STOPS,
+    poke(who: Who) {
+      pokes.set(who, clock)
+    },
+    sivirAt(k) {
+      const sivir = models.get('sivir')
+      if (!sivir) return
+      sivir.position.lerpVectors(sivirHome.position, ROBBERY, k)
+      sivir.rotation.y = sivirHomeYaw + (robberyYaw - sivirHomeYaw) * k
+    },
     update(time, _delta, motion) {
+      clock = time
       if (!motion) return
       loanShark.position.y = VELKOZ.y + Math.sin(time * 1.4) * 0.12
       loanShark.rotation.z = Math.sin(time * 0.9) * 0.05
       voidLight.position.y = VELKOZ.y - 0.3 + Math.sin(time * 1.4) * 0.12
-      breathing.forEach((model, i) => (model.scale.y = model.scale.x * (1 + Math.sin(time * 1.6 + i * 1.3) * 0.008)))
+      // Alive without a rig: everyone breathes, sways a little from foot
+      // to foot, and hops with a nod when addressed.
+      breathing.forEach((model, i) => {
+        model.scale.y = model.scale.x * (1 + Math.sin(time * 1.6 + i * 1.3) * 0.008)
+        model.rotation.z = Math.sin(time * 0.6 + i * 2.1) * 0.012
+      })
+      for (const [who, start] of pokes) {
+        const model = models.get(who)
+        const k = (time - start) / POKE
+        if (!model) continue
+        if (k >= 1) {
+          model.position.y = who === 'velkoz' ? model.position.y : 0
+          model.rotation.x = 0
+          pokes.delete(who)
+          continue
+        }
+        const hop = Math.sin(k * Math.PI)
+        if (who !== 'velkoz') model.position.y = hop * 0.12
+        model.rotation.x = Math.sin(k * Math.PI * 2) * 0.08 // the nod
+      }
+      bulbs.forEach((b, i) => (b.visible = Math.floor(time * 6 + i) % 3 !== 0))
+      machineLight.intensity = 4 + Math.sin(time * 6) * 1.5
 
       const flicker = Math.sin(time * 13) * 0.5 + Math.sin(time * 7.3) * 0.5
       fire.intensity = 16 + flicker * 4
