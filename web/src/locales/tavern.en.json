@@ -211,9 +211,9 @@
     "coin_other": "{{count}} coins",
     "max": "MAX",
     "tiers": {
-      "one": "Only three of a kind pays. A pair is just a near miss.",
+      "one": "Only three of a kind pays. A pair is just a near miss — except two Rengar: 1 free spin.",
       "more": "Prizes ×{{times}}, penalties ×{{penalty}}. A good three of a kind {{boost}}% likelier, a bad one {{bad}}% likelier.",
-      "max": "The plain roulette (one coin's odds and amounts), but a pair already counts: a good one pays half the prize, a bad one takes {{pairPenalty}}× the penalty, two Vel'Koz pay {{velkoz}}% of the jackpot, two Rengar 1 spin, two balls nothing."
+      "max": "The plain roulette (one coin's odds and amounts), but a pair already counts: a good one pays half the prize, a bad one takes {{pairPenalty}}× the penalty, two Vel'Koz pay {{velkoz}}% of the jackpot, two balls nothing."
     },
     "pull": "Spin ({{cost}} Krakens)",
     "pullFree": "Spin for free",

@@ -145,7 +145,9 @@ rules live in `bets.SlotRules`; every value is adjustable.
 - **A spin costs 5 Krakens per coin, one to three coins** (the user,
   2026-12-06: "colocar mais moedas"), and the coins are tiers, not just a
   multiplier (the user, later that night):
-  - **1 coin (5):** only three of a kind pays; a pair is a near miss.
+  - **1 coin (5):** only three of a kind pays; a pair is a near miss —
+    except **two Rengar, one free spin at any coins** (the user,
+    2026-12-06).
   - **2 coins (10):** prizes ×2 (`PrizeTimes`), **penalties ×3**
     (`PenaltyTimes`: −30, −105, the taxes 15% and 30%); a good three of a
     kind is **25% likelier** (`BoostPercent`), a bad one **50% likelier**

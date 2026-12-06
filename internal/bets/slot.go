@@ -390,6 +390,12 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 			// A pair counts at MaxCoins only; below, it is the near miss. A
 			// good pair pays its share of three, a bad one PairPenaltyTimes
 			// the penalty (the user, 2026-12-06: "2 matches já valem").
+			// Two Rengar give a spin at any coins (the user, 2026-12-06);
+			// the other pairs count at MaxCoins only.
+			if PairOf(prize) == SymbolRengar {
+				bonusLeft++
+				break
+			}
 			if coins < sr.MaxCoins {
 				break
 			}
@@ -400,8 +406,6 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 				credit = max(sr.Big*prizeTimes*sr.PairShare/100, 1)
 			case SymbolKaisa:
 				credit = max(sr.Mid*prizeTimes*sr.PairShare/100, 1)
-			case SymbolRengar:
-				bonusLeft++
 			case SymbolTeemo, SymbolKaisaX:
 				credit = take(sr.Lose * sr.PairPenaltyTimes)
 			case SymbolGaren:
@@ -594,11 +598,11 @@ func (o *op) freeSpinReady(player int64) (bool, error) {
 func (o *op) bonusSpins(player int64) (left, coins int, err error) {
 	var three, pairs, used, last int64
 	if err := o.tx.QueryRowContext(o.ctx, `
-		SELECT COUNT(*) FILTER (WHERE outcome = 'rengar'), COUNT(*) FILTER (WHERE outcome = 'pair-rengar' AND coins = ?3),
+		SELECT COUNT(*) FILTER (WHERE outcome = 'rengar'), COUNT(*) FILTER (WHERE outcome = 'pair-rengar'),
 		       COUNT(*) FILTER (WHERE bonus = 1),
 		       COALESCE((SELECT coins FROM slot_spins WHERE player_id = ?1 AND season_id = ?2
-		                 AND (outcome = 'rengar' OR (outcome = 'pair-rengar' AND coins = ?3)) ORDER BY id DESC LIMIT 1), 1)
-		FROM slot_spins WHERE player_id = ?1 AND season_id = ?2`, player, o.season.ID, o.rules.Slot.MaxCoins).Scan(&three, &pairs, &used, &last); err != nil {
+		                 AND outcome IN ('rengar', 'pair-rengar') ORDER BY id DESC LIMIT 1), 1)
+		FROM slot_spins WHERE player_id = ?1 AND season_id = ?2`, player, o.season.ID).Scan(&three, &pairs, &used, &last); err != nil {
 		return 0, 0, err
 	}
 	return max(int(three)*o.rules.Slot.BonusSpins+int(pairs)-int(used), 0), int(last), nil
@@ -610,7 +614,8 @@ func (o *op) dryStreak(player int64) (int, error) {
 		SELECT COUNT(*) FROM slot_spins WHERE player_id = ?1 AND season_id = ?2
 		AND id > COALESCE((SELECT MAX(id) FROM slot_spins WHERE player_id = ?1 AND season_id = ?2
 		                   AND (outcome IN ('jackpot', 'big', 'mid', 'refund', 'rengar')
-		                        OR (coins = ?3 AND outcome IN ('pair-velkoz', 'pair-gragas', 'pair-kaisa', 'pair-rengar')))), 0)`,
+		                        OR outcome = 'pair-rengar'
+		                        OR (coins = ?3 AND outcome IN ('pair-velkoz', 'pair-gragas', 'pair-kaisa')))), 0)`,
 		player, o.season.ID, o.rules.Slot.MaxCoins)
 	return int(n), err
 }

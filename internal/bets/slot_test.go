@@ -134,6 +134,8 @@ func TestSlot(t *testing.T) {
 			// Pairs count at three coins (the free spin plays one: nothing).
 			var want int64
 			switch {
+			case pair == bets.SymbolRengar: // a spin at any coins
+				bonusLeft++
 			case s.Coins < rules.MaxCoins:
 			case pair == bets.SymbolVelkoz:
 				want = max(shown*rules.PairVelkozPercent/100, rules.PairVelkozMin)
@@ -141,8 +143,6 @@ func TestSlot(t *testing.T) {
 				want = rules.Big * prizeTimes * rules.PairShare / 100
 			case pair == bets.SymbolKaisa:
 				want = rules.Mid * prizeTimes * rules.PairShare / 100
-			case pair == bets.SymbolRengar:
-				bonusLeft++
 			case pair == bets.SymbolBall:
 			case pair == bets.SymbolGaren:
 				want = -max(after*rules.TaxPercent*rules.PairPenaltyTimes/100, 1)
@@ -160,7 +160,7 @@ func TestSlot(t *testing.T) {
 		if s.Jackpot != pool {
 			t.Fatalf("spin %d: pool shown %d, want %d", i, s.Jackpot, pool)
 		}
-		if s.Credit > 0 || s.Prize == bets.PrizeRengar || (pair == bets.SymbolRengar && s.Coins == rules.MaxCoins) {
+		if s.Credit > 0 || s.Prize == bets.PrizeRengar || pair == bets.SymbolRengar {
 			dry = 0
 		} else {
 			dry++

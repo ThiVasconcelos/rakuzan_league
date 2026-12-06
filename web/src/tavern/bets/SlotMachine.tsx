@@ -93,7 +93,7 @@ export function SlotMachine({ table, onTable }: Props) {
     later(stops[2] + 150, () => {
       setPhase('settled')
       onTable(afterSpin(table, result))
-      const mood = moodOf(result, rules.slot.maxCoins)
+      const mood = moodOf(result)
       if (mood === 'win' || mood === 'jackpot' || mood === 'bonus') setShower((k) => k + 1)
       switch (result.prize) {
         case 'jackpot':
@@ -134,7 +134,7 @@ export function SlotMachine({ table, onTable }: Props) {
   }
 
   const shown = spin ?? slot.last[0] ?? null
-  const mood: Mood = phase === 'settled' && spin ? moodOf(spin, rules.slot.maxCoins) : phase === 'rolling' ? 'rolling' : inBonus ? 'bonus' : 'idle'
+  const mood: Mood = phase === 'settled' && spin ? moodOf(spin) : phase === 'rolling' ? 'rolling' : inBonus ? 'bonus' : 'idle'
   const faces = phase === 'rolling' ? spin?.reels : shown?.reels
   const coinsShown = inBonus ? slot.bonusCoins : coins
 
@@ -284,14 +284,14 @@ export function SlotMachine({ table, onTable }: Props) {
   )
 }
 
-function moodOf(spin: Spin, maxCoins: number): Mood {
+function moodOf(spin: Spin): Mood {
   switch (spin.prize) {
     case 'jackpot':
       return 'jackpot'
     case 'rengar':
       return 'bonus'
     case 'pair-rengar':
-      return spin.coins >= maxCoins ? 'bonus' : 'none' // two Rengar give a spin at MAX only
+      return 'bonus' // two Rengar give a spin at any coins
     case 'none':
       return 'none'
     default:
@@ -338,11 +338,11 @@ function Result({ spin, n, rules }: { spin: Spin; n: (v: number) => string; rule
     <span className="slot__result-text" data-prize={spin.prize}>
       {spin.prize === 'jackpot' && <span className="slot__banner">{t('machine.jackpotBanner')}</span>}
       {spin.prize !== 'jackpot' && big && <span className="slot__banner slot__banner--big">{t('machine.bigWin')}</span>}
-      {(spin.prize === 'rengar' || (spin.prize === 'pair-rengar' && spin.coins >= rules.maxCoins)) && (
+      {(spin.prize === 'rengar' || spin.prize === 'pair-rengar') && (
         <span className="slot__banner slot__banner--bonus">{t('machine.bonusBanner')}</span>
       )}
-      {pairOf(spin.prize) !== null && spin.coins < rules.maxCoins
-        ? t('machine.prizes.pairClose') // a pair pays at MAX only; below, it is just close
+      {pairOf(spin.prize) !== null && spin.prize !== 'pair-rengar' && spin.coins < rules.maxCoins
+        ? t('machine.prizes.pairClose') // a pair pays at MAX only (two Rengar aside); below, it is just close
         : t(`machine.prizes.${spin.prize}`, { n: amount, spins: n(rules.bonusSpins) })}
       {spin.free && <span className="chip chip--accent">{t('machine.free')}</span>}
       {spin.bonus && <span className="chip chip--success">{t('machine.bonus')}</span>}

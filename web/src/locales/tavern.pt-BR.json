@@ -211,9 +211,9 @@
     "coin_other": "{{count}} fichas",
     "max": "MAX",
     "tiers": {
-      "one": "Só três iguais paga. Dois iguais é só um \"quase\".",
+      "one": "Só três iguais paga. Dois iguais é só um \"quase\" — menos dois Rengar: 1 giro grátis.",
       "more": "Prêmios ×{{times}}, castigos ×{{penalty}}. Trinca boa {{boost}}% mais fácil, trinca ruim {{bad}}% mais fácil.",
-      "max": "Roleta normal (chances e valores de 1 ficha), mas dois iguais já valem: a boa paga metade do prêmio, a ruim cobra {{pairPenalty}}× o castigo, dois Vel'Koz pagam {{velkoz}}% do jackpot, dois Rengar 1 giro, duas bolas nada."
+      "max": "Roleta normal (chances e valores de 1 ficha), mas dois iguais já valem: a boa paga metade do prêmio, a ruim cobra {{pairPenalty}}× o castigo, dois Vel'Koz pagam {{velkoz}}% do jackpot, duas bolas nada."
     },
     "pull": "Girar ({{cost}} Krakens)",
     "pullFree": "Girar de graça",
