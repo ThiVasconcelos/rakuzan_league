@@ -1677,7 +1677,9 @@ readable HTML, never part of the 3D render. Styles: `web/src/tavern/tavern.css`.
   when picked; disabled during Rengar's free spins), a coin shower (20
   gold coins falling over the cabinet) on a win, "BIG WIN!" in gold and
   "FREE SPINS!" in `--color-success` as banners; Rengar's free-spin mode
-  turns the bulbs green and gold. The paytable gains a "Two" column.
+  turns the bulbs green and gold. Under the coin picker, one line per
+  tier (its cost in gold, what it changes), the picked one on a gold tint
+  (`aria-current`). The paytable gains a "Two (MAX)" column.
 - **The alley's rich:** a `.table` — rank (ties share it), player, Krakens
   in gold, right-aligned; the only richest gets a `gold` "Baron of
   Bilgewater, for now" chip, the viewer's row an accent tint and a "You"

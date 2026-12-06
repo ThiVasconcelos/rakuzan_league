@@ -139,7 +139,7 @@
   },
   "machine": {
     "title": "O jogo do Rengarzinho",
-    "lead": "Três rolos. Três iguais paga, dois iguais paga um pedaço — e dois dos ruins tiram {{loss}}. Cada ficha custa {{cost}} Krakens; o primeiro giro do dia é por conta da casa.",
+    "lead": "Três rolos, três iguais paga. Cada ficha custa {{cost}} Krakens, e mais fichas mudam as regras (veja abaixo). O primeiro giro do dia é por conta da casa.",
     "jackpot": "Jackpot da semana",
     "queue_one": "Na fila: {{count}} jackpot de semana fechada ({{list}}). O próximo acerto leva o mais antigo.",
     "queue_other": "Na fila: {{count}} jackpots de semanas fechadas ({{list}}). O próximo acerto leva o mais antigo.",
@@ -156,7 +156,11 @@
     "coin_one": "{{count}} ficha",
     "coin_other": "{{count}} fichas",
     "max": "MAX",
-    "coinsHint": "Mais fichas, prêmios maiores e mais chance de jackpot. Os castigos não crescem.",
+    "tiers": {
+      "one": "Só três iguais paga. Dois iguais é só um \"quase\".",
+      "more": "Prêmios ×{{times}}. Trinca {{boost}}% mais fácil — a boa e a ruim.",
+      "max": "Prêmios ×{{times}}, mesmas chances. Dois iguais também valem: {{share}}% do prêmio, ou do castigo."
+    },
     "pull": "Girar ({{cost}} Krakens)",
     "pullFree": "Girar de graça",
     "pullBonus": "Giro do Rengar",
@@ -175,7 +179,8 @@
       "teemo": "Teemo",
       "kaisax": "Kai'Sa",
       "garen": "Garen",
-      "sivir": "Sivir"
+      "sivir": "Sivir",
+      "gareng": "Garen dourado"
     },
     "prizes": {
       "jackpot": "Três Vel'Koz! JACKPOT: +{{n}} Krakens.",
@@ -195,12 +200,15 @@
       "pair-teemo": "Dois Teemo: −{{n}} Krakens.",
       "pair-kaisax": "Duas Kai'Sa: −{{n}} Krakens.",
       "pair-garen": "Dois Garen: −{{n}} Krakens.",
-      "pair-sivir": "Duas Sivir: −{{n}} Krakens."
+      "pair-sivir": "Duas Sivir: −{{n}} Krakens.",
+      "pairClose": "Dois iguais. Com MAX isso pagava.",
+      "taxgold": "Três Garen dourados! Imposto pesado de Demacia: −{{n}} Krakens do seu saldo.",
+      "pair-gareng": "Dois Garen dourados: −{{n}} Krakens."
     },
     "paytable": "Tabela de prêmios",
     "paytableHead": {
       "three": "Três",
-      "two": "Dois",
+      "two": "Dois ({{max}})",
       "chance": "Chance"
     },
     "pays": {

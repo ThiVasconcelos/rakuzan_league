@@ -115,6 +115,10 @@ func TestSlot(t *testing.T) {
 			if want := -max(after*rules.TaxPercent/100, 1); s.Credit != want {
 				t.Fatalf("spin %d: tax took %d of %d, want %d", i, s.Credit, after, want)
 			}
+		case bets.PrizeTaxGold:
+			if want := -max(after*rules.TaxGold/100, 1); s.Credit != want {
+				t.Fatalf("spin %d: golden tax took %d of %d, want %d", i, s.Credit, after, want)
+			}
 		case bets.PrizeSivir:
 			if s.Credit != -rules.Sivir {
 				t.Fatalf("spin %d: sivir took %d", i, s.Credit)
@@ -124,19 +128,28 @@ func TestSlot(t *testing.T) {
 				t.Fatalf("spin %d: nothing paid %d", i, s.Credit)
 			}
 		default:
+			// Pairs count at three coins (the free spin plays one: nothing).
 			var want int64
-			switch pair {
-			case bets.SymbolVelkoz:
+			share := func(three int64) int64 { return max(three*rules.PairShare/100, 1) }
+			switch {
+			case s.Coins < rules.MaxCoins:
+			case pair == bets.SymbolVelkoz:
 				want = max(shown*rules.PairVelkozPercent/100, rules.PairVelkozMin)
-			case bets.SymbolGragas:
-				want = rules.PairBig * int64(s.Coins)
-			case bets.SymbolKaisa:
-				want = rules.PairMid * int64(s.Coins)
-			case bets.SymbolRengar:
+			case pair == bets.SymbolGragas:
+				want = share(rules.Big * int64(s.Coins))
+			case pair == bets.SymbolKaisa:
+				want = share(rules.Mid * int64(s.Coins))
+			case pair == bets.SymbolRengar:
 				bonusLeft++
-			case bets.SymbolBall:
+			case pair == bets.SymbolBall:
+			case pair == bets.SymbolGaren:
+				want = -share(max(after*rules.TaxPercent/100, 1))
+			case pair == bets.SymbolGarenG:
+				want = -share(max(after*rules.TaxGold/100, 1))
+			case pair == bets.SymbolSivir:
+				want = -share(rules.Sivir)
 			default:
-				want = -rules.PairLoss
+				want = -share(rules.Lose)
 			}
 			if s.Credit != want || s.BonusLeft != bonusLeft {
 				t.Fatalf("spin %d: pair of %s paid %d, bonus left %d; want %d, %d", i, pair, s.Credit, s.BonusLeft, want, bonusLeft)
@@ -145,7 +158,7 @@ func TestSlot(t *testing.T) {
 		if s.Jackpot != pool {
 			t.Fatalf("spin %d: pool shown %d, want %d", i, s.Jackpot, pool)
 		}
-		if s.Credit > 0 || s.Prize == bets.PrizeRengar || pair == bets.SymbolRengar {
+		if s.Credit > 0 || s.Prize == bets.PrizeRengar || (pair == bets.SymbolRengar && s.Coins == rules.MaxCoins) {
 			dry = 0
 		} else {
 			dry++
@@ -160,11 +173,13 @@ func TestSlot(t *testing.T) {
 		t.Errorf("longest dry streak = %d, want <= %d (the pity timer)", longestDry, rules.Pity)
 	}
 	// Chances within a few points of the table (the pity timer adds Mids;
-	// three coins triple the jackpot's).
-	for i, p := range []bets.Prize{bets.PrizeJackpot, bets.PrizeBig, bets.PrizeMid, bets.PrizeRefund, bets.PrizeRengar, bets.PrizeLose, bets.PrizeTax, bets.PrizeSivir} {
+	// three coins triple the jackpot's and boost every other three of a kind).
+	for i, p := range []bets.Prize{bets.PrizeJackpot, bets.PrizeBig, bets.PrizeMid, bets.PrizeRefund, bets.PrizeRengar, bets.PrizeLose, bets.PrizeTax, bets.PrizeSivir, bets.PrizeTaxGold} {
 		want := float64(rules.Chances[i]) / 1000
 		if i == 0 {
 			want *= coins
+		} else {
+			want *= float64(100+rules.BoostPercent) / 100
 		}
 		got := float64(counts[p]) / spins
 		if got < want*0.5-0.005 || got > want*1.5+0.02 {

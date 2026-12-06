@@ -139,7 +139,7 @@
   },
   "machine": {
     "title": "Rengarzinho's game",
-    "lead": "Three reels. Three of a kind pays, a pair pays a share — and a pair of the bad ones takes {{loss}}. A coin costs {{cost}} Krakens; the first spin each day is on the house.",
+    "lead": "Three reels, three of a kind pays. A coin costs {{cost}} Krakens, and more coins change the rules (below). The first spin each day is on the house.",
     "jackpot": "This week's jackpot",
     "queue_one": "Queued: {{count}} closed week's jackpot ({{list}}). The next hit takes the oldest.",
     "queue_other": "Queued: {{count}} closed weeks' jackpots ({{list}}). The next hit takes the oldest.",
@@ -156,7 +156,11 @@
     "coin_one": "{{count}} coin",
     "coin_other": "{{count}} coins",
     "max": "MAX",
-    "coinsHint": "More coins, bigger prizes and more jackpot chances. Penalties stay the same.",
+    "tiers": {
+      "one": "Only three of a kind pays. A pair is just a near miss.",
+      "more": "Prizes ×{{times}}. Three of a kind {{boost}}% likelier — the good and the bad.",
+      "max": "Prizes ×{{times}}, same odds. A pair counts too: {{share}}% of the prize, or of the penalty."
+    },
     "pull": "Spin ({{cost}} Krakens)",
     "pullFree": "Spin for free",
     "pullBonus": "Rengar's spin",
@@ -175,7 +179,8 @@
       "teemo": "Teemo",
       "kaisax": "Kai'Sa",
       "garen": "Garen",
-      "sivir": "Sivir"
+      "sivir": "Sivir",
+      "gareng": "Golden Garen"
     },
     "prizes": {
       "jackpot": "Three Vel'Koz! JACKPOT: +{{n}} Krakens.",
@@ -195,12 +200,15 @@
       "pair-teemo": "Two Teemo: −{{n}} Krakens.",
       "pair-kaisax": "Two Kai'Sa: −{{n}} Krakens.",
       "pair-garen": "Two Garen: −{{n}} Krakens.",
-      "pair-sivir": "Two Sivir: −{{n}} Krakens."
+      "pair-sivir": "Two Sivir: −{{n}} Krakens.",
+      "pairClose": "A pair. With MAX that would have paid.",
+      "taxgold": "Three golden Garen! Demacia's heavy tax: −{{n}} Krakens off your balance.",
+      "pair-gareng": "Two golden Garen: −{{n}} Krakens."
     },
     "paytable": "Paytable",
     "paytableHead": {
       "three": "Three",
-      "two": "Two",
+      "two": "Two ({{max}})",
       "chance": "Chance"
     },
     "pays": {

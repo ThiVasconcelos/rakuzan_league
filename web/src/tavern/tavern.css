@@ -1211,3 +1211,43 @@
   font: var(--font-small);
   text-align: center;
 }
+
+/* The coin tiers, one line each, the picked one lit. */
+.slot__tiers {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slot__tier {
+  display: grid;
+  grid-template-columns: var(--space-8) minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+.slot__tier[aria-current="true"] {
+  background: color-mix(in srgb, var(--color-gold) var(--tint-subtle), transparent);
+  color: var(--color-text);
+}
+
+.slot__tier-cost {
+  color: var(--color-gold);
+  font: var(--font-caption);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* The golden Garen: the heavy tax, framed in gold like the golden Kai'Sa. */
+.slot__face[data-symbol="gareng"] img {
+  box-shadow:
+    0 0 0 2px var(--color-gold),
+    0 0 8px var(--color-gold);
+  filter: sepia(0.6) saturate(1.6);
+}

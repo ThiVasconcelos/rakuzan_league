@@ -33,12 +33,13 @@ const (
 	SymbolTeemo  Symbol = "teemo"  // -Lose
 	SymbolKaisaX Symbol = "kaisax" // plain Kai'Sa: -Lose
 	SymbolGaren  Symbol = "garen"  // Demacia's tax
+	SymbolGarenG Symbol = "gareng" // golden Garen: the heavy tax
 	SymbolSivir  Symbol = "sivir"  // -Sivir
 )
 
 // reelOrder is how the symbols sit around a reel: a near miss shows the
 // symbol one notch off the matching pair.
-var reelOrder = []Symbol{SymbolVelkoz, SymbolTeemo, SymbolGragas, SymbolRengar, SymbolBall, SymbolKaisa, SymbolSivir, SymbolKaisaX, SymbolGaren}
+var reelOrder = []Symbol{SymbolVelkoz, SymbolTeemo, SymbolGragas, SymbolRengar, SymbolBall, SymbolKaisa, SymbolSivir, SymbolKaisaX, SymbolGaren, SymbolGarenG}
 
 // Prize is what a spin paid (Outcome is the bets' word). A pair is
 // "pair-<symbol>", the symbol shown twice.
@@ -52,6 +53,7 @@ const (
 	PrizeRengar  Prize = "rengar"  // three Rengar: BonusSpins free spins
 	PrizeLose    Prize = "lose"    // three Teemo or three plain Kai'Sa: -Lose
 	PrizeTax     Prize = "tax"     // three Garen: -TaxPercent of the balance
+	PrizeTaxGold Prize = "taxgold" // three golden Garen: -TaxGoldPercent of the balance (the user, 2026-12-06)
 	PrizeSivir   Prize = "sivir"   // three Sivir: -Sivir
 	PrizeNone    Prize = "none"    // nothing
 	prizePair    Prize = "pair-"   // prefix: two of a kind
@@ -81,26 +83,30 @@ type SlotRules struct {
 	Mid          int64 `json:"mid"` // per coin
 	Lose         int64 `json:"lose"`
 	TaxPercent   int64 `json:"taxPercent"` // Garen: of the balance, at least 1
+	TaxGold      int64 `json:"taxGold"`    // golden Garen: of the balance, at least 1
 	Sivir        int64 `json:"sivir"`
 	BonusSpins   int   `json:"bonusSpins"` // Rengar's free spins
 	Pity         int   `json:"pity"`       // dry spins before a forced Mid
 	// Chances per spin, in tenths of a percent (sum ≤ 1000; the rest is
 	// nothing or a pair): jackpot, big, mid, refund, rengar, lose, tax,
-	// sivir. The jackpot's chance is per coin: three coins, three times it.
-	Chances [8]int `json:"chances"`
+	// sivir, taxgold. The jackpot's chance is per coin: three coins, three
+	// times it.
+	Chances [9]int `json:"chances"`
 	// PairPercent of the spins that paid no three of a kind show a pair.
 	PairPercent int `json:"pairPercent"`
 	// PairWeights pick the pair's symbol: velkoz, gragas, kaisa, rengar,
-	// ball, then the four negatives together (one of them at random).
+	// ball, then the five negatives together (one of them at random).
 	PairWeights [6]int `json:"pairWeights"`
-	// What a pair pays: Vel'Koz a percent of the pool (at least
-	// PairVelkozMin), Gragas and Kai'Sa per coin, Rengar one free spin, the
-	// ball nothing, a negative pair -PairLoss flat.
+	// The coin tiers (the user, 2026-12-06): one coin, only three of a
+	// kind pays; from two coins on, every three of a kind (good or bad) is
+	// BoostPercent likelier; at MaxCoins a pair also counts, paying or
+	// taking PairShare percent of what three would (the jackpot pair pays
+	// PairVelkozPercent of the week's pot instead, at least PairVelkozMin;
+	// two Rengar one free spin; two balls nothing).
+	BoostPercent      int   `json:"boostPercent"`
+	PairShare         int64 `json:"pairShare"`
 	PairVelkozPercent int64 `json:"pairVelkozPercent"`
 	PairVelkozMin     int64 `json:"pairVelkozMin"`
-	PairBig           int64 `json:"pairBig"`
-	PairMid           int64 `json:"pairMid"`
-	PairLoss          int64 `json:"pairLoss"`
 	// MinInterval between two spins of a player.
 	MinInterval time.Duration `json:"-"`
 }
@@ -109,12 +115,12 @@ func DefaultSlotRules() SlotRules {
 	return SlotRules{
 		Spin: 5, MaxCoins: 3,
 		JackpotSeed: 500, JackpotFeed: 1, JackpotLossShare: 100, JackpotDaily: 100,
-		Big: 100, Mid: 25, Lose: 10, TaxPercent: 5, Sivir: 35,
+		Big: 100, Mid: 25, Lose: 10, TaxPercent: 5, TaxGold: 10, Sivir: 35,
 		BonusSpins:  3,
 		Pity:        30,
-		Chances:     [8]int{2, 25, 120, 220, 20, 40, 10, 15},
+		Chances:     [9]int{2, 20, 100, 180, 20, 40, 10, 15, 3},
 		PairPercent: 40, PairWeights: [6]int{10, 15, 20, 10, 10, 35},
-		PairVelkozPercent: 5, PairVelkozMin: 10, PairBig: 20, PairMid: 5, PairLoss: 10,
+		BoostPercent: 25, PairShare: 25, PairVelkozPercent: 5, PairVelkozMin: 10,
 		MinInterval: time.Second,
 	}
 }
@@ -160,12 +166,12 @@ type SlotState struct {
 }
 
 // prizes in the order of SlotRules.Chances.
-var prizes = [8]Prize{PrizeJackpot, PrizeBig, PrizeMid, PrizeRefund, PrizeRengar, PrizeLose, PrizeTax, PrizeSivir}
+var prizes = [9]Prize{PrizeJackpot, PrizeBig, PrizeMid, PrizeRefund, PrizeRengar, PrizeLose, PrizeTax, PrizeSivir, PrizeTaxGold}
 
 // pairSymbols in the order of SlotRules.PairWeights; the last slot is any
 // negative symbol.
 var pairSymbols = [6]Symbol{SymbolVelkoz, SymbolGragas, SymbolKaisa, SymbolRengar, SymbolBall, ""}
-var negatives = [4]Symbol{SymbolTeemo, SymbolKaisaX, SymbolGaren, SymbolSivir}
+var negatives = [5]Symbol{SymbolTeemo, SymbolKaisaX, SymbolGaren, SymbolSivir, SymbolGarenG}
 
 // symbolOf is the symbol that shows three times for a prize; lose picks
 // Teemo or plain Kai'Sa.
@@ -188,21 +194,26 @@ func symbolOf(o Prize, r *rand.Rand) Symbol {
 		return SymbolKaisaX
 	case PrizeTax:
 		return SymbolGaren
+	case PrizeTaxGold:
+		return SymbolGarenG
 	case PrizeSivir:
 		return SymbolSivir
 	}
 	return ""
 }
 
-// draw picks a prize from the chances; coins multiply the jackpot's, taken
-// from the rest's share; forced makes it at least Mid. What pays no three
-// of a kind is a pair PairPercent of the time, else nothing.
+// draw picks a prize from the chances: two coins or more make every three
+// of a kind BoostPercent likelier, and the jackpot's chance is per coin,
+// all taken from the rest's share; forced makes it at least Mid. What pays
+// no three of a kind is a pair PairPercent of the time, else nothing.
 func (sr SlotRules) draw(r *rand.Rand, coins int, forced bool) Prize {
 	roll := r.IntN(1000)
 	acc := 0
 	for i, c := range sr.Chances {
 		if i == 0 {
 			c *= coins
+		} else if coins >= 2 {
+			c = c * (100 + sr.BoostPercent) / 100
 		}
 		acc += c
 		if roll < acc {
@@ -349,20 +360,33 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 			credit = -min(sr.Lose, max(after, 0))
 		case PrizeTax:
 			credit = -min(max(after*sr.TaxPercent/100, 1), max(after, 0))
+		case PrizeTaxGold:
+			credit = -min(max(after*sr.TaxGold/100, 1), max(after, 0))
 		case PrizeSivir:
 			credit = -min(sr.Sivir, max(after, 0))
 		default:
+			// A pair counts at MaxCoins only; below, it is the near miss.
+			if coins < sr.MaxCoins {
+				break
+			}
+			share := func(three int64) int64 { return max(three*sr.PairShare/100, 1) }
 			switch PairOf(prize) {
 			case SymbolVelkoz:
 				credit = max(pool*sr.PairVelkozPercent/100, sr.PairVelkozMin)
 			case SymbolGragas:
-				credit = sr.PairBig * int64(coins)
+				credit = share(sr.Big * int64(coins))
 			case SymbolKaisa:
-				credit = sr.PairMid * int64(coins)
+				credit = share(sr.Mid * int64(coins))
 			case SymbolRengar:
 				bonusLeft++
-			case SymbolTeemo, SymbolKaisaX, SymbolGaren, SymbolSivir:
-				credit = -min(sr.PairLoss, max(after, 0))
+			case SymbolTeemo, SymbolKaisaX:
+				credit = -min(share(sr.Lose), max(after, 0))
+			case SymbolGaren:
+				credit = -min(share(max(after*sr.TaxPercent/100, 1)), max(after, 0))
+			case SymbolGarenG:
+				credit = -min(share(max(after*sr.TaxGold/100, 1)), max(after, 0))
+			case SymbolSivir:
+				credit = -min(share(sr.Sivir), max(after, 0))
 			}
 		}
 		// The week's pot takes every spin's feed and a share of what the
@@ -540,16 +564,16 @@ func (o *op) freeSpinReady(player int64) (bool, error) {
 }
 
 // bonusSpins is how many of Rengar's free spins the player still has
-// (three Rengar gave BonusSpins, a pair one; each bonus spin used one),
-// and the coins they play at: the latest Rengar spin's.
+// (three Rengar gave BonusSpins, a pair at MaxCoins one; each bonus spin
+// used one), and the coins they play at: the latest Rengar spin's.
 func (o *op) bonusSpins(player int64) (left, coins int, err error) {
 	var three, pairs, used, last int64
 	if err := o.tx.QueryRowContext(o.ctx, `
-		SELECT COUNT(*) FILTER (WHERE outcome = 'rengar'), COUNT(*) FILTER (WHERE outcome = 'pair-rengar'),
+		SELECT COUNT(*) FILTER (WHERE outcome = 'rengar'), COUNT(*) FILTER (WHERE outcome = 'pair-rengar' AND coins = ?3),
 		       COUNT(*) FILTER (WHERE bonus = 1),
 		       COALESCE((SELECT coins FROM slot_spins WHERE player_id = ?1 AND season_id = ?2
-		                 AND outcome IN ('rengar', 'pair-rengar') ORDER BY id DESC LIMIT 1), 1)
-		FROM slot_spins WHERE player_id = ?1 AND season_id = ?2`, player, o.season.ID).Scan(&three, &pairs, &used, &last); err != nil {
+		                 AND (outcome = 'rengar' OR (outcome = 'pair-rengar' AND coins = ?3)) ORDER BY id DESC LIMIT 1), 1)
+		FROM slot_spins WHERE player_id = ?1 AND season_id = ?2`, player, o.season.ID, o.rules.Slot.MaxCoins).Scan(&three, &pairs, &used, &last); err != nil {
 		return 0, 0, err
 	}
 	return max(int(three)*o.rules.Slot.BonusSpins+int(pairs)-int(used), 0), int(last), nil
@@ -560,8 +584,9 @@ func (o *op) dryStreak(player int64) (int, error) {
 	n, err := o.scalar(`
 		SELECT COUNT(*) FROM slot_spins WHERE player_id = ?1 AND season_id = ?2
 		AND id > COALESCE((SELECT MAX(id) FROM slot_spins WHERE player_id = ?1 AND season_id = ?2
-		                   AND outcome IN ('jackpot', 'big', 'mid', 'refund', 'rengar',
-		                                   'pair-velkoz', 'pair-gragas', 'pair-kaisa', 'pair-rengar')), 0)`, player, o.season.ID)
+		                   AND (outcome IN ('jackpot', 'big', 'mid', 'refund', 'rengar')
+		                        OR (coins = ?3 AND outcome IN ('pair-velkoz', 'pair-gragas', 'pair-kaisa', 'pair-rengar')))), 0)`,
+		player, o.season.ID, o.rules.Slot.MaxCoins)
 	return int(n), err
 }
 
