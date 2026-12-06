@@ -1,8 +1,10 @@
 import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import type { Series, SeriesStatus, Slot, Team } from '../api'
 import { formatDateTime, formatNumber } from '../format'
 import { SeriesMvp } from '../mvp/PollStrip'
+import { GAMES_PATH } from '../routes'
 import { isDoubleWalkover, teamStyle } from '../season'
 import { Icon, type IconName } from './Icon'
 import { TeamLink } from './TeamTag'
@@ -60,6 +62,11 @@ export function SeriesCard({ series, bestOf, timeZone, teams, order }: Props) {
       <Side team={teamB} slot={series.slotB} result={result('b')} sideB />
       <div className="series__meta">
         <SeriesStatusChip series={series} timeZone={timeZone} />
+        {series.games > 0 && (
+          <Link className="text-link series__games" to={`${GAMES_PATH}/${series.id}`}>
+            {t('series.games', { count: series.games })}
+          </Link>
+        )}
       </div>
       <SeriesMvp series={series} teams={teams} timeZone={timeZone} />
     </article>

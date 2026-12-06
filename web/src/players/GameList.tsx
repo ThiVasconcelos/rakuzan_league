@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { hideOnError } from '../art'
 import { Icon } from '../components/Icon'
 import { formatDateTime, formatNumber } from '../format'
+import { GAMES_PATH } from '../routes'
 import type { GameRow } from './api'
 import { championIcon, formatValue } from './card'
 
@@ -66,9 +68,13 @@ export function GameList({ games, timeZone }: { games: GameRow[]; timeZone?: str
                   <span className="game-list__meta">
                     {formatDateTime(g.playedAt, lng, zone)}
                     {' · '}
-                    {g.series
-                      ? t('games.versus', { team: g.series.opponent.name, game: g.series.game })
-                      : t(`queue.${g.queue === 'league' ? 'solo' : g.queue}`)}
+                    {g.series ? (
+                      <Link className="text-link" to={`${GAMES_PATH}/${g.series.id}?jogo=${g.series.game}`}>
+                        {t('games.versus', { team: g.series.opponent.name, game: g.series.game })}
+                      </Link>
+                    ) : (
+                      t(`queue.${g.queue === 'league' ? 'solo' : g.queue}`)
+                    )}
                     {' · '}
                     {formatValue(g.duration, 'seconds', lng)}
                   </span>

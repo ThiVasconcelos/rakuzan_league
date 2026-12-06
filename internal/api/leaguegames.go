@@ -15,10 +15,11 @@ import (
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
 )
 
-// Championship games in the admin panel (docs/league_rules.md,
-// Championship games): a series' games, typed from the post-game screen
-// or attached from a Riot match, for the player cards' championship view.
-// A game never changes the series result.
+// Championship games (docs/league_rules.md, Championship games): a series'
+// games, typed from the post-game screen or attached from a Riot match in
+// the admin panel, for the player cards' championship view and the public
+// game page (docs/players.md, Stats views). A game never changes the
+// series result.
 
 const codeInvalidGameNumber = "invalid_game_number"
 
@@ -44,9 +45,11 @@ var gameErrors = []struct {
 	{league.ErrRosterMismatch, http.StatusConflict, "roster_mismatch"},
 }
 
-// leagueGameRoutes registers the admin routes for championship games.
+// leagueGameRoutes registers the routes for championship games: the public
+// read and the admin writes.
 func (s *server) leagueGameRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/admin/series/{id}/games", s.requireAdmin(s.adminGames))
+	mux.HandleFunc("GET /api/series/{id}/games", s.seriesGames)
+	mux.HandleFunc("GET /api/admin/series/{id}/games", s.requireAdmin(s.seriesGames))
 	mux.HandleFunc("PUT /api/admin/series/{id}/games/{n}/scoreboard", s.requireAdmin(s.adminScoreboard))
 	mux.HandleFunc("PUT /api/admin/series/{id}/games/{n}/match", s.requireAdmin(s.adminAttachMatch))
 	mux.HandleFunc("DELETE /api/admin/series/{id}/games/{n}", s.requireAdmin(s.adminDeleteGame))
@@ -132,8 +135,9 @@ func gamePath(w http.ResponseWriter, r *http.Request) (seriesID int64, number in
 	return seriesID, number, true
 }
 
-// adminGames returns {"games": [SeriesGame]}, by number.
-func (s *server) adminGames(w http.ResponseWriter, r *http.Request) {
+// seriesGames returns {"games": [SeriesGame]}, by number — what the game
+// page shows and the admin panel edits.
+func (s *server) seriesGames(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id", codeInvalidSeriesID)
 	if !ok {
 		return

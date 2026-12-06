@@ -78,6 +78,7 @@ type Series struct {
 	TeamB       int64     // 0 while a playoff slot is undecided
 	ScheduledAt time.Time // zero until the presidents agree on a time
 	Result      *Result
+	Games       int // championship games entered (Games), for the game page's links
 }
 
 // Result is a closed series. A walkover is recorded with the forfeiting

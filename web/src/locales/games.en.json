@@ -1,0 +1,48 @@
+{
+  "page": {
+    "back": "Games",
+    "title": "{{a}} × {{b}}",
+    "notFound": "Series not found.",
+    "noGames": "No game recorded for this series yet.",
+    "error": "Could not load the games.",
+    "retry": "Try again",
+    "loading": "Loading the games…"
+  },
+  "tabs": {
+    "label": "Game of the series",
+    "game": "Game {{number}}"
+  },
+  "meta": {
+    "duration": "Duration {{duration}}",
+    "winner": "Win: {{team}}",
+    "source": {
+      "manual": "Scoreboard typed by an admin",
+      "riot": "Match read from Riot"
+    }
+  },
+  "side": {
+    "blue": "Blue side",
+    "red": "Red side",
+    "of": "{{side}} · {{team}}"
+  },
+  "lane": {
+    "note": "End-of-game differences against the opponent in the same lane: gold, CS and damage to champions.",
+    "notRecorded": "not recorded",
+    "missing": "No line recorded",
+    "diff": {
+      "gold": "{{value}} gold",
+      "cs": "{{value}} CS",
+      "damage": "{{value}} damage"
+    },
+    "damageOf": "Damage to champions: {{value}}, {{share}} of the team"
+  },
+  "totals": {
+    "of": "Totals · {{team}}",
+    "kills": "Kills",
+    "deaths": "Deaths",
+    "assists": "Assists",
+    "gold": "Gold",
+    "damage": "Damage",
+    "vision": "Vision"
+  }
+}

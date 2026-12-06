@@ -4,6 +4,8 @@ import adminEn from './locales/admin.en.json'
 import adminPtBR from './locales/admin.pt-BR.json'
 import authEn from './locales/auth.en.json'
 import authPtBR from './locales/auth.pt-BR.json'
+import gamesEn from './locales/games.en.json'
+import gamesPtBR from './locales/games.pt-BR.json'
 import joinEn from './locales/join.en.json'
 import joinPtBR from './locales/join.pt-BR.json'
 import mvpEn from './locales/mvp.en.json'
@@ -20,8 +22,8 @@ export type Locale = (typeof LOCALES)[number]
 
 // One namespace per area, so each feature owns its own catalog files.
 export const resources = {
-  'pt-BR': { translation: ptBR, admin: adminPtBR, auth: authPtBR, join: joinPtBR, mvp: mvpPtBR, players: playersPtBR, tavern: tavernPtBR },
-  en: { translation: en, admin: adminEn, auth: authEn, join: joinEn, mvp: mvpEn, players: playersEn, tavern: tavernEn },
+  'pt-BR': { translation: ptBR, admin: adminPtBR, auth: authPtBR, games: gamesPtBR, join: joinPtBR, mvp: mvpPtBR, players: playersPtBR, tavern: tavernPtBR },
+  en: { translation: en, admin: adminEn, auth: authEn, games: gamesEn, join: joinEn, mvp: mvpEn, players: playersEn, tavern: tavernEn },
 } as const
 
 const STORAGE_KEY = 'locale'
@@ -43,7 +45,7 @@ function initialLocale(): Locale {
 
 i18n.use(initReactI18next).init({
   resources,
-  ns: ['translation', 'admin', 'auth', 'join', 'mvp', 'players', 'tavern'],
+  ns: ['translation', 'admin', 'auth', 'games', 'join', 'mvp', 'players', 'tavern'],
   defaultNS: 'translation',
   lng: initialLocale(),
   fallbackLng: 'pt-BR',

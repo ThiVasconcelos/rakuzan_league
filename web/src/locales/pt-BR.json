@@ -62,7 +62,10 @@
     "bestOf": "MD{{count}}",
     "won": "{{team}} venceu",
     "wonByWalkover": "{{team}} venceu por W.O.",
-    "doubleWalkover": "Os dois perderam por W.O."
+    "doubleWalkover": "Os dois perderam por W.O.",
+    "games_zero": "Ver os jogos",
+    "games_one": "Ver o jogo",
+    "games_other": "Ver os {{count}} jogos"
   },
   "status": {
     "awaiting_schedule": "Obrigatória no fim de semana",

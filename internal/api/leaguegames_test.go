@@ -171,6 +171,23 @@ func TestAdminScoreboard(t *testing.T) {
 	if games := list["games"].([]any); len(games) != 1 || games[0].(map[string]any)["number"] != 1.0 {
 		t.Errorf("games = %v", list)
 	}
+	// The same games, public, for the game page; the season counts them.
+	if status, public := h.send(http.MethodGet, "/api/series/1/games", "", nil); status != http.StatusOK || len(public["games"].([]any)) != 1 {
+		t.Errorf("public games = %d %v", status, public)
+	}
+	if status, body := h.send(http.MethodGet, "/api/series/999/games", "", nil); status != http.StatusNotFound || body["error"] != "series_not_found" {
+		t.Errorf("public unknown series = %d %v", status, body)
+	}
+	_, season := h.send(http.MethodGet, "/api/season", "", nil)
+	counts := map[float64]float64{}
+	for _, st := range season["stages"].([]any) {
+		for _, se := range st.(map[string]any)["series"].([]any) {
+			counts[se.(map[string]any)["id"].(float64)] = se.(map[string]any)["games"].(float64)
+		}
+	}
+	if counts[1] != 1 || counts[2] != 0 {
+		t.Errorf("season game counts = %v, want series 1 with 1", counts)
+	}
 	if status, _ := h.send(http.MethodDelete, jdgVsMDPGames+"/1", "", h.nelly); status != http.StatusNoContent {
 		t.Errorf("delete = %d", status)
 	}

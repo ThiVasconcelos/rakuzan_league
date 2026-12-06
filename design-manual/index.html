@@ -1084,6 +1084,94 @@
           </ul>
         </div>
 
+        <div class="manual-group" id="game-page">
+          <h3 class="manual-group__title">Game page</h3>
+          <p class="manual-note manual-note--lead">
+            A championship game lane by lane: the two sides' heads, one row per lane with the blue player's line
+            on the left and the red player's on the right (stacked below md), the differences between them under
+            each line, and the team totals. A share a typed scoreboard cannot give reads "not recorded".
+          </p>
+          <div class="lane-sides">
+            <div class="lane-side lane-side--blue" style="--team: #c8aa6e; --team-fg: #1c1c1c">
+              <span class="tag" aria-hidden="true">GEN</span><span class="lane-side__name">Blue side · Geralmente é Noob</span>
+              <span class="chip chip--success"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Win</span>
+            </div>
+            <div class="lane-side lane-side--red" style="--team: #f0a0c0; --team-fg: #1c1c1c">
+              <span class="tag" aria-hidden="true">JDG</span><span class="lane-side__name">Red side · Jogadores da Gema</span>
+              <span class="chip"><svg class="icon" aria-hidden="true"><use href="#i-cross" /></svg>Loss</span>
+            </div>
+          </div>
+          <div class="lanes manual-gap">
+            <div class="lane">
+              <span class="lane__name">Top</span>
+              <div class="lane__side lane__side--blue" style="--team: #c8aa6e">
+                <span class="lane__who"><span class="champ-row__icon" aria-hidden="true"><span>Ga</span></span><span class="lane__names"><span class="lane__champion">Garen</span><a class="text-link lane__player" href="#player-page">Pitbull</a></span></span>
+                <span class="lane__stats">
+                  <span class="lane__stat"><abbr class="lane__label" title="Kills / deaths / assists">K/D/A</abbr><span>7/2/9</span></span>
+                  <span class="lane__stat"><abbr class="lane__label" title="Kill participation">KP</abbr><span>61.5%</span></span>
+                  <span class="lane__stat"><abbr class="lane__label" title="Damage">Dmg</abbr><span class="lane__bar" aria-hidden="true" style="--share: 100%"></span><span>26.1K</span></span>
+                  <span class="lane__stat"><abbr class="lane__label" title="CS">CS</abbr><span>241</span></span>
+                  <span class="lane__stat"><abbr class="lane__label" title="Gold">Gold</abbr><span>14.2K</span></span>
+                  <span class="lane__stat"><abbr class="lane__label" title="Vision">Vis</abbr><span>22</span></span>
+                </span>
+                <span class="lane__diff">+1.2K gold · +18 CS · +9.7K damage</span>
+              </div>
+              <div class="lane__side lane__side--red" style="--team: #f0a0c0">
+                <span class="lane__who"><span class="champ-row__icon" aria-hidden="true"><span>Da</span></span><span class="lane__names"><span class="lane__champion">Darius</span><a class="text-link lane__player" href="#player-page">Koba</a></span></span>
+                <span class="lane__stats">
+                  <span class="lane__stat"><abbr class="lane__label" title="Kills / deaths / assists">K/D/A</abbr><span>2/7/4</span></span>
+                  <span class="lane__stat"><abbr class="lane__label" title="Kill participation">KP</abbr><span>not recorded</span></span>
+                  <span class="lane__stat"><abbr class="lane__label" title="Damage">Dmg</abbr><span class="lane__bar" aria-hidden="true" style="--share: 63%"></span><span>16.4K</span></span>
+                  <span class="lane__stat"><abbr class="lane__label" title="CS">CS</abbr><span>223</span></span>
+                  <span class="lane__stat"><abbr class="lane__label" title="Gold">Gold</abbr><span>13K</span></span>
+                  <span class="lane__stat"><abbr class="lane__label" title="Vision">Vis</abbr><span>17</span></span>
+                </span>
+                <span class="lane__diff">−1.2K gold · −18 CS · −9.7K damage</span>
+              </div>
+            </div>
+            <div class="lane">
+              <span class="lane__name">Support</span>
+              <div class="lane__side lane__side--blue" style="--team: #c8aa6e">
+                <span class="lane__who"><span class="champ-row__icon" aria-hidden="true"><span>Lu</span></span><span class="lane__names"><span class="lane__champion">Lux</span><a class="text-link lane__player" href="#player-page">Jovi</a></span></span>
+                <span class="lane__stats">
+                  <span class="lane__stat"><abbr class="lane__label" title="Kills / deaths / assists">K/D/A</abbr><span>2/4/18</span></span>
+                  <span class="lane__stat"><abbr class="lane__label" title="Kill participation">KP</abbr><span>76.9%</span></span>
+                  <span class="lane__stat"><abbr class="lane__label" title="Damage">Dmg</abbr><span class="lane__bar" aria-hidden="true" style="--share: 48%"></span><span>12.4K</span></span>
+                  <span class="lane__stat"><abbr class="lane__label" title="CS">CS</abbr><span>38</span></span>
+                  <span class="lane__stat"><abbr class="lane__label" title="Gold">Gold</abbr><span>9.1K</span></span>
+                  <span class="lane__stat"><abbr class="lane__label" title="Vision">Vis</abbr><span>74</span></span>
+                </span>
+              </div>
+              <p class="lane__side lane__side--red lane__side--missing">No line recorded</p>
+            </div>
+          </div>
+          <p class="manual-note">End-of-game differences against the opponent in the same lane: gold, CS and damage to champions.</p>
+          <div class="lane-sides">
+            <div class="lane-totals lane-totals--blue">
+              <p class="lane-totals__team"><span class="tag" aria-hidden="true" style="--team: #c8aa6e; --team-fg: #1c1c1c">GEN</span>Totals · Geralmente é Noob</p>
+              <dl class="lane-totals__list">
+                <div class="lane-totals__item"><dt>Kills</dt><dd>23</dd></div>
+                <div class="lane-totals__item"><dt>Deaths</dt><dd>11</dd></div>
+                <div class="lane-totals__item"><dt>Assists</dt><dd>58</dd></div>
+                <div class="lane-totals__item"><dt>Gold</dt><dd>61.3K</dd></div>
+                <div class="lane-totals__item"><dt>Damage</dt><dd>92.5K</dd></div>
+                <div class="lane-totals__item"><dt>Vision</dt><dd>176</dd></div>
+              </dl>
+            </div>
+            <div class="lane-totals lane-totals--red">
+              <p class="lane-totals__team"><span class="tag" aria-hidden="true" style="--team: #f0a0c0; --team-fg: #1c1c1c">JDG</span>Totals · Jogadores da Gema</p>
+              <dl class="lane-totals__list">
+                <div class="lane-totals__item"><dt>Kills</dt><dd>11</dd></div>
+                <div class="lane-totals__item"><dt>Deaths</dt><dd>23</dd></div>
+                <div class="lane-totals__item"><dt>Assists</dt><dd>21</dd></div>
+                <div class="lane-totals__item"><dt>Gold</dt><dd>51.9K</dd></div>
+                <div class="lane-totals__item"><dt>Damage</dt><dd>70.2K</dd></div>
+                <div class="lane-totals__item"><dt>Vision</dt><dd>131</dd></div>
+              </dl>
+            </div>
+          </div>
+        </div>
+
         <div class="manual-group" id="team-teaser">
           <h3 class="manual-group__title">Team teaser</h3>
           <p class="manual-note manual-note--lead">

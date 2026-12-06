@@ -13,7 +13,7 @@ import { Section } from './components/Section'
 import { SeasonSkeleton } from './components/Skeleton'
 import { StandingsTable } from './components/StandingsTable'
 import { Teams } from './components/Teams'
-import { ADMIN_PATH, JOIN_PATH, PLAYERS_PATH, PRESIDENT_PATH, TAVERN_PATH } from './routes'
+import { ADMIN_PATH, GAMES_PATH, JOIN_PATH, PLAYERS_PATH, PRESIDENT_PATH, TAVERN_PATH } from './routes'
 
 // Loaded on demand: each area stays out of the home page's bundle.
 const Tavern = lazy(() => import('./tavern/Tavern'))
@@ -22,6 +22,7 @@ const PlayerPage = lazy(() => import('./players/PlayerPage'))
 const AdminPage = lazy(() => import('./admin/AdminPage'))
 const PresidentPage = lazy(() => import('./admin/PresidentPage'))
 const JoinPage = lazy(() => import('./join/JoinPage'))
+const GamePage = lazy(() => import('./games/GamePage'))
 
 const LAZY_ROUTES = [
   { path: TAVERN_PATH, Page: Tavern },
@@ -30,6 +31,7 @@ const LAZY_ROUTES = [
   { path: ADMIN_PATH, Page: AdminPage },
   { path: PRESIDENT_PATH, Page: PresidentPage },
   { path: JOIN_PATH, Page: JoinPage },
+  { path: `${GAMES_PATH}/:seriesId`, Page: GamePage },
 ]
 
 export function App() {

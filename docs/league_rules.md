@@ -786,11 +786,13 @@ result**, which stays the admin's and the presidents' (Results).
   `series.game.match`, `series.game.delete`). Presidents typing their own
   lines, with the other president confirming, is a follow-up.
 
-API (admin only, same origin, JSON body; `SeriesGame` below):
+API (the first route is public; the others admin only, same origin, JSON
+body; `SeriesGame` below):
 
 | Endpoint | Answer |
 |---|---|
-| `GET /api/admin/series/{id}/games` | `{games: [SeriesGame]}`, by number |
+| `GET /api/series/{id}/games` | `{games: [SeriesGame]}`, by number — the game page (docs/players.md, Stats views); the season's `series[].games` counts them |
+| `GET /api/admin/series/{id}/games` | the same, for the admin panel |
 | `PUT /api/admin/series/{id}/games/{n}/scoreboard` | 200 `SeriesGame`; body `{blueTeamId, winnerTeamId, duration, playedAt \| null, players: [{playerId, teamId, position, championId, kills, deaths, assists, cs, gold, damage, visionScore}]}` (10 lines); `playedAt` null takes the series' agreed time, else now |
 | `PUT /api/admin/series/{id}/games/{n}/match` | 200 `SeriesGame`; body `{matchId}` — `BR1_<digits>` (prefix in any case) or the digits alone |
 | `DELETE /api/admin/series/{id}/games/{n}` | 204 |

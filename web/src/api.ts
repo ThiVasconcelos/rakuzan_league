@@ -88,6 +88,7 @@ export interface Series {
   scoreA: number | null
   scoreB: number | null
   winnerId: number | null
+  games: number // championship games entered: the game page (/jogos/{id}) has something to show
 }
 
 // Error codes the API returns, plus "network" for failed requests.

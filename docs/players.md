@@ -254,16 +254,20 @@ gráfico de elos dos últimos 10 anos, tipo por temporada o pico dele,
 concordo com o que falou de traria"). Built after the per-role views;
 each follows the role strip and the ranked × championship split.
 
-1. **Championship game page** `/jogos/{seriesId}`: the series header
-   (teams, score, MVP of the series once its poll closes), one tab per
-   game; mirrored rows by lane (top vs top …): champion, player, K/D/A,
-   KP, damage with a bar, CS, gold, vision; team totals, duration,
-   winner. Fields a typed scoreboard lacks read "não registrado", never
-   0. Each lane row shows the end-of-game gold, CS and damage difference
-   against the named league opponent (league players in championship
-   games only — the one exception to "no other participant's data").
-   Linked from series cards and from championship rows in the games
-   list. A public read endpoint.
+1. **Championship game page** `/jogos/{seriesId}?jogo=n` — **built
+   2026-12-06** (design-manual → Game page): the series header (its
+   card: teams, score, status, the MVP poll once it exists), one tab per
+   game, the game number in the URL; mirrored rows by lane (top vs top
+   …): champion, player, K/D/A, KP, damage with a bar, CS, gold, vision;
+   team totals, duration, winner, the source (typed or Riot). Fields a
+   typed scoreboard lacks read "não registrado", never 0. Each lane row
+   shows the end-of-game gold, CS and damage difference against the
+   named league opponent (league players in championship games only —
+   the one exception to "no other participant's data"). Linked from
+   series cards ("Ver os 2 jogos", when `series.games > 0` in
+   `/api/season`) and from championship rows in the games list. The
+   public read is `GET /api/series/{id}/games` (league_rules.md,
+   Championship games).
 2. **Records:** the player's (ranked, "desde fev/2026", each linking to
    its row in their games list) and the league's (championship games
    only): most kills, damage, CS/min, vision… positive records only.

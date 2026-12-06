@@ -62,7 +62,10 @@
     "bestOf": "BO{{count}}",
     "won": "{{team}} won",
     "wonByWalkover": "{{team}} won by walkover",
-    "doubleWalkover": "Both lost by walkover"
+    "doubleWalkover": "Both lost by walkover",
+    "games_zero": "See the games",
+    "games_one": "See the game",
+    "games_other": "See the {{count}} games"
   },
   "status": {
     "awaiting_schedule": "Mandatory on the weekend",

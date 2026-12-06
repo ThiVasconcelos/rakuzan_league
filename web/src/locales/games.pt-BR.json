@@ -1,0 +1,48 @@
+{
+  "page": {
+    "back": "Jogos",
+    "title": "{{a}} × {{b}}",
+    "notFound": "Série não encontrada.",
+    "noGames": "Nenhum jogo registrado nesta série ainda.",
+    "error": "Não deu para carregar os jogos.",
+    "retry": "Tentar de novo",
+    "loading": "Carregando os jogos…"
+  },
+  "tabs": {
+    "label": "Jogo da série",
+    "game": "Jogo {{number}}"
+  },
+  "meta": {
+    "duration": "Duração {{duration}}",
+    "winner": "Vitória: {{team}}",
+    "source": {
+      "manual": "Placar digitado pelo admin",
+      "riot": "Partida lida da Riot"
+    }
+  },
+  "side": {
+    "blue": "Lado azul",
+    "red": "Lado vermelho",
+    "of": "{{side}} · {{team}}"
+  },
+  "lane": {
+    "note": "Diferenças no fim do jogo contra o adversário da mesma rota: ouro, CS e dano a campeões.",
+    "notRecorded": "não registrado",
+    "missing": "Sem linha registrada",
+    "diff": {
+      "gold": "{{value}} ouro",
+      "cs": "{{value}} CS",
+      "damage": "{{value}} dano"
+    },
+    "damageOf": "Dano a campeões: {{value}}, {{share}} do time"
+  },
+  "totals": {
+    "of": "Totais · {{team}}",
+    "kills": "Abates",
+    "deaths": "Mortes",
+    "assists": "Assistências",
+    "gold": "Ouro",
+    "damage": "Dano",
+    "vision": "Visão"
+  }
+}

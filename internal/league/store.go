@@ -190,7 +190,8 @@ func positionOrder(p Position) int {
 func loadStages(ctx context.Context, db *sql.DB, s Season) ([]Stage, error) {
 	rows, err := db.QueryContext(ctx, `
 		SELECT st.id, st.kind, st.number, st.best_of, st.starts_on,
-		       se.id, se.team_a_id, se.team_b_id, se.scheduled_at, se.score_a, se.score_b, se.walkover
+		       se.id, se.team_a_id, se.team_b_id, se.scheduled_at, se.score_a, se.score_b, se.walkover,
+		       (SELECT COUNT(*) FROM series_games g WHERE g.series_id = se.id)
 		FROM stages st
 		LEFT JOIN series se ON se.stage_id = st.id
 		WHERE st.season_id = ?
@@ -210,9 +211,10 @@ func loadStages(ctx context.Context, db *sql.DB, s Season) ([]Stage, error) {
 			scheduledAt    sql.NullString
 			scoreA, scoreB sql.NullInt64
 			walkover       sql.NullBool
+			games          sql.NullInt64
 		)
 		if err := rows.Scan(&st.ID, &st.Kind, &st.Number, &st.BestOf, &startsOn,
-			&seriesID, &teamA, &teamB, &scheduledAt, &scoreA, &scoreB, &walkover); err != nil {
+			&seriesID, &teamA, &teamB, &scheduledAt, &scoreA, &scoreB, &walkover, &games); err != nil {
 			return nil, err
 		}
 		if len(stages) == 0 || stages[len(stages)-1].ID != st.ID {
@@ -224,7 +226,7 @@ func loadStages(ctx context.Context, db *sql.DB, s Season) ([]Stage, error) {
 		if !seriesID.Valid {
 			continue
 		}
-		series := Series{ID: seriesID.Int64, TeamA: teamA.Int64, TeamB: teamB.Int64}
+		series := Series{ID: seriesID.Int64, TeamA: teamA.Int64, TeamB: teamB.Int64, Games: int(games.Int64)}
 		if scheduledAt.Valid {
 			if series.ScheduledAt, err = time.Parse(time.RFC3339, scheduledAt.String); err != nil {
 				return nil, fmt.Errorf("series %d: %w", series.ID, err)

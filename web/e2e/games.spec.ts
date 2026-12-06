@@ -225,3 +225,89 @@ test('names the game in the activity log', async ({ page, request }) => {
   await expect(lines.nth(2)).toContainText('salvou o jogo 2 ·')
   expect(await overflow(page)).toBe(0)
 })
+
+// The public game page (docs/players.md, Stats views; design-manual → Game
+// page): a typed game and a Riot one of round 1's first series, faked.
+async function fakeSeriesGames(page: Page, request: APIRequestContext) {
+  const season = await (await request.get('/api/season')).json()
+  const first = season.stages[0].series[0] as SeasonSeries & { games: number }
+  Object.assign(first, { status: 'finished', scoreA: 2, scoreB: 1, winnerId: first.teamA, games: 2 })
+  const team = (id: number) => season.teams.find((t: { id: number }) => t.id === id)
+  const lanes = ['top', 'jungle', 'mid', 'bot', 'support']
+  const game = (number: number, blue: number) => ({
+    number,
+    source: number === 1 ? 'manual' : 'riot',
+    matchId: number === 1 ? null : 'BR1_1',
+    blueTeamId: blue,
+    winnerTeamId: blue,
+    duration: 1964,
+    playedAt: '2026-12-12T21:40:00Z',
+    players: [first.teamA, first.teamB].flatMap((tid, side) =>
+      team(tid).roster.slice(0, 5).map((r: { playerId: number; nickname: string }, i: number) => ({
+        playerId: r.playerId,
+        nickname: r.nickname,
+        teamId: tid,
+        position: lanes[i],
+        champion: { id: CHAMPIONS[i + 5 * side].replace(' ', ''), name: CHAMPIONS[i + 5 * side] },
+        kills: 2 + i,
+        deaths: 3,
+        assists: 4,
+        cs: 200 - 30 * side,
+        gold: 10000 - 1200 * side,
+        damage: 15000 - 3000 * side,
+        visionScore: 20,
+        killParticipation: side ? null : 60,
+        damageShare: side ? null : 20,
+      })),
+    ),
+  })
+  await page.route('**/api/season', (route) => answer(route, { json: season }))
+  await page.route(`**/api/series/${first.id}/games`, (route) => answer(route, { json: { games: [game(1, first.teamA), game(2, first.teamB)] } }))
+  return { first, a: team(first.teamA), b: team(first.teamB) }
+}
+
+test('shows a championship game lane by lane, from the series card', async ({ page, request }) => {
+  const { first, a, b } = await fakeSeriesGames(page, request)
+  await page.goto('/#schedule')
+  await page.getByRole('link', { name: 'Ver os 2 jogos' }).first().click()
+  await expect(page).toHaveURL(new RegExp(`/jogos/${first.id}$`))
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${a.name} × ${b.name}`)
+  await expect(page.getByText('Rodada 1')).toBeVisible()
+  const tabs = page.getByRole('group', { name: 'Jogo da série' })
+  await expect(tabs.getByRole('button', { name: 'Jogo 1' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('Placar digitado pelo admin')).toBeVisible()
+  await expect(page.getByText(`Lado azul · ${a.name}`)).toBeVisible()
+
+  // Game 2 in the URL: team B on the blue side, the win chip beside it.
+  await tabs.getByRole('button', { name: 'Jogo 2' }).click()
+  await expect(page).toHaveURL(/[?&]jogo=2$/)
+  await expect(page.getByText('Partida lida da Riot')).toBeVisible()
+  await expect(page.getByText(`Lado azul · ${b.name}`)).toBeVisible()
+  await expect(page.getByText(`Lado vermelho · ${a.name}`)).toBeVisible()
+  const top = page.locator('.lane').first()
+  await expect(top).toContainText('Top')
+  await expect(top).toContainText('Urgot') // team B's top, blue
+  await expect(top).toContainText('Annie') // team A's top, red
+  await expect(top.getByRole('link', { name: b.roster[0].nickname })).toHaveAttribute('href', new RegExp(`/jogadores/${b.roster[0].playerId}$`))
+  // Team B's typed line has no share; the differences read from each side.
+  await expect(top).toContainText('não registrado')
+  await expect(top).toContainText('-1,2 mil ouro · -30 CS · -3 mil dano')
+  await expect(top).toContainText('+1,2 mil ouro · +30 CS · +3 mil dano')
+  await expect(page.getByText(`Totais · ${b.name}`)).toBeVisible()
+  await expect(page.getByText(`Totais · ${a.name}`)).toBeVisible()
+  expect(await overflow(page)).toBe(0)
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await overflow(page)).toBe(0)
+  await expect(page.locator('.game-page__bar').getByRole('link', { name: 'Jogos' })).toHaveAttribute('href', '/#schedule')
+})
+
+test('says when a series has no game yet, and when it does not exist', async ({ page, request }) => {
+  const season = await (await request.get('/api/season')).json()
+  const first = season.stages[0].series[0] as SeasonSeries
+  await page.route(`**/api/series/${first.id}/games`, (route) => answer(route, { json: { games: [] } }))
+  await page.goto(`/jogos/${first.id}`)
+  await expect(page.getByText('Nenhum jogo registrado nesta série ainda.')).toBeVisible()
+  await page.goto('/jogos/999')
+  await expect(page.getByText('Série não encontrada.')).toBeVisible()
+  expect(await overflow(page)).toBe(0)
+})

@@ -84,6 +84,7 @@ type seriesView struct {
 	ScoreA      *int       `json:"scoreA"`
 	ScoreB      *int       `json:"scoreB"`
 	WinnerID    *int64     `json:"winnerId"`
+	Games       int        `json:"games"` // championship games entered: the game page has something to show
 }
 
 func newSeasonView(s league.Season, now time.Time) (seasonView, error) {
@@ -151,6 +152,7 @@ func newStageView(st league.Stage, now time.Time) stageView {
 			TeamB:    orNull(s.TeamB),
 			Status:   string(s.Status(st, now)),
 			WinnerID: orNull(s.Winner()),
+			Games:    s.Games,
 		}
 		if playoff {
 			sv.SlotA, sv.SlotB = string(slotA), string(slotB)

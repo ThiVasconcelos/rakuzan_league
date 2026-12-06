@@ -1,0 +1,43 @@
+import { apiClient } from '../api'
+import type { Champion, Lane } from '../players/api'
+
+// The championship game page's API (docs/players.md, Stats views;
+// docs/league_rules.md, Championship games): a series' games as the admin
+// typed or attached them. Shapes mirror the API; never duplicated.
+
+export interface SeriesGame {
+  number: number
+  source: 'manual' | 'riot' // a typed scoreboard, or a Riot match
+  matchId: string | null
+  blueTeamId: number
+  winnerTeamId: number
+  duration: number // seconds
+  playedAt: string
+  players: GameLine[] // blue side first, by lane
+}
+
+export interface GameLine {
+  playerId: number
+  nickname: string
+  teamId: number
+  position: Lane
+  champion: Champion
+  kills: number
+  deaths: number
+  assists: number
+  cs: number
+  gold: number
+  damage: number // to champions
+  visionScore: number
+  killParticipation: number | null // percent; null when the team's total is 0
+  damageShare: number | null
+}
+
+export const GAMES_CODES = ['invalid_series_id', 'series_not_found'] as const
+export type GamesCode = (typeof GAMES_CODES)[number] | 'internal' | 'network'
+
+const api = apiClient(GAMES_CODES)
+
+export const fetchSeriesGames = (seriesId: number) => api.call<{ games: SeriesGame[] }>('GET', `/api/series/${seriesId}/games`)
+
+export const gamesErrorOf = api.errorOf

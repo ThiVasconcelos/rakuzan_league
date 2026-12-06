@@ -885,6 +885,32 @@ shown ([riot_data.md](../docs/riot_data.md), Riot policy constraints): a
 side with none is one muted line, and a note under the table says the
 others count only in the team totals the shares come from.
 
+### Game page
+
+A championship game, lane by lane (`/jogos/{seriesId}?jogo=n`; the
+user's phase 4 list, docs/players.md): a Back link to the home's games,
+the stage name, the two teams as the title and the series card (teams,
+score, status, its MVP poll), then one segmented option per game entered
+(`aria-pressed`, the number in the URL so a link opens that game). The
+game: a muted meta line (date and time in the season's time zone,
+duration, the winner, whether the admin typed it or Riot read it), the
+two sides' heads (tag, "Blue side · team", the Game list's Win / Loss
+chip), five `.lane` rows — the blue player's line on the left, the lane's
+name in the middle, the red player's on the right, mirrored (the
+champion on the outside, the numbers right-aligned, each still label then
+value); below `md` the lane name comes first and the two lines stack —,
+a note on the differences, and each team's totals under its tag and
+name. A line: the champion (icon and
+name), the nickname as a link to the player page, K/D/A, kill
+participation, damage with a bar of its share of the game's highest
+damage in the team's color (the full number and the team share in the
+title), CS, gold, vision, then the end-of-game differences against the
+lane opponent, signed ("+1.2K gold · −12 CS · +3.1K damage"): the one
+exception to "no other participant's data" — both are league players in
+a championship game. A share a typed scoreboard cannot give reads "not
+recorded", never 0; a lane with no line says so. Numbers never wrap; the
+page never scrolls sideways at 320px.
+
 ### Rift map
 
 The kill and death map: Data Dragon's `map11.png` (allowed by the CSP's

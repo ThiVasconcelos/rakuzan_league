@@ -1,0 +1,48 @@
+/* Page layout for the championship game page. Components (series card,
+   lane row, segmented control): design-manual/components.css. */
+
+.game-page {
+  padding-top: var(--space-10);
+}
+
+.game-page__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+
+.game-page__head {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-8);
+}
+
+.game-page__stage {
+  color: var(--color-text-muted);
+  font: var(--font-label);
+  text-transform: uppercase;
+}
+
+.game-page__title {
+  font: var(--font-display-md);
+  text-transform: uppercase;
+}
+
+.game-page__game {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.game-page__note {
+  color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+.game-page__empty {
+  padding-block: var(--space-8);
+  color: var(--color-text-muted);
+  text-align: center;
+}

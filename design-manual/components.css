@@ -3736,6 +3736,219 @@ th[aria-sort="ascending"] .sort-button .icon {
   border-radius: var(--radius-pill) 0 0 var(--radius-pill);
 }
 
+/* Game page (README → Game page) — a championship game lane by lane: the
+   two sides' heads, then one .lane per position with the blue player's
+   line on the left and the red player's on the right (stacked, lane name
+   first, below md), the differences between them under each line, and the
+   team totals. --team: the side's color, on the damage bar. */
+.lane-sides {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.lane-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font: var(--font-title-sm);
+}
+
+.lane-side__name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.lanes {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.lane {
+  display: grid;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+.lane__name {
+  color: var(--color-text-muted);
+  font: var(--font-label);
+  text-transform: uppercase;
+}
+
+.lane__side {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.lane__side--missing {
+  color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+.lane__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.lane__names {
+  display: grid;
+  min-width: 0;
+  font: var(--font-small);
+}
+
+.lane__champion {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lane__player {
+  justify-self: start;
+  font: var(--font-caption);
+}
+
+.lane__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font: var(--font-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.lane__stat {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.lane__label {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+  text-decoration: none;
+}
+
+/* The damage bar: the line's share of the game's highest damage. */
+.lane__bar {
+  display: inline-block;
+  width: var(--space-10);
+  height: var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+}
+
+.lane__bar::before {
+  content: "";
+  display: block;
+  width: var(--share, 0%);
+  height: 100%;
+  background: var(--team, var(--color-accent));
+}
+
+.lane__diff {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.lane-totals {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.lane-totals__team {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--font-title-sm);
+}
+
+.lane-totals__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.lane-totals__item {
+  display: grid;
+}
+
+.lane-totals dt {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.lane-totals dd {
+  margin: 0;
+  font: var(--font-title-sm);
+}
+
+@media (min-width: 768px) {
+  .lane-sides {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .lane-side--red,
+  .lane__side--red {
+    text-align: right;
+  }
+
+  /* The red side mirrors the blue one: the champion on the outside, the
+     numbers right-aligned, each still label then value. */
+  .lane-side--red,
+  .lane__side--red .lane__who,
+  .lane-totals--red .lane-totals__team {
+    flex-direction: row-reverse;
+  }
+
+  .lane__side--red .lane__stats,
+  .lane-totals--red .lane-totals__list {
+    justify-content: flex-end;
+  }
+
+  .lane__side--red .lane__names {
+    text-align: right;
+  }
+
+  .lane__side--red .lane__player {
+    justify-self: end;
+  }
+
+  .lane {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .lane__name {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .lane__side--blue {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .lane__side--red {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+}
+
 /* Rift map — our marks over Data Dragon's minimap: a kill is a filled
    circle, a death a cross, an assist a ring; the legend's toggles show or
    hide each kind, and a table counts them by zone. */
