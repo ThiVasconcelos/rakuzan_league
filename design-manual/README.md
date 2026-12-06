@@ -776,7 +776,11 @@ accounts API with its color alone.
 
 - **Size rule (`.tag--logo`):** the tag is its own size container, so
   the rule follows the size a place gives it — no list of places to keep.
-  Letters stay in the tag under the image, hidden from 36px up.
+  Letters stay in the tag under the image, hidden from 36px up. The
+  image is sized absolutely against the tag's box and the tag clips it:
+  a grid item's percentage height inside a size container is not honored
+  everywhere (iOS Safari drew the image at its natural size over the
+  card's caption — the user, 2026-12-06).
 - **Admin (`.team-logo`):** in the Teams tab (the user, 2026-12-06:
   "essa parte de enviar imagem devia ser em times") each team's card
   shows the image (or the letters) in its head's tag, then "Enviar

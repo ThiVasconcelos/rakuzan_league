@@ -892,6 +892,8 @@ test('shows a team image in the large tags and the letters in the small ones', a
   await expect(tag).toBeVisible()
   await expect(tag).toHaveAttribute('alt', 'Geralmente é Noob')
   expect((await tag.boundingBox())?.width).toBe(36)
+  // The image never leaves the circle: the same box as its tag, on every engine.
+  expect(await tag.boundingBox()).toEqual(await standings.locator('.tag--logo').first().boundingBox())
   // The small tags of the fixtures keep the letters.
   const small = page.locator('.fixture .tag--logo')
   await expect(small.first()).toBeAttached()

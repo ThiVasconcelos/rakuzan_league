@@ -433,7 +433,13 @@ figure {
    team color. The tag is its own size container: from --tag-md the image
    shows, below it (the small tags) the letters under it do. 36px is
    --tag-md: a container query can't read a token. */
+/* The image fills the circle by absolute sizing against the tag's own
+   box and the tag clips it: a grid item's percentage height inside a
+   size container is not honored everywhere (iOS Safari drew the image
+   at its natural size over the card — the user, 2026-12-06). */
 .tag--logo {
+  position: relative;
+  overflow: hidden;
   container: tag / size;
 }
 
@@ -442,6 +448,8 @@ figure {
 }
 
 .tag__logo {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   border-radius: 50%;
