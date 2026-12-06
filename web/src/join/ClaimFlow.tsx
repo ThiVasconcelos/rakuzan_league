@@ -390,6 +390,8 @@ function useSecondsLeft(deadline: number | null): number {
 }
 
 type Action = 'draw' | 'verify'
+// How long the icon check's buttons rest after a failed check.
+const REST_MS = 4000
 
 // The icon check: draw an icon, set it in the League client, verify.
 function IconCheck({ claim, reload, onVerified }: { claim: Claim; reload: () => void; onVerified: (claim: Claim) => void }) {
@@ -397,6 +399,10 @@ function IconCheck({ claim, reload, onVerified }: { claim: Claim; reload: () => 
   const [challenge, setChallenge] = useState<Challenge | null>(claim.icon)
   const [busy, setBusy] = useState<Action | null>(null)
   const [outcome, setOutcome] = useState<{ code: ErrorCode; of: Action } | null>(null)
+  // A failed check rests the buttons a moment: the icon takes a while to
+  // show on Riot's side, and the user has 6 checks a minute (the user,
+  // 2026-12-06: "deixando spammar clique").
+  const [resting, setResting] = useState(false)
   const [broken, setBroken] = useState(false) // Data Dragon did not answer
   const left = useSecondsLeft(challenge ? Date.parse(challenge.expiresAt) : null)
   // The server's word on expiry wins over the countdown.
@@ -425,6 +431,8 @@ function IconCheck({ claim, reload, onVerified }: { claim: Claim; reload: () => 
       const code = errorOf(err).code
       setOutcome({ code, of: 'verify' })
       if (code === 'not_pending') reload() // an admin decided meanwhile
+      setResting(true)
+      window.setTimeout(() => setResting(false), REST_MS)
     }
     setBusy(null)
   }
@@ -432,6 +440,7 @@ function IconCheck({ claim, reload, onVerified }: { claim: Claim; reload: () => 
   const run = (action: () => Promise<void>) => () => {
     if (!busy) void action()
   }
+  const held = busy !== null || resting
   const lng = i18n.language
   const minutes = formatNumber(Math.floor(left / 60), lng)
   const seconds = formatNumber(left % 60, lng, { minimumIntegerDigits: 2 })
@@ -448,6 +457,7 @@ function IconCheck({ claim, reload, onVerified }: { claim: Claim; reload: () => 
             className="btn btn--ghost btn--sm"
             type="button"
             aria-busy={busy !== null}
+            disabled={held}
             onClick={run(outcome.of === 'draw' ? draw : verify)}
           >
             {t('claim.icon.retry')}
@@ -508,10 +518,10 @@ function IconCheck({ claim, reload, onVerified }: { claim: Claim; reload: () => 
       <div className="icon-check__actions">
         {message}
         <div className="join-actions">
-          <button className="btn btn--primary" type="button" aria-busy={busy === 'verify'} onClick={run(verify)}>
+          <button className="btn btn--primary" type="button" aria-busy={busy === 'verify'} disabled={held} onClick={run(verify)}>
             {t('claim.icon.verify')}
           </button>
-          <button className="btn btn--ghost btn--sm" type="button" aria-busy={busy === 'draw'} onClick={run(draw)}>
+          <button className="btn btn--ghost btn--sm" type="button" aria-busy={busy === 'draw'} disabled={held} onClick={run(draw)}>
             {t('claim.icon.another')}
           </button>
         </div>
