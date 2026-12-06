@@ -82,9 +82,11 @@ Movement is point to point (click or arrow keys), not free WASD.
 - Everyone starts the season with **1,000** (raised from 300 by the user,
   2026-12-05; `bets.DefaultRules.StartingBalance`, changed 2026-12-06).
 - **Lucky tickets, after the final:** every 100 Krakens buy one ticket
-  with a lucky number (the player chooses how many to buy; the window
-  opens when the final settles and closes before the draw). A player who
-  played the championship gets **one guaranteed ticket** even when broke.
+  with a lucky number (the player chooses how many to buy). **The admin
+  opens and closes the sale** (the user, 2026-12-06: "o admin vai liberar
+  quando puder comprar") — a switch in the admin panel, never automatic
+  on the final's result; closed before the draw. A player who played the
+  championship gets **one guaranteed ticket** even when broke.
   The app lists every ticket and its number; the draws themselves happen
   off the app.
 - **Games:** bets on series wins (below) and the slot machine (its own
