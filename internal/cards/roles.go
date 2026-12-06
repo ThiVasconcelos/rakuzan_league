@@ -13,10 +13,16 @@ import (
 // ErrInvalidRole means a role that is no lane.
 var ErrInvalidRole = errors.New("cards: invalid role")
 
-// ParseRole reads a role query value: empty for none, else a lane.
+// RoleAll is every lane together (the user, 2026-12-06: "não teria como ter
+// um eixo overall?"): each lane's games on its own anchors, the lanes'
+// series combined weighted by games (combine). Not a position anywhere
+// else: the Nota Rakuzan, tiles, form and the details stay per lane.
+const RoleAll league.Position = "all"
+
+// ParseRole reads a role query value: empty for none, a lane, or RoleAll.
 func ParseRole(s string) (league.Position, error) {
 	p := league.Position(s)
-	if s != "" && laneIndex(p) < 0 {
+	if s != "" && p != RoleAll && laneIndex(p) < 0 {
 		return "", ErrInvalidRole
 	}
 	return p, nil

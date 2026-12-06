@@ -63,6 +63,19 @@ func RankedAxes(b *Benchmarks, rows []Row, cardPosition league.Position) *AxisSe
 	return assemble(pos, len(games), aggs, rankedRules)
 }
 
+// rankedAll is the overall ranked series (RoleAll): the lanes with minGames
+// of rows, each on its own anchors, combined; nil when no lane has them
+// (the caller falls back to every game on the card position).
+func rankedAll(b *Benchmarks, rows []Row) *AxisSeries {
+	var series []*AxisSeries
+	for _, l := range lanes {
+		if games := rowsAt(rows, l.position); len(games) >= minGames {
+			series = append(series, RankedAxes(b, games, l.position))
+		}
+	}
+	return combine(series, rankedRules)
+}
+
 // axesGames picks the position whose anchors score the ranked axes and the
 // games behind them.
 func axesGames(rows []Row, cardPosition league.Position) (league.Position, []Row) {

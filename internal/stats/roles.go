@@ -169,6 +169,9 @@ func BuildCard(ctx context.Context, db *sql.DB, playerID int64, role league.Posi
 		return Card{}, err
 	}
 	out := Card{Card: card, Headlines: Headlines{Ranked: []Headline{}, League: []Headline{}}}
+	if role == cards.RoleAll {
+		return out, nil // the overall role has no tiles, form or length table: those read one lane
+	}
 	for _, view := range []View{Ranked, League} {
 		v, err := viewOf(ctx, db, card, puuid, view, role)
 		if err != nil {

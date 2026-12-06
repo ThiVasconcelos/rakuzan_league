@@ -979,6 +979,10 @@
       "ranked": "Campeões como {{position}} nas ranqueadas",
       "league": "Campeões como {{position}} no campeonato"
     },
+    "titleAll": {
+      "ranked": "Campeões em todas as funções nas ranqueadas",
+      "league": "Campeões em todas as funções no campeonato"
+    },
     "none": {
       "ranked": "Nenhuma partida ranqueada nesta função ainda.",
       "league": "Nenhum jogo do campeonato nesta função ainda."

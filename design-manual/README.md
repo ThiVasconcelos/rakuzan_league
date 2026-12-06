@@ -658,14 +658,17 @@ The players page's "Funções" tab and the player page's role strip
   switch is the same choice. A link from the Funções tab to a role
   measured in championship games opens on it.
 - **Role strip** (`.role-strip`, a `role="group"` named "Role"): five
-  fixed rows (top → support): role icon and name, a share bar in a
+  fixed rows (top → support) and a sixth, "Geral" — every lane together,
+  its icon the minimap frame with the three lanes, a full bar (the user,
+  2026-12-06) —: role icon and name, a share bar in a
   neutral fill (the role's games ÷ the view's), "48 jogos · 27V-21D ·
   56%"; the selected row is a pressed button outlined in the accent; the
   default is the view's main role (the radar series' position). A row
   under the minimum (ranked under 15 games, championship 0) is dimmed and
   `aria-disabled`: tapping it opens its info tooltip (the count and the
   rule) instead of selecting it. Below `md` the strip is five segments
-  side by side — icon, name and games — inside 390px (320px too), and one
+  side by side — icon, name and games — inside 390px (320px too), "Geral"
+  a full line under them, and one
   line under it repeats the selected role's numbers in full. Switching
   role grows the radar's series again from the center (off under reduced
   motion), and everything below follows: the Nota, tiles, Mais detalhes,

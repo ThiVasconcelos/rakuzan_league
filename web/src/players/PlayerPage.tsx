@@ -11,6 +11,8 @@ import { PLAYERS_PATH } from '../routes'
 import {
   byRole,
   type ErrorCode,
+  gamesAll,
+  type RoleGames,
   gamesAt,
   type Lane,
   type Overall,
@@ -23,29 +25,7 @@ import {
   VIEWS,
   type View,
 } from './api'
-import {
-  CHAMPION_PARAM,
-  DETAILS_PARAM,
-  FREE_AGENTS,
-  type FrontData,
-  frontOf,
-  isLane,
-  listRole,
-  PAGE_VIEW_PARAM,
-  playerPath,
-  positionKey,
-  rankLabel,
-  ROLE_PARAM,
-  ROLES_TAB,
-  roleAnchor,
-  roleView,
-  SORT_OVERALL,
-  SORT_PARAM,
-  TAB_PARAM,
-  teamKey,
-  useOverallText,
-  VIEW_PARAM,
-} from './card'
+import { ALL_ROLE, CHAMPION_PARAM, DETAILS_PARAM, FREE_AGENTS, type FrontData, PAGE_VIEW_PARAM, ROLES_TAB, ROLE_PARAM, type Role, SORT_OVERALL, SORT_PARAM, TAB_PARAM, VIEW_PARAM, frontOf, listRole, playerPath, positionKey, rankLabel, roleAnchor, roleOfParam, roleParam, roleView, teamKey, useOverallText } from './card'
 import { ChampionTableBlock } from './ChampionTable'
 import { DetailsPanel } from './DetailsPanel'
 import { ErrorState } from './ErrorState'
@@ -126,8 +106,7 @@ export default function PlayerPage() {
   // The main role's profile holds the role strip and the ranks; with
   // ?funcao= (a lane; anything else is ignored) the card, tiles and form
   // come from that role's profile, which the API answers at any lane.
-  const roleParam = params.get(ROLE_PARAM)
-  const role = isLane(roleParam) ? roleParam : ''
+  const role = roleOfParam(params.get(ROLE_PARAM))
   const [profileState, retry] = useProfile(id)
   const [roleState, retryRole] = useProfile(id, role)
 
@@ -198,7 +177,7 @@ export default function PlayerPage() {
   }
   const replaceParams = (changes: Record<string, string>) => navigate(withParams(changes), { replace: true, state: location.state })
   const pickView = (v: View) => replaceParams({ [PAGE_VIEW_PARAM]: v === defaultView ? '' : VIEW_PARAM[v] })
-  const pickRole = (lane: Lane) => replaceParams({ [ROLE_PARAM]: lane })
+  const pickRole = (picked: Role) => replaceParams({ [ROLE_PARAM]: roleParam(picked) })
 
   // The role strip (docs/players.md, Per-role views): each view's games per
   // role from the main role's card; a ranked role needs minGames, a
@@ -207,18 +186,20 @@ export default function PlayerPage() {
   const roles = base?.card.roles
   const minAt = (v: View) => (v === 'ranked' ? (base?.minGames ?? 0) : 1)
   const mainRole = (v: View): Lane | null => base?.card.axes[v]?.position ?? (v === 'league' ? (base?.card.overall.position ?? null) : null)
-  const roleIn = (v: View): Lane | null => role || mainRole(v)
+  const roleIn = (v: View): Role | null => role || mainRole(v)
+  // A role's games in a view: one lane's, or every lane's for the overall role.
+  const gamesIn = (rs: RoleGames[], r: Role | null) => (r === ALL_ROLE ? gamesAll(rs) : gamesAt(rs, r)).games
   const counts: Record<View, number> = {
-    ranked: roles ? gamesAt(roles.ranked, roleIn('ranked')).games : 0,
-    league: roles ? gamesAt(roles.league, roleIn('league')).games : 0,
+    ranked: roles ? gamesIn(roles.ranked, roleIn('ranked')) : 0,
+    league: roles ? gamesIn(roles.league, roleIn('league')) : 0,
   }
-  const positionName = (lane: Lane | null) => (lane ? t(`position.${lane}`, { ns: 'translation' }) : '')
+  const positionName = (lane: Role | null) => (lane ? t(`position.${lane}`, { ns: 'translation' }) : '')
   // Why a view does not offer the chosen role: said instead of its numbers.
   // A view with no game at all answers its own status (no Riot account, no
   // games) whatever the role: another role would not help there.
   const unavailableIn = (v: View): string | undefined => {
     if (!role || !roles || roles[v].every((r) => r.games === 0)) return undefined
-    const games = gamesAt(roles[v], role).games
+    const games = gamesIn(roles[v], role)
     if (games >= minAt(v)) return undefined
     const position = positionName(role)
     return games === 0 ? t(`role.none.${v}`, { position }) : t('role.under', { count: games, min: minAt(v), position })
@@ -338,7 +319,7 @@ export default function PlayerPage() {
           playerId={id}
           view={view}
           role={role}
-          title={t(`championTable.title.${view}`, { position: positionName(selected) })}
+          title={selected === ALL_ROLE ? t(`championTable.titleAll.${view}`) : t(`championTable.title.${view}`, { position: positionName(selected) })}
           link={(c) => ({ to: withDetails(view, c), state: { ...pageState, details: true } })}
         />
       )}

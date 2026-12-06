@@ -183,6 +183,81 @@ func axisValue(a Axis, aggs []*aggregate, games int, r rules) (*AxisValue, Missi
 	return v, ""
 }
 
+// combine merges one series per lane into the overall series (RoleAll):
+// no position, the games summed, each axis the games-weighted mean of the
+// lanes' scores where it shows, each metric likewise (its anchors differ
+// per lane, so none), small by the view's threshold on the summed games;
+// an axis no lane shows keeps the reason they agree on, else
+// not_enough_games. Nil series and empty ones are skipped; nil without
+// any.
+func combine(series []*AxisSeries, r rules) *AxisSeries {
+	var parts []*AxisSeries
+	for _, s := range series {
+		if s != nil && s.Games > 0 {
+			parts = append(parts, s)
+		}
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	out := &AxisSeries{Values: AxisValues{}, Missing: map[Axis]Missing{}}
+	for _, s := range parts {
+		out.Games += s.Games
+	}
+	for _, a := range Axes {
+		var (
+			sum, weight float64
+			games       int
+			metrics     = map[string]*MetricValue{}
+			order       []string
+			msum, mw    = map[string]float64{}, map[string]float64{}
+			missing     Missing
+			agree       = true
+		)
+		for _, s := range parts {
+			v := s.Values[a]
+			if v == nil {
+				if missing == "" {
+					missing = s.Missing[a]
+				} else if missing != s.Missing[a] {
+					agree = false
+				}
+				continue
+			}
+			w := float64(s.Games)
+			sum += w * float64(v.Score)
+			weight += w
+			games += v.Games
+			for _, m := range v.Metrics {
+				if metrics[m.Key] == nil {
+					metrics[m.Key] = &MetricValue{Key: m.Key, Unit: m.Unit, Agg: m.Agg}
+					order = append(order, m.Key)
+				}
+				msum[m.Key] += w * m.Value
+				msum[m.Key+"#score"] += w * float64(m.Score)
+				mw[m.Key] += w
+			}
+		}
+		if weight == 0 {
+			if !agree || missing == "" {
+				missing = MissingNotEnoughGames
+			}
+			out.Values[a] = nil
+			out.Missing[a] = missing
+			continue
+		}
+		v := &AxisValue{Kind: a.Kind(), Score: int(math.Round(sum / weight)), Games: games, Small: games < r.smallBelow, Metrics: []MetricValue{}}
+		for _, k := range order {
+			m := metrics[k]
+			m.Value = round(msum[k]/mw[k], 2)
+			m.Score = int(math.Round(msum[k+"#score"] / mw[k]))
+			v.Metrics = append(v.Metrics, *m)
+		}
+		out.Values[a] = v
+	}
+	return out
+}
+
 // display is a metric's value as the card shows it: a share in percent with
 // one decimal, anything else with two.
 func display(m Metric, x float64) float64 {

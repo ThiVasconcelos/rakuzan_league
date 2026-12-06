@@ -293,7 +293,8 @@ export function PlayerCard({ front, profile, onDetails, view, onView, role }: Pr
   const axes = useRadarAxes(series, focus, all)
   const focused = all[focus]
   const switchable = rankedShown && all.league !== null
-  const position = (p: Lane | null) => (p ? t(`position.${p}`, { ns: 'translation' }) : '')
+  // A series with no position is the overall role's: every lane together.
+  const position = (p: Lane | null) => t(`position.${p ?? 'all'}`, { ns: 'translation' })
   const headId = `card-${front.id}-radar`
   // Which games the radar reads, and how: the games beside the head, the
   // view's line in its tip.

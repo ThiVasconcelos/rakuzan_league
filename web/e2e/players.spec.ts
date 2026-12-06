@@ -881,11 +881,22 @@ test('shows the radar axis references and every role row at 390px', async ({ pag
   await page.goto(`/jogadores/${id}-pitbull?de=gen`)
   // Below md, five segments side by side and the chosen role's line under them.
   const rows = page.getByRole('group', { name: 'Função' }).getByRole('button')
-  await expect(rows).toHaveCount(5)
+  await expect(rows).toHaveCount(6) // the five lanes, then Geral on its own line
   const boxes = await rows.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top))
-  expect(new Set(boxes.map(Math.round)).size).toBe(1)
+  expect(new Set(boxes.slice(0, 5).map(Math.round)).size).toBe(1)
+  expect(boxes[5]).toBeGreaterThan(boxes[0])
   await expect(page.locator('.role-strip__selected')).toHaveText('Jungle · 200 partidas · 110V-90D · 55%')
   expect(await overflow(page)).toBe(0)
+
+  // Geral: every lane together, in the URL; the radar's line says so and
+  // the champion table reads every lane.
+  await rows.filter({ hasText: 'Geral' }).click()
+  await expect(page).toHaveURL(/funcao=geral/)
+  await expect(page.locator('.role-strip__selected')).toContainText('Geral · ')
+  await expect(page.getByRole('heading', { name: 'Campeões em todas as funções nas ranqueadas' })).toBeVisible()
+  expect(await overflow(page)).toBe(0)
+  await rows.filter({ hasText: 'Jungle' }).click()
+  await expect(page).toHaveURL(/funcao=jungle/)
 
   // A radar axis's tip: floor, typical and excellence from the benchmarks.
   const card = page.getByRole('article', { name: 'Pitbull' })

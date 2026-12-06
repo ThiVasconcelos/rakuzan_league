@@ -97,7 +97,8 @@
     "mid": "Mid",
     "bot": "Bot",
     "support": "Suporte",
-    "substitute": "Reserva"
+    "substitute": "Reserva",
+    "all": "Geral"
   },
   "rules": {
     "title": "Formato e regras",

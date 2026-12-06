@@ -116,6 +116,13 @@ export const ROLE_PARAM = 'funcao'
 export const PAGE_VIEW_PARAM = 'visao'
 
 export const isLane = (value: string | null): value is Lane => LANES.some((l) => l === value)
+// The page's role: a lane, or every lane together ("Geral", `?funcao=geral`,
+// the API's position=all — the user, 2026-12-06).
+export const ALL_ROLE = 'all'
+export type Role = Lane | typeof ALL_ROLE
+const ALL_ROLE_PARAM = 'geral'
+export const roleOfParam = (value: string | null): Role | '' => (value === ALL_ROLE_PARAM ? ALL_ROLE : isLane(value) ? value : '')
+export const roleParam = (role: Role) => (role === ALL_ROLE ? ALL_ROLE_PARAM : role)
 
 // The players page anchor of a role group; "no role yet" has its own.
 export const NO_ROLE = 'sem-funcao'
@@ -157,10 +164,10 @@ export const teamKey = (team: Pick<TeamRef, 'tag'>) => team.tag.toLowerCase()
 
 // A player's page; from names the list the visitor came from, role and
 // view what the page opens on.
-export function playerPath(player: { id: number; slug: string }, from?: string, role?: Lane | null, view?: View): string {
+export function playerPath(player: { id: number; slug: string }, from?: string, role?: Role | null, view?: View): string {
   const query = new URLSearchParams()
   if (from) query.set('de', from)
-  if (role) query.set(ROLE_PARAM, role)
+  if (role) query.set(ROLE_PARAM, roleParam(role))
   if (view) query.set(PAGE_VIEW_PARAM, VIEW_PARAM[view])
   const path = `${PLAYERS_PATH}/${player.id}-${player.slug}`
   return query.size > 0 ? `${path}?${query}` : path

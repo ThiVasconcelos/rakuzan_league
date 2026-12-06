@@ -136,6 +136,9 @@ export interface RoleGames {
 // A role's games in a view, 0 when it has none.
 export const gamesAt = (roles: RoleGames[], role: Lane | null): RoleGames =>
   roles.find((r) => r.position === role) ?? { position: role ?? 'top', games: 0, wins: 0 }
+// Every role's games together, for the overall role.
+export const gamesAll = (roles: RoleGames[]): RoleGames =>
+  roles.reduce((all, r) => ({ ...all, games: all.games + r.games, wins: all.wins + r.wins }), { position: 'top', games: 0, wins: 0 })
 
 // Where the players page's Funções tab places a player: the role played
 // most in this season's championship games, else the roster position,

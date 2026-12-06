@@ -1,7 +1,8 @@
 import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatNumber } from '../format'
-import { gamesAt, type Lane, LANES, type RoleGames, type View } from './api'
+import { gamesAll, gamesAt, LANES, type RoleGames, type View } from './api'
+import { ALL_ROLE, type Role } from './card'
 import { RoleIcon } from './RoleIcon'
 import { useTip } from './useTip'
 
@@ -9,8 +10,8 @@ interface Props {
   view: View
   roles: RoleGames[] // the view's games per role
   min: number // the fewest games that offer a role in this view
-  selected: Lane | null
-  onSelect: (role: Lane) => void
+  selected: Role | null
+  onSelect: (role: Role) => void
 }
 
 // "48 jogos · 27V-21D · 56%": a role's games, record and win rate.
@@ -33,28 +34,29 @@ function useRoleNumbers() {
 export function RoleStrip({ view, roles, min, selected, onSelect }: Props) {
   const { t } = useTranslation(['players', 'translation'])
   const numbers = useRoleNumbers()
-  const total = roles.reduce((sum, r) => sum + r.games, 0)
-  const chosen = selected ? gamesAt(roles, selected) : undefined
+  const all = gamesAll(roles)
+  const total = all.games
+  const chosen = selected === ALL_ROLE ? all : selected ? gamesAt(roles, selected) : undefined
+  // The five lanes, then every lane together ("Geral": the user,
+  // 2026-12-06), a full bar when the view has any game.
+  const rows: [Role, RoleGames][] = [...LANES.map((role): [Role, RoleGames] => [role, gamesAt(roles, role)]), [ALL_ROLE, all]]
   return (
     <>
       <div className="role-strip" role="group" aria-label={t('strip.label')}>
-        {LANES.map((role) => {
-          const r = gamesAt(roles, role)
-          return (
-            <StripRow
-              key={role}
-              role={role}
-              name={t(`position.${role}`, { ns: 'translation' })}
-              numbers={numbers(view, r)}
-              games={r.games}
-              share={total > 0 ? r.games / total : 0}
-              offered={r.games >= min}
-              pressed={selected === role}
-              why={r.games === 0 ? t(`strip.none.${view}`) : t('strip.under', { count: r.games, min })}
-              onSelect={onSelect}
-            />
-          )
-        })}
+        {rows.map(([role, r]) => (
+          <StripRow
+            key={role}
+            role={role}
+            name={t(`position.${role}`, { ns: 'translation' })}
+            numbers={numbers(view, r)}
+            games={r.games}
+            share={total > 0 ? r.games / total : 0}
+            offered={r.games >= min}
+            pressed={selected === role}
+            why={r.games === 0 ? t(`strip.none.${view}`) : t('strip.under', { count: r.games, min })}
+            onSelect={onSelect}
+          />
+        ))}
       </div>
       {chosen && selected && (
         <p className="role-strip__selected" aria-hidden="true">
@@ -66,7 +68,7 @@ export function RoleStrip({ view, roles, min, selected, onSelect }: Props) {
 }
 
 interface RowProps {
-  role: Lane
+  role: Role
   name: string
   numbers: string
   games: number
@@ -74,7 +76,7 @@ interface RowProps {
   offered: boolean
   pressed: boolean
   why: string // a dimmed row's tip
-  onSelect: (role: Lane) => void
+  onSelect: (role: Role) => void
 }
 
 function StripRow({ role, name, numbers, games, share, offered, pressed, why, onSelect }: RowProps) {

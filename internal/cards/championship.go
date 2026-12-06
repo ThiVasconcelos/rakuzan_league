@@ -380,6 +380,18 @@ func (c *championship) series(playerID int64, role league.Position) *AxisSeries 
 	return assemble(pos, c.games(playerID, pos), aggs, leagueRules)
 }
 
+// seriesAll is the player's overall championship series (RoleAll): one
+// series per lane played, combined; nil without a line this season.
+func (c *championship) seriesAll(playerID int64) *AxisSeries {
+	var series []*AxisSeries
+	for _, l := range lanes {
+		if c.games(playerID, l.position) > 0 {
+			series = append(series, c.series(playerID, l.position))
+		}
+	}
+	return combine(series, leagueRules)
+}
+
 // played is the player's lines this season per champion and position.
 func (c *championship) played(playerID int64) []championTotals {
 	var out []championTotals

@@ -3153,6 +3153,11 @@ dialog.details-panel:not([open]) {
   gap: var(--space-1);
 }
 
+/* The sixth row, every lane together: a full line under the five segments. */
+.role-strip__row:nth-child(6) {
+  grid-column: 1 / -1;
+}
+
 .role-strip__row {
   display: grid;
   justify-items: center;

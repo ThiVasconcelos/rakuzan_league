@@ -143,7 +143,13 @@ picked the ideas below ("pode ser 15, … pode implementar tudo menos o 7"
 - **Role strip on the player page** (`?funcao=mid`): five fixed rows, top
   to support, each with the role icon, a share bar and "48 jogos · 27V-21D
   · 56%" for the current view. The selected row is outlined; the default
-  is the main role; there is no "all roles". A ranked role is offered from
+  is the main role. A sixth row, **Geral** (`?funcao=geral`, the API's
+  `position=all`; the user, 2026-12-06: "não teria como ter um eixo
+  overall?"), is every lane together: each lane with enough games scored
+  on its own anchors, the lanes' series combined weighted by games (no
+  position, so no anchors in the tips); the Nota Rakuzan, the tiles,
+  recent form and Mais detalhes stay per lane (the main one under
+  Geral), the champion table reads every lane. A ranked role is offered from
   **15 games** (`minGames`, the same minimum every ranked metric needs —
   no empty radar); a championship role from any game. Rows under the
   minimum are dimmed, not clickable, with an info tooltip (count and

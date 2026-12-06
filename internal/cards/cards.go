@@ -190,7 +190,18 @@ func Build(ctx context.Context, db *sql.DB, playerID int64, role league.Position
 	if err != nil {
 		return Card{}, err
 	}
-	card.Overall, card.Axes.League = champ.overall(playerID, role), champ.series(playerID, role)
+	// The overall role: the Nota stays at the league position; the series
+	// is every lane's combined.
+	notaRole := role
+	if role == RoleAll {
+		notaRole = ""
+	}
+	card.Overall = champ.overall(playerID, notaRole)
+	if role == RoleAll {
+		card.Axes.League = champ.seriesAll(playerID)
+	} else {
+		card.Axes.League = champ.series(playerID, role)
+	}
 	card.Roles = CardRoles{Ranked: roleGames(nil), League: roleGames(champ.played(playerID))}
 	if self.puuid == "" {
 		card.Status = StatusNoRiotAccount
@@ -214,9 +225,14 @@ func Build(ctx context.Context, db *sql.DB, playerID int64, role league.Position
 	if err != nil {
 		return Card{}, err
 	}
-	if role == "" {
+	switch role {
+	case "":
 		card.Axes.Ranked = RankedAxes(b, rows, self.position)
-	} else {
+	case RoleAll:
+		if card.Axes.Ranked = rankedAll(b, rows); card.Axes.Ranked == nil {
+			card.Axes.Ranked = RankedAxes(b, rows, self.position)
+		}
+	default:
 		card.Axes.Ranked = RankedAxes(b, rowsAt(rows, role), role)
 	}
 	champs := byChampion(played, "")
@@ -226,7 +242,7 @@ func Build(ctx context.Context, db *sql.DB, playerID int64, role league.Position
 	// The champion highlights read the ranked series' games: one lane's (the
 	// role's, else the axes position's), or every game when it counts them all.
 	at := league.Position("")
-	if s := card.Axes.Ranked; s.Games < len(rows) {
+	if s := card.Axes.Ranked; s.Games < len(rows) && s.Position != nil {
 		at = league.Position(*s.Position)
 	}
 	card.Highlights = highlights(card.Axes, byChampion(played, at))

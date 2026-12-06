@@ -97,7 +97,8 @@
     "mid": "Mid",
     "bot": "Bot",
     "support": "Support",
-    "substitute": "Substitute"
+    "substitute": "Substitute",
+    "all": "Overall"
   },
   "rules": {
     "title": "Format and rules",

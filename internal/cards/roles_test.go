@@ -322,3 +322,44 @@ func TestFrontsRole(t *testing.T) {
 		t.Errorf("mid's main championship champion = %+v", c)
 	}
 }
+
+// The overall role: every lane with enough games combined, weighted by
+// games; no position, no anchors; the reason an axis is missing kept when
+// the lanes agree.
+func TestCombine(t *testing.T) {
+	mid := &AxisSeries{Games: 30, Position: ptr("mid"), Values: AxisValues{}, Missing: map[Axis]Missing{}}
+	top := &AxisSeries{Games: 10, Position: ptr("top"), Values: AxisValues{}, Missing: map[Axis]Missing{}}
+	for _, a := range Axes {
+		mid.Values[a], top.Values[a] = nil, nil
+		mid.Missing[a], top.Missing[a] = MissingNotEnoughGames, MissingNotEnoughGames
+	}
+	mid.Values[Farming] = &AxisValue{Score: 80, Games: 30, Metrics: []MetricValue{{Key: "csPerMin", Value: 8, Score: 80, Anchors: &Anchors{}}}}
+	top.Values[Farming] = &AxisValue{Score: 40, Games: 10, Metrics: []MetricValue{{Key: "csPerMin", Value: 6, Score: 40, Anchors: &Anchors{}}}}
+	mid.Values[Vision] = &AxisValue{Score: 70, Games: 30, Metrics: []MetricValue{}}
+	top.Values[Precision], top.Missing[Precision] = nil, MissingFewSkillshots
+	delete(mid.Missing, Farming)
+	delete(mid.Missing, Vision)
+	delete(top.Missing, Farming)
+
+	got := combine([]*AxisSeries{mid, nil, top, {Games: 0}}, rankedRules)
+	if got == nil || got.Position != nil || got.Games != 40 {
+		t.Fatalf("combine() = %+v", got)
+	}
+	farm := got.Values[Farming]
+	if farm == nil || farm.Score != 70 || farm.Games != 40 || farm.Small || len(farm.Metrics) != 1 ||
+		farm.Metrics[0].Value != 7.5 || farm.Metrics[0].Score != 70 || farm.Metrics[0].Anchors != nil {
+		t.Errorf("farming = %+v", farm)
+	}
+	if v := got.Values[Vision]; v == nil || v.Score != 70 || v.Games != 30 || v.Small {
+		t.Errorf("vision (mid only) = %+v", v)
+	}
+	if got.Values[Precision] != nil || got.Missing[Precision] != MissingNotEnoughGames {
+		t.Errorf("precision: %v / %v, want not_enough_games (the lanes disagree)", got.Values[Precision], got.Missing[Precision])
+	}
+	if combine(nil, rankedRules) != nil {
+		t.Error("combine(nil) != nil")
+	}
+	if p, err := ParseRole("all"); err != nil || p != RoleAll {
+		t.Errorf("ParseRole(all) = %q, %v", p, err)
+	}
+}

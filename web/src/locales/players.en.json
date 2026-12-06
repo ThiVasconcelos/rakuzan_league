@@ -979,6 +979,10 @@
       "ranked": "Champions as {{position}} in ranked",
       "league": "Champions as {{position}} in the championship"
     },
+    "titleAll": {
+      "ranked": "Champions at every role in ranked",
+      "league": "Champions at every role in the championship"
+    },
     "none": {
       "ranked": "No ranked games in this role yet.",
       "league": "No championship games in this role yet."

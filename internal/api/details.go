@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/ThiVasconcelos/rakuzan_league/internal/cards"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/stats"
 )
@@ -82,6 +83,9 @@ func (s *server) viewQuery(w http.ResponseWriter, r *http.Request) (league.Seaso
 		return league.SeasonPlayer{}, "", "", false
 	}
 	role, ok := queryRole(w, r)
+	if role == cards.RoleAll {
+		role = "" // the overall role reads the view's own position here
+	}
 	return p, view, role, ok
 }
 
