@@ -269,8 +269,8 @@
   // of its axis's tip; an sr-only table carries every value.
   const SVG_NS = "http://www.w3.org/2000/svg";
   const R_W = 300;
-  const R_H = 260;
-  const RADIUS = 72;
+  const R_H = 300;
+  const RADIUS = 80;
   const LABEL_AT = RADIUS + 7;
   const RINGS = [0.25, 0.5, 0.75, 1];
   const SERIES_COLOR = { ranked: "--color-series-1", league: "--color-series-2" };
@@ -455,8 +455,10 @@
       label.dataset.anchorY = String(anchorY);
       label.style.left = `${left}%`;
       label.style.top = `${((y + R_H / 2) / R_H) * 100}%`;
-      const room = side === "start" ? 100 - left : side === "end" ? left : 2 * Math.min(left, 100 - left);
-      label.style.maxWidth = `${room}%`;
+      // The room to the radar's edge (100cqw), the chart centered in it.
+      const toRight = `calc(50cqw + ${(50 - left).toFixed(2)}%)`;
+      const toLeft = `calc(50cqw + ${(left - 50).toFixed(2)}%)`;
+      label.style.maxWidth = side === "start" ? toRight : side === "end" ? toLeft : `calc(2 * min(${toLeft}, ${toRight}))`;
       label.style.setProperty("--anchor-x", `${anchorX * 100}%`);
       label.style.setProperty("--anchor-y", `${anchorY * 100}%`);
       label.setAttribute("aria-label", `${name}: ${series.map((s) => reading(s, i)).join("; ")}`);
@@ -629,11 +631,45 @@
     return box;
   };
 
-  const flipButton = (text) => {
-    const button = el("button", "btn btn--ghost btn--sm player-card__flip", text);
-    button.type = "button";
-    button.dataset.flip = "";
-    return button;
+  // The mini card's radar: the shape alone in the series' color (the series
+  // the big card focuses first), named by its three strongest axes.
+  const miniRadar = (card) => {
+    const view = ["ranked", "league"].find((v) => card.axes[v] && AXES.some((a) => card.axes[v].values[a]));
+    if (!view) return null;
+    const scores = AXES.map((a) => card.axes[view].values[a]?.score ?? null);
+    const n = scores.length;
+    const r = 20;
+    const at = (i, radius) => {
+      const angle = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+      return `${(Math.cos(angle) * radius).toFixed(1)},${(Math.sin(angle) * radius).toFixed(1)}`;
+    };
+    const strongest = scores
+      .map((score, i) => ({ axis: AXES[i], score }))
+      .filter((a) => a.score !== null)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map((a) => `${AXIS_NAMES[a.axis]} ${a.score}`)
+      .join(", ");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "mini-radar");
+    svg.setAttribute("viewBox", `${-r - 2} ${-r - 2} ${2 * r + 4} ${2 * r + 4}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", `Strong in ${strongest}`);
+    svg.style.setProperty("--series", `var(${view === "ranked" ? "--color-series-1" : "--color-series-2"})`);
+    const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+    title.textContent = `Strong in ${strongest}`;
+    const ring = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+    ring.setAttribute("class", "mini-radar__ring");
+    ring.setAttribute("points", scores.map((_, i) => at(i, r)).join(" "));
+    svg.append(title, ring);
+    const known = scores.flatMap((s, i) => (s === null ? [] : [at(i, (r * s) / 100)]));
+    if (known.length >= 3) {
+      const shape = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+      shape.setAttribute("class", "mini-radar__shape");
+      shape.setAttribute("points", known.join(" "));
+      svg.append(shape);
+    }
+    return svg;
   };
 
   const playerCard = (card) => {
@@ -648,7 +684,7 @@
     article.setAttribute("aria-label", player.nickname);
     paintTeam(article, player.team);
 
-    const front = el("section", "player-card__face player-card__face--front");
+    const front = el("div", "player-card__tilt");
     const media = el("div", "player-card__art");
     if (card.mainChampion) {
       const initial = el("span", "player-card__art-initial", player.nickname.slice(0, 1));
@@ -659,41 +695,43 @@
     }
     const corner = el("div", "player-card__corner");
     corner.append(overallCorner(overall));
-    if (player.position) corner.append(el("span", "player-card__position", LANE[player.position]));
-    media.append(corner, player.team ? teamTag(player.team, "tag player-card__team") : el("span", "chip chip--accent player-card__team", "Free agent"));
+    const side = el("div", "player-card__side");
+    side.append(player.team ? teamTag(player.team, "tag player-card__team") : el("span", "chip chip--accent player-card__team", "Free agent"));
+    if (player.position) side.append(el("span", "player-card__position", LANE[player.position]));
+    media.append(corner, side);
     const who = el("div");
-    const meta = el("p", "player-card__meta", player.riotId ?? "");
+    const meta = el("p", "player-card__meta", linked ? player.riotId ?? "" : "No Riot account linked");
     if (linked) meta.append(el("span", "chip", cardRank(card)));
     who.append(el("p", "player-card__name", player.nickname), meta);
-    front.append(media, who, linked ? statList(card.stats, "player-card__stats", true) : el("p", "player-card__note", "No Riot account linked"));
-    const flippable = linked || card.axes.league !== null || overall.status !== "no_games";
-    if (!flippable) {
-      article.append(wrapFaces(front, null));
-      return article;
-    }
-    front.append(flipButton("Performance"));
 
-    const back = el("section", "player-card__face player-card__face--back");
+    // The body: the radar head (the games; the view's line in its tip), the
+    // series switch or its note, and the radar — nothing scrolls.
+    const body = el("div", "player-card__body");
+    body.setAttribute("role", "group");
+    body.setAttribute("aria-label", "Performance");
     const head = el("div", "player-card__head");
-    const meta2 = el("span", "t-caption text-muted");
-    head.append(el("h4", "", "Performance"), meta2);
-    const scroll = el("div", "player-card__scroll");
-    scroll.tabIndex = 0;
-    scroll.setAttribute("role", "region");
-    scroll.setAttribute("aria-label", "Performance");
+    const title = el("span", "player-card__head-title", "Performance");
+    const games = el("span", "t-caption text-muted");
+    head.append(title, games);
     const radar = el("div", "radar");
-    const note = el("p", "player-card__note");
     let focus = series[0]?.view ?? "ranked";
     const draw = () => {
       const s = series.find((x) => x.view === focus);
-      meta2.textContent = s ? (focus === "ranked" ? `${QUEUE[card.queue]} · ${plural(s.games, "game")}` : `Championship · ${plural(s.games, "game")}`) : "";
+      games.textContent = s ? (focus === "ranked" ? `${QUEUE[card.queue]} · ${plural(s.games, "game")}` : `Championship · ${plural(s.games, "game")}`) : "";
       if (series.length) renderRadar(radar, series, focus);
-      note.textContent = !s
-        ? "Not enough data: attributes show from 15 ranked games."
-        : focus === "ranked"
-          ? `Median of your ${plural(s.games, "ranked game")} as ${LANE[s.position] ?? "any position"}; with few games it leans toward 60. Fixed references, never compared with league players.${card.queue === "flex" ? " Flex uses the Solo/Duo references." : ""}`
-          : `Average of your ${plural(s.games, "championship game")} as ${LANE[s.position] ?? "any position"}; with few games it leans toward the league's average there.`;
+      title.replaceChildren("Performance");
+      if (s)
+        title.append(
+          infoButton(
+            "Performance",
+            focus === "ranked"
+              ? `Median of your ${plural(s.games, "ranked game")} as ${LANE[s.position] ?? "any position"}; with few games it leans toward 60. Fixed references, never compared with league players.${card.queue === "flex" ? " Flex uses the Solo/Duo references." : ""}`
+              : `Average of your ${plural(s.games, "championship game")} as ${LANE[s.position] ?? "any position"}; with few games it leans toward the league's average there.`,
+            { avoid: head },
+          ),
+        );
     };
+    body.append(head);
     if (series.length > 1) {
       const views = el("div", "segmented");
       views.setAttribute("role", "group");
@@ -709,40 +747,25 @@
         });
         views.append(option);
       }
-      scroll.append(views);
-    } else if (!card.axes.league) {
-      scroll.append(el("p", "player-card__note", "No championship games yet: only the ranked series."));
+      body.append(views);
+    } else if (linked && !card.axes.league) {
+      body.append(el("p", "player-card__note", "No championship games: ranked only."));
     }
-    scroll.append(radar, note);
-    if (card.topChampions.length) scroll.append(championList(card.topChampions));
-    if (card.highlights.length) scroll.append(highlightList(card.highlights));
-    const actions = el("div", "player-card__actions");
+    if (series.length) body.append(radar);
+    else body.append(el("p", "player-card__note player-card__note--fill", linked ? "Not enough data: attributes show from 15 ranked games." : "Attributes come from a linked Riot account."));
+    draw();
+    radar.toggleAttribute("data-shown", true); // on the face: drawn at once
+
+    const foot = el("div", "player-card__foot");
+    if (linked) foot.append(statList(card.stats, "player-card__stats", true));
     const more = el("a", "btn btn--ghost btn--sm", "More details");
     more.href = "#details-panel";
-    actions.append(more, flipButton("Back to card"));
-    back.append(head, scroll, actions);
-    draw();
-    // The fade at a cut edge, only where more content hides.
-    const mark = () => {
-      scroll.toggleAttribute("data-more-above", scroll.scrollTop > 1);
-      scroll.toggleAttribute("data-more-below", scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 1);
-    };
-    scroll.addEventListener("scroll", mark, { passive: true });
-    new ResizeObserver(mark).observe(scroll);
-    article.append(wrapFaces(front, back));
+    foot.append(more);
+
+    front.append(media, who, body, foot);
+    article.append(front);
     return article;
   };
-
-  // The tilt and flip wrappers around the faces; a card without a back has
-  // no flip.
-  function wrapFaces(front, back) {
-    const tilt = el("div", "player-card__tilt");
-    const inner = el("div", "player-card__inner");
-    inner.append(front);
-    if (back) inner.append(back);
-    tilt.append(inner);
-    return tilt;
-  }
 
   const miniCard = (card) => {
     const { player, overall } = card;
@@ -756,8 +779,12 @@
     if (overall.value === null) nota.dataset.waiting = "";
     media.append(nota, player.team ? teamTag(player.team, "tag mini-card__team") : el("span", "chip chip--accent mini-card__team", "Free agent"));
     const body = el("div", "mini-card__body");
+    const title = el("span", "mini-card__title");
+    title.append(el("span", "mini-card__name", player.nickname));
+    const radar = miniRadar(card);
+    if (radar) title.append(radar);
     body.append(
-      el("span", "mini-card__name", player.nickname),
+      title,
       el("span", "sr-only", overall.value === null ? "Rakuzan rating not out yet" : `Rakuzan rating ${overall.value}`),
       el("span", "mini-card__position", LANE[player.position] ?? "Position to be set"),
     );
@@ -1028,24 +1055,9 @@
     }
   }
 
-  // Player cards: flip (the hidden face is inert) and pointer tilt.
+  // Player cards: pointer tilt.
   const canTilt = matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)");
   for (const card of document.querySelectorAll(".player-card")) {
-    const front = card.querySelector(".player-card__face--front");
-    const back = card.querySelector(".player-card__face--back");
-    const radar = card.querySelector(".radar");
-    back.inert = true;
-
-    card.addEventListener("click", (event) => {
-      if (!event.target.closest("[data-flip]")) return;
-      const flipped = !card.hasAttribute("data-flipped");
-      card.toggleAttribute("data-flipped", flipped);
-      front.inert = flipped;
-      back.inert = !flipped;
-      radar?.toggleAttribute("data-shown", flipped);
-      (flipped ? back : front).querySelector("[data-flip]").focus({ preventScroll: true });
-    });
-
     const tilt = card.querySelector(".player-card__tilt");
     tilt.addEventListener("pointermove", (event) => {
       if (!canTilt.matches) return;

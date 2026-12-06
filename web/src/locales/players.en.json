@@ -32,8 +32,6 @@
   "card": {
     "noAccount": "No Riot account linked",
     "main": "Main · {{champion}}",
-    "flip": "Performance",
-    "flipBack": "Back to card",
     "performance": "Performance",
     "games_one": "{{queue}} · {{count}} game",
     "games_other": "{{queue}} · {{count}} games",
@@ -463,6 +461,7 @@
     "attribute": "Attribute",
     "notEnough": "not enough data",
     "notEnoughNote": "Not enough data: attributes show from {{min}} ranked games.",
+    "noAccountNote": "Attributes come from a linked Riot account.",
     "smallKey": "small sample",
     "small": "(small sample)",
     "reading": "{{series}} {{score}}",
@@ -533,7 +532,7 @@
     "fighting": "How much you take part in your team's kills. 99 = pro-level kill participation.",
     "damage": "Damage to champions per minute and your share of the team's. Fixed scale: 60 = typical, 99 = top of solo queue.",
     "survival": "How rarely you die and how little of the game you spend dead. Fixed scale.",
-    "farming": "Minions and monsters per minute, adjusted for game length, on your role's scale (a jungler at 7.5 equals a bot at 9.5). Support: does not apply.",
+    "farming": "Minions and monsters per minute, adjusted for game length, on your role's scale (a jungler at 7.5 equals a bot at 9.5). Support: on the mid/top scale, low by nature.",
     "gold": "Gold earned per minute. Fixed scale: 99 = top of solo queue.",
     "vision": "Vision score per minute, control wards placed and wards cleared. Fixed scale: 99 = pro-level vision.",
     "earlyGame": "CS at 10 minutes, your biggest CS lead over your lane opponent, and how often you leave lane ahead.",
@@ -574,7 +573,7 @@
     "label": "Series",
     "ranked": "Ranked",
     "league": "Championship",
-    "noLeague": "No championship games yet: only the ranked series.",
+    "noLeague": "No championship games: ranked only.",
     "rankedLine_one": "Median of your {{count}} ranked game as {{position}}; with few games it leans toward 60. Fixed references, never compared with league players.",
     "rankedLine_other": "Median of your {{count}} ranked games as {{position}}; with few games it leans toward 60. Fixed references, never compared with league players.",
     "leagueLine_one": "Average of your {{count}} championship game as {{position}}; with few games it leans toward the league's average there.",
@@ -916,5 +915,8 @@
       "killParticipation": "Kill participation",
       "laningLead": "Games leaving lane ahead"
     }
+  },
+  "miniRadar": {
+    "strong": "Strong in {{axes}}"
   }
 }

@@ -2,6 +2,7 @@ package cards
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -38,6 +39,24 @@ func TestFrontsMatchBuild(t *testing.T) {
 			MainChampion: c.MainChampion, Overall: c.Overall}
 		got := fronts[p.ID]
 		got.Role = Role{} // the list's alone (TestFrontsRole)
+		// The mini radar is the card's ranked series' scores, in radar order;
+		// none when no axis has a value (a shape needs a point).
+		hasValue := c.Axes.Ranked != nil && slices.ContainsFunc(Axes, func(a Axis) bool { return c.Axes.Ranked.Values[a] != nil })
+		if !hasValue {
+			if got.Radar != nil {
+				t.Errorf("player %d radar = %+v without a ranked value", p.ID, got.Radar)
+			}
+		} else if got.Radar == nil || got.Radar.View != ViewRanked {
+			t.Errorf("player %d radar = %+v, want the ranked series", p.ID, got.Radar)
+		} else {
+			for i, a := range Axes {
+				v := c.Axes.Ranked.Values[a]
+				if s := got.Radar.Scores[i]; (v == nil) != (s == nil) || (v != nil && *s != v.Score) {
+					t.Errorf("player %d radar %s = %v, want %v", p.ID, a, s, v)
+				}
+			}
+		}
+		got.Radar = nil
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("player %d front = %+v, want %+v", p.ID, got, want)
 		}

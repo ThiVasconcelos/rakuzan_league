@@ -4,10 +4,24 @@ import { Link } from 'react-router'
 import { hideOnError } from '../art'
 import { formatNumber } from '../format'
 import { teamStyle } from '../season'
-import type { PlayerRole, PlayerSummary } from './api'
+import { AXES, type PlayerRole, type PlayerSummary } from './api'
 import { championArt, positionKey } from './card'
 import { RankChip, Silhouette, StatList } from './PlayerCard'
+import { MiniRadar } from './Radar'
 import { morphName } from './transition'
+
+// The mini radar's words: the three strongest axes with their scores
+// ("Forte em Visão 92, Farm 80, Luta 74").
+function useStrongest() {
+  const { t } = useTranslation('players')
+  return (scores: (number | null)[]) => {
+    const top = AXES.map((axis, i) => ({ axis, score: scores[i] }))
+      .filter((a): a is { axis: (typeof AXES)[number]; score: number } => a.score !== null)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+    return t('miniRadar.strong', { axes: top.map((a) => `${t(`axis.${a.axis}`)} ${a.score}`).join(', ') })
+  }
+}
 
 interface Props {
   player: PlayerSummary
@@ -22,6 +36,7 @@ interface Props {
 // that role's champion, share and numbers (Role views, Role mini card).
 export function MiniCard({ player, to, onOpen, byRole }: Props) {
   const { t } = useTranslation(['players', 'translation'])
+  const strongest = useStrongest()
   const { team, overall, role } = player
   const mainChampion = (byRole ? role?.champion : null) ?? player.mainChampion
   const positionName = positionKey(player)
@@ -51,7 +66,10 @@ export function MiniCard({ player, to, onOpen, byRole }: Props) {
         )}
       </div>
       <div className="mini-card__body">
-        <span className="mini-card__name">{player.nickname}</span>
+        <span className="mini-card__title">
+          <span className="mini-card__name">{player.nickname}</span>
+          {player.radar && <MiniRadar view={player.radar.view} scores={player.radar.scores} summary={strongest(player.radar.scores)} />}
+        </span>
         <span className="sr-only">
           {overall.value === null ? t('overall.srNone') : t('overall.sr', { value: overall.value })}
         </span>

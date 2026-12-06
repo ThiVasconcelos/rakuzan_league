@@ -329,8 +329,12 @@ The players list: `{teams, players}`.
   then the free agents: `{id, slug, nickname, riotId | null, team | null,
   president, freeAgent, substitute, linked}` plus the card front —
   `status`, `position`, `queue`, `rank`, `stats`, `mainChampion` (as in
-  the card) and `overall`, the same `Overall` object as the card's. One
-  request for the whole list.
+  the card), `overall`, the same `Overall` object as the card's, and
+  `radar` — `{view, scores}` for the mini card's small radar: the series
+  the big card focuses first (ranked with a value, else the
+  championship), its scores in radar order with `null` where the axis
+  shows nothing, or `null` when no axis has a value. One request for the
+  whole list.
 
 ### `GET /api/players/{id}`
 

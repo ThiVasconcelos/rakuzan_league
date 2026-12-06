@@ -32,8 +32,6 @@
   "card": {
     "noAccount": "Nenhuma conta Riot vinculada",
     "main": "Main · {{champion}}",
-    "flip": "Desempenho",
-    "flipBack": "Voltar à carta",
     "performance": "Desempenho",
     "games_one": "{{queue}} · {{count}} partida",
     "games_other": "{{queue}} · {{count}} partidas",
@@ -463,6 +461,7 @@
     "attribute": "Atributo",
     "notEnough": "dados insuficientes",
     "notEnoughNote": "Dados insuficientes: os atributos aparecem a partir de {{min}} partidas ranqueadas.",
+    "noAccountNote": "Os atributos vêm de uma conta Riot vinculada.",
     "smallKey": "amostra pequena",
     "small": "(amostra pequena)",
     "reading": "{{series}} {{score}}",
@@ -533,7 +532,7 @@
     "fighting": "Quanto você participa dos abates do time. 99 = participação de nível profissional.",
     "damage": "Dano em campeões por minuto e sua fatia do dano do time. Escala fixa: 60 = típico, 99 = topo da solo queue.",
     "survival": "Quão pouco você morre e quanto do jogo passa morto. Escala fixa.",
-    "farming": "Tropas e monstros por minuto, ajustados à duração do jogo, na escala da sua posição (7,5 no jungle vale 9,5 no bot). Suporte: não se aplica.",
+    "farming": "Tropas e monstros por minuto, ajustados à duração do jogo, na escala da sua posição (7,5 no jungle vale 9,5 no bot). Suporte: na escala de mid/top, baixo por natureza.",
     "gold": "Ouro ganho por minuto. Escala fixa: 99 = topo da solo queue.",
     "vision": "Placar de visão por minuto, sentinelas de controle colocadas e wards destruídas. Escala fixa: 99 = visão de nível profissional.",
     "earlyGame": "CS aos 10 minutos, sua maior vantagem de CS sobre o oponente de rota e quantas vezes sai da fase de rotas na frente.",
@@ -574,7 +573,7 @@
     "label": "Série",
     "ranked": "Ranqueadas",
     "league": "Campeonato",
-    "noLeague": "Nenhum jogo do campeonato ainda: só a série das ranqueadas.",
+    "noLeague": "Sem jogos do campeonato: só as ranqueadas.",
     "rankedLine_one": "Mediana do seu {{count}} jogo ranqueado como {{position}}; com poucos jogos, puxa para 60. Referências fixas, sem comparar com jogadores da liga.",
     "rankedLine_other": "Mediana dos seus {{count}} jogos ranqueados como {{position}}; com poucos jogos, puxa para 60. Referências fixas, sem comparar com jogadores da liga.",
     "leagueLine_one": "Média do seu {{count}} jogo do campeonato como {{position}}; com poucos jogos, puxa para a média da liga na posição.",
@@ -916,5 +915,8 @@
       "killParticipation": "Participação em abates",
       "laningLead": "Jogos em que saiu da rota à frente"
     }
+  },
+  "miniRadar": {
+    "strong": "Forte em {{axes}}"
   }
 }

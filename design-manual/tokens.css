@@ -113,14 +113,14 @@
   --zoom-max: 288px; /* the team image zoom slider's widest */
   --search-max: 360px; /* a search field's widest */
   --card-max: 340px; /* the player card's widest */
-  --card-ratio: 63 / 88; /* the player card, both faces: a trading card */
+  --card-ratio: 1 / 2; /* the player card: a tall card, the radar on its face */
+  --card-narrow-height: 720px; /* the card under --card-max: taller than the ratio gives, for the radar's nine labels */
   --tip-max: 32ch; /* an info tooltip's widest */
   --minimap-max: 360px; /* the kill and death map's widest */
 
   /* Motion */
   --duration-fast: 150ms;
   --duration-slow: 400ms;
-  --duration-flip: 700ms;
   --duration-draw: 900ms;
   --duration-stagger: 60ms; /* between series cards entering one after another */
   --duration-shimmer: 1600ms; /* one sweep across a skeleton */

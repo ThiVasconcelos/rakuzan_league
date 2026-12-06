@@ -357,23 +357,27 @@ only shows them, and only once one exists.
 
 A collectible card with **one face — it does not flip** (the user,
 2026-12-05: "bota o eixo na frente e deixa a cartinha sem flip mesmo …
-porque em si o cara consegue ver em mais detalhes"). Width up to 340px;
-the same size for every player, and it **fits without scrolling** on a
-phone and on a desktop (the user: "tô achando o scroll ruim no PC"). An
-inner scroll is only a fallback for very short viewports. Everything that
-does not fit lives on the player page beside the card or in "Mais
-detalhes".
+porque em si o cara consegue ver em mais detalhes"). Width up to
+`--card-max` (340px) at `--card-ratio` (1 / 2: 340×680), the same size for
+every player; narrower than that (a 320px phone) it takes
+`--card-narrow-height` instead of the ratio: the radar's labels keep their
+size, so the chart needs the room. It **fits without scrolling**
+on a phone and on a desktop (the user: "tô achando o scroll ruim no PC"):
+nothing inside scrolls, the radar shrinks to the height the body leaves
+it. Everything that does not fit lives on the player page beside the card
+or in "Mais detalhes".
 
 - **Top:** the champion art (main champion's loading art) as a short band,
   with the **Nota Rakuzan** in its top-left corner, FIFA style: the number
   in `--font-jersey` — the card's one big number, 1–99 (55–99 in
   practice), from championship games only (docs/riot_data.md, "Card
-  scoring v2") —, the "Nota Rakuzan" label with its info tip, a
-  "Provisional" tag while it rests on 3–5 games, then the position.
-  Before enough championship games the corner shows a muted "–" whose tip
-  (and screen-reader text) says when the rating comes and why it waits.
-  The team tag (or the "Free agent" chip) sits in the art's top-right
-  corner. No jersey number. Background glows in the team color;
+  scoring v2") —, the "Nota Rakuzan" label with its info tip and a
+  "Provisional" tag while it rests on 3–5 games. Before enough
+  championship games the corner shows a muted "–" whose tip (and
+  screen-reader text) says when the rating comes and why it waits. The
+  team tag (or the "Free agent" chip) sits in the art's top-right corner
+  with the position under it, so the short band holds both and the main
+  champion's caption at its bottom. No jersey number. Background glows in the team color;
   `--pattern-court` draws faint half-court lines behind the card — the
   Rakuzan identity.
 - **Identity line:** nickname (one line, ellipsized), Riot ID, solo/duo
@@ -399,11 +403,11 @@ detalhes".
   cards): the standard axes (Damage, Survival, Farming, Gold, Vision)
   against fixed anchors, the league-referenced ones (Fighting, Early game,
   Precision, Evasion) with a low end from the league's lobbies; each
-  axis's tip says which. Each label shows the axis, the focused score and,
-  on a standard axis, the headline's real value ("Farming 74 · 8.3
-  CS/min"); an axis with no value shows a muted "—" and is a gap in the
-  shape, never a 0. Labels never overflow the card: they shorten ("Início")
-  before they wrap.
+  axis's tip says which. Each label shows the axis and the focused score on
+  one line and, on a standard axis, the headline's real value under them
+  ("Farming 74" / "8.3 CS/min"); an axis with no value shows a muted "—"
+  and is a gap in the shape, never a 0. Labels never overflow the card:
+  they shorten ("Início") before they wrap.
 - **Motion:** on pointer devices the card tilts toward the pointer with a
   foil sheen; the radar series grow from the center (`--duration-draw`),
   one after the other; a view or role switch redraws them. All off under
@@ -1462,7 +1466,7 @@ Hover and press use `--duration-fast`; the progress fill uses
   then the stage's MVP card. Screen only: printed, every card is there,
   seen or not.
 - **Skeleton sweep:** `--duration-shimmer`, while data loads.
-- The player card's flip, tilt and radar draw (Player card).
+- The player card's tilt and radar draw (Player card).
 - **Card morph:** opening a player from a list, the mini card grows into
   the big card and Back shrinks it again (View Transitions API, the same
   `view-transition-name` on both, `--duration-slow`). Without support, or

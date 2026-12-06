@@ -991,13 +991,13 @@
           <h3 class="manual-group__title">Player card</h3>
           <p class="manual-note manual-note--lead">
             Real cards of four league players, rendered from <code>data/players.js</code> (the JSON of
-            <code>GET /api/players/{id}/card</code>, v2). One size for both faces (63:88). The art's corner holds
-            the Nota Rakuzan — a muted "–" until the player has enough championship games — with its label, info
-            tip and the position; faint half-court lines sit behind the front. Flip to see the back: the series
+            <code>GET /api/players/{id}/card</code>, v2). One face, one fixed size (a tall card, --card-ratio),
+            nothing scrolls. The art band's corner holds the Nota Rakuzan — a muted "–" until the player has
+            enough championship games — with its label, info tip and the position; faint half-court lines sit
+            behind the card. Then the player, the radar head (the games; the view's line in its tip), the series
             switch (only with championship games), the radar on one 1–99 scale whose labels are the axes' tips,
-            champions and highlights scrolling between the head and the buttons. Hover to tilt. Art and icons:
-            Data Dragon. The championship series and the Nota show here once the league has typed games and this
-            file is regenerated.
+            and the season stats with "More details". Hover to tilt. Art and icons: Data Dragon. The championship
+            series and the Nota show here once the league has typed games and this file is regenerated.
           </p>
           <div class="manual-row manual-cards" data-player-cards></div>
         </div>
@@ -1020,9 +1020,11 @@
           <h3 class="manual-group__title">Mini card</h3>
           <p class="manual-note manual-note--lead">
             The small front of a card, for lists: art crop, the Nota Rakuzan in the corner (a muted "–" until
-            enough championship games), team tag (a free agent shows a chip), name on one line, position, rank and
-            three stats. Every mini card has one size. The whole card is one link and tilts slightly on hover. The
-            last one has no Riot account: a silhouette and the state in words.
+            enough championship games), team tag (a free agent shows a chip), name on one line with the mini radar
+            beside it (the shape alone, in the focused series' color; hover or focus names its three strongest
+            axes; none without data), position, rank and three stats. Every mini card has one size. The whole
+            card is one link and tilts slightly on hover. The last one has no Riot account: a silhouette and the
+            state in words.
           </p>
           <ul class="players-grid" data-mini-cards></ul>
         </div>

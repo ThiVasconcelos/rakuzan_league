@@ -82,11 +82,11 @@ export const SUPPORT = {
   position: 'support',
   values: {
     ...RANKED.values,
-    farming: null,
+    // Scored on the mid/top knots: low by nature, shown all the same.
+    farming: axis(21, 'standard', 80, false, [['csPerMin', 4.8, 'perMin', 'median', 21]]),
     gold: axis(64, 'standard', 80, false, [['goldPerMin', 318.4, 'perMin', 'median', 64]]),
     vision: axis(82, 'standard', 80, false, [['visionPerMin', 3.1, 'perMin', 'median', 82]]),
   },
-  missing: { farming: 'not_applicable' },
 }
 
 export const LEAGUE = {
@@ -344,10 +344,18 @@ export const patch = (handler: (route: Route) => Promise<void>) => async (route:
 
 // The server's own shapes until it carries v2 and the role views (no Nota,
 // no series, no roles): a no-op once it does.
-export function v2List(body: { players: { overall?: unknown; role?: unknown }[] }) {
+// The list's radar: a series' scores in axis order (web/src/players/api.ts AXES).
+const AXES = ['fighting', 'damage', 'survival', 'farming', 'gold', 'vision', 'earlyGame', 'precision', 'evasion']
+const radar = (view: 'ranked' | 'league', series: { values: Record<string, { score: number } | null> }) => ({
+  view,
+  scores: AXES.map((a) => series.values[a]?.score ?? null),
+})
+
+export function v2List(body: { players: { overall?: unknown; role?: unknown; radar?: unknown }[] }) {
   for (const p of body.players) {
     p.overall ??= NO_OVERALL
     p.role ??= NO_ROLE
+    p.radar ??= null
   }
 }
 export function v2Profile(body: { card?: { overall?: unknown; axes?: object; roles?: unknown; headlines?: unknown; form?: unknown } }) {
@@ -389,6 +397,7 @@ export async function fakeCards(page: Page, { overall = OVERALL, league = true, 
           stats: STATS,
           mainChampion: VELKOZ,
           overall: league ? overall : NO_OVERALL,
+          radar: radar('ranked', RANKED),
           role: league
             ? { position: 'jungle', source: 'league', games: 4, wins: 3, share: 80, champion: { id: 'Shyvana', name: 'Shyvana' }, also: { position: 'mid', share: 20 } }
             : { position: 'jungle', source: 'roster', games: 480, wins: 241, share: 86, champion: { id: 'Shyvana', name: 'Shyvana' }, also: null },
@@ -400,6 +409,7 @@ export async function fakeCards(page: Page, { overall = OVERALL, league = true, 
           queue: 'solo',
           rank: RANK,
           stats: STATS,
+          radar: radar('ranked', RANKED),
           role: { position: 'mid', source: 'roster', games: 120, wins: 66, share: 100, champion: VELKOZ, also: null },
         })
       if (p.nickname === 'Jovi')
@@ -410,11 +420,12 @@ export async function fakeCards(page: Page, { overall = OVERALL, league = true, 
           rank: RANK,
           stats: STATS,
           overall: { value: 74, status: 'ok', position: 'support', games: 6, peers: 4 },
+          radar: radar('ranked', SUPPORT),
           role: { position: 'support', source: 'roster', games: 80, wins: 44, share: 100, champion: null, also: null },
         })
       if (p.nickname === 'Koba') {
         p.role = { position: 'mid', source: kobaLeague ? 'league' : 'roster', games: kobaLeague ? 7 : 0, wins: kobaLeague ? 4 : 0, share: kobaLeague ? 100 : null, champion: null, also: null }
-        if (kobaLeague) p.overall = KOBA_OVERALL
+        if (kobaLeague) Object.assign(p, { overall: KOBA_OVERALL, radar: radar('league', LEAGUE) })
       }
     }
     body.players.push(FREE_AGENT)

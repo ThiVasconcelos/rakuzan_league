@@ -68,9 +68,12 @@ test('shows the free agents tab with the ways in', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Times/ })).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('opens a player from the list and flips the card', async ({ page }) => {
+test('opens a player from the list and reads the radar on the card', async ({ page }) => {
   await page.goto('/jogadores')
-  await page.locator('#gen').getByRole('link', { name: /Pitbull/i }).click()
+  // The mini card carries the mini radar, named by its strongest axes.
+  const mini = page.locator('#gen').getByRole('link', { name: /Pitbull/i })
+  await expect(mini.getByRole('img', { name: /^Forte em / })).toBeVisible()
+  await mini.click()
   await expect(page).toHaveURL(/\/jogadores\/\d+-pitbull\?de=gen$/)
   await expect(heading(page, 'Pitbull')).toBeVisible()
 
@@ -80,21 +83,15 @@ test('opens a player from the list and flips the card', async ({ page }) => {
   await expect(page.getByText('433V 440D · 49,6% de vitórias')).toBeVisible()
   expect(await overflow(page)).toBe(0)
 
-  await card.getByRole('button', { name: 'Desempenho' }).click()
-  await expect(card).toHaveAttribute('data-flipped', 'true')
-  const flipBack = card.getByRole('button', { name: 'Voltar à carta' })
-  await expect(flipBack).toBeFocused()
+  // One face: the radar is on the card, no flip, and nothing scrolls inside it.
   await expect(card.getByRole('table')).toContainText('Farm7469')
   // Each axis label is a button that says every series' value.
   await expect(
     card.getByRole('button', { name: 'Farm: Ranqueadas 74, 8,3 CS/min; Campeonato 69, 7,9 CS/min', exact: true }),
   ).toBeVisible()
-  await expect(card.getByText('3 pentakills')).toBeVisible()
+  await expect(page.getByText('3 pentakills')).toBeVisible()
+  expect(await card.evaluate((el) => [...el.querySelectorAll('*')].some((n) => n.scrollHeight > n.clientHeight + 1 && getComputedStyle(n).overflowY === 'auto'))).toBe(false)
   expect(await overflow(page)).toBe(0)
-
-  await flipBack.click()
-  await expect(card).not.toHaveAttribute('data-flipped')
-  await expect(card.getByRole('button', { name: 'Desempenho' })).toBeFocused()
 
   // Without clipboard permission the copy may fail; either way it says so.
   const copy = page.locator('.player-page__copy')
@@ -254,7 +251,7 @@ test('fixes a wrong slug and shows a player without a Riot account', async ({ pa
   await expect(page).toHaveURL(new RegExp(`/jogadores/${id}-koba$`))
   const card = page.getByRole('article', { name: 'Koba' })
   await expect(card).toContainText('Nenhuma conta Riot vinculada')
-  await expect(card.getByRole('button', { name: 'Desempenho' })).toHaveCount(0)
+  await expect(card.locator('.radar')).toHaveCount(0)
   await expect(page.getByText(/Ainda sem Riot ID registrado/)).toBeVisible()
   await expect(page.getByRole('link', { name: 'Reivindicar este jogador' })).toHaveAttribute(
     'href',
@@ -318,21 +315,22 @@ async function overlaps(a: Locator, b: Locator) {
 // What is wrong with the radar's nine labels on a card's back: two that
 // overlap, one past the back's scroller or over the line under the chart,
 // or a scroller that pans sideways. Empty when all is well.
+// The radar's labels on the card: none covers another, leaves the card or
+// reaches the foot (the stats and "Mais detalhes").
 function radarFaults(card: Locator): Promise<string[]> {
-  return card.locator('.player-card__scroll').evaluate((scroll) => {
+  return card.evaluate((el) => {
     const faults: string[] = []
-    const labels = [...scroll.querySelectorAll('.radar__label')].map((el) => ({ name: el.textContent, box: el.getBoundingClientRect() }))
-    const frame = scroll.getBoundingClientRect()
-    const below = scroll.querySelector('.radar + .player-card__note')?.getBoundingClientRect()
+    const labels = [...el.querySelectorAll('.radar__label')].map((label) => ({ name: label.textContent, box: label.getBoundingClientRect() }))
+    const frame = el.getBoundingClientRect()
+    const foot = el.querySelector('.player-card__foot')?.getBoundingClientRect()
     labels.forEach(({ name, box }, i) => {
       for (const other of labels.slice(i + 1)) {
         const b = other.box
         if (box.left < b.right - 1 && b.left < box.right - 1 && box.top < b.bottom - 1 && b.top < box.bottom - 1) faults.push(`${name} covers ${other.name}`)
       }
       if (box.left < frame.left - 1 || box.right > frame.right + 1) faults.push(`${name} is past the card's edge`)
-      if (below && box.bottom > below.top + 1) faults.push(`${name} covers the line under the chart`)
+      if (foot && box.bottom > foot.top + 1) faults.push(`${name} reaches the foot`)
     })
-    if (scroll.scrollWidth > scroll.clientWidth) faults.push(`the back pans ${scroll.scrollWidth - scroll.clientWidth}px sideways`)
     return faults
   })
 }
@@ -345,12 +343,9 @@ test('shows card v2: the Nota Rakuzan, one size, both series on one scale', asyn
   await expect(corner).toContainText('68')
   await expect(corner).toContainText('Nota Rakuzan')
   await expect(corner).toContainText('Provisória')
+  // One fixed size: a tall card (--card-ratio), the same for every player.
   const front = await size(card)
-  expect(front.height / front.width).toBeCloseTo(88 / 63, 1)
-
-  await card.getByRole('button', { name: 'Desempenho' }).click()
-  await expect(card).toHaveAttribute('data-flipped', 'true')
-  expect(await size(card)).toEqual(front)
+  expect(front.height / front.width).toBeCloseTo(2, 1)
 
   // Ranked first: the label shows its score and, on a standard axis, the real value.
   await expect(card.locator('.radar__label')).toHaveCount(9)
@@ -366,7 +361,10 @@ test('shows card v2: the Nota Rakuzan, one size, both series on one scale', asyn
   await expect.poll(() => radarFaults(card)).toEqual([])
   const views = card.getByRole('group', { name: 'Série' })
   await expect(views.getByRole('button', { name: 'Ranqueadas' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(card).toContainText('Mediana dos seus 200 jogos ranqueados como Jungle')
+  // Which games and how, in the head's tip (a tap elsewhere closes it).
+  const head = card.getByRole('button', { name: 'Desempenho' })
+  await head.click()
+  await expect(page.getByRole('tooltip')).toContainText('Mediana dos seus 200 jogos ranqueados como Jungle')
 
   // The championship series: typed games have no early game, precision or evasion.
   await views.getByRole('button', { name: 'Campeonato' }).click()
@@ -375,8 +373,9 @@ test('shows card v2: the Nota Rakuzan, one size, both series on one scale', asyn
   const precision = card.getByRole('button', { name: /^Precisão:/ })
   await expect(precision).toContainText('—')
   await expect(precision).toHaveAccessibleName(/Campeonato: sem dados/)
-  await expect(card).toContainText('Média dos seus 4 jogos do campeonato como Jungle')
-  await expect(card.getByText('Precisão em destaque · 81 (Ranqueadas)')).toBeVisible()
+  await head.click()
+  await expect(page.getByRole('tooltip')).toContainText('Média dos seus 4 jogos do campeonato como Jungle')
+  await expect(page.getByText('Precisão em destaque · 81 (Ranqueadas)')).toBeVisible()
   expect(await size(card)).toEqual(front)
   expect(await overflow(page)).toBe(0)
 
@@ -385,22 +384,21 @@ test('shows card v2: the Nota Rakuzan, one size, both series on one scale', asyn
   await expect.poll(() => radarFaults(card)).toEqual([])
   await views.getByRole('button', { name: 'Ranqueadas' }).click()
   await expect.poll(() => radarFaults(card)).toEqual([])
-  await expect(card.getByText('65% de vitórias com Nunu e Willump em 20 partidas')).toBeVisible()
+  await expect(page.getByText('65% de vitórias com Nunu e Willump em 20 partidas')).toBeVisible()
   expect(await overflow(page)).toBe(0)
 })
 
-test('leaves farming out for a support, and still says what the axis is', async ({ page, request }) => {
+test('shows farming for a support too, on the mid/top scale', async ({ page, request }) => {
   const id = await playerId(request, 'Jovi')
   await page.goto(`/jogadores/${id}-jovi?de=gen`)
   const card = page.getByRole('article', { name: 'Jovi' })
-  await card.getByRole('button', { name: 'Desempenho' }).click()
   await expect(card.locator('.radar__label')).toHaveCount(9)
-  await expect(card.locator('.radar__series circle')).toHaveCount(8) // a gap, never a 0
-  const farm = card.getByRole('button', { name: 'Farm: Ranqueadas: não se aplica a esta posição', exact: true })
-  await expect(farm).toContainText('—')
-  await expect(farm).toHaveAccessibleDescription(/Suporte: não se aplica\. Eixo padrão/)
+  await expect(card.locator('.radar__series circle')).toHaveCount(9) // farming scores, low as it may be
+  const farm = card.getByRole('button', { name: /^Farm: Ranqueadas \d+, [\d,]+ CS\/min/ })
+  await expect(farm).toContainText('CS/min')
+  await expect(farm).toHaveAccessibleDescription(/Suporte: na escala de mid\/top/)
   await expect(card.getByRole('button', { name: /^Ouro:/ })).toContainText('318 ouro/min')
-  await expect(card.getByText('Visão em destaque · 82 (Ranqueadas)')).toBeVisible()
+  await expect(page.getByText('Visão em destaque · 82 (Ranqueadas)')).toBeVisible()
   await page.mouse.move(0, 0) // no tilt
   await expect.poll(() => radarFaults(card)).toEqual([])
   expect(await overflow(page)).toBe(0)
@@ -414,7 +412,7 @@ test('hides the series switch without championship games', async ({ page, reques
   await card.getByRole('button', { name: 'Desempenho' }).click()
   await expect(card.getByRole('button', { name: /^Farm:/ })).toContainText('74')
   await expect(card.getByRole('group', { name: 'Série' })).toHaveCount(0)
-  await expect(card.getByText('Nenhum jogo do campeonato ainda: só a série das ranqueadas.')).toBeVisible()
+  await expect(card.getByText('Sem jogos do campeonato: só as ranqueadas.')).toBeVisible()
   await expect(page.locator('.overall-line')).toContainText('A Nota Rakuzan sai depois dos seus primeiros jogos do campeonato.')
   expect(await overflow(page)).toBe(0)
 })
@@ -635,7 +633,7 @@ test('turns a card with no Riot account to its championship series', async ({ pa
   await expect(card.locator('.legend')).not.toContainText('Ranqueadas')
   await expect(card.getByRole('group', { name: 'Série' })).toHaveCount(0)
   await expect(card.getByRole('button', { name: /^Luta:/ })).toContainText('70')
-  await expect(card).toContainText('Média dos seus 7 jogos do campeonato como Mid')
+  await expect(page.getByRole('tooltip')).toContainText('Média dos seus 7 jogos do campeonato como Mid')
   expect(await overflow(page)).toBe(0)
 })
 
@@ -644,8 +642,8 @@ test('gives every mini card one size, the Nota in its corner', async ({ page }) 
   const group = page.locator('#gen')
   const cards = group.locator('.mini-card')
   await expect(cards).toHaveCount(6)
-  await expect(group.getByRole('link', { name: /Pitbull Nota Rakuzan 68/ })).toBeVisible()
-  await expect(group.getByRole('link', { name: /Bigode Nota Rakuzan ainda sem valor/ })).toContainText('–')
+  await expect(group.getByRole('link', { name: /^Pitbull Forte em .* Nota Rakuzan 68/ })).toBeVisible()
+  await expect(group.getByRole('link', { name: /^Bigode Forte em .* Nota Rakuzan ainda sem valor/ })).toContainText('–')
   const sizes = await cards.evaluateAll((els) =>
     els.map((el) => `${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`),
   )

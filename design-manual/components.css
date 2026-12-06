@@ -1397,11 +1397,11 @@ dialog.ballot:not([open]) {
   margin-top: var(--space-2);
 }
 
-/* Player card — one fixed size (up to --card-max wide, --card-ratio) for
-   both faces, so a flip never changes it and cards side by side line up.
-   Front: the player, the Nota Rakuzan in the art's corner; back: the radar,
-   champions and highlights, scrolling inside itself between its head and
-   its buttons. --team comes from data. */
+/* Player card — one face, one fixed size (up to --card-max wide, --card-ratio:
+   a tall card) so cards line up and nothing scrolls. The art band holds the
+   Nota Rakuzan in its corner; then the player, the series switch and the
+   radar as the body, and the season stats with "More details" under it.
+   --team comes from data. */
 
 .player-card {
   --team: var(--color-accent);
@@ -1410,53 +1410,40 @@ dialog.ballot:not([open]) {
   perspective: 1200px;
 }
 
+/* Narrower than --card-max (under 372px: the card and its 16px gutters)
+   the card takes --card-narrow-height instead of the ratio: the radar's
+   nine labels keep their size, so the chart needs the room. A height,
+   never a min-height: a min-height would carry over to the width through
+   the ratio and push the card past the viewport. */
+@media (max-width: 371px) {
+  .player-card {
+    aspect-ratio: auto;
+    height: var(--card-narrow-height);
+  }
+}
+
+/* The face: tilts toward the pointer on hover (a foil card). */
 .player-card__tilt {
-  height: 100%;
-  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
-  transform-style: preserve-3d;
-  transition: transform var(--duration-fast) var(--ease-out);
-}
-
-.player-card__inner {
-  display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  height: 100%;
-  transform-style: preserve-3d;
-  transition: transform var(--duration-flip) var(--ease-out);
-}
-
-.player-card[data-flipped] .player-card__inner {
-  transform: rotateY(180deg);
-}
-
-.player-card__face {
   position: relative;
   display: flex;
   flex-direction: column;
-  grid-area: 1 / 1;
   gap: var(--space-3);
+  height: 100%;
   min-height: 0;
   overflow: hidden;
   padding: var(--space-4);
   border: 1px solid color-mix(in srgb, var(--team) 40%, var(--color-line));
   border-radius: var(--radius-lg);
   background:
-    radial-gradient(120% 55% at 50% 0%, color-mix(in srgb, var(--team) 32%, transparent), transparent 70%),
+    radial-gradient(120% 45% at 50% 0%, color-mix(in srgb, var(--team) 32%, transparent), transparent 70%),
     var(--color-surface-1);
   isolation: isolate;
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform var(--duration-fast) var(--ease-out);
 }
 
-.player-card__face--back {
-  transform: rotateY(180deg);
-  background:
-    radial-gradient(120% 40% at 50% 100%, color-mix(in srgb, var(--team) 18%, transparent), transparent 70%),
-    var(--color-surface-1);
-}
-
-/* Light that follows the pointer, like a foil card. */
-.player-card__face--front::after {
+/* Light that follows the pointer. */
+.player-card__tilt::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -1466,12 +1453,12 @@ dialog.ballot:not([open]) {
   transition: opacity var(--duration-fast) var(--ease-out);
 }
 
-.player-card[data-tilting] .player-card__face--front::after {
+.player-card[data-tilting] .player-card__tilt::after {
   opacity: 1;
 }
 
-/* Rakuzan identity: faint half-court lines behind the front's content. */
-.player-card__face--front::before {
+/* Rakuzan identity: faint half-court lines behind the content. */
+.player-card__tilt::before {
   content: "";
   z-index: -1;
   position: absolute;
@@ -1482,11 +1469,11 @@ dialog.ballot:not([open]) {
   pointer-events: none;
 }
 
-/* The art takes what the front's text leaves: the front never scrolls. */
+/* The art band: a fixed share of the card, so every card lays out alike. */
 .player-card__art {
   position: relative;
   display: grid;
-  flex: 1 1 0;
+  flex: 0 0 18%;
   place-items: center;
   min-height: 0;
   overflow: hidden;
@@ -1500,7 +1487,7 @@ dialog.ballot:not([open]) {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 15%;
+  object-position: center 20%;
 }
 
 /* Shown until the champion art loads, or if it fails. */
@@ -1521,7 +1508,7 @@ dialog.ballot:not([open]) {
   pointer-events: none;
 }
 
-/* The corner, FIFA style: the Nota Rakuzan, its label, then the position. */
+/* The corner, FIFA style: the Nota Rakuzan and its label. */
 .player-card__corner {
   z-index: 1;
   position: absolute;
@@ -1532,31 +1519,39 @@ dialog.ballot:not([open]) {
   gap: var(--space-1);
 }
 
+/* The other side: the team tag (or the free agent chip), the position
+   under it — away from the corner, so the short band fits both. */
+.player-card__side {
+  z-index: 1;
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: grid;
+  justify-items: end;
+  gap: var(--space-1);
+  text-align: right;
+}
+
 .player-card__position {
   font: var(--font-title-sm);
   text-transform: uppercase;
 }
 
-.player-card__team {
-  z-index: 1;
-  position: absolute;
-  top: var(--space-3);
-  right: var(--space-3);
-}
-
 /* No champion to show (no Riot account, no games): a silhouette. */
 .player-card__silhouette {
   align-self: end;
-  width: 70%;
+  height: 90%;
   fill: color-mix(in srgb, var(--color-text) 16%, transparent);
 }
 
+/* The main champion, bottom-right: under the side, clear of the corner. */
 .player-card__art-caption {
   z-index: 1;
   position: absolute;
-  inset: auto var(--space-3) var(--space-3);
+  inset: auto var(--space-3) var(--space-2) auto;
   color: var(--color-text);
   font: var(--font-caption);
+  text-align: right;
 }
 
 .player-card__name {
@@ -1575,6 +1570,79 @@ dialog.ballot:not([open]) {
   margin-top: var(--space-1);
   color: var(--color-text-muted);
   font: var(--font-small);
+}
+
+/* The body takes what the art, the player and the foot leave: the radar
+   head, the series switch (or its note) and the radar; never a scroll. */
+.player-card__body {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.player-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.player-card__head-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font: var(--font-title-sm);
+}
+
+.player-card__body .radar {
+  flex: 1 1 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  padding-block-end: 0; /* no spill: it would shrink the chart, which moves the labels, again */
+  justify-items: center;
+}
+
+/* The chart takes the height the body leaves it and its width from the
+   aspect ratio (a definite height, an auto width): it shrinks whole, the
+   labels keep to the polygon and the foot stays below it. The labels may
+   reach past the chart to the card's edge (the radar's width). */
+.player-card__body .radar__chart {
+  grid-row: 2;
+  width: auto;
+  height: 100%;
+}
+
+/* The series switch spans the card: Ranked | Championship. */
+.player-card .segmented {
+  display: flex;
+}
+
+.player-card .segmented__option {
+  flex: 1;
+  justify-content: center;
+}
+
+/* A state in words: no Riot account, not enough data, no championship games. */
+.player-card__note {
+  color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+/* Where the radar would be: the note sits in the middle of that room. */
+.player-card__note--fill {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  text-align: center;
+}
+
+/* The foot: the season stats, then "More details". */
+.player-card__foot {
+  display: grid;
+  gap: var(--space-2);
 }
 
 .player-card__stats {
@@ -1598,73 +1666,6 @@ dialog.ballot:not([open]) {
   margin: 0;
   font: var(--font-score);
   font-variant-numeric: tabular-nums;
-}
-
-.player-card__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.player-card__head > :first-child {
-  font: var(--font-title-sm);
-}
-
-/* What scrolls on a taller face: a thin bar in the surface tokens, and a
-   fade at an edge only where more content hides. */
-.player-card__scroll {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-height: 0;
-  margin-inline: calc(-1 * var(--space-2));
-  padding: var(--space-1) var(--space-2);
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-  border-radius: var(--radius-sm);
-  scrollbar-color: var(--color-border-control) transparent;
-  scrollbar-width: thin;
-}
-
-.player-card__scroll[data-more-below] {
-  -webkit-mask-image: linear-gradient(var(--color-bg) calc(100% - var(--space-8)), transparent);
-  mask-image: linear-gradient(var(--color-bg) calc(100% - var(--space-8)), transparent);
-}
-
-.player-card__scroll[data-more-above] {
-  -webkit-mask-image: linear-gradient(transparent, var(--color-bg) var(--space-8));
-  mask-image: linear-gradient(transparent, var(--color-bg) var(--space-8));
-}
-
-.player-card__scroll[data-more-above][data-more-below] {
-  -webkit-mask-image: linear-gradient(transparent, var(--color-bg) var(--space-8) calc(100% - var(--space-8)), transparent);
-  mask-image: linear-gradient(transparent, var(--color-bg) var(--space-8) calc(100% - var(--space-8)), transparent);
-}
-
-/* The view switch spans the back: Ranked | Championship. */
-.player-card .segmented {
-  display: flex;
-}
-
-.player-card .segmented__option {
-  flex: 1;
-  justify-content: center;
-}
-
-/* A state in words: no Riot account, not enough data, the view's games. */
-.player-card__note {
-  color: var(--color-text-muted);
-  font: var(--font-small);
-}
-
-/* The back's buttons stay below what scrolls: details, then flip. */
-.player-card__actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  gap: var(--space-2);
 }
 
 .player-card__flip {
@@ -1855,7 +1856,7 @@ dialog.ballot:not([open]) {
 
 .radar__chart {
   position: relative;
-  aspect-ratio: 300 / 260;
+  aspect-ratio: 1;
 }
 
 .radar__chart svg {
@@ -1922,12 +1923,19 @@ dialog.ballot:not([open]) {
   stroke: var(--series);
 }
 
-/* An axis label: its name, the focused series' score and, on a standard
-   axis, the headline's real value. Anchored on the side facing out. */
+/* An axis label: its name and the focused series' score on one line and,
+   on a standard axis, the headline's real value under them. Anchored on
+   the side facing out. As wide as its words (max-content: an absolute box
+   would otherwise shrink to the chart's edge), up to the room the script
+   gives it — to the radar's edge, past the chart on the card. */
 .radar__label {
   position: absolute;
   display: grid;
-  justify-items: center;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: var(--space-1);
+  width: max-content;
   padding: 2px var(--space-1);
   border: 0;
   border-radius: var(--radius-sm);
@@ -1940,12 +1948,12 @@ dialog.ballot:not([open]) {
 }
 
 .radar__label[data-side="start"] {
-  justify-items: start;
+  justify-content: start;
   text-align: left;
 }
 
 .radar__label[data-side="end"] {
-  justify-items: end;
+  justify-content: end;
   text-align: right;
 }
 
@@ -1966,6 +1974,7 @@ dialog.ballot:not([open]) {
 }
 
 .radar__label-value {
+  grid-column: 1 / -1;
   color: var(--color-text-muted);
   font: var(--font-chip);
 }
@@ -2147,6 +2156,46 @@ dialog.ballot:not([open]) {
   position: absolute;
   top: var(--space-2);
   right: var(--space-2);
+}
+
+/* The nickname with the mini radar beside it: the radar's shape alone, in
+   the focused series' color, about twice the line's height; hidden where
+   the name would lose room (below 360px). */
+.mini-card__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.mini-card__title .mini-card__name {
+  min-width: 0;
+}
+
+.mini-radar {
+  flex: none;
+  width: 2.5em;
+  height: 2.5em;
+}
+
+.mini-radar__ring {
+  fill: none;
+  stroke: var(--color-border-control);
+  stroke-width: 1;
+}
+
+.mini-radar__shape {
+  fill: color-mix(in srgb, var(--series) 35%, transparent);
+  stroke: var(--series);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 359px) {
+  .mini-radar {
+    display: none;
+  }
 }
 
 .mini-card .tag {

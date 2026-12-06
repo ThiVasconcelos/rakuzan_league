@@ -38,9 +38,11 @@ interface Props {
 }
 
 // The chart's box in SVG units; the polygon's radius and where labels sit.
+// Square, with 63 units past the top and bottom labels: what a two-line
+// label needs when the card sizes the chart by its height.
 const WIDTH = 300
-const HEIGHT = 260
-const RADIUS = 72
+const HEIGHT = 300
+const RADIUS = 80
 const LABEL_AT = RADIUS + 7
 const RINGS = [0.25, 0.5, 0.75, 1]
 const SERIES_COLOR: Record<View, string> = { ranked: '--color-series-1', league: '--color-series-2' }
@@ -194,6 +196,28 @@ export function Radar({ axes, series, focus, shown, replay = '', caption, headin
   )
 }
 
+// The mini card's radar (design-manual → Mini card): the shape alone in the
+// series' color, with the outer ring; a null score breaks the outline. The
+// summary of the strongest axes is its accessible name and its hover text.
+export function MiniRadar({ view, scores, summary }: { view: View; scores: (number | null)[]; summary: string }) {
+  const n = scores.length
+  const r = 20
+  const known = scores.flatMap((s, i) => (s === null ? [] : [at(i, n, (r * s) / 100)]))
+  return (
+    <svg
+      className="mini-radar"
+      viewBox={`${-r - 2} ${-r - 2} ${2 * r + 4} ${2 * r + 4}`}
+      role="img"
+      aria-label={summary}
+      style={{ '--series': `var(${SERIES_COLOR[view]})` } as CSSProperties}
+    >
+      <title>{summary}</title>
+      <polygon className="mini-radar__ring" points={points(scores.map((_, i) => at(i, n, r)))} />
+      {known.length >= 3 && <polygon className="mini-radar__shape" points={points(known)} />}
+    </svg>
+  )
+}
+
 // An axis label around the chart, anchored on the side facing out, as a
 // button that opens the axis's tip.
 function AxisLabel({ axis, index, count }: { axis: RadarAxis; index: number; count: number }) {
@@ -208,12 +232,16 @@ function AxisLabel({ axis, index, count }: { axis: RadarAxis; index: number; cou
   const anchorX = side === 'start' ? 0 : side === 'end' ? -1 : -0.5
   const anchorY = sin > 0.6 ? 0 : sin < -0.6 ? -1 : -0.5
   const left = ((x + WIDTH / 2) / WIDTH) * 100
-  // Never past the chart's edge: the width left on the side it grows to.
-  const room = side === 'start' ? 100 - left : side === 'end' ? left : 2 * Math.min(left, 100 - left)
+  // Never past the radar's edge: the width left on the side it grows to,
+  // from its point to the edge of the radar (the container: 100cqw), which
+  // the chart sits centered in — wider than the chart on the card.
+  const toRight = `calc(50cqw + ${(50 - left).toFixed(2)}%)`
+  const toLeft = `calc(50cqw + ${(left - 50).toFixed(2)}%)`
+  const room = side === 'start' ? toRight : side === 'end' ? toLeft : `calc(2 * min(${toLeft}, ${toRight}))`
   const style = {
     left: `${left}%`,
     top: `${((y + HEIGHT / 2) / HEIGHT) * 100}%`,
-    maxWidth: `${room}%`,
+    maxWidth: room,
     '--anchor-x': `${anchorX * 100}%`,
     '--anchor-y': `${anchorY * 100}%`,
   } as CSSProperties

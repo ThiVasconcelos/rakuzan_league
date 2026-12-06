@@ -163,6 +163,14 @@ export interface PlayerSummary extends CardFront {
   substitute: boolean // on the team as a substitute
   linked: boolean // a Discord user has claimed the player
   role: PlayerRole
+  radar: FrontRadar | null // the mini card's radar: the series the big card focuses first
+}
+
+// A series' scores in radar order (AXES), null where the axis shows
+// nothing — the shape alone, for the mini card (design-manual → Mini card).
+export interface FrontRadar {
+  view: View
+  scores: (number | null)[]
 }
 
 // The players list: every team in standings order (one with no approved

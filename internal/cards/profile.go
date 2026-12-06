@@ -22,6 +22,40 @@ type Front struct {
 	MainChampion *Champion `json:"mainChampion"`
 	Overall      Overall   `json:"overall"`
 	Role         Role      `json:"role"`
+	// Radar feeds the mini card's small radar (design-manual → Mini card):
+	// the series the big card focuses first; null without a value anywhere.
+	Radar *FrontRadar `json:"radar"`
+}
+
+// FrontRadar is a series' scores in radar order (Axes), null where the
+// axis shows nothing: the shape alone, for the mini card.
+type FrontRadar struct {
+	View   View   `json:"view"`
+	Scores []*int `json:"scores"`
+}
+
+// frontRadar picks the series the big card focuses first — ranked when it
+// has a value, else the championship — or nil when neither has one.
+func frontRadar(ranked, league *AxisSeries) *FrontRadar {
+	for _, s := range []struct {
+		view   View
+		series *AxisSeries
+	}{{ViewRanked, ranked}, {ViewLeague, league}} {
+		if s.series == nil {
+			continue
+		}
+		r := &FrontRadar{View: s.view, Scores: make([]*int, len(Axes))}
+		any := false
+		for i, a := range Axes {
+			if v := s.series.Values[a]; v != nil {
+				r.Scores[i], any = ptr(v.Score), true
+			}
+		}
+		if any {
+			return r
+		}
+	}
+	return nil
 }
 
 // Fronts returns the card front of each player of the current season, by
@@ -56,11 +90,17 @@ func Fronts(ctx context.Context, db *sql.DB, players []league.SeasonPlayer) (map
 			return nil, err
 		}
 	}
+	axes := map[int64]*AxisSeries{} // the ranked series, for the mini radar
 	for _, s := range linked {
 		f, played, err := front(ctx, db, s)
 		if err != nil {
 			return nil, err
 		}
+		rows, err := rankedRows(ctx, db, s.puuid, s.queue)
+		if err != nil {
+			return nil, err
+		}
+		axes[s.playerID] = RankedAxes(Bench(), rows, s.position)
 		out[s.playerID], ranked[s.playerID], lane[s.playerID] = f, played, s.position
 	}
 	seasonID, err := league.CurrentSeasonID(ctx, db)
@@ -74,6 +114,7 @@ func Fronts(ctx context.Context, db *sql.DB, players []league.SeasonPlayer) (map
 	for id, f := range out {
 		f.Overall = champ.overall(id, "")
 		f.Role = roleOf(champ.played(id), champ.positions[id], roster[id], ranked[id], lane[id])
+		f.Radar = frontRadar(axes[id], champ.series(id, ""))
 		out[id] = f
 	}
 	return out, nil
