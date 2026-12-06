@@ -2074,6 +2074,26 @@
                 </div>
                 <div class="panel-actions"><button class="btn btn--primary btn--sm" type="button">Read match</button><span class="panel-status" role="status"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Match read</span></div>
               </form>
+              <div class="panel-form game-file">
+                <span class="series-edit__label">Game file</span>
+                <p class="text-muted">A player of the game exports the file from the client; the server reads the ten players and shows the scoreboard before saving.</p>
+                <label class="file-drop"><span class="file-drop__mark" aria-hidden="true">+</span><span class="file-drop__text">Drop game 1's file here</span><span class="file-drop__hint">or click to choose (.json)</span><input class="sr-only" type="file" accept=".json" aria-label="Choose game 1's file" /></label>
+                <div class="file-preview" role="group" aria-label="Preview of rakuzan-partida-7001.json">
+                  <p class="file-preview__meta">File rakuzan-partida-7001.json · Blue side: Geralmente é Noob · Winner: Geralmente é Noob · Duration: 32:15 · Sat 12/12 19:00</p>
+                  <ul class="notice notice--warning file-preview__problems"><li>Stranger#BR1 is on neither roster.</li></ul>
+                  <div class="table-scroll" role="region" aria-label="Lines read from the file" tabindex="0">
+                    <table class="table file-preview__table">
+                      <caption class="sr-only">Lines read from the file</caption>
+                      <thead><tr><th scope="col">Player</th><th scope="col">Champion</th><th scope="col">Kills</th><th scope="col">Deaths</th><th scope="col">Assists</th><th scope="col">CS</th><th scope="col">Gold</th><th scope="col">Damage</th><th scope="col">Vision</th></tr></thead>
+                      <tbody>
+                        <tr><th scope="row"><span class="file-preview__who"><span class="tag" aria-hidden="true" style="--team: #c8aa6e; --team-fg: #1c1c1c">GEN</span>Pitbull<span class="text-muted">Jungle</span></span></th><td>Vel'Koz</td><td>7</td><td>2</td><td>9</td><td>241</td><td>14,200</td><td>26,100</td><td>22</td></tr>
+                        <tr><th scope="row"><span class="file-preview__who"><span class="tag" aria-hidden="true" style="--team: #f0a0c0; --team-fg: #1c1c1c">JDG</span>Gala<span class="text-muted">Bot</span></span></th><td>Jinx</td><td>3</td><td>5</td><td>4</td><td>230</td><td>12,900</td><td>21,000</td><td>19</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="panel-actions"><button class="btn btn--primary btn--sm" type="button" disabled>Confirm game 1</button><button class="btn btn--ghost btn--sm" type="button">Discard</button></div>
+                </div>
+              </div>
               <div class="box-score">
                 <span class="series-edit__label">Box score</span>
                 <p class="box-score__meta">BR1_3310192592 · Ranked Solo/Duo · 31:42 · Sat 05/12 19:02</p>

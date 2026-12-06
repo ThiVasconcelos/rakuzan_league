@@ -6,6 +6,7 @@ import { TeamTag } from '../components/TeamTag'
 import { formatNumber } from '../format'
 import { admin, type ChampionKey, codeOf, type ErrorCode, type GameStats, type ScoreboardInput, type SeriesGame } from './api'
 import { type Action, type Run, useAction } from './action'
+import { GameFile } from './GameFile'
 import { ActionStatus, LoadError } from './Panel'
 
 // A played series' championship games for the player cards, typed from the
@@ -131,9 +132,10 @@ interface Props {
   series: Series
   teamA: Team
   teamB: Team
+  timeZone: string
 }
 
-export function GamesEditor({ series, teamA, teamB }: Props) {
+export function GamesEditor({ series, teamA, teamB, timeZone }: Props) {
   const { t, i18n } = useTranslation('admin')
   const { t: tc } = useTranslation()
   const id = useId()
@@ -338,6 +340,7 @@ export function GamesEditor({ series, teamA, teamB }: Props) {
               {t(stored.source === 'riot' ? 'games.fromRiot' : 'games.typed', { match: stored.matchId ?? '' })}
             </p>
           )}
+          <GameFile key={number} seriesId={series.id} number={number} teams={[teamA, teamB]} timeZone={timeZone} onSaved={landed} />
           <form className="panel-form" onSubmit={save} noValidate aria-label={t('games.game', { n: n(number) })}>
             {sides(draft.blue, (blue) => setDraft((d) => ({ ...d, blue })), 'blueSide')}
             {sides(draft.winner, (winner) => setDraft((d) => ({ ...d, winner })), 'winner')}

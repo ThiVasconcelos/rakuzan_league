@@ -1174,6 +1174,21 @@ here, never inline on public pages.
   with Save and Remove. Each part opens with the presidents' words on it
   (`.series-edit__words`): each team's confirmation or "waiting", a warning
   line when they differ, and "Use" to take one as the draft.
+- **Game file (`.game-file`, in the games part):** for the chosen game, a
+  drop zone (`.file-drop`: dashed, the plus icon, "Drop game 1's file
+  here" and "or click to choose"; it lights up on hover, drag-over and
+  focus; the hidden file input is the accessible control) for the match a
+  player exported from the client (`tools/eog`). The server maps the
+  file's ten Riot IDs to the rosters and the preview (`.file-preview`)
+  shows the file's name, blue side, winner, duration and date, the
+  problems as a `warning` notice list (a Riot ID on neither roster, a side
+  with both teams, two players at one lane, not ten players, a bad
+  duration), and the ten lines in a `.table` inside a `.table-scroll`
+  (tag, nickname and lane, champion, the seven numbers). "Confirm game 1"
+  (primary `sm`) stores it — disabled while a problem stands — and
+  "Discard" drops the preview; "Game 1 saved from the file" is the status.
+  A file that is not a match says so under the zone. The typed form
+  stays below as the other way in.
 - **Pairings editor (`.pairings-edit`, admin):** who plays whom in a
   regular season round (docs/league_rules.md, Changing a round's
   pairings). Under each round's title, before its series cards, "Edit

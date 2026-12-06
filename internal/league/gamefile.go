@@ -1,0 +1,301 @@
+package league
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
+)
+
+// A game file (docs/league_rules.md, Championship games — "Game files"): a
+// match the LoL client exported (tools/eog) or a match-v5 detail, which an
+// admin uploads for a game while no Riot key can read the league's custom
+// games. Its ten lines are mapped to the two rosters by Riot ID (or PUUID)
+// and stored as a typed scoreboard: the file itself is never kept.
+
+// ErrInvalidGameFile means the upload is not a match the parser knows.
+var ErrInvalidGameFile = errors.New("league: not a game file")
+
+// GameFile is what the parser reads from either format.
+type GameFile struct {
+	GameID   string
+	Duration int       // seconds
+	PlayedAt time.Time // zero when the file does not say
+	Custom   bool      // a custom game (the league's), as the file says
+	Lines    []FileLine
+}
+
+// FileLine is one participant of the file. Position is "" when the file
+// does not say.
+type FileLine struct {
+	RiotID                                                string // Name#TAG, "" when the file lacks it
+	PUUID                                                 string
+	Blue                                                  bool
+	Win                                                   bool
+	ChampionID                                            int
+	Position                                              Position
+	Kills, Deaths, Assists, CS, Gold, Damage, VisionScore int
+}
+
+// Problem is why a file's line could not become a scoreboard line; the
+// admin reads them on the preview.
+type Problem struct {
+	Code   string `json:"code"`   // unknown_player, side_mixed, position_clash, lines_count, duration, not_custom
+	RiotID string `json:"riotId"` // the line's Riot ID, when the problem is about one
+}
+
+// lcuMatch is the client's match format (tools/eog/export-last-game.ps1).
+type lcuMatch struct {
+	GameID       json.Number `json:"gameId"`
+	GameDuration int         `json:"gameDuration"`
+	GameCreation int64       `json:"gameCreation"`
+	GameType     string      `json:"gameType"`
+	Participants []struct {
+		ParticipantID int `json:"participantId"`
+		TeamID        int `json:"teamId"`
+		ChampionID    int `json:"championId"`
+		Stats         struct {
+			Win                         bool `json:"win"`
+			Kills                       int  `json:"kills"`
+			Deaths                      int  `json:"deaths"`
+			Assists                     int  `json:"assists"`
+			TotalMinionsKilled          int  `json:"totalMinionsKilled"`
+			NeutralMinionsKilled        int  `json:"neutralMinionsKilled"`
+			GoldEarned                  int  `json:"goldEarned"`
+			TotalDamageDealtToChampions int  `json:"totalDamageDealtToChampions"`
+			VisionScore                 int  `json:"visionScore"`
+		} `json:"stats"`
+		Timeline struct {
+			Lane string `json:"lane"`
+			Role string `json:"role"`
+		} `json:"timeline"`
+	} `json:"participants"`
+	ParticipantIdentities []struct {
+		ParticipantID int `json:"participantId"`
+		Player        struct {
+			PUUID    string `json:"puuid"`
+			GameName string `json:"gameName"`
+			TagLine  string `json:"tagLine"`
+		} `json:"player"`
+	} `json:"participantIdentities"`
+}
+
+// v5Match is the Riot API's match-v5 detail, the format the collection
+// stores and a tournament-code game would come in.
+type v5Match struct {
+	Metadata struct {
+		MatchID string `json:"matchId"`
+	} `json:"metadata"`
+	Info struct {
+		GameDuration int    `json:"gameDuration"`
+		GameCreation int64  `json:"gameCreation"`
+		GameType     string `json:"gameType"`
+		Participants []struct {
+			PUUID                       string `json:"puuid"`
+			RiotIDGameName              string `json:"riotIdGameName"`
+			RiotIDTagline               string `json:"riotIdTagline"`
+			TeamID                      int    `json:"teamId"`
+			Win                         bool   `json:"win"`
+			ChampionID                  int    `json:"championId"`
+			TeamPosition                string `json:"teamPosition"`
+			Kills                       int    `json:"kills"`
+			Deaths                      int    `json:"deaths"`
+			Assists                     int    `json:"assists"`
+			TotalMinionsKilled          int    `json:"totalMinionsKilled"`
+			NeutralMinionsKilled        int    `json:"neutralMinionsKilled"`
+			GoldEarned                  int    `json:"goldEarned"`
+			TotalDamageDealtToChampions int    `json:"totalDamageDealtToChampions"`
+			VisionScore                 int    `json:"visionScore"`
+		} `json:"participants"`
+	} `json:"info"`
+}
+
+// ParseGameFile reads a game file in either format. ErrInvalidGameFile
+// when neither fits (no participants).
+func ParseGameFile(data []byte) (GameFile, error) {
+	var v5 v5Match
+	if json.Unmarshal(data, &v5) == nil && len(v5.Info.Participants) > 0 {
+		f := GameFile{GameID: v5.Metadata.MatchID, Duration: v5.Info.GameDuration, Custom: v5.Info.GameType == "CUSTOM_GAME"}
+		if v5.Info.GameCreation > 0 {
+			f.PlayedAt = time.UnixMilli(v5.Info.GameCreation).UTC()
+		}
+		for _, p := range v5.Info.Participants {
+			f.Lines = append(f.Lines, FileLine{
+				RiotID: riotID(p.RiotIDGameName, p.RiotIDTagline), PUUID: p.PUUID, Blue: p.TeamID == 100, Win: p.Win,
+				ChampionID: p.ChampionID, Position: filePosition(p.TeamPosition, ""),
+				Kills: p.Kills, Deaths: p.Deaths, Assists: p.Assists, CS: p.TotalMinionsKilled + p.NeutralMinionsKilled,
+				Gold: p.GoldEarned, Damage: p.TotalDamageDealtToChampions, VisionScore: p.VisionScore,
+			})
+		}
+		return f, nil
+	}
+	var lcu lcuMatch
+	if err := json.Unmarshal(data, &lcu); err != nil || len(lcu.Participants) == 0 {
+		return GameFile{}, ErrInvalidGameFile
+	}
+	f := GameFile{GameID: lcu.GameID.String(), Duration: lcu.GameDuration, Custom: lcu.GameType == "CUSTOM_GAME"}
+	if lcu.GameCreation > 0 {
+		f.PlayedAt = time.UnixMilli(lcu.GameCreation).UTC()
+	}
+	who := map[int]FileLine{}
+	for _, id := range lcu.ParticipantIdentities {
+		who[id.ParticipantID] = FileLine{RiotID: riotID(id.Player.GameName, id.Player.TagLine), PUUID: id.Player.PUUID}
+	}
+	for _, p := range lcu.Participants {
+		l := who[p.ParticipantID]
+		l.Blue, l.Win, l.ChampionID = p.TeamID == 100, p.Stats.Win, p.ChampionID
+		l.Position = filePosition(p.Timeline.Lane, p.Timeline.Role)
+		l.Kills, l.Deaths, l.Assists = p.Stats.Kills, p.Stats.Deaths, p.Stats.Assists
+		l.CS, l.Gold, l.Damage, l.VisionScore = p.Stats.TotalMinionsKilled+p.Stats.NeutralMinionsKilled,
+			p.Stats.GoldEarned, p.Stats.TotalDamageDealtToChampions, p.Stats.VisionScore
+		f.Lines = append(f.Lines, l)
+	}
+	return f, nil
+}
+
+func riotID(name, tag string) string {
+	if name == "" || tag == "" {
+		return ""
+	}
+	return name + "#" + tag
+}
+
+// filePosition maps Riot's lane words to a Position: match-v5's
+// teamPosition (TOP … UTILITY), or the client's lane and role (BOTTOM with
+// DUO_SUPPORT is the support). Anything else is unknown.
+func filePosition(lane, role string) Position {
+	switch lane {
+	case "TOP":
+		return "top"
+	case "JUNGLE":
+		return "jungle"
+	case "MIDDLE", "MID":
+		return "mid"
+	case "BOTTOM", "BOT":
+		if role == "DUO_SUPPORT" {
+			return "support"
+		}
+		return "bot"
+	case "UTILITY", "SUPPORT":
+		return "support"
+	}
+	return ""
+}
+
+// rosterPlayer is an approved player of one of the series' teams.
+type rosterPlayer struct {
+	id       int64
+	nickname string
+	team     int64
+	position Position
+}
+
+// ImportGameFile maps a game file to the series' rosters and, unless
+// preview, stores it as game number's scoreboard. The game comes back as
+// it would be stored (nicknames from the rosters) with the problems found;
+// with any problem nothing is stored.
+func ImportGameFile(ctx context.Context, db *sql.DB, seriesID int64, number int, f GameFile, now time.Time, preview bool) (SeriesGame, []Problem, error) {
+	l, err := locate(ctx, db, seriesID)
+	if err != nil {
+		return SeriesGame{}, nil, err
+	}
+	if err := l.gameSlot(number); err != nil {
+		return SeriesGame{}, nil, err
+	}
+	a, b, err := l.sides()
+	if err != nil {
+		return SeriesGame{}, nil, err
+	}
+	byKey, byPUUID, err := rosterIndex(ctx, db, a, b)
+	if err != nil {
+		return SeriesGame{}, nil, err
+	}
+	problems := []Problem{}
+	if len(f.Lines) != 2*TeamLines {
+		problems = append(problems, Problem{Code: "lines_count"})
+	}
+	if f.Duration < GameMinDuration || f.Duration > GameMaxDuration {
+		problems = append(problems, Problem{Code: "duration"})
+	}
+	g := SeriesGame{Number: number, Duration: f.Duration, PlayedAt: Instant(l.playedAt(f.PlayedAt, now))}
+	sides := map[bool]int64{}
+	taken := map[int64]map[Position]bool{a: {}, b: {}}
+	var winner int64
+	for _, fl := range f.Lines {
+		rp, ok := byPUUID[fl.PUUID]
+		if !ok || fl.PUUID == "" {
+			rp, ok = byKey[riot.IDKey(fl.RiotID)]
+		}
+		if !ok {
+			problems = append(problems, Problem{Code: "unknown_player", RiotID: fl.RiotID})
+			continue
+		}
+		if team, seen := sides[fl.Blue]; seen && team != rp.team {
+			problems = append(problems, Problem{Code: "side_mixed", RiotID: fl.RiotID})
+		}
+		sides[fl.Blue] = rp.team
+		if fl.Win {
+			winner = rp.team
+		}
+		position := fl.Position
+		if position == "" || taken[rp.team][position] {
+			position = rp.position
+		}
+		if position == "" || position == "substitute" || taken[rp.team][position] {
+			problems = append(problems, Problem{Code: "position_clash", RiotID: fl.RiotID})
+			continue
+		}
+		taken[rp.team][position] = true
+		g.Lines = append(g.Lines, GameLine{PlayerID: rp.id, Nickname: rp.nickname, TeamID: rp.team, Position: position,
+			ChampionID: fl.ChampionID, Kills: fl.Kills, Deaths: fl.Deaths, Assists: fl.Assists, CS: fl.CS,
+			Gold: fl.Gold, Damage: fl.Damage, VisionScore: fl.VisionScore})
+	}
+	g.BlueTeamID, g.WinnerTeamID = sides[true], winner
+	if len(g.Lines) == 2*TeamLines {
+		SetShares(g.Lines)
+		sortLines(g)
+	}
+	if len(problems) > 0 || preview {
+		return g, problems, nil
+	}
+	sb := Scoreboard{BlueTeamID: g.BlueTeamID, WinnerTeamID: g.WinnerTeamID, Duration: g.Duration, PlayedAt: f.PlayedAt, Lines: g.Lines}
+	saved, err := SaveScoreboard(ctx, db, seriesID, number, sb, now)
+	return saved, problems, err
+}
+
+// rosterIndex indexes the approved players of two teams by Riot ID key and
+// by PUUID.
+func rosterIndex(ctx context.Context, db *sql.DB, a, b int64) (byKey, byPUUID map[string]rosterPlayer, err error) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT p.id, p.nickname, r.team_id, COALESCE(r.position, ''), COALESCE(p.riot_game_name, ''),
+			COALESCE(p.riot_tag_line, ''), COALESCE(p.puuid, '')
+		FROM players p JOIN roster_entries r ON r.player_id = p.id AND r.status = 'approved'
+		WHERE r.team_id IN (?, ?)`, a, b)
+	if err != nil {
+		return nil, nil, fmt.Errorf("load rosters for a game file: %w", err)
+	}
+	defer rows.Close()
+	byKey, byPUUID = map[string]rosterPlayer{}, map[string]rosterPlayer{}
+	for rows.Next() {
+		var (
+			rp                  rosterPlayer
+			position, name, tag string
+			puuid               string
+		)
+		if err := rows.Scan(&rp.id, &rp.nickname, &rp.team, &position, &name, &tag, &puuid); err != nil {
+			return nil, nil, err
+		}
+		rp.position = Position(position)
+		if id := riotID(name, tag); id != "" {
+			byKey[riot.IDKey(id)] = rp
+		}
+		if puuid != "" {
+			byPUUID[puuid] = rp
+		}
+	}
+	return byKey, byPUUID, rows.Err()
+}

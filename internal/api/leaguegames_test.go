@@ -262,3 +262,81 @@ func TestAdminAttachMatch(t *testing.T) {
 		t.Errorf("%d games written by refused attaches", n)
 	}
 }
+
+// A game file (the client's match export) previews, then stores a game;
+// an unknown Riot ID is a problem that stores nothing.
+func TestAdminGameFile(t *testing.T) {
+	h := newAdminHarness(t)
+	if status, _ := h.send(http.MethodPut, jdgVsMDP+"/result", `{"scoreA": 2, "scoreB": 1}`, h.nelly); status != http.StatusNoContent {
+		t.Fatal("result not recorded")
+	}
+	ids := map[string]string{}
+	for _, team := range []string{jdgID, mdpID} {
+		for _, id := range h.rosterIDs(team)[:5] {
+			name := fmt.Sprintf("Player %d", id)
+			if _, err := h.db.Exec(`UPDATE players SET riot_game_name = ?, riot_tag_line = 'tag', puuid = NULL WHERE id = ?`, name, id); err != nil {
+				t.Fatal(err)
+			}
+			ids[team] += fmt.Sprintf(`,%d:%s`, id, name)
+		}
+	}
+	file := func(stranger bool) string {
+		var parts, who []string
+		n := 0
+		lanes := []string{"TOP", "JUNGLE", "MIDDLE", "BOTTOM", "BOTTOM"}
+		roles := []string{"SOLO", "NONE", "SOLO", "DUO_CARRY", "DUO_SUPPORT"}
+		for side, team := range []string{jdgID, mdpID} {
+			for i, id := range h.rosterIDs(team)[:5] {
+				n++
+				name := fmt.Sprintf("Player %d", id)
+				if stranger && n == 7 {
+					name = "Stranger"
+				}
+				parts = append(parts, fmt.Sprintf(`{"participantId": %d, "teamId": %d, "championId": %d, "stats": {"win": %t, "kills": 2, "deaths": 3,
+					"assists": 4, "totalMinionsKilled": 180, "neutralMinionsKilled": 20, "goldEarned": 10000, "totalDamageDealtToChampions": 15000,
+					"visionScore": 20}, "timeline": {"lane": %q, "role": %q}}`, n, 100+100*side, n, side == 0, lanes[i], roles[i]))
+				who = append(who, fmt.Sprintf(`{"participantId": %d, "player": {"puuid": "", "gameName": %q, "tagLine": "tag"}}`, n, name))
+			}
+		}
+		return fmt.Sprintf(`{"gameId": 7001, "gameDuration": 1935, "gameCreation": 1797112800000, "gameType": "CUSTOM_GAME",
+			"participants": [%s], "participantIdentities": [%s]}`, strings.Join(parts, ","), strings.Join(who, ","))
+	}
+	path := jdgVsMDPGames + "/1/file"
+	status, body := h.send(http.MethodPost, path+"?preview=1", file(false), h.nelly)
+	if status != http.StatusOK || body["saved"] != false || len(body["problems"].([]any)) != 0 ||
+		len(body["game"].(map[string]any)["players"].([]any)) != 10 || h.count(`SELECT COUNT(*) FROM series_games`) != 0 {
+		t.Fatalf("preview = %d %v", status, body)
+	}
+	status, body = h.send(http.MethodPost, path, file(true), h.nelly)
+	if status != http.StatusConflict || body["error"] != "game_file_mismatch" || len(body["problems"].([]any)) != 1 ||
+		body["problems"].([]any)[0].(map[string]any)["riotId"] != "Stranger#tag" || h.count(`SELECT COUNT(*) FROM series_games`) != 0 {
+		t.Errorf("stranger = %d %v", status, body)
+	}
+	status, body = h.send(http.MethodPost, path, file(false), h.nelly)
+	if status != http.StatusOK || body["saved"] != true || h.count(`SELECT COUNT(*) FROM series_games WHERE number = 1 AND match_id IS NULL`) != 1 {
+		t.Fatalf("save = %d %v", status, body)
+	}
+	if n := h.count(`SELECT COUNT(*) FROM audit_log WHERE action = 'series.game.file' AND subject = 'series:1'`); n != 1 {
+		t.Errorf("%d audit entries, want 1", n)
+	}
+	for _, tt := range []struct {
+		name, body string
+		status     int
+		code       string
+	}{
+		{"not a file", `{"hello": 1}`, http.StatusBadRequest, "invalid_game_file"},
+		{"not json", `nope`, http.StatusBadRequest, "invalid_game_file"},
+		{"beyond the best-of", file(false), http.StatusBadRequest, codeInvalidGameNumber},
+	} {
+		p := path
+		if tt.name == "beyond the best-of" {
+			p = jdgVsMDPGames + "/4/file"
+		}
+		if status, body := h.send(http.MethodPost, p, tt.body, h.nelly); status != tt.status || body["error"] != tt.code {
+			t.Errorf("%s: %d %v, want %d %s", tt.name, status, body, tt.status, tt.code)
+		}
+	}
+	if status, _ := h.send(http.MethodPost, path, file(false), h.other); status != http.StatusForbidden {
+		t.Errorf("not an admin: %d, want 403", status)
+	}
+}

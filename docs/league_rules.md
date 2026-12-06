@@ -769,6 +769,19 @@ result**, which stays the admin's and the presidents' (Results).
   champion, position, K/D/A, CS, gold, damage to champions and vision
   score. Kill participation and damage share are computed from the ten
   lines.
+- **Game files (decided 2026-12-06, permanent):** while no key reads the
+  league's custom games — and after, as the fallback when the Tournament
+  API fails — a player of the game exports the match from the LoL client
+  with `tools/eog/export-last-game.ps1` (the client's own match history,
+  which has custom games; replay files lost their stats in patch 13.20)
+  and sends the file to an admin, who drops it on the game in the series
+  editor. The server reads the client's match JSON (or a match-v5
+  detail), maps the ten Riot IDs (or PUUIDs) to the two approved rosters
+  — case-insensitively, a position from the file's lane and role, else
+  the roster's — and shows the scoreboard with any problem (a Riot ID on
+  neither roster, a side with both teams, two players at one lane, not
+  ten players, a bad duration) before the admin confirms; it is stored as
+  a typed scoreboard and the file is never kept. The typed form stays.
 - **Later — a Riot match:** once tournament codes exist (a Production key),
   an admin attaches the game's match ID (or the code's callback does). Its
   full stats then fill the card, the details panel and the game's
@@ -783,7 +796,7 @@ result**, which stays the admin's and the presidents' (Results).
 - **Consent:** the join and claim pages say that championship game stats
   are public on the site.
 - Every write is in the audit log (`series.game.scoreboard`,
-  `series.game.match`, `series.game.delete`). Presidents typing their own
+  `series.game.file`, `series.game.match`, `series.game.delete`). Presidents typing their own
   lines, with the other president confirming, is a follow-up.
 
 API (the first route is public; the others admin only, same origin, JSON
@@ -795,6 +808,7 @@ body; `SeriesGame` below):
 | `GET /api/admin/series/{id}/games` | the same, for the admin panel |
 | `PUT /api/admin/series/{id}/games/{n}/scoreboard` | 200 `SeriesGame`; body `{blueTeamId, winnerTeamId, duration, playedAt \| null, players: [{playerId, teamId, position, championId, kills, deaths, assists, cs, gold, damage, visionScore}]}` (10 lines); `playedAt` null takes the series' agreed time, else now |
 | `PUT /api/admin/series/{id}/games/{n}/match` | 200 `SeriesGame`; body `{matchId}` — `BR1_<digits>` (prefix in any case) or the digits alone |
+| `POST /api/admin/series/{id}/games/{n}/file[?preview=1]` | body: the game file (the client's match JSON or a match-v5 detail, ≤ 4 MB). 200 `{game: SeriesGame, problems: [{code, riotId}], saved}` — with `preview=1` nothing is stored; without it the game is stored when there is no problem, else 409 `game_file_mismatch` with the problems. 400 `invalid_game_file` when the body is not a match |
 | `DELETE /api/admin/series/{id}/games/{n}` | 204 |
 | `GET /api/admin/champions` | `{champions: [{key: 266, id: "Aatrox", name: "Aatrox"}]}`, from the embedded Data Dragon list, for the scoreboard's picker |
 
@@ -806,7 +820,7 @@ null}]}` — the two shares in percent with one decimal.
 
 Errors: 400 `invalid_series_id`, `invalid_game_number` (outside 1 to the
 series' best-of), `invalid_body`, `invalid_scoreboard`,
-`invalid_match_id`; 404 `series_not_found`, `game_not_found` (delete),
+`invalid_match_id`, `invalid_game_file`; 404 `series_not_found`, `game_not_found` (delete),
 `not_on_roster`, `match_not_found` (also what a plain custom game
 answers); 409 `sides_undecided`, `series_not_played`, `game_out_of_range`,
 `winner_mismatch`, `match_attached` (the match is on another game),

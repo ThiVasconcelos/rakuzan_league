@@ -318,7 +318,7 @@ export function SeriesEditor({ mode, season, stage, series, teams, words, myTeam
         />
       )}
       {mode === 'admin' && teamA && teamB && series.status === 'finished' && (
-        <GamesEditor series={series} teamA={teamA} teamB={teamB} />
+        <GamesEditor series={series} teamA={teamA} teamB={teamB} timeZone={tz} />
       )}
     </div>
   )

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"strconv"
@@ -45,7 +46,11 @@ var gameErrors = []struct {
 	{ingest.ErrMatchNotCustom, http.StatusConflict, "match_not_custom"},
 	{ingest.ErrMatchIncomplete, http.StatusConflict, "match_incomplete"},
 	{league.ErrRosterMismatch, http.StatusConflict, "roster_mismatch"},
+	{league.ErrInvalidGameFile, http.StatusBadRequest, "invalid_game_file"},
 }
+
+// A game file (a match the client exported) is this big at most.
+const maxGameFileBytes = 4 << 20
 
 // leagueGameRoutes registers the routes for championship games: the public
 // read and the admin writes.
@@ -54,6 +59,7 @@ func (s *server) leagueGameRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/admin/series/{id}/games", s.requireAdmin(s.seriesGames))
 	mux.HandleFunc("PUT /api/admin/series/{id}/games/{n}/scoreboard", s.requireAdmin(s.adminScoreboard))
 	mux.HandleFunc("PUT /api/admin/series/{id}/games/{n}/match", s.requireAdmin(s.adminAttachMatch))
+	mux.HandleFunc("POST /api/admin/series/{id}/games/{n}/file", s.requireAdmin(s.adminGameFile))
 	mux.HandleFunc("DELETE /api/admin/series/{id}/games/{n}", s.requireAdmin(s.adminDeleteGame))
 	mux.HandleFunc("GET /api/admin/champions", s.requireAdmin(s.adminChampions))
 }
@@ -241,6 +247,50 @@ func (s *server) adminScoreboard(w http.ResponseWriter, r *http.Request) {
 		s.audit(r, "series.game.scoreboard", fmt.Sprintf("series:%d", id), map[string]any{"game": number, "scoreboard": body})
 	}
 	s.writeGame(w, http.StatusOK, newSeriesGameView(g), err)
+}
+
+// gameFileView is the answer to a game file: the game as it would be (or
+// was) stored, and the problems that kept it from being stored.
+type gameFileView struct {
+	Game     seriesGameView   `json:"game"`
+	Problems []league.Problem `json:"problems"`
+	Saved    bool             `json:"saved"`
+}
+
+// adminGameFile reads a game file (docs/league_rules.md, Game files) for
+// game n: with ?preview=1 it maps the file and answers the game and its
+// problems; without, it stores the game when there is no problem, else
+// answers 409 game_file_mismatch with them. The file is never kept.
+func (s *server) adminGameFile(w http.ResponseWriter, r *http.Request) {
+	id, number, ok := gamePath(w, r)
+	if !ok {
+		return
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxGameFileBytes))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_game_file")
+		return
+	}
+	f, err := league.ParseGameFile(data)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_game_file")
+		return
+	}
+	preview := r.URL.Query().Get("preview") == "1"
+	g, problems, err := league.ImportGameFile(r.Context(), s.db, id, number, f, s.now(), preview)
+	if err != nil {
+		s.writeGame(w, http.StatusOK, nil, err)
+		return
+	}
+	view := gameFileView{Game: newSeriesGameView(g), Problems: problems, Saved: !preview && len(problems) == 0}
+	switch {
+	case view.Saved:
+		s.audit(r, "series.game.file", fmt.Sprintf("series:%d", id), map[string]any{"game": number, "gameId": f.GameID, "scoreboard": view.Game})
+	case !preview:
+		writeJSON(w, http.StatusConflict, map[string]any{"error": "game_file_mismatch", "problems": problems})
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
 }
 
 // adminAttachMatch records a game from a Riot match ID, {"matchId":

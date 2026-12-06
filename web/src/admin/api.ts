@@ -191,6 +191,8 @@ const CODES = [
   'invalid_body',
   'invalid_game_number',
   'invalid_scoreboard',
+  'invalid_game_file',
+  'game_file_mismatch',
   'invalid_match_id',
   'game_not_found',
   'match_not_found',
@@ -274,6 +276,9 @@ export const admin = {
     call<SeriesGame>('PUT', `/api/admin/series/${seriesId}/games/${number}/scoreboard`, game),
   attachMatch: (seriesId: number, number: number, matchId: string) =>
     call<SeriesGame>('PUT', `/api/admin/series/${seriesId}/games/${number}/match`, { matchId }),
+  // A game file (docs/league_rules.md, Game files): preview maps it, else it is stored.
+  gameFile: (seriesId: number, number: number, file: unknown, preview: boolean) =>
+    call<GameFileAnswer>('POST', `/api/admin/series/${seriesId}/games/${number}/file${preview ? '?preview=1' : ''}`, file),
   deleteGame: (seriesId: number, number: number) => call<void>('DELETE', `/api/admin/series/${seriesId}/games/${number}`),
   champions: () => call<{ champions: ChampionKey[] }>('GET', '/api/admin/champions').then((r) => r.champions),
   // Tournament codes and test games (internal/api/tournament.go;
@@ -439,6 +444,14 @@ export interface GameLine extends GameStats {
   champion: { id: string; name: string }
   killParticipation: number | null
   damageShare: number | null
+}
+
+// A game file's answer: the game as it would be (or was) stored and the
+// problems that keep it from being stored.
+export interface GameFileAnswer {
+  game: SeriesGame
+  problems: { code: 'unknown_player' | 'side_mixed' | 'position_clash' | 'lines_count' | 'duration'; riotId: string }[]
+  saved: boolean
 }
 
 // A typed scoreboard: playedAt null takes the series' agreed time.

@@ -1,0 +1,143 @@
+package league_test
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"testing"
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
+)
+
+// lcuFile builds a client-format game file: JDG's five players blue and
+// winning, MDP's red, each identified by the Riot ID given.
+func lcuFile(t *testing.T, ids map[int64]string, jdgIDs, mdpIDs []int64, custom bool) []byte {
+	t.Helper()
+	lanes := []string{"TOP", "JUNGLE", "MIDDLE", "BOTTOM", "BOTTOM"}
+	roles := []string{"SOLO", "NONE", "SOLO", "DUO_CARRY", "DUO_SUPPORT"}
+	var participants, identities []map[string]any
+	n := 0
+	for side, team := range [][]int64{jdgIDs, mdpIDs} {
+		for i, id := range team {
+			n++
+			participants = append(participants, map[string]any{
+				"participantId": n, "teamId": 100 + 100*side, "championId": n,
+				"stats": map[string]any{"win": side == 0, "kills": 2 + i, "deaths": 3, "assists": 4, "totalMinionsKilled": 180,
+					"neutralMinionsKilled": 20, "goldEarned": 10000, "totalDamageDealtToChampions": 15000, "visionScore": 20},
+				"timeline": map[string]any{"lane": lanes[i], "role": roles[i]},
+			})
+			name, tag := "", ""
+			if rid := ids[id]; rid != "" {
+				name, tag = rid[:len(rid)-len("#tag")], "tag"
+			}
+			identities = append(identities, map[string]any{"participantId": n, "player": map[string]any{"puuid": "", "gameName": name, "tagLine": tag}})
+		}
+	}
+	gameType := "CUSTOM_GAME"
+	if !custom {
+		gameType = "MATCHED_GAME"
+	}
+	raw, err := json.Marshal(map[string]any{"gameId": 7001, "gameDuration": 1935, "gameCreation": int64(1797112800000), "gameType": gameType,
+		"participants": participants, "participantIdentities": identities})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+// nameRosters gives each of the two rosters' first five players a Riot ID
+// "Nick#tag" and returns them.
+func nameRosters(t *testing.T, conn *sql.DB) (ids map[int64]string, jdgIDs, mdpIDs []int64) {
+	t.Helper()
+	ids = map[int64]string{}
+	jdgIDs, mdpIDs = rosterOf(t, conn, jdg)[:5], rosterOf(t, conn, mdp)[:5]
+	for _, id := range append(append([]int64{}, jdgIDs...), mdpIDs...) {
+		name := fmt.Sprintf("Player %d", id)
+		if _, err := conn.Exec(`UPDATE players SET riot_game_name = ?, riot_tag_line = 'tag', puuid = NULL WHERE id = ?`, name, id); err != nil {
+			t.Fatal(err)
+		}
+		ids[id] = name + "#tag"
+	}
+	return ids, jdgIDs, mdpIDs
+}
+
+func TestParseGameFile(t *testing.T) {
+	conn := played(t)
+	ids, jdgIDs, mdpIDs := nameRosters(t, conn)
+	f, err := league.ParseGameFile(lcuFile(t, ids, jdgIDs, mdpIDs, true))
+	if err != nil || f.GameID != "7001" || f.Duration != 1935 || !f.Custom || len(f.Lines) != 10 || f.PlayedAt.IsZero() {
+		t.Fatalf("client file = %+v, %v", f, err)
+	}
+	top, sup := f.Lines[0], f.Lines[4]
+	if top.RiotID != ids[jdgIDs[0]] || !top.Blue || !top.Win || top.Position != "top" || top.CS != 200 || top.ChampionID != 1 ||
+		sup.Position != "support" || f.Lines[9].Blue || f.Lines[9].Win {
+		t.Errorf("lines = %+v", f.Lines)
+	}
+	v5 := []byte(`{"metadata": {"matchId": "BR1_9"}, "info": {"gameDuration": 1800, "gameCreation": 1765576800000, "gameType": "CUSTOM_GAME",
+		"participants": [{"puuid": "p-1", "riotIdGameName": "A", "riotIdTagline": "BR1", "teamId": 200, "win": true, "championId": 3,
+			"teamPosition": "UTILITY", "kills": 1, "deaths": 2, "assists": 3, "totalMinionsKilled": 30, "neutralMinionsKilled": 0,
+			"goldEarned": 8000, "totalDamageDealtToChampions": 9000, "visionScore": 60}]}}`)
+	if f, err := league.ParseGameFile(v5); err != nil || f.GameID != "BR1_9" || len(f.Lines) != 1 || f.Lines[0].Position != "support" ||
+		f.Lines[0].Blue || f.Lines[0].RiotID != "A#BR1" || f.Lines[0].PUUID != "p-1" || f.Lines[0].VisionScore != 60 {
+		t.Errorf("v5 file = %+v, %v", f, err)
+	}
+	for _, bad := range []string{`not json`, `{}`, `{"info": {"participants": []}}`, `[]`} {
+		if _, err := league.ParseGameFile([]byte(bad)); !errors.Is(err, league.ErrInvalidGameFile) {
+			t.Errorf("%s: err = %v, want ErrInvalidGameFile", bad, err)
+		}
+	}
+}
+
+func TestImportGameFile(t *testing.T) {
+	conn := played(t)
+	ids, jdgIDs, mdpIDs := nameRosters(t, conn)
+	f, err := league.ParseGameFile(lcuFile(t, ids, jdgIDs, mdpIDs, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The preview: mapped, nothing stored.
+	g, problems, err := league.ImportGameFile(t.Context(), conn, jdgMDP, 1, f, gameNow, true)
+	if err != nil || len(problems) != 0 || len(g.Lines) != 10 || g.BlueTeamID != jdg || g.WinnerTeamID != jdg || g.Duration != 1935 ||
+		g.PlayedAt != "2026-12-12T22:00:00Z" || g.Lines[0].Nickname == "" || g.Lines[0].PlayerID != jdgIDs[0] || g.Lines[0].Position != "top" ||
+		g.Lines[4].Position != "support" || g.Lines[0].KillParticipation == nil {
+		t.Fatalf("preview = %+v, %v, %v", g, problems, err)
+	}
+	if games, _ := league.Games(t.Context(), conn, jdgMDP); len(games) != 0 {
+		t.Error("the preview stored the game")
+	}
+	// Saved: the game as a typed scoreboard.
+	g, problems, err = league.ImportGameFile(t.Context(), conn, jdgMDP, 1, f, gameNow, false)
+	if err != nil || len(problems) != 0 || g.MatchID != "" || len(g.Lines) != 10 {
+		t.Fatalf("save = %+v, %v, %v", g, problems, err)
+	}
+	if games, _ := league.Games(t.Context(), conn, jdgMDP); len(games) != 1 || games[0].Lines[0].Kills != 2 || games[0].Duration != 1935 {
+		t.Errorf("stored games = %+v", games)
+	}
+	// A Riot ID off the rosters: a problem naming it, nothing stored.
+	ids2 := map[int64]string{}
+	for k, v := range ids {
+		ids2[k] = v
+	}
+	ids2[mdpIDs[2]] = "Stranger#tag"
+	f2, _ := league.ParseGameFile(lcuFile(t, ids2, jdgIDs, mdpIDs, true))
+	g, problems, err = league.ImportGameFile(t.Context(), conn, jdgMDP, 2, f2, gameNow, false)
+	if err != nil || len(problems) != 1 || problems[0].Code != "unknown_player" || problems[0].RiotID != "Stranger#tag" || len(g.Lines) != 9 {
+		t.Errorf("stranger = %+v, %v, %v", g, problems, err)
+	}
+	if games, _ := league.Games(t.Context(), conn, jdgMDP); len(games) != 1 {
+		t.Error("a file with a problem stored a game")
+	}
+	// Riot IDs are matched whatever the case.
+	for id, rid := range ids {
+		ids[id] = rid[:1] + "LAYER" + rid[len("Player"):]
+	}
+	f3, _ := league.ParseGameFile(lcuFile(t, ids, jdgIDs, mdpIDs, true))
+	if _, problems, err := league.ImportGameFile(t.Context(), conn, jdgMDP, 2, f3, gameNow, true); err != nil || len(problems) != 0 {
+		t.Errorf("case-folded ids: %v, %v", problems, err)
+	}
+	// A game beyond the score: refused like any scoreboard.
+	if _, _, err := league.ImportGameFile(t.Context(), conn, jdgMDP, 4, f, gameNow, true); !errors.Is(err, league.ErrInvalidGameNumber) && !errors.Is(err, league.ErrGameOutOfRange) {
+		t.Errorf("game 4 = %v", err)
+	}
+}

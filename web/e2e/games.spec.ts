@@ -360,3 +360,58 @@ test('says when a series has no game yet, and when it does not exist', async ({ 
   await expect(page.getByText('Série não encontrada.')).toBeVisible()
   expect(await overflow(page)).toBe(0)
 })
+
+// A game file (docs/league_rules.md, Game files): dropped on a game, the
+// preview shows what the server read; Confirm stores it; a problem holds
+// Confirm back and names the Riot ID.
+test('reads a game file, previews it and stores it on confirm', async ({ page, request }) => {
+  const { card, series, sent } = await openPlayedSeries(page, request)
+  const season = await (await request.get('/api/season')).json()
+  const roster = (id: number) => season.teams.find((t: { id: number }) => t.id === id).roster as { playerId: number; nickname: string }[]
+  const lanes = ['top', 'jungle', 'mid', 'bot', 'support']
+  const players = [series.teamA, series.teamB].flatMap((tid, side) =>
+    roster(tid).slice(0, 5).map((r, i) => ({
+      playerId: r.playerId, nickname: r.nickname, teamId: tid, position: lanes[i], champion: { id: CHAMPIONS[i + 5 * side].replace(' ', ''), name: CHAMPIONS[i + 5 * side] },
+      kills: 2 + i, deaths: 3, assists: 4, cs: 200, gold: 10000, damage: 15000, visionScore: 20, killParticipation: 60, damageShare: 20,
+    })),
+  )
+  const game = { number: 1, source: 'manual', matchId: null, blueTeamId: series.teamA, winnerTeamId: series.teamA, duration: 1935, playedAt: '2026-12-12T22:00:00Z', players }
+  const calls: string[] = []
+  await page.route('**/api/admin/series/*/games/*/file*', (route) => {
+    const url = new URL(route.request().url())
+    const body = route.request().postDataJSON() as { gameId: number }
+    calls.push(`${url.pathname}${url.search} ${body.gameId}`)
+    const stranger = body.gameId === 7002
+    const problems = stranger ? [{ code: 'unknown_player', riotId: 'Stranger#BR1' }] : []
+    if (url.searchParams.get('preview') === '1') return answer(route, { json: { game, problems, saved: false } })
+    if (stranger) return answer(route, { status: 409, json: { error: 'game_file_mismatch', problems } })
+    return answer(route, { json: { game, problems: [], saved: true } })
+  })
+  const games = card.getByRole('group', { name: 'Jogos do campeonato' })
+  const file = (gameId: number) => ({ name: `rakuzan-partida-${gameId}.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ gameId, participants: [] })) })
+
+  // Not a match: said under the zone, nothing sent.
+  await card.getByLabel('Escolher o arquivo do jogo 1').setInputFiles({ name: 'foto.json', mimeType: 'application/json', buffer: Buffer.from('not json') })
+  await expect(card.getByRole('alert')).toContainText('não é uma partida exportada')
+  expect(calls).toHaveLength(0)
+
+  // A good file: the preview, then Confirm stores it.
+  await card.getByLabel('Escolher o arquivo do jogo 1').setInputFiles(file(7001))
+  const preview = card.getByRole('group', { name: 'Prévia de rakuzan-partida-7001.json' })
+  await expect(preview).toContainText('Duração: 32:15')
+  await expect(preview.getByRole('table').getByRole('row')).toHaveCount(11)
+  await expect(preview).toContainText(roster(series.teamA)[0].nickname)
+  await preview.getByRole('button', { name: 'Confirmar jogo 1' }).click()
+  await expect(card.getByRole('status').filter({ hasText: 'Jogo 1 salvo pelo arquivo' })).toBeVisible()
+  await expect(games.getByRole('button', { name: 'Jogo 1, salvo' })).toBeVisible()
+  expect(calls).toEqual([`/api/admin/series/${series.id}/games/1/file?preview=1 7001`, `/api/admin/series/${series.id}/games/1/file 7001`])
+  expect(sent).toHaveLength(0) // the typed form sent nothing
+
+  // A stranger in game 2: the problem names them and Confirm waits.
+  await games.getByRole('button', { name: 'Jogo 2' }).click()
+  await card.getByLabel('Escolher o arquivo do jogo 2').setInputFiles(file(7002))
+  const second = card.getByRole('group', { name: 'Prévia de rakuzan-partida-7002.json' })
+  await expect(second).toContainText('Stranger#BR1 não está nos elencos dos dois times.')
+  await expect(second.getByRole('button', { name: 'Confirmar jogo 2' })).toBeDisabled()
+  expect(await overflow(page)).toBe(0)
+})
