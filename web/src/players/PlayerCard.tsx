@@ -323,7 +323,6 @@ export function PlayerCard({ front, profile, onDetails, view, onView, role }: Pr
                 {front.nickname.slice(0, 1)}
               </span>
               <img src={championArt(mainChampion.id)} alt="" onError={hideOnError} />
-              <span className="player-card__art-caption">{t('card.main', { champion: mainChampion.name })}</span>
             </>
           ) : (
             <Silhouette className="player-card__silhouette" />
@@ -341,6 +340,7 @@ export function PlayerCard({ front, profile, onDetails, view, onView, role }: Pr
               <span className="chip chip--accent player-card__team">{t('freeAgent')}</span>
             )}
             {positionName && <span className="player-card__position">{t(positionName, { ns: 'translation' })}</span>}
+            {mainChampion && <span className="player-card__art-caption">{t('card.main', { champion: mainChampion.name })}</span>}
           </div>
         </div>
         <div>

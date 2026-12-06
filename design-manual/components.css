@@ -1544,14 +1544,11 @@ dialog.ballot:not([open]) {
   fill: color-mix(in srgb, var(--color-text) 16%, transparent);
 }
 
-/* The main champion, bottom-right: under the side, clear of the corner. */
+/* The main champion: the side's last row, under the position — in the
+   flow, so a tall team image never sits on it (the user, 2026-12-06). */
 .player-card__art-caption {
-  z-index: 1;
-  position: absolute;
-  inset: auto var(--space-3) var(--space-2) auto;
   color: var(--color-text);
   font: var(--font-caption);
-  text-align: right;
 }
 
 .player-card__name {

@@ -376,8 +376,9 @@ or in "Mais detalhes".
   championship games the corner shows a muted "–" whose tip (and
   screen-reader text) says when the rating comes and why it waits. The
   team tag (or the "Free agent" chip) sits in the art's top-right corner
-  with the position under it, so the short band holds both and the main
-  champion's caption at its bottom. No jersey number. Background glows in the team color;
+  with the position under it and the main champion's caption under that,
+  all one right-aligned column in the flow, so a tall team image never
+  sits on the caption (the user, 2026-12-06). No jersey number. Background glows in the team color;
   `--pattern-court` draws faint half-court lines behind the card — the
   Rakuzan identity.
 - **Identity line:** nickname (one line, ellipsized), Riot ID, solo/duo
