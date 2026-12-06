@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
@@ -46,12 +47,38 @@ var notaWeights = map[league.Position]map[Axis]float64{
 	"support": {Fighting: 30, Damage: 10, Survival: 25, Farming: 0, Gold: 0, Vision: 35},
 }
 
+// headlineTiles are the four numbers the player page shows first, per view
+// and role, the role's most telling first (docs/players.md, Per-role
+// views): radar metric keys (Metric.Key) and details stat keys
+// (internal/stats). The championship view reads typed scoreboards, so it
+// keeps to their stats.
+var headlineTiles = map[View]map[league.Position][]string{
+	ViewRanked: {
+		"top":     {"laningLead", "csPerMin", "damageShare", "maxCsLead"},
+		"jungle":  {"killParticipation", "epicShare", "gankKills", "csPerMin"},
+		"mid":     {"damagePerMin", "laningLead", "csPerMin", "killParticipation"},
+		"bot":     {"csPerMin", "damageShare", "goldPerMin", "damagePerMin"},
+		"support": {"visionPerMin", "controlWardsPerMin", "killParticipation", "wardsKilledPerMin"},
+	},
+	ViewLeague: {
+		"top":     {"csPerMin", "damageShare", "goldPerMin", "deathsPerMin"},
+		"jungle":  {"killParticipation", "visionPerMin", "csPerMin", "deathsPerMin"},
+		"mid":     {"damageShare", "csPerMin", "killParticipation", "goldPerMin"},
+		"bot":     {"csPerMin", "damageShare", "goldPerMin", "deathsPerMin"},
+		"support": {"visionPerMin", "killParticipation", "deathsPerMin", "goldPerMin"},
+	},
+}
+
+// HeadlineTiles returns the headline tiles of view at the role p; none
+// where p is no lane.
+func HeadlineTiles(v View, p league.Position) []string { return headlineTiles[v][p] }
+
 // OverallStatus says whether the Nota Rakuzan shows.
 type OverallStatus string
 
 const (
 	OverallNoGames     OverallStatus = "no_games"    // no championship game this season
-	OverallFewGames    OverallStatus = "few_games"   // 1–2 at the league position
+	OverallFewGames    OverallStatus = "few_games"   // under 3 at the position (0 at a role without a line)
 	OverallFewPeers    OverallStatus = "few_peers"   // fewer than 3 players with 3+ games there
 	OverallProvisional OverallStatus = "provisional" // 3–5 games
 	OverallOK          OverallStatus = "ok"          // 6+ games
@@ -62,8 +89,8 @@ const (
 //	{"value": 71 | null, "status": "ok", "position": "mid" | null, "games": 4, "peers": 6}
 //
 // value is 55–99, set only when status is provisional or ok; position is
-// the league position; games the championship games there; peers the
-// players with 3+ games there, self included.
+// the card's role, else the league position; games the championship games
+// there; peers the players with 3+ games there, self included.
 type Overall struct {
 	Value    *int          `json:"value"`
 	Status   OverallStatus `json:"status"`
@@ -75,11 +102,10 @@ type Overall struct {
 // championship is the season's championship lines, scored.
 type championship struct {
 	b         *Benchmarks
-	lines     map[int64][]Row               // every counting line, by player
-	positions map[int64]league.Position     // league position, by player
-	aggs      map[int64][]*aggregate        // at the league position, by player
-	series    map[int64]*AxisSeries         // by player
-	priors    map[league.Position][]float64 // μ per Metrics entry
+	lines     map[int64][]Row                            // every counting line, by player
+	positions map[int64]league.Position                  // league position, by player
+	aggs      map[int64]map[league.Position][]*aggregate // by player, at each lane they have lines at
+	priors    map[league.Position][]float64              // μ per Metrics entry
 }
 
 // loadChampionship scores every counting championship line of the season.
@@ -87,7 +113,7 @@ type championship struct {
 // at least that many games. seasonID 0 is no season.
 func loadChampionship(ctx context.Context, db *sql.DB, b *Benchmarks, seasonID int64) (*championship, error) {
 	c := &championship{b: b, lines: map[int64][]Row{}, positions: map[int64]league.Position{},
-		aggs: map[int64][]*aggregate{}, series: map[int64]*AxisSeries{}, priors: map[league.Position][]float64{}}
+		aggs: map[int64]map[league.Position][]*aggregate{}, priors: map[league.Position][]float64{}}
 	if err := c.load(ctx, db, seasonID); err != nil {
 		return nil, err
 	}
@@ -102,10 +128,12 @@ func loadChampionship(ctx context.Context, db *sql.DB, b *Benchmarks, seasonID i
 		c.priors[l.position] = c.prior(l.position)
 	}
 	for id, rows := range c.lines {
-		pos := c.positions[id]
-		at := rowsAt(rows, pos)
-		c.aggs[id] = c.aggregates(at, pos)
-		c.series[id] = assemble(pos, len(at), c.aggs[id], leagueRules)
+		c.aggs[id] = map[league.Position][]*aggregate{}
+		for _, l := range lanes {
+			if at := rowsAt(rows, l.position); len(at) > 0 {
+				c.aggs[id][l.position] = c.aggregates(at, l.position)
+			}
+		}
 	}
 	return c, nil
 }
@@ -113,7 +141,8 @@ func loadChampionship(ctx context.Context, db *sql.DB, b *Benchmarks, seasonID i
 // leagueQuery loads the season's counting lines: the scoreboard columns,
 // then an attached Riot game's card_games row when it is derived.
 var leagueQuery = func() string {
-	cols := []string{"sgp.player_id", "sgp.position", "g.duration", "sgp.kills", "sgp.deaths", "sgp.assists",
+	cols := []string{"sgp.player_id", "sgp.position", "g.duration", "g.winner_team_id = sgp.team_id",
+		"sgp.champion_id", "COALESCE(cg.champion_name, '')", "sgp.kills", "sgp.deaths", "sgp.assists",
 		"sgp.cs", "sgp.gold", "sgp.damage", "sgp.vision_score", "sgp.kill_participation", "sgp.damage_share",
 		"cg.time_played"}
 	for _, m := range Metrics {
@@ -139,10 +168,12 @@ func (c *championship) load(ctx context.Context, db *sql.DB, seasonID int64) err
 		var (
 			playerID int64
 			l        scoreboardLine
+			key      int
+			name     string // an attached game's: a champion newer than the table
 			played   sql.NullInt64
 			riot     = make([]sql.NullFloat64, len(Metrics))
 		)
-		dest := []any{&playerID, &l.position, &l.duration, &l.kills, &l.deaths, &l.assists,
+		dest := []any{&playerID, &l.position, &l.duration, &l.win, &key, &name, &l.kills, &l.deaths, &l.assists,
 			&l.cs, &l.gold, &l.damage, &l.vision, &l.killParticipation, &l.damageShare, &played}
 		for i := range riot {
 			dest = append(dest, &riot[i])
@@ -151,6 +182,7 @@ func (c *championship) load(ctx context.Context, db *sql.DB, seasonID int64) err
 			return err
 		}
 		r := l.row()
+		r.Champion = ChampionOf(key, name)
 		if played.Valid && played.Int64 > 0 { // a Riot game reads its card_games row
 			r.Minutes, r.Values = float64(played.Int64)/60, riot
 		}
@@ -164,6 +196,7 @@ func (c *championship) load(ctx context.Context, db *sql.DB, seasonID int64) err
 type scoreboardLine struct {
 	position                                         league.Position
 	duration                                         int // seconds
+	win                                              bool
 	kills, deaths, assists, cs, gold, damage, vision int
 	killParticipation, damageShare                   sql.NullFloat64
 }
@@ -183,7 +216,7 @@ func (l scoreboardLine) row() Row {
 		"gold_per_min":       perMin(l.gold),
 		"vision_per_min":     perMin(l.vision),
 	}
-	r := Row{Position: l.position, Minutes: minutes, Values: make([]sql.NullFloat64, len(Metrics))}
+	r := Row{Position: l.position, Minutes: minutes, Win: l.win, Values: make([]sql.NullFloat64, len(Metrics))}
 	for i, m := range Metrics {
 		r.Values[i] = known[m.Column]
 	}
@@ -233,6 +266,7 @@ func leaguePosition(rows []Row, roster league.Position) league.Position {
 	return best
 }
 
+// rowsAt returns the rows at p.
 func rowsAt(rows []Row, p league.Position) []Row {
 	var out []Row
 	for _, r := range rows {
@@ -305,7 +339,7 @@ func (c *championship) aggregates(rows []Row, p league.Position) []*aggregate {
 			continue
 		}
 		x, n, known := leagueMean(rows, i, pb)
-		g := &aggregate{n: n, known: known}
+		g := &aggregate{n: n, known: known, anchors: pb.anchors(m)}
 		if n > 0 {
 			g.real, _, _ = leagueMean(rows, i, nil) // as played: neither length-adjusted nor winsorized
 			g.score = pb.score(shrink(x, c.priors[p][i], n, c.b.Metrics[m.Column].K, AggMean), m.LowerIsBetter)
@@ -315,27 +349,70 @@ func (c *championship) aggregates(rows []Row, p league.Position) []*aggregate {
 	return aggs
 }
 
-// games is the number of the player's games at their league position.
-func (c *championship) games(playerID int64) int {
-	if s := c.series[playerID]; s != nil {
-		return s.Games
+// at is where the player's championship view sits: the role, else their
+// league position; false when they have no line this season.
+func (c *championship) at(playerID int64, role league.Position) (league.Position, bool) {
+	pos, ok := c.positions[playerID]
+	if ok && role != "" {
+		pos = role
 	}
-	return 0
+	return pos, ok
 }
 
-// overall returns the player's Nota Rakuzan.
-func (c *championship) overall(playerID int64) Overall {
-	pos, ok := c.positions[playerID]
+// games is the number of the player's lines at p.
+func (c *championship) games(playerID int64, p league.Position) int {
+	return len(rowsAt(c.lines[playerID], p))
+}
+
+// series returns the player's championship series at the role ("" for
+// their league position): their lines there, on its anchors; nil with no
+// line this season. At a role without a line, every axis is
+// not_enough_games.
+func (c *championship) series(playerID int64, role league.Position) *AxisSeries {
+	pos, ok := c.at(playerID, role)
+	if !ok {
+		return nil
+	}
+	aggs := c.aggs[playerID][pos]
+	if aggs == nil {
+		aggs = make([]*aggregate, len(Metrics))
+	}
+	return assemble(pos, c.games(playerID, pos), aggs, leagueRules)
+}
+
+// played is the player's lines this season per champion and position.
+func (c *championship) played(playerID int64) []championTotals {
+	var out []championTotals
+	for _, r := range c.lines[playerID] {
+		i := slices.IndexFunc(out, func(t championTotals) bool { return t.Champion == r.Champion && t.position == r.Position })
+		if i < 0 {
+			out = append(out, championTotals{Champion: r.Champion, position: r.Position})
+			i = len(out) - 1
+		}
+		out[i].games++
+		if r.Win {
+			out[i].wins++
+		}
+	}
+	return out
+}
+
+// overall returns the player's Nota Rakuzan at the role ("" for their
+// league position): their lines there against the peers there, every
+// player with notaMinGames lines at that position whatever their league
+// position, self included.
+func (c *championship) overall(playerID int64, role league.Position) Overall {
+	pos, ok := c.at(playerID, role)
 	if !ok {
 		return Overall{Status: OverallNoGames}
 	}
 	var peers []int64
-	for id, p := range c.positions {
-		if p == pos && c.games(id) >= notaMinGames {
+	for id := range c.lines {
+		if c.games(id, pos) >= notaMinGames {
 			peers = append(peers, id)
 		}
 	}
-	o := Overall{Position: ptr(string(pos)), Games: c.games(playerID), Peers: len(peers)}
+	o := Overall{Position: ptr(string(pos)), Games: c.games(playerID, pos), Peers: len(peers)}
 	switch {
 	case o.Games < notaMinGames:
 		o.Status = OverallFewGames
@@ -364,11 +441,11 @@ func (c *championship) nota(playerID int64, pos league.Position, peers []int64) 
 		}
 		var sum, ws float64
 		for i, m := range Metrics {
-			g := c.aggs[playerID][i]
+			g := c.metric(playerID, pos, i)
 			if m.Axis != a || !m.Scoreboard || g == nil || g.n == 0 {
 				continue
 			}
-			sum += m.Weight * notaPoints(roundScore(g.score), c.peerScores(peers, i))
+			sum += m.Weight * notaPoints(roundScore(g.score), c.peerScores(peers, pos, i))
 			ws += m.Weight
 		}
 		if ws > 0 {
@@ -382,15 +459,24 @@ func (c *championship) nota(playerID int64, pos league.Position, peers []int64) 
 	return ptr(int(math.Round(total / weights)))
 }
 
-// peerScores are the peers' scores on metric i, where they have one.
-func (c *championship) peerScores(peers []int64, i int) []int {
+// peerScores are the peers' scores on metric i at p, where they have one.
+func (c *championship) peerScores(peers []int64, p league.Position, i int) []int {
 	var out []int
 	for _, id := range peers {
-		if g := c.aggs[id][i]; g != nil && g.n > 0 {
+		if g := c.metric(id, p, i); g != nil && g.n > 0 {
 			out = append(out, roundScore(g.score))
 		}
 	}
 	return out
+}
+
+// metric is the player's aggregate of metric i at p; nil when they have no
+// line there or the metric is not scored there.
+func (c *championship) metric(playerID int64, p league.Position, i int) *aggregate {
+	if aggs := c.aggs[playerID][p]; aggs != nil {
+		return aggs[i]
+	}
+	return nil
 }
 
 // notaPoints places a metric score s between the floor and excellence:

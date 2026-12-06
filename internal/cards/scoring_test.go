@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"math"
 	"os"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -401,7 +402,8 @@ func TestRankedAxes(t *testing.T) {
 			f := s.Values[Farming].Metrics
 			if len(f) != 1 || f[0].Key != "csPerMin" || f[0].Value != 20 || f[0].Agg != AggMedian ||
 				s.Values[Gold].Metrics[0].Key != "goldPerMin" ||
-				s.Values[Fighting].Metrics[0] != (MetricValue{"killParticipation", 2000, UnitPercent, AggMedian, 60}) ||
+				!reflect.DeepEqual(s.Values[Fighting].Metrics[0], MetricValue{"killParticipation", 2000, UnitPercent, AggMedian, 60,
+					&Anchors{Floor: 1000, Typical: 2000, Excellence: 4000}}) ||
 				s.Values[Vision].Metrics[1].Agg != AggMean {
 				t.Errorf("metrics = %+v / %+v / %+v", f, s.Values[Fighting].Metrics, s.Values[Vision].Metrics)
 			}

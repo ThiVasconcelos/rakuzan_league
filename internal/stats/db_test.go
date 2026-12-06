@@ -188,7 +188,7 @@ func TestBuildDetailsRanked(t *testing.T) {
 	exec(t, conn, `UPDATE card_games SET skillshots_hit_per_min = CASE WHEN match_id < 'BR1_104' THEN 0 ELSE 1.5 END,
 		early_skillshots_hit = CASE WHEN match_id < 'BR1_105' THEN 0 ELSE 3 END`)
 
-	d, err := BuildDetails(t.Context(), conn, 1, Ranked, "")
+	d, err := BuildDetails(t.Context(), conn, 1, Ranked, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,8 +284,8 @@ func TestChampionFilter(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.view)+"/"+tt.champion, func(t *testing.T) {
-			d, err := BuildDetails(t.Context(), conn, 1, tt.view, tt.champion)
-			list, listErr := BuildGames(t.Context(), conn, 1, tt.view, MaxGames, tt.champion)
+			d, err := BuildDetails(t.Context(), conn, 1, tt.view, "", tt.champion)
+			list, listErr := BuildGames(t.Context(), conn, 1, tt.view, MaxGames, "", tt.champion)
 			if tt.wantErr {
 				if !errors.Is(err, ErrTooFewChampionGames) || !errors.Is(listErr, ErrTooFewChampionGames) {
 					t.Fatalf("errors = %v, %v; want ErrTooFewChampionGames from both", err, listErr)
@@ -405,7 +405,7 @@ func TestTimelines(t *testing.T) {
 	}
 
 	// The ranked view's timeline block: the latest ranked games that have one.
-	got, err := rankedTimelines(t.Context(), conn, "p-0", nil)
+	got, err := rankedTimelines(t.Context(), conn, "p-0", filter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -542,7 +542,7 @@ func TestGameRows(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ranked, err := rankedRows(t.Context(), conn, "p-2", nil, 1)
+	ranked, err := rankedRows(t.Context(), conn, "p-2", filter{}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -561,7 +561,7 @@ func TestGameRows(t *testing.T) {
 		t.Error("a row carries the Riot ID stored in the match")
 	}
 
-	rows, err := leagueRows(t.Context(), conn, 1, 1, nil, 10)
+	rows, err := leagueRows(t.Context(), conn, 1, 1, filter{}, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

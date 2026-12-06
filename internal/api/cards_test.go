@@ -30,7 +30,7 @@ func TestPlayerCard(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	handler := New(conn, slog.New(slog.DiscardHandler), auth.Config{}, nil, time.Time{})
+	handler := New(conn, slog.New(slog.DiscardHandler), auth.Config{}, nil, time.Time{}, nil)
 
 	tests := []struct {
 		path       string

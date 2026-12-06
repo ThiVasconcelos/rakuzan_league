@@ -14,7 +14,9 @@ export function ErrorState({ retry, ...failure }: Failure & { retry: () => void 
     failure.code === 'invalid_player_id' ||
     failure.code === 'invalid_view' ||
     failure.code === 'invalid_limit' ||
-    failure.code === 'too_few_champion_games'
+    failure.code === 'invalid_position' ||
+    failure.code === 'too_few_champion_games' ||
+    failure.code === 'too_few_role_games'
   )
     message = t(`errors.${failure.code}`)
   else message = t(`errors.${failure.code}`, { ns: 'translation' })

@@ -11,7 +11,8 @@ import (
 )
 
 // Front is the front of a player's card, as the players list shows it
-// (docs/players.md); the same values as the matching Card fields.
+// (docs/players.md): the same values as the matching Card fields, and the
+// role the Funções tab groups the player by.
 type Front struct {
 	Status       Status    `json:"status"`
 	Position     *string   `json:"position"`
@@ -20,6 +21,7 @@ type Front struct {
 	Stats        Stats     `json:"stats"`
 	MainChampion *Champion `json:"mainChampion"`
 	Overall      Overall   `json:"overall"`
+	Role         Role      `json:"role"`
 }
 
 // Fronts returns the card front of each player of the current season, by
@@ -28,8 +30,14 @@ type Front struct {
 // derives the stored matches not derived yet, for at most cardSyncTime.
 func Fronts(ctx context.Context, db *sql.DB, players []league.SeasonPlayer) (map[int64]Front, error) {
 	out := make(map[int64]Front, len(players))
-	var linked []*subject
+	var (
+		linked []*subject
+		roster = map[int64]league.Position{}
+		ranked = map[int64][]championTotals{} // the card queue's games, per champion and position
+		lane   = map[int64]league.Position{}  // the card position
+	)
 	for _, p := range players {
+		roster[p.ID] = p.Position
 		if p.PUUID != "" {
 			linked = append(linked, seasonSubject(p))
 			continue
@@ -49,11 +57,11 @@ func Fronts(ctx context.Context, db *sql.DB, players []league.SeasonPlayer) (map
 		}
 	}
 	for _, s := range linked {
-		f, _, err := front(ctx, db, s)
+		f, played, err := front(ctx, db, s)
 		if err != nil {
 			return nil, err
 		}
-		out[s.playerID] = f
+		out[s.playerID], ranked[s.playerID], lane[s.playerID] = f, played, s.position
 	}
 	seasonID, err := league.CurrentSeasonID(ctx, db)
 	if err != nil && !errors.Is(err, league.ErrNoSeason) {
@@ -64,7 +72,8 @@ func Fronts(ctx context.Context, db *sql.DB, players []league.SeasonPlayer) (map
 		return nil, err
 	}
 	for id, f := range out {
-		f.Overall = champ.overall(id)
+		f.Overall = champ.overall(id, "")
+		f.Role = roleOf(champ.played(id), champ.positions[id], roster[id], ranked[id], lane[id])
 		out[id] = f
 	}
 	return out, nil
@@ -75,8 +84,8 @@ func seasonSubject(p league.SeasonPlayer) *subject {
 	return &subject{playerID: p.ID, puuid: p.PUUID, rosterPosition: p.Position}
 }
 
-// front returns a resolved subject's card front and the champions they
-// played in the card queue, most played first.
+// front returns a resolved subject's card front and their totals in the
+// card queue per champion and position (playedChampions).
 func front(ctx context.Context, db *sql.DB, s *subject) (Front, []championTotals, error) {
 	f := Front{Status: StatusNotEnoughData, Queue: ptr(s.queue.name)}
 	if s.enough {
@@ -89,38 +98,36 @@ func front(ctx context.Context, db *sql.DB, s *subject) (Front, []championTotals
 	if f.Rank, err = latestRank(ctx, db, s.puuid, s.queue); err != nil {
 		return Front{}, nil, err
 	}
-	champs, err := playedChampions(ctx, db, s.puuid, s.queue)
+	played, err := playedChampions(ctx, db, s.puuid, s.queue)
 	if err != nil {
 		return Front{}, nil, err
 	}
 	var all totals
-	for _, c := range champs {
+	for _, c := range played {
 		all.add(c.totals)
 	}
 	f.Stats = all.stats(f.Rank)
-	if len(champs) > 0 {
+	if champs := byChampion(played, ""); len(champs) > 0 {
 		f.MainChampion = &champs[0].Champion
 	}
-	return f, champs, nil
+	return f, played, nil
 }
 
 // Extras is what the player page shows beyond the card (docs/players.md):
-// the latest rank in both ranked queues, every champion of the card queue
-// (most played first), when the oldest game the card counts started, and
-// the fewest games a queue or an axis needs (minGames), which the page's
-// notes state.
+// the latest rank in both ranked queues, when the oldest game the card
+// counts started, and the fewest games a queue, an axis or a ranked role
+// needs (minGames), which the page's notes state. The champion list is the
+// champion table (GET /api/players/{id}/champions).
 //
 //	{
 //	  "ranks": {"solo": Rank | null, "flex": Rank | null},
-//	  "champions": [{"id": "Darius", "name": "Darius", "games": 48, "winRate": 56.3, "kda": 3.2}],
 //	  "firstGame": "2026-02-22T12:34:30Z" | null,
 //	  "minGames": 15
 //	}
 type Extras struct {
-	Ranks     Ranks           `json:"ranks"`
-	Champions []ChampionStats `json:"champions"`
-	FirstGame *time.Time      `json:"firstGame"`
-	MinGames  int             `json:"minGames"`
+	Ranks     Ranks      `json:"ranks"`
+	FirstGame *time.Time `json:"firstGame"`
+	MinGames  int        `json:"minGames"`
 }
 
 type Ranks struct {
@@ -131,7 +138,7 @@ type Ranks struct {
 // BuildExtras returns the extras of the account puuid for the card queue
 // named cardQueue (Card.Queue); both empty without an account.
 func BuildExtras(ctx context.Context, db *sql.DB, puuid string, cardQueue *string) (Extras, error) {
-	extras := Extras{Champions: []ChampionStats{}, MinGames: minGames}
+	extras := Extras{MinGames: minGames}
 	if puuid == "" || cardQueue == nil {
 		return extras, nil
 	}
@@ -145,13 +152,6 @@ func BuildExtras(ctx context.Context, db *sql.DB, puuid string, cardQueue *strin
 	q := soloQueue
 	if *cardQueue == flexQueue.name {
 		q = flexQueue
-	}
-	champs, err := playedChampions(ctx, db, puuid, q)
-	if err != nil {
-		return Extras{}, err
-	}
-	for _, c := range champs {
-		extras.Champions = append(extras.Champions, c.stats())
 	}
 	var first sql.NullString
 	if err := db.QueryRowContext(ctx, `

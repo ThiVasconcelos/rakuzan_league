@@ -43,16 +43,18 @@ const (
 	StatusNotEnoughData Status = "not_enough_data"
 )
 
-// Card is the JSON body of GET /api/players/{id}/card (v2), mirrored by
-// web/src: docs/players.md has the shape. Rates are percentages with one
-// decimal; null means unknown.
+// Card is the player card (v2), the body of GET /api/players/{id}/card with
+// stats.Card's headline tiles and recent form, mirrored by web/src:
+// docs/players.md has the shape. Rates are percentages with one decimal;
+// null means unknown.
 //
 // status is about ranked data only. position is the roster position when
 // it is a lane, else the most frequent one in the card's games. queue is
 // null only without a Riot account; games counts its usable games.
 // overall is the Nota Rakuzan, from championship games only. axes holds the
 // two radar series on one scale: ranked (null without a Riot account) and
-// league (null with no championship game this season).
+// league (null with no championship game this season). roles counts each
+// view's games per role, whatever role the card sits at.
 type Card struct {
 	Status       Status          `json:"status"`
 	Player       Player          `json:"player"`
@@ -65,6 +67,7 @@ type Card struct {
 	Axes         CardAxes        `json:"axes"`
 	TopChampions []ChampionStats `json:"topChampions"`
 	Highlights   []Highlight     `json:"highlights"`
+	Roles        CardRoles       `json:"roles"`
 }
 
 type Player struct {
@@ -81,6 +84,9 @@ type Team struct {
 	Name      string `json:"name"`
 	Color     string `json:"color"`
 	TextColor string `json:"textColor"`
+	// LogoURL is the team's image (league.TeamLogoURL), told for the
+	// players list's teams and a card's own team; absent: none, or not told.
+	LogoURL *string `json:"logoUrl,omitempty"`
 }
 
 // Rank is the latest league-v4 snapshot of the card's queue.
@@ -155,10 +161,13 @@ var (
 // Build returns the card of a player: the ranked series from their own
 // games against fixed references, the championship series and the Nota
 // Rakuzan from the season's championship games (docs/riot_data.md, Card
-// scoring v2). It first derives the stored matches not derived yet (Sync),
-// for at most cardSyncTime: past it, the card lacks the games still
-// pending.
-func Build(ctx context.Context, db *sql.DB, playerID int64) (Card, error) {
+// scoring v2). With a role (a lane), both series, the Nota and the
+// highlights sit at it: that role's games on that role's anchors
+// (docs/players.md, Per-role views); without one, each view sits at its own
+// position. Top champions read every game of the card queue. It first
+// derives the stored matches not derived yet (Sync), for at most
+// cardSyncTime: past it, the card lacks the games still pending.
+func Build(ctx context.Context, db *sql.DB, playerID int64, role league.Position) (Card, error) {
 	seasonID, err := league.CurrentSeasonID(ctx, db)
 	if err != nil && !errors.Is(err, league.ErrNoSeason) {
 		return Card{}, err
@@ -181,7 +190,8 @@ func Build(ctx context.Context, db *sql.DB, playerID int64) (Card, error) {
 	if err != nil {
 		return Card{}, err
 	}
-	card.Overall, card.Axes.League = champ.overall(playerID), champ.series[playerID]
+	card.Overall, card.Axes.League = champ.overall(playerID, role), champ.series(playerID, role)
+	card.Roles = CardRoles{Ranked: roleGames(nil), League: roleGames(champ.played(playerID))}
 	if self.puuid == "" {
 		card.Status = StatusNoRiotAccount
 		card.Highlights = highlights(card.Axes, nil)
@@ -190,12 +200,13 @@ func Build(ctx context.Context, db *sql.DB, playerID int64) (Card, error) {
 	if err := resolveSubjects(ctx, db, []*subject{self}); err != nil {
 		return Card{}, err
 	}
-	f, champs, err := front(ctx, db, self)
+	f, played, err := front(ctx, db, self)
 	if err != nil {
 		return Card{}, err
 	}
 	card.Status, card.Queue, card.Rank, card.Stats, card.MainChampion = f.Status, f.Queue, f.Rank, f.Stats, f.MainChampion
 	card.Games = self.queueGames(self.queue)
+	card.Roles.Ranked = roleGames(played)
 	if f.Position != nil {
 		card.Player.Position = f.Position
 	}
@@ -203,11 +214,22 @@ func Build(ctx context.Context, db *sql.DB, playerID int64) (Card, error) {
 	if err != nil {
 		return Card{}, err
 	}
-	card.Axes.Ranked = RankedAxes(b, rows, self.position)
+	if role == "" {
+		card.Axes.Ranked = RankedAxes(b, rows, self.position)
+	} else {
+		card.Axes.Ranked = RankedAxes(b, rowsAt(rows, role), role)
+	}
+	champs := byChampion(played, "")
 	for _, c := range champs[:min(len(champs), topChampions)] {
 		card.TopChampions = append(card.TopChampions, c.stats())
 	}
-	card.Highlights = highlights(card.Axes, champs)
+	// The champion highlights read the ranked series' games: one lane's (the
+	// role's, else the axes position's), or every game when it counts them all.
+	at := league.Position("")
+	if s := card.Axes.Ranked; s.Games < len(rows) {
+		at = league.Position(*s.Position)
+	}
+	card.Highlights = highlights(card.Axes, byChampion(played, at))
 	return card, nil
 }
 
@@ -234,12 +256,14 @@ func loadPlayer(ctx context.Context, db *sql.DB, seasonID, playerID int64) (*sub
 	if gameName != "" && tagLine != "" {
 		card.Player.RiotID = ptr(gameName + "#" + tagLine)
 	}
+	var logo string // the team image's version, empty without one
 	err = db.QueryRowContext(ctx, `
-		SELECT t.id, t.tag, t.name, t.color, COALESCE(r.position, '')
+		SELECT t.id, t.tag, t.name, t.color, COALESCE(r.position, ''), COALESCE(l.version, '')
 		FROM roster_entries r JOIN teams t ON t.id = r.team_id
+		LEFT JOIN team_logos l ON l.team_id = t.id
 		WHERE r.player_id = ? AND r.status = 'approved' AND t.season_id = ?
 		ORDER BY t.id LIMIT 1`, playerID, seasonID,
-	).Scan(&team.ID, &team.Tag, &team.Name, &team.Color, &position)
+	).Scan(&team.ID, &team.Tag, &team.Name, &team.Color, &position, &logo)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 	case err != nil:
@@ -248,6 +272,7 @@ func loadPlayer(ctx context.Context, db *sql.DB, seasonID, playerID int64) (*sub
 		if team.TextColor, err = league.TagTextColor(team.Color); err != nil {
 			return nil, Card{}, err
 		}
+		team.LogoURL = league.TeamLogoURL(team.ID, logo)
 		card.Player.Team = &team
 		self.rosterPosition = league.Position(position)
 	}
@@ -413,9 +438,11 @@ func (t totals) stats(rank *Rank) Stats {
 	return s
 }
 
-// championTotals are a player's totals on one champion.
+// championTotals are a player's totals on one champion at one position;
+// merged by byChampion, at every position.
 type championTotals struct {
 	Champion
+	position league.Position // "" when Riot gave none, or merged over every position
 	totals
 }
 
@@ -429,15 +456,15 @@ func (c championTotals) stats() ChampionStats {
 // winsMore orders champions by win rate, best first.
 func winsMore(a, b championTotals) int { return cmp.Compare(b.wins*a.games, a.wins*b.games) }
 
-// playedChampions returns the totals per champion of puuid's usable games
-// in q, most played first, then by win rate.
+// playedChampions returns the totals of puuid's usable games in q per
+// champion and position, in no order: byChampion merges them.
 func playedChampions(ctx context.Context, db *sql.DB, puuid string, q queue) ([]championTotals, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT champion_id, MAX(champion_name), COUNT(*), SUM(win), SUM(kills), SUM(deaths), SUM(assists),
-			SUM(cs), SUM(penta_kills), SUM(time_played)
+		SELECT champion_id, MAX(champion_name), COALESCE(position, ''), COUNT(*), SUM(win), SUM(kills),
+			SUM(deaths), SUM(assists), SUM(cs), SUM(penta_kills), SUM(time_played)
 		FROM card_games
 		WHERE puuid = ? AND queue_id = ? AND usable = 1
-		GROUP BY champion_id`, puuid, q.id)
+		GROUP BY champion_id, position`, puuid, q.id)
 	if err != nil {
 		return nil, fmt.Errorf("load champion totals: %w", err)
 	}
@@ -449,17 +476,35 @@ func playedChampions(ctx context.Context, db *sql.DB, puuid string, q queue) ([]
 			name string
 			c    championTotals
 		)
-		if err := rows.Scan(&id, &name, &c.games, &c.wins, &c.kills, &c.deaths, &c.assists,
+		if err := rows.Scan(&id, &name, &c.position, &c.games, &c.wins, &c.kills, &c.deaths, &c.assists,
 			&c.cs, &c.pentaKills, &c.timePlayed); err != nil {
 			return nil, err
 		}
 		c.Champion = ChampionOf(id, name)
 		out = append(out, c)
 	}
+	return out, rows.Err()
+}
+
+// byChampion merges the totals at position at ("" for every position) by
+// champion: most played first, then by win rate, then by ID.
+func byChampion(played []championTotals, at league.Position) []championTotals {
+	var out []championTotals
+	for _, c := range played {
+		if at != "" && c.position != at {
+			continue
+		}
+		i := slices.IndexFunc(out, func(o championTotals) bool { return o.Champion == c.Champion })
+		if i < 0 {
+			out = append(out, championTotals{Champion: c.Champion, position: at})
+			i = len(out) - 1
+		}
+		out[i].add(c.totals)
+	}
 	slices.SortFunc(out, func(a, b championTotals) int {
 		return cmp.Or(cmp.Compare(b.games, a.games), winsMore(a, b), cmp.Compare(a.ID, b.ID))
 	})
-	return out, rows.Err()
+	return out
 }
 
 // highlights lists positive facts only: axes at highlightAxis or above in

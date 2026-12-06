@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -19,7 +20,7 @@ func TestPlayerDetailsAndGames(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	handler := New(conn, slog.New(slog.DiscardHandler), auth.Config{}, nil, time.Time{})
+	handler := New(conn, slog.New(slog.DiscardHandler), auth.Config{}, nil, time.Time{}, nil)
 	// Player 1 (mid, AAA) and player 2 (mid, BBB) typed one championship game;
 	// player 3 is linked to a Riot account with no stored game.
 	for _, q := range []string{
@@ -76,6 +77,19 @@ func TestPlayerDetailsAndGames(t *testing.T) {
 		{"/api/players/1/details?view=league&champion=NoSuchChampion", http.StatusBadRequest, codeTooFewChampionGames},
 		{"/api/players/1/games?champion=Ahri", http.StatusBadRequest, codeTooFewChampionGames},
 		{"/api/players/1/games?view=league&champion=Annie", http.StatusBadRequest, codeTooFewChampionGames},
+		// Roles (docs/players.md, Per-role views): a lane, offered by the
+		// view — championship any game there (player 1 played mid only).
+		{"/api/players/1/details?position=substitute", http.StatusBadRequest, codeInvalidPosition},
+		{"/api/players/1/games?position=MID", http.StatusBadRequest, codeInvalidPosition},
+		{"/api/players/1/champions?position=adc", http.StatusBadRequest, codeInvalidPosition},
+		{"/api/players/1/card?position=middle", http.StatusBadRequest, codeInvalidPosition},
+		{"/api/players/1?position=jg", http.StatusBadRequest, codeInvalidPosition},
+		{"/api/players/1/champions?view=tavern", http.StatusBadRequest, codeInvalidView},
+		{"/api/players/x/champions", http.StatusBadRequest, codeInvalidPlayerID},
+		{"/api/players/1/details?view=league&position=top", http.StatusBadRequest, codeTooFewRoleGames},
+		{"/api/players/1/games?view=league&position=top", http.StatusBadRequest, codeTooFewRoleGames},
+		{"/api/players/1/champions?view=league&position=top", http.StatusBadRequest, codeTooFewRoleGames},
+		{"/api/players/1/details?view=league&position=mid&champion=Annie", http.StatusBadRequest, codeTooFewChampionGames},
 	}
 	for _, tt := range errorCases {
 		var body map[string]string
@@ -175,4 +189,95 @@ func TestPlayerDetailsAndGames(t *testing.T) {
 	if list.View != "ranked" || list.Games == nil || len(list.Games) != 0 {
 		t.Errorf("ranked games without a Riot account = %+v, want an empty list", list)
 	}
+
+	// At a role.
+	get("/api/players/1/details?view=league&position=mid", http.StatusOK, &d)
+	if d.Status != "ok" || d.Games != 1 || *d.Position != "mid" || len(d.Champions) != 1 {
+		t.Errorf("league details at mid = %+v", d)
+	}
+	var roles struct {
+		Roles []struct {
+			Position    string
+			Games, Wins int
+		}
+	}
+	get("/api/players/1/details?view=league", http.StatusOK, &roles)
+	if len(roles.Roles) != 5 || roles.Roles[2].Position != "mid" || roles.Roles[2].Games != 1 || roles.Roles[2].Wins != 1 {
+		t.Errorf("league roles = %+v, want 5 lanes, mid with 1 game won", roles.Roles)
+	}
+	get("/api/players/1/games?view=league&position=mid", http.StatusOK, &list)
+	if len(list.Games) != 1 {
+		t.Errorf("league games at mid = %+v", list)
+	}
+	// No Riot account: the ranked view's status, whatever the role.
+	get("/api/players/1/details?view=ranked&position=top", http.StatusOK, &d)
+	if d.Status != "no_riot_account" {
+		t.Errorf("ranked details at top without a Riot account = %+v", d)
+	}
+	var table struct {
+		View, Status     string
+		Position         *string
+		Games            int
+		MinChampionGames int
+		Champions        []struct {
+			ID, Name          string
+			Games, Wins       int
+			KDA               *float64
+			CSPerMin          *float64
+			KillParticipation *float64
+			LaningLead        *float64
+		}
+	}
+	get("/api/players/1/champions?view=league", http.StatusOK, &table)
+	if table.View != "league" || table.Status != "ok" || deref(table.Position) != "mid" || table.Games != 1 ||
+		table.MinChampionGames != 1 || len(table.Champions) != 1 {
+		t.Fatalf("league champion table = %+v", table)
+	}
+	if c := table.Champions[0]; c.ID != "Ahri" || c.Games != 1 || c.Wins != 1 || *c.KDA != 7 || *c.CSPerMin != 8 ||
+		*c.KillParticipation != 52 || c.LaningLead != nil {
+		t.Errorf("Ahri's row = %+v", c)
+	}
+	get("/api/players/3/champions", http.StatusOK, &table)
+	if table.Status != "no_games" || table.MinChampionGames != 10 || table.Champions == nil || len(table.Champions) != 0 {
+		t.Errorf("ranked champion table of a linked player without games = %+v", table)
+	}
+	// The card never refuses a role: it answers what each view holds there.
+	var card struct {
+		Axes struct {
+			League *struct {
+				Position *string
+				Games    int
+			}
+		}
+		Overall struct {
+			Position *string
+			Status   string
+		}
+		Roles     map[string][]json.RawMessage
+		Headlines map[string][]struct{ Key string }
+		Form      *json.RawMessage
+	}
+	get("/api/players/1/card?position=top", http.StatusOK, &card)
+	if card.Axes.League == nil || deref(card.Axes.League.Position) != "top" || card.Axes.League.Games != 0 ||
+		deref(card.Overall.Position) != "top" || card.Overall.Status != "few_games" ||
+		len(card.Roles["ranked"]) != 5 || len(card.Roles["league"]) != 5 ||
+		card.Headlines["ranked"] == nil || len(card.Headlines["league"]) != 0 || card.Form != nil {
+		t.Errorf("card at top = %+v", card)
+	}
+	get("/api/players/1/card", http.StatusOK, &card)
+	if len(card.Headlines["league"]) != 4 || card.Headlines["league"][0].Key != "damageShare" {
+		t.Errorf("league headlines at mid = %+v", card.Headlines)
+	}
+	var profile struct{ Card json.RawMessage }
+	get("/api/players/1?position=mid", http.StatusOK, &profile)
+	if !strings.Contains(string(profile.Card), `"headlines":{"ranked":[],"league":[{"key":"damageShare"`) {
+		t.Errorf("profile card at mid = %s", profile.Card)
+	}
+}
+
+func deref[T any](p *T) any {
+	if p == nil {
+		return nil
+	}
+	return *p
 }

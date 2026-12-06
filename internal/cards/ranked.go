@@ -38,7 +38,7 @@ func RankedAxes(b *Benchmarks, rows []Row, cardPosition league.Position) *AxisSe
 		if pb == nil {
 			continue
 		}
-		g := &aggregate{}
+		g := &aggregate{anchors: pb.anchors(m)}
 		var real, xs []float64 // as played; scored (CS/min at typical length)
 		for _, r := range games {
 			v := r.Values[i]
@@ -66,21 +66,12 @@ func RankedAxes(b *Benchmarks, rows []Row, cardPosition league.Position) *AxisSe
 // axesGames picks the position whose anchors score the ranked axes and the
 // games behind them.
 func axesGames(rows []Row, cardPosition league.Position) (league.Position, []Row) {
-	at := func(p league.Position) []Row {
-		var out []Row
-		for _, r := range rows {
-			if r.Position == p {
-				out = append(out, r)
-			}
-		}
-		return out
-	}
-	if games := at(cardPosition); cardPosition != "" && len(games) >= minGames {
+	if games := rowsAt(rows, cardPosition); cardPosition != "" && len(games) >= minGames {
 		return cardPosition, games
 	}
 	var best []Row
 	for _, l := range lanes {
-		if games := at(l.position); len(games) > len(best) {
+		if games := rowsAt(rows, l.position); len(games) > len(best) {
 			best = games
 		}
 	}
@@ -100,7 +91,7 @@ func mean(xs []float64) float64 {
 
 // rankedQuery loads an account's usable games in a queue as Rows.
 var rankedQuery = func() string {
-	cols := []string{"COALESCE(position, '')", "time_played"}
+	cols := []string{"COALESCE(position, '')", "time_played", "win", "champion_id", "COALESCE(champion_name, '')"}
 	for _, m := range Metrics {
 		cols = append(cols, m.Column)
 	}
@@ -117,15 +108,18 @@ func rankedRows(ctx context.Context, db *sql.DB, puuid string, q queue) ([]Row, 
 	var out []Row
 	for rows.Next() {
 		r := Row{PUUID: puuid, Values: make([]sql.NullFloat64, len(Metrics))}
-		var seconds int
-		dest := []any{&r.Position, &seconds}
+		var (
+			seconds, key int
+			name         string
+		)
+		dest := []any{&r.Position, &seconds, &r.Win, &key, &name}
 		for i := range r.Values {
 			dest = append(dest, &r.Values[i])
 		}
 		if err := rows.Scan(dest...); err != nil {
 			return nil, err
 		}
-		r.Minutes = float64(seconds) / 60
+		r.Minutes, r.Champion = float64(seconds)/60, ChampionOf(key, name)
 		out = append(out, r)
 	}
 	return out, rows.Err()

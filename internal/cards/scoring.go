@@ -62,14 +62,29 @@ type AxisValue struct {
 }
 
 // MetricValue is one counting metric of an axis: its real value, before
-// shrinkage (percentages 0–100 with one decimal, others two decimals), and
-// its score after shrinkage.
+// shrinkage (percentages 0–100 with one decimal, others two decimals), its
+// score after shrinkage and its anchors at the series' position.
 type MetricValue struct {
-	Key   string  `json:"key"`
-	Value float64 `json:"value"`
-	Unit  Unit    `json:"unit"`
-	Agg   Agg     `json:"agg"`
-	Score int     `json:"score"`
+	Key     string   `json:"key"`
+	Value   float64  `json:"value"`
+	Unit    Unit     `json:"unit"`
+	Agg     Agg      `json:"agg"`
+	Score   int      `json:"score"`
+	Anchors *Anchors `json:"anchors"`
+}
+
+// Anchors are a metric's knots at a position, from benchmarks.json, in the
+// unit its value shows in: the values that score 30 (floor), 60 (typical)
+// and 99 (excellence) — never the Nota Rakuzan's league-lowest anchor.
+type Anchors struct {
+	Floor      float64 `json:"floor"`
+	Typical    float64 `json:"typical"`
+	Excellence float64 `json:"excellence"`
+}
+
+// anchors are m's anchors on the scale s.
+func (s *Scale) anchors(m Metric) *Anchors {
+	return &Anchors{Floor: display(m, s.Floor), Typical: display(m, s.Typical), Excellence: display(m, s.Excellence)}
 }
 
 // Missing says why an axis does not show.
@@ -84,10 +99,11 @@ const (
 
 // aggregate is one metric over a view's games.
 type aggregate struct {
-	n     int     // games that count (Metric.Counts)
-	known int     // games where the metric is known, a precision 0 included
-	real  float64 // the median or mean, unshrunk: what the player did
-	score float64 // on the axis scale, after shrinkage; unrounded
+	n       int      // games that count (Metric.Counts)
+	known   int      // games where the metric is known, a precision 0 included
+	real    float64  // the median or mean, unshrunk: what the player did
+	score   float64  // on the axis scale, after shrinkage; unrounded
+	anchors *Anchors // the scale it is scored on
 }
 
 // rules are a view's thresholds.
@@ -146,7 +162,8 @@ func axisValue(a Axis, aggs []*aggregate, games int, r rules) (*AxisValue, Missi
 			continue
 		}
 		score := roundScore(g.score)
-		v.Metrics = append(v.Metrics, MetricValue{Key: m.Key, Value: display(m, g.real), Unit: m.Unit, Agg: r.agg(m), Score: score})
+		v.Metrics = append(v.Metrics, MetricValue{Key: m.Key, Value: display(m, g.real), Unit: m.Unit, Agg: r.agg(m),
+			Score: score, Anchors: g.anchors})
 		sum += m.Weight * float64(score)
 		weights += m.Weight
 		v.Games = max(v.Games, g.n)

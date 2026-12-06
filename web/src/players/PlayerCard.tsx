@@ -1,6 +1,7 @@
 import { type CSSProperties, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { hideOnError } from '../art'
+import { TeamTag } from '../components/TeamTag'
 import { formatNumber } from '../format'
 import { teamStyle } from '../season'
 import {
@@ -22,6 +23,7 @@ import {
 import { championArt, championIcon, formatValue, type FrontData, positionKey, rankLabel, useOverallText } from './card'
 import { InfoTip } from './InfoTip'
 import { Radar, type RadarAxis, type RadarSeries } from './Radar'
+import { AnchorLine } from './RefBar'
 import { morphName } from './transition'
 
 // Decorative: a head and shoulders where the champion art would be.
@@ -191,8 +193,24 @@ const breakAfterSlash = (text: string) =>
 // The radar's axes for the shown series: each label names the axis, the
 // focused series' score and, on a standard axis, its headline real value.
 function useRadarAxes(series: RadarSeries[], focus: View, all: Record<View, AxisSeries | null>): RadarAxis[] {
-  const { t } = useTranslation('players')
+  const { t, i18n } = useTranslation('players')
   const metricText = useMetricText()
+  // The focused series' metrics on their number lines: floor, typical and
+  // excellence from the benchmarks (design-manual → Role views).
+  const anchorLines = (v: AxisValue | null) =>
+    v?.metrics.map((m) => {
+      if (!m.anchors) return null
+      const at = (x: number) => formatValue(x, m.unit, i18n.language)
+      return (
+        <span key={m.key} className="info-tip__metric">
+          {metricText(m)}
+          <AnchorLine value={m.value} anchors={m.anchors} view={focus} />
+          <span className="ref-bar__legend">
+            {t('radar.anchors', { floor: at(m.anchors.floor), typical: at(m.anchors.typical), excellence: at(m.anchors.excellence) })}
+          </span>
+        </span>
+      )
+    })
   const reading = (name: string, v: AxisValue | null, view: View, axis: Axis) => {
     if (!v) return t('radar.readingMissing', { series: name, reason: t(`missing.${all[view]?.missing?.[axis] ?? 'not_enough_games'}`) })
     const headline = AXIS_KIND[axis] === 'standard' && v.metrics[0] ? metricText(v.metrics[0]) : ''
@@ -214,6 +232,7 @@ function useRadarAxes(series: RadarSeries[], focus: View, all: Record<View, Axis
           <span className="radar__label-name">{name}</span>
           <span className="radar__label-score" data-missing={!focused || undefined}>
             {focused ? focused.score : t('stat.missing')}
+            {focused?.small && <span className="sample-mark" aria-hidden="true" />}
           </span>
           {headline && <span className="radar__label-value">{breakAfterSlash(metricText(headline))}</span>}
         </>
@@ -237,6 +256,7 @@ function useRadarAxes(series: RadarSeries[], focus: View, all: Record<View, Axis
               </span>
             )
           })}
+          {anchorLines(focused)}
         </>
       ),
     }
@@ -247,12 +267,15 @@ interface Props {
   front: FrontData
   profile?: Profile // the back's card; undefined while it loads
   onDetails?: (view: View) => void // opens "Mais detalhes" on a view
+  view?: View // the page's view: the series in focus when the card has it
+  onView?: (view: View) => void // the back's series switch sets the page's view
+  role?: string // the page's role: another one grows the radar again
 }
 
 // The big flip card (design-manual → Player card): one fixed size, both
 // faces; the back scrolls inside itself. It carries the same
 // view-transition-name as the player's mini card on the list.
-export function PlayerCard({ front, profile, onDetails }: Props) {
+export function PlayerCard({ front, profile, onDetails, view, onView, role }: Props) {
   const { t } = useTranslation(['players', 'translation'])
   const [flipped, setFlipped] = useState(false)
   const [tilting, setTilting] = useState(false)
@@ -266,7 +289,10 @@ export function PlayerCard({ front, profile, onDetails }: Props) {
   const all: Record<View, AxisSeries | null> = { ranked: card?.axes.ranked ?? null, league: card?.axes.league ?? null }
   const rankedShown = all.ranked !== null && AXES.some((a) => all.ranked?.values[a])
   const [picked, setPicked] = useState<View | undefined>()
-  const focus: View = picked ?? (rankedShown || !all.league ? 'ranked' : 'league')
+  const asked = view ?? picked
+  const focus: View =
+    asked === 'league' && all.league ? 'league' : asked === 'ranked' && rankedShown ? 'ranked' : rankedShown || !all.league ? 'ranked' : 'league'
+  const pick = onView ?? setPicked
 
   useEffect(() => {
     if (!turned.current) return
@@ -364,10 +390,10 @@ export function PlayerCard({ front, profile, onDetails }: Props) {
                 {positionName && <span className="player-card__position">{t(positionName, { ns: 'translation' })}</span>}
               </div>
               {team ? (
-                <span className="tag player-card__team" style={teamStyle(team)}>
-                  <span aria-hidden="true">{team.tag}</span>
+                <>
+                  <TeamTag team={team} className="player-card__team" />
                   <span className="sr-only">{team.name}</span>
-                </span>
+                </>
               ) : (
                 <span className="chip chip--accent player-card__team">{t('freeAgent')}</span>
               )}
@@ -413,15 +439,9 @@ export function PlayerCard({ front, profile, onDetails }: Props) {
                   >
                     {switchable ? (
                       <div className="segmented" role="group" aria-label={t('view.label')}>
-                        {(['ranked', 'league'] as const).map((view) => (
-                          <button
-                            key={view}
-                            type="button"
-                            className="segmented__option"
-                            aria-pressed={focus === view}
-                            onClick={() => setPicked(view)}
-                          >
-                            {t(`view.${view}`)}
+                        {(['ranked', 'league'] as const).map((v) => (
+                          <button key={v} type="button" className="segmented__option" aria-pressed={focus === v} onClick={() => pick(v)}>
+                            {t(`view.${v}`)}
                           </button>
                         ))}
                       </div>
@@ -434,6 +454,7 @@ export function PlayerCard({ front, profile, onDetails }: Props) {
                         series={series}
                         focus={focus}
                         shown={flipped}
+                        replay={role}
                         caption={t('radar.caption')}
                         heading={t('radar.attribute')}
                         empty={t('radar.notEnough')}

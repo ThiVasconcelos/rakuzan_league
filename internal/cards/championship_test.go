@@ -159,57 +159,96 @@ func TestNotaPoints(t *testing.T) {
 }
 
 // TestOverall covers the Nota's statuses and its value from known metric
-// scores: one score s on every scoreboard metric.
+// scores: one score s on every scoreboard metric at a position. The peers
+// at a position are every player with 3+ lines there, whatever their own
+// league position; at a role, the Nota reads that role's lines alone.
 func TestOverall(t *testing.T) {
-	c := &championship{b: testBench(), positions: map[int64]league.Position{}, series: map[int64]*AxisSeries{},
-		aggs: map[int64][]*aggregate{}}
+	c := &championship{b: testBench(), lines: map[int64][]Row{}, positions: map[int64]league.Position{},
+		aggs: map[int64]map[league.Position][]*aggregate{}}
+	// add gives the player games lines at pos, scoring s on every metric;
+	// their first is their league position.
 	add := func(id int64, pos league.Position, games int, s float64) {
-		c.positions[id] = pos
-		c.series[id] = &AxisSeries{Games: games}
+		if _, ok := c.positions[id]; !ok {
+			c.positions[id] = pos
+			c.aggs[id] = map[league.Position][]*aggregate{}
+		}
+		c.lines[id] = append(c.lines[id], rows(games, pos, nil)...)
 		aggs := make([]*aggregate, len(Metrics))
 		for i, m := range Metrics {
 			if m.ScoredAt(pos) {
 				aggs[i] = &aggregate{n: games, score: s}
 			}
 		}
-		c.aggs[id] = aggs
+		c.aggs[id][pos] = aggs
 	}
 	add(1, "mid", 6, 99)
+	add(1, "top", 1, 99)
 	add(2, "mid", 3, 50)
 	add(3, "mid", 5, 70)
 	add(4, "mid", 2, 90)
 	add(5, "top", 4, 80)
-	floor := (3*50.0 + 4*45) / 7
-	points := func(s float64) int { return int(math.Round(55 + 44*(s-floor)/(99-floor))) }
+	add(5, "mid", 3, 60) // a top player's 3 mid lines: a mid peer
+	add(6, "top", 3, 40)
+	add(7, "top", 3, 70)
+	// The floor of q peers whose lowest is low; a score's points over it.
+	floor := func(low float64, q int) float64 { return (float64(q)*low + 4*45) / float64(q+4) }
+	points := func(s, floor float64) int { return int(math.Round(55 + 44*(s-floor)/(99-floor))) }
+	midFloor, topFloor := floor(50, 4), floor(40, 3)
 	tests := []struct {
-		id     int64
-		status OverallStatus
-		value  int // 0: null
-		games  int
-		peers  int
+		id       int64
+		role     league.Position
+		status   OverallStatus
+		value    int // 0: null
+		position string
+		games    int
+		peers    int
 	}{
-		{1, OverallOK, 99, 6, 3},
-		{2, OverallProvisional, points(50), 3, 3},
-		{3, OverallProvisional, points(70), 5, 3},
-		{4, OverallFewGames, 0, 2, 3},
-		{5, OverallFewPeers, 0, 4, 1},
-		{6, OverallNoGames, 0, 0, 0},
+		{1, "", OverallOK, 99, "mid", 6, 4},
+		{2, "", OverallProvisional, points(50, midFloor), "mid", 3, 4},
+		{3, "", OverallProvisional, points(70, midFloor), "mid", 5, 4},
+		{4, "", OverallFewGames, 0, "mid", 2, 4},
+		{5, "", OverallProvisional, points(80, topFloor), "top", 4, 3},
+		{1, "mid", OverallOK, 99, "mid", 6, 4}, // the league position as a role: the same Nota
+		{5, "mid", OverallProvisional, points(60, midFloor), "mid", 3, 4},
+		{1, "top", OverallFewGames, 0, "top", 1, 3},
+		{4, "top", OverallFewGames, 0, "top", 0, 3}, // no line there
+		{2, "jungle", OverallFewGames, 0, "jungle", 0, 0},
+		{8, "", OverallNoGames, 0, "", 0, 0},
+		{8, "mid", OverallNoGames, 0, "", 0, 0},
 	}
 	for _, tt := range tests {
-		o := c.overall(tt.id)
+		o := c.overall(tt.id, tt.role)
 		value := 0
 		if o.Value != nil {
 			value = *o.Value
 		}
-		if o.Status != tt.status || value != tt.value || o.Games != tt.games || o.Peers != tt.peers {
-			t.Errorf("player %d: %+v (value %d); want %s, %d, %d games, %d peers",
-				tt.id, o, value, tt.status, tt.value, tt.games, tt.peers)
+		if o.Status != tt.status || value != tt.value || deref(o.Position) != deref(ptrOrNil(tt.position)) ||
+			o.Games != tt.games || o.Peers != tt.peers {
+			t.Errorf("player %d at %q: %+v (value %d); want %s, %d at %q, %d games, %d peers",
+				tt.id, tt.role, o, value, tt.status, tt.value, tt.position, tt.games, tt.peers)
 		}
 	}
 	// The league's lowest at the position reads about 55, never far below.
-	if v := *c.overall(2).Value; v < 55 || v > 58 {
+	if v := *c.overall(2, "").Value; v < 55 || v > 58 {
 		t.Errorf("lowest = %d", v)
 	}
+	// The championship series follows the role too: its lines there.
+	if s := c.series(5, "mid"); deref(s.Position) != "mid" || s.Games != 3 {
+		t.Errorf("series at mid = %+v", s)
+	}
+	if s := c.series(4, "top"); s == nil || s.Games != 0 || s.Missing[Damage] != MissingNotEnoughGames {
+		t.Errorf("series at a role without a line = %+v", s)
+	}
+	if s := c.series(8, "mid"); s != nil {
+		t.Errorf("series without a line this season = %+v, want nil", s)
+	}
+}
+
+func ptrOrNil(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 // An excellence average over many championship games (of typical length)
@@ -261,22 +300,22 @@ func TestNotaWeights(t *testing.T) {
 		{"mid", "kill_participation", 20 * 2.0 / 3}, // weight 2 of fighting's 3
 	}
 	for _, tt := range tests {
-		c := &championship{b: testBench(), positions: map[int64]league.Position{}, series: map[int64]*AxisSeries{},
-			aggs: map[int64][]*aggregate{}}
+		c := &championship{b: testBench(), lines: map[int64][]Row{}, positions: map[int64]league.Position{},
+			aggs: map[int64]map[league.Position][]*aggregate{}}
 		for id := int64(1); id <= 3; id++ {
-			c.positions[id] = tt.pos
-			c.series[id] = &AxisSeries{Games: 6}
-			c.aggs[id] = make([]*aggregate, len(Metrics))
+			c.positions[id], c.lines[id] = tt.pos, rows(6, tt.pos, nil)
+			aggs := make([]*aggregate, len(Metrics))
 			for i, m := range Metrics {
 				if m.ScoredAt(tt.pos) {
-					c.aggs[id][i] = &aggregate{n: 6, score: 30}
+					aggs[i] = &aggregate{n: 6, score: 30}
 					if id == 1 && m.Column == tt.column {
-						c.aggs[id][i].score = 99
+						aggs[i].score = 99
 					}
 				}
 			}
+			c.aggs[id] = map[league.Position][]*aggregate{tt.pos: aggs}
 		}
-		o := c.overall(1)
+		o := c.overall(1, "")
 		if want := int(math.Round(55 + 44*tt.weight/100)); o.Value == nil || *o.Value != want {
 			t.Errorf("%s %s: %+v, want %d", tt.pos, tt.column, o, want)
 		}

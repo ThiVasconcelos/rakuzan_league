@@ -2,7 +2,19 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { formatNumber } from '../format'
 import { PLAYERS_PATH } from '../routes'
-import type { CardFront, Lane, Overall, Profile, Rank, TeamRef, Unit, View } from './api'
+import {
+  type CardFront,
+  type Lane,
+  LANES,
+  type Overall,
+  type PlayerSummary,
+  type Profile,
+  type Rank,
+  type RoleSort,
+  type TeamRef,
+  type Unit,
+  type View,
+} from './api'
 
 // Data Dragon, pinned to the version internal/cards/champions.json comes
 // from (design-manual/README.md → Imagery).
@@ -38,6 +50,33 @@ export function formatValue(value: number, unit: Unit, lng: string, options?: In
   return formatNumber(value, lng, { maximumFractionDigits: digits, ...options })
 }
 
+// Every detail stat the site has words for (docs/riot_data.md → Details):
+// each has its locale label and tip under stat.detail, which "Mais
+// detalhes", the headline tiles and recent form all read; a key a newer
+// API adds stays hidden until it gets words.
+const STAT_KEYS = [
+  'kills', 'deaths', 'assists', 'kda', 'killParticipation', 'takedownsPerMin', 'doubleKills', 'tripleKills',
+  'quadraKills', 'pentaKills', 'firstBlood', 'soloKills', 'outnumberedKills', 'pickKillsWithAlly', 'immobilizeAndKill',
+  'killsNearEnemyTurret', 'killsUnderOwnTurret', 'aces', 'perfectGames', 'ccPerMin', 'immobilizationsPerMin',
+  'skillshotsHitPerMin', 'earlySkillshotsHit', 'skillshotsDodgedPerMin', 'quickDodgesPerMin', 'castsQ', 'castsW',
+  'castsE', 'castsR', 'summonerCasts',
+  'damage', 'damagePerMin', 'damageShare', 'physicalShare', 'magicShare', 'trueShare', 'buildingDamagePerMin',
+  'epicMonsterDamagePerMin',
+  'deathsPerMin', 'deadShare', 'damageTakenPerMin', 'mitigatedPerMin', 'damageTakenShare', 'healPerMin', 'timeDead',
+  'longestAlive', 'lowHpSurvivals', 'ccSurvivals', 'bigHitSurvivals',
+  'allyHealPerMin', 'allyShieldPerMin', 'saves', 'supportQuest',
+  'csPerMin', 'laneCsPerMin', 'jungleCsPerMin', 'gold', 'goldPerMin', 'bountyGold', 'enemyJungleCs', 'buffsStolen',
+  'scuttles',
+  'visionScore', 'visionPerMin', 'wardsPlacedPerMin', 'controlWardsPerMin', 'controlWardsBought', 'controlWardsPlaced',
+  'wardsKilledPerMin', 'visionVsLaneOpponent',
+  'turretTakedowns', 'plates', 'firstTower', 'inhibitorTakedowns', 'nexusTakedowns', 'dragonTakedowns', 'dragonSoul',
+  'elders', 'baronTakedowns', 'heraldTakedowns', 'voidgrubs', 'turretShare', 'epicShare', 'steals',
+  'csAt10', 'maxCsLead', 'aheadAfterLaning', 'maxLevelLead', 'aheadEarlyLaning', 'earlyTakedowns', 'levelOneTakedowns',
+  'gankKills', 'roamKills',
+] as const
+export type StatKey = (typeof STAT_KEYS)[number]
+export const statKey = (key: string): StatKey | undefined => STAT_KEYS.find((k) => k === key)
+
 const TIERS = [
   'IRON',
   'BRONZE',
@@ -63,8 +102,44 @@ export function rankLabel(t: TFunction<'players'>, rank: Rank): string {
   return t('rank.label', { tier: `${tier}${division}`, lp: rank.lp })
 }
 
-// The players page tab in the URL: ?aba=free-agents, or none for the teams.
+// The players page tab in the URL: ?aba=free-agents, ?aba=funcoes, or none
+// for the teams; the Funções tab's order: ?ordem=nota, or none for names.
 export const TAB_PARAM = 'aba'
+export const ROLES_TAB = 'funcoes'
+export const SORT_PARAM = 'ordem'
+export const SORT_OVERALL = 'nota'
+
+// A player page's role (?funcao=mid; none for the main role) and view
+// (?visao=campeonato; none for the default).
+export const ROLE_PARAM = 'funcao'
+export const PAGE_VIEW_PARAM = 'visao'
+
+export const isLane = (value: string | null): value is Lane => LANES.some((l) => l === value)
+
+// The players page anchor of a role group; "no role yet" has its own.
+export const NO_ROLE = 'sem-funcao'
+export const roleAnchor = (position: Lane | null) => position ?? NO_ROLE
+
+// A role group as the list a visitor walks with previous / next, in the
+// order the tab showed it: funcoes-mid by name, funcoes-mid-nota by the Nota.
+const ROLE_LIST = 'funcoes-'
+const BY_OVERALL = `-${SORT_OVERALL}`
+export const roleList = (position: Lane | null, sort: RoleSort = 'name') =>
+  `${ROLE_LIST}${roleAnchor(position)}${sort === 'overall' ? BY_OVERALL : ''}`
+// A role list's role and order; undefined for any other list.
+export function listRole(from: string): { position: Lane | null; sort: RoleSort } | undefined {
+  if (!from.startsWith(ROLE_LIST)) return undefined
+  const rest = from.slice(ROLE_LIST.length)
+  const sort: RoleSort = rest.endsWith(BY_OVERALL) ? 'overall' : 'name'
+  const anchor = sort === 'overall' ? rest.slice(0, -BY_OVERALL.length) : rest
+  if (isLane(anchor)) return { position: anchor, sort }
+  return anchor === NO_ROLE ? { position: null, sort } : undefined
+}
+
+// The view a player's role was measured in, as their Funções card opens
+// it: the championship for a role from championship games, else none (the
+// page's default).
+export const roleView = (p: Pick<PlayerSummary, 'role'>): View | undefined => (p.role.source === 'league' ? 'league' : undefined)
 
 // "Mais detalhes" open on a player's page, and its view:
 // ?detalhes=ranqueadas, ?detalhes=campeonato.
@@ -79,10 +154,15 @@ export const FREE_AGENTS = 'free-agents'
 
 export const teamKey = (team: Pick<TeamRef, 'tag'>) => team.tag.toLowerCase()
 
-// A player's page; from names the list the visitor came from.
-export function playerPath(player: { id: number; slug: string }, from?: string): string {
+// A player's page; from names the list the visitor came from, role and
+// view what the page opens on.
+export function playerPath(player: { id: number; slug: string }, from?: string, role?: Lane | null, view?: View): string {
+  const query = new URLSearchParams()
+  if (from) query.set('de', from)
+  if (role) query.set(ROLE_PARAM, role)
+  if (view) query.set(PAGE_VIEW_PARAM, VIEW_PARAM[view])
   const path = `${PLAYERS_PATH}/${player.id}-${player.slug}`
-  return from ? `${path}?de=${encodeURIComponent(from)}` : path
+  return query.size > 0 ? `${path}?${query}` : path
 }
 
 // What the front of a card shows: a list entry has it all, a profile too.

@@ -36,7 +36,9 @@ func TestFrontsMatchBuild(t *testing.T) {
 		c := f.card(p.ID)
 		want := Front{Status: c.Status, Position: c.Player.Position, Queue: c.Queue, Rank: c.Rank, Stats: c.Stats,
 			MainChampion: c.MainChampion, Overall: c.Overall}
-		if got := fronts[p.ID]; !reflect.DeepEqual(got, want) {
+		got := fronts[p.ID]
+		got.Role = Role{} // the list's alone (TestFrontsRole)
+		if !reflect.DeepEqual(got, want) {
 			t.Errorf("player %d front = %+v, want %+v", p.ID, got, want)
 		}
 	}
@@ -60,19 +62,12 @@ func TestBuildExtras(t *testing.T) {
 	if got.Ranks.Solo == nil || got.Ranks.Solo.Wins != 30 || got.Ranks.Flex == nil || got.Ranks.Flex.Losses != 3 {
 		t.Errorf("ranks = %+v", got.Ranks)
 	}
-	// Every champion, most played first: Wukong 10 games, Fiddlesticks 5.
-	if len(got.Champions) != 2 || got.Champions[0].ID != "MonkeyKing" || got.Champions[1].ID != "Fiddlesticks" {
-		t.Errorf("champions = %+v", got.Champions)
-	}
-	if !reflect.DeepEqual(got.Champions[:min(len(got.Champions), topChampions)], c.TopChampions) {
-		t.Errorf("champions %+v do not start with the card's top %+v", got.Champions, c.TopChampions)
-	}
 	if want := time.Date(2026, 11, 1, 20, 0, 0, 0, time.UTC); got.FirstGame == nil || !got.FirstGame.Equal(want) {
 		t.Errorf("first game = %v, want %v", got.FirstGame, want)
 	}
 
 	none, err := BuildExtras(t.Context(), f.db, "", nil)
-	if err != nil || none.Champions == nil || len(none.Champions) != 0 || none.Ranks.Solo != nil || none.FirstGame != nil {
+	if err != nil || none.Ranks.Solo != nil || none.FirstGame != nil {
 		t.Errorf("no account extras = %+v, %v", none, err)
 	}
 	// The page states the rule from here, never its own copy of it.

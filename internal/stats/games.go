@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/cards"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
@@ -96,29 +97,33 @@ var ErrInvalidLimit = errors.New("stats: invalid limit")
 
 // BuildGames returns a player's latest games in view, newest first: ranked,
 // their usable solo and flex games; league, this season's championship
-// games at any position. With a champion ID, only that champion's games at
-// the position its details are measured at, when the details' champion
-// filter offers it in view (ErrTooFewChampionGames otherwise). Like the
-// details, it first derives the player's games not derived yet, for at most
-// detailsSyncTime.
-func BuildGames(ctx context.Context, db *sql.DB, playerID int64, view View, limit int, champion string) (GameList, error) {
+// games at any position. With a role, only the games at it, when the view
+// offers it (ErrTooFewRoleGames otherwise). With a champion ID, only that
+// champion's games at the position its details are measured at, when the
+// details' champion filter offers it in view and role
+// (ErrTooFewChampionGames otherwise). Like the details, it first derives
+// the player's games not derived yet, for at most detailsSyncTime.
+func BuildGames(ctx context.Context, db *sql.DB, playerID int64, view View, limit int, role league.Position, champion string) (GameList, error) {
 	if limit < 1 || limit > MaxGames {
 		return GameList{}, ErrInvalidLimit
 	}
 	out := GameList{View: view, Games: []GameRow{}}
 	var (
-		puuid  string
-		chosen *offer
-		err    error
+		puuid string
+		f     filter
+		err   error
 	)
-	if champion == "" {
+	if champion == "" && role == "" {
 		puuid, err = syncPlayer(ctx, db, playerID)
 	} else {
-		var v viewGames
-		if v, err = loadView(ctx, db, playerID, view); err == nil {
-			puuid = v.puuid
-			chosen, err = pick(champions(v.all, view.minChampionGames()), champion)
+		var (
+			v      viewGames
+			chosen *offer
+		)
+		if v, err = loadView(ctx, db, playerID, view, role); err == nil && champion != "" {
+			chosen, err = pick(champions(v.counted(), view.minChampionGames()), champion)
 		}
+		puuid, f = v.puuid, v.filter(chosen)
 	}
 	if err != nil {
 		return GameList{}, err
@@ -128,7 +133,7 @@ func BuildGames(ctx context.Context, db *sql.DB, playerID int64, view View, limi
 		if puuid == "" {
 			return out, nil // no Riot account: no ranked game
 		}
-		out.Games, err = rankedRows(ctx, db, puuid, chosen, limit)
+		out.Games, err = rankedRows(ctx, db, puuid, f, limit)
 	case League:
 		seasonID, seasonErr := league.CurrentSeasonID(ctx, db)
 		if errors.Is(seasonErr, league.ErrNoSeason) {
@@ -137,7 +142,7 @@ func BuildGames(ctx context.Context, db *sql.DB, playerID int64, view View, limi
 		if seasonErr != nil {
 			return GameList{}, seasonErr
 		}
-		out.Games, err = leagueRows(ctx, db, seasonID, playerID, chosen, limit)
+		out.Games, err = leagueRows(ctx, db, seasonID, playerID, f, limit)
 	}
 	if err != nil {
 		return GameList{}, err
@@ -145,19 +150,18 @@ func BuildGames(ctx context.Context, db *sql.DB, playerID int64, view View, limi
 	return out, nil
 }
 
-// rankedRows returns an account's latest usable solo and flex games; with
-// the champion filter's pick, that champion's at its position only.
-func rankedRows(ctx context.Context, db *sql.DB, puuid string, chosen *offer, limit int) ([]GameRow, error) {
-	key, position := chosen.filter()
+// rankedRows returns an account's latest usable solo and flex games that
+// f keeps.
+func rankedRows(ctx context.Context, db *sql.DB, puuid string, f filter, limit int) ([]GameRow, error) {
 	rows, err := db.QueryContext(ctx, `
 		SELECT cg.match_id, cg.queue_id, rm.game_start, rm.game_duration, COALESCE(cg.position, ''),
 			cg.champion_id, cg.champion_name, cg.win, cg.kills, cg.deaths, cg.assists, cg.cs,
 			cg.kill_participation, cg.damage_share, cg.cs_at_10, d.stats, t.data
 		FROM card_games cg
 		JOIN riot_matches rm ON rm.match_id = cg.match_id`+gameJoins+`
-		WHERE cg.puuid = ? AND cg.usable = 1 AND cg.queue_id IN (?, ?)`+ofOffer("cg")+`
+		WHERE cg.puuid = ? AND cg.usable = 1 AND cg.queue_id IN (?, ?)`+f.where("cg")+`
 		ORDER BY rm.game_start DESC, cg.match_id DESC
-		LIMIT ?`, puuid, riot.QueueRankedSolo, riot.QueueRankedFlex, key, key, position, limit)
+		LIMIT ?`, slices.Concat([]any{puuid, riot.QueueRankedSolo, riot.QueueRankedFlex}, f.args(), []any{limit})...)
 	if err != nil {
 		return nil, fmt.Errorf("load ranked games: %w", err)
 	}
@@ -200,10 +204,8 @@ func rankedRows(ctx context.Context, db *sql.DB, puuid string, chosen *offer, li
 }
 
 // leagueRows returns a player's latest counting championship games this
-// season, at any position; with the champion filter's pick, that
-// champion's at its position only.
-func leagueRows(ctx context.Context, db *sql.DB, seasonID, playerID int64, chosen *offer, limit int) ([]GameRow, error) {
-	key, position := chosen.filter()
+// season that f keeps.
+func leagueRows(ctx context.Context, db *sql.DB, seasonID, playerID int64, f filter, limit int) ([]GameRow, error) {
 	rows, err := db.QueryContext(ctx, `
 		SELECT g.match_id, se.id, g.number, g.played_at, g.duration, sgp.position, sgp.champion_id,
 			g.winner_team_id = sgp.team_id, sgp.kills, sgp.deaths, sgp.assists, sgp.cs, sgp.gold, sgp.damage,
@@ -213,9 +215,9 @@ func leagueRows(ctx context.Context, db *sql.DB, seasonID, playerID int64, chose
 		JOIN teams o ON o.id = CASE WHEN se.team_a_id = sgp.team_id THEN se.team_b_id ELSE se.team_a_id END
 		LEFT JOIN card_games cg ON cg.match_id = g.match_id AND cg.puuid = sgp.puuid AND cg.usable = 1
 		LEFT JOIN card_timelines t ON t.puuid = cg.puuid AND t.match_id = cg.match_id AND t.version = ?
-		WHERE st.season_id = ? AND sgp.player_id = ?`+leagueCounts+ofOffer("sgp")+`
+		WHERE st.season_id = ? AND sgp.player_id = ?`+leagueCounts+f.where("sgp")+`
 		ORDER BY g.played_at DESC, g.id DESC
-		LIMIT ?`, timelineVersion, seasonID, playerID, key, key, position, limit)
+		LIMIT ?`, slices.Concat([]any{timelineVersion, seasonID, playerID}, f.args(), []any{limit})...)
 	if err != nil {
 		return nil, fmt.Errorf("load championship games: %w", err)
 	}
@@ -275,14 +277,21 @@ const leagueJoins = `
 const leagueCounts = `
 		  AND se.score_a IS NOT NULL AND se.walkover = 0 AND g.number <= se.score_a + se.score_b`
 
-// ofOffer keeps the rows of table t (with champion_id and position) of the
-// champion filter's pick, one championId at one position, when its three
-// arguments (offer.filter: the championId twice, then the position) are
-// set; a nil championId keeps every row.
-func ofOffer(t string) string {
-	return `
-		  AND (? IS NULL OR ` + t + `.champion_id = ? AND ` + t + `.position = ?)`
+// filter is what a game query keeps: one championId (nil: every champion)
+// at one position ("": every position).
+type filter struct {
+	champion *int
+	position string
 }
+
+// where keeps the rows of table t (with champion_id and position) that f
+// keeps; its arguments are f.args().
+func (f filter) where(t string) string {
+	return `
+		  AND (? IS NULL OR ` + t + `.champion_id = ?) AND (? = '' OR ` + t + `.position = ?)`
+}
+
+func (f filter) args() []any { return []any{f.champion, f.champion, f.position, f.position} }
 
 // leagueGames returns every counting championship line of the season,
 // every player's at every position: an attached Riot game reads its
@@ -290,7 +299,8 @@ func ofOffer(t string) string {
 // typed scoreboard gives the scoreboard stats only.
 func leagueGames(ctx context.Context, db *sql.DB, seasonID int64) ([]game, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT sgp.player_id, sgp.position, sgp.champion_id, COALESCE(cg.champion_name, ''), g.duration, sgp.kills,
+		SELECT sgp.player_id, sgp.position, sgp.champion_id, COALESCE(cg.champion_name, ''),
+			g.winner_team_id = sgp.team_id, g.played_at, g.duration, sgp.kills,
 			sgp.deaths, sgp.assists, sgp.cs, sgp.gold, sgp.damage, sgp.vision_score, sgp.kill_participation,
 			sgp.damage_share, cg.match_id IS NOT NULL, `+gameColumns+`
 		FROM series_game_players sgp`+leagueJoins+`
@@ -303,14 +313,15 @@ func leagueGames(ctx context.Context, db *sql.DB, seasonID int64) ([]game, error
 	var out []game
 	for rows.Next() {
 		var (
-			l        scoreboard
-			position league.Position
-			key      int
-			name     string
-			riotG    bool
+			l          scoreboard
+			position   league.Position
+			key        int
+			name       string
+			win, riotG bool
+			start      string
 		)
-		g, err := scanGame(rows, &l.player, &position, &key, &name, &l.duration, &l.kills, &l.deaths, &l.assists,
-			&l.cs, &l.gold, &l.damage, &l.vision, &l.killParticipation, &l.damageShare, &riotG)
+		g, err := scanGame(rows, &l.player, &position, &key, &name, &win, &start, &l.duration, &l.kills, &l.deaths,
+			&l.assists, &l.cs, &l.gold, &l.damage, &l.vision, &l.killParticipation, &l.damageShare, &riotG)
 		if err != nil {
 			return nil, err
 		}
@@ -319,6 +330,7 @@ func leagueGames(ctx context.Context, db *sql.DB, seasonID int64) ([]game, error
 		}
 		// An attached game's match names a champion newer than the table.
 		g.player, g.position, g.champion, g.championKey = l.player, position, cards.ChampionOf(key, name), key
+		g.win, g.start = win, start
 		out = append(out, g)
 	}
 	return out, rows.Err()

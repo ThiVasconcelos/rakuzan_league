@@ -142,6 +142,7 @@ var groups = []group{
 		{key: "visionScore", unit: unitCount},
 		{key: "visionPerMin", unit: unitPerMin, metric: "visionPerMin", perMin: true},
 		{key: "wardsPlacedPerMin", unit: unitPerMin, perMin: true},
+		{key: "controlWardsPerMin", agg: aggMean, unit: unitPerMin, metric: "controlWardsPerMin", perMin: true},
 		{key: "controlWardsBought", agg: aggMean, unit: unitCount},
 		{key: "controlWardsPlaced", agg: aggMean, unit: unitCount},
 		{key: "wardsKilledPerMin", unit: unitPerMin, metric: "wardsKilledPerMin", perMin: true},
@@ -186,6 +187,17 @@ const (
 	keyEarlySkillshotsHit = "earlySkillshotsHit"
 )
 
+// statFor returns the catalog stat with key, or the one reading the radar
+// metric key (laningLead is aheadAfterLaning); false without one.
+func statFor(key string) (stat, bool) {
+	for _, g := range groups {
+		if i := slices.IndexFunc(g.stats, func(s stat) bool { return s.key == key || s.metric == key }); i >= 0 {
+			return g.stats[i], true
+		}
+	}
+	return stat{}, false
+}
+
 // metricOf returns the cards.Metrics entry of a radar-input stat.
 func metricOf(s stat) (cards.Metric, bool) {
 	i := slices.IndexFunc(cards.Metrics, func(m cards.Metric) bool { return m.Key == s.metric })
@@ -201,7 +213,9 @@ type game struct {
 	position    league.Position // where it was played; empty when a ranked game gave none
 	champion    cards.Champion  // who was played
 	championKey int             // its championId, what the queries filter on
-	minutes     float64         // time played
+	win         bool
+	start       string  // when it started, RFC 3339 UTC: orders the latest games
+	minutes     float64 // time played
 	values      map[string]float64
 	timeline    *Timeline // nil without one
 }
@@ -248,6 +262,25 @@ func (s stat) aggregate(games []game, ranked bool) (value float64, perGame *floa
 		value = sumFloats(xs) / float64(n)
 	}
 	return s.scale(value), nil, n
+}
+
+// line is s over the games beside its reference from ref, as the panel
+// shows it; false when no game knows it.
+func (s stat) line(games []game, ranked bool, ref func(stat) *float64) (Stat, bool) {
+	value, perGame, n := s.aggregate(games, ranked)
+	if n == 0 {
+		return Stat{}, false
+	}
+	st := Stat{Key: s.key, Agg: s.label(ranked), Unit: s.unit, Value: s.rounded(value), PerGame: perGame, Games: n}
+	if !s.noRef {
+		if r := ref(s); r != nil {
+			st.Reference = ptr(roundRef(s, *r))
+		}
+	}
+	if m, ok := metricOf(s); ok && m.Axis != "" {
+		st.Axis = ptr(string(m.Axis))
+	}
+	return st, true
 }
 
 // label is the agg the JSON names for a view.

@@ -1,4 +1,4 @@
-import { type TouchEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, type TouchEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Footer } from '../components/Footer'
@@ -9,7 +9,10 @@ import { formatNumber } from '../format'
 import { flowLink } from '../join/paths'
 import { PLAYERS_PATH } from '../routes'
 import {
+  byRole,
   type ErrorCode,
+  gamesAt,
+  type Lane,
   type Overall,
   type PlayerSummary,
   prefetchProfile,
@@ -26,33 +29,62 @@ import {
   FREE_AGENTS,
   type FrontData,
   frontOf,
+  isLane,
+  listRole,
+  PAGE_VIEW_PARAM,
   playerPath,
   positionKey,
   rankLabel,
+  ROLE_PARAM,
+  ROLES_TAB,
+  roleAnchor,
+  roleView,
+  SORT_OVERALL,
+  SORT_PARAM,
   TAB_PARAM,
   teamKey,
   useOverallText,
   VIEW_PARAM,
 } from './card'
+import { ChampionTableBlock } from './ChampionTable'
 import { DetailsPanel } from './DetailsPanel'
 import { ErrorState } from './ErrorState'
+import { HeadlineTiles, RecentForm } from './Headlines'
 import { InfoTip } from './InfoTip'
-import { ChampionList, Highlights, PlayerCard } from './PlayerCard'
+import { Highlights, PlayerCard } from './PlayerCard'
+import { RoleStrip } from './RoleStrip'
 import { arrived, morph } from './transition'
+import { ViewSwitch } from './ViewSwitch'
 import './players.css'
 
-// Champions shown before "show all".
-const CHAMPIONS_SHOWN = 6
 // A horizontal swipe longer than this, and mostly sideways, changes player.
 const SWIPE_PX = 60
 
-// Where the players page shows a list: a team's group, or the free agents tab.
+// Where the players page shows a list: a team's group, the free agents tab,
+// or a role's group on the Funções tab, in its order.
 function listPath(from: string): string {
-  return from === FREE_AGENTS ? `${PLAYERS_PATH}?${TAB_PARAM}=${FREE_AGENTS}` : `${PLAYERS_PATH}#${from}`
+  if (from === FREE_AGENTS) return `${PLAYERS_PATH}?${TAB_PARAM}=${FREE_AGENTS}`
+  const role = listRole(from)
+  if (role === undefined) return `${PLAYERS_PATH}#${from}`
+  const sort = role.sort === 'overall' ? `&${SORT_PARAM}=${SORT_OVERALL}` : ''
+  return `${PLAYERS_PATH}?${TAB_PARAM}=${ROLES_TAB}${sort}#${roleAnchor(role.position)}`
 }
 
 // The list a player belongs to: their team, or the free agents.
 const homeList = (p: Pick<PlayerSummary, 'team'>) => (p.team ? teamKey(p.team) : FREE_AGENTS)
+
+// Whether a player is in a list: a role group, or their home list.
+const inList = (p: PlayerSummary, list: string) => {
+  const role = listRole(list)
+  return role === undefined ? homeList(p) === list : (p.role?.position ?? null) === role.position
+}
+
+// The players of a list in the order its page shows them.
+function listPlayers(players: PlayerSummary[], list: string): PlayerSummary[] {
+  const role = listRole(list)
+  if (role === undefined) return players.filter((p) => homeList(p) === list)
+  return byRole(players, role.sort, true).find((g) => g.position === role.position)?.players ?? []
+}
 
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))
@@ -80,7 +112,7 @@ interface PageState {
 // it, and previous / next through the list the visitor came from;
 // ?detalhes=ranqueadas|campeonato opens "Mais detalhes".
 export default function PlayerPage() {
-  const { t } = useTranslation('players')
+  const { t } = useTranslation(['players', 'translation'])
   const { idSlug = '' } = useParams()
   const [params] = useSearchParams()
   const location = useLocation()
@@ -89,25 +121,43 @@ export default function PlayerPage() {
 
   const idText = idSlug.split('-')[0]
   const id = /^[1-9]\d{0,15}$/.test(idText) ? Number(idText) : 0
+  // The main role's profile holds the role strip and the ranks; with
+  // ?funcao= (a lane; anything else is ignored) the card, tiles and form
+  // come from that role's profile, which the API answers at any lane.
+  const roleParam = params.get(ROLE_PARAM)
+  const role = isLane(roleParam) ? roleParam : ''
   const [profileState, retry] = useProfile(id)
+  const [roleState, retryRole] = useProfile(id, role)
 
   const players = listState.status === 'ready' ? listState.value.players : undefined
   const summary = players?.find((p) => p.id === id)
-  const profile = profileState.status === 'ready' ? profileState.value : undefined
-  const front: FrontData | undefined = profile ? frontOf(profile) : summary
-  const slug = profile?.slug ?? summary?.slug
+  const base = profileState.status === 'ready' ? profileState.value : undefined
+  const profile = roleState.status === 'ready' ? roleState.value : undefined
+  // While another role loads, the tiles and recent form keep the last
+  // role's numbers, dimmed, so nothing below them jumps.
+  const [last, setLast] = useState<Profile | undefined>()
+  if (profile && profile !== last) setLast(profile)
+  const numbers = profile ?? (roleState.status === 'loading' && last?.card.player.id === id ? last : undefined)
+  const held = numbers !== undefined && numbers !== profile
+  const front: FrontData | undefined = profile ? frontOf(profile) : base ? frontOf(base) : summary
+  const slug = base?.slug ?? summary?.slug
 
   const pageState = (location.state as PageState | null) ?? {}
   const fromList = pageState.fromList === true
   const requested = params.get('de')
   const context: string | undefined =
-    requested && players?.some((p) => p.id === id && homeList(p) === requested)
-      ? requested
-      : front && homeList(front)
-  const walk = context ? (players ?? []).filter((p) => homeList(p) === context) : []
+    requested && players?.some((p) => p.id === id && inList(p, requested)) ? requested : front && homeList(front)
+  const walk = context && players ? listPlayers(players, context) : []
+  const walkRole = context ? listRole(context)?.position : undefined
   const index = walk.findIndex((p) => p.id === id)
   const prev = index > 0 ? walk[index - 1] : undefined
   const next = index >= 0 ? walk[index + 1] : undefined
+
+  // The page's view (?visao=): ranked, or the championship for a player with
+  // no Riot account; the role block and the card's series switch set it.
+  const viewParam = params.get(PAGE_VIEW_PARAM)
+  const defaultView: View = front?.status === 'no_riot_account' ? 'league' : 'ranked'
+  const view: View = VIEWS.find((v) => VIEW_PARAM[v] === viewParam) ?? defaultView
 
   // A new player starts at the top; the morph waits for the card.
   useLayoutEffect(() => {
@@ -117,43 +167,81 @@ export default function PlayerPage() {
     if (front) arrived()
   }, [front])
 
+  // A role walk opens each neighbor as its Funções card does — the group's
+  // role, in the view that role was measured in — but keeps a role or a
+  // view the visitor picked here.
+  const pickedView = summary !== undefined && view !== (roleView(summary) ?? defaultView)
+  const walkTo = (player: PlayerSummary) =>
+    walkRole === undefined
+      ? playerPath(player, context)
+      : playerPath(player, context, role || walkRole, pickedView ? view : roleView(player))
+  const walkKey = walkRole === undefined ? '' : role || walkRole || ''
+
   // The neighbors' cards are one tap away.
   useEffect(() => {
     if (!profile) return
-    if (prev) prefetchProfile(prev.id)
-    if (next) prefetchProfile(next.id)
-  }, [profile, prev, next])
+    if (prev) prefetchProfile(prev.id, walkKey)
+    if (next) prefetchProfile(next.id, walkKey)
+  }, [profile, prev, next, walkKey])
 
-  // The details panel: the views this player has, in the URL.
-  const views: View[] = VIEWS.filter((v) =>
-    v === 'ranked' ? front !== undefined && front.status !== 'no_riot_account' : (profile?.card.axes.league ?? null) !== null,
-  )
+  // The page's URL with some parameters changed ("" drops one), in place.
+  const withParams = (changes: Record<string, string>) => {
+    const query = new URLSearchParams(params)
+    for (const [name, value] of Object.entries(changes)) {
+      if (value) query.set(name, value)
+      else query.delete(name)
+    }
+    const search = query.toString()
+    return { pathname: location.pathname, search: search ? `?${search}` : '' }
+  }
+  const replaceParams = (changes: Record<string, string>) => navigate(withParams(changes), { replace: true, state: location.state })
+  const pickView = (v: View) => replaceParams({ [PAGE_VIEW_PARAM]: v === defaultView ? '' : VIEW_PARAM[v] })
+  const pickRole = (lane: Lane) => replaceParams({ [ROLE_PARAM]: lane })
+
+  // The role strip (docs/players.md, Per-role views): each view's games per
+  // role from the main role's card; a ranked role needs minGames, a
+  // championship one any game. Without ?funcao=, each view sits at its own
+  // main role: its radar series' position.
+  const roles = base?.card.roles
+  const minAt = (v: View) => (v === 'ranked' ? (base?.minGames ?? 0) : 1)
+  const mainRole = (v: View): Lane | null => base?.card.axes[v]?.position ?? (v === 'league' ? (base?.card.overall.position ?? null) : null)
+  const roleIn = (v: View): Lane | null => role || mainRole(v)
+  const counts: Record<View, number> = {
+    ranked: roles ? gamesAt(roles.ranked, roleIn('ranked')).games : 0,
+    league: roles ? gamesAt(roles.league, roleIn('league')).games : 0,
+  }
+  const positionName = (lane: Lane | null) => (lane ? t(`position.${lane}`, { ns: 'translation' }) : '')
+  // Why a view does not offer the chosen role: said instead of its numbers.
+  // A view with no game at all answers its own status (no Riot account, no
+  // games) whatever the role: another role would not help there.
+  const unavailableIn = (v: View): string | undefined => {
+    if (!role || !roles || roles[v].every((r) => r.games === 0)) return undefined
+    const games = gamesAt(roles[v], role).games
+    if (games >= minAt(v)) return undefined
+    const position = positionName(role)
+    return games === 0 ? t(`role.none.${v}`, { position }) : t('role.under', { count: games, min: minAt(v), position })
+  }
+  const unavailable: Partial<Record<View, string>> = { ranked: unavailableIn('ranked'), league: unavailableIn('league') }
+
+  // The details panel: both views, always; it opens on the page's view.
   const asked = params.get(DETAILS_PARAM)
-  const detailsView = views.find((v) => VIEW_PARAM[v] === asked) ?? views[0]
-  const detailsOpen = asked !== null && profile !== undefined && detailsView !== undefined
+  const detailsView = VIEWS.find((v) => VIEW_PARAM[v] === asked) ?? view
+  const detailsOpen = asked !== null && base !== undefined
   // The panel's champion filter: kept while switching views (the panel
   // drops one the new view does not offer), gone with the panel.
   const champion = params.get(CHAMPION_PARAM) ?? ''
-  const withDetails = (view: View | null, pick = champion) => {
-    const next = new URLSearchParams(params)
-    if (view) next.set(DETAILS_PARAM, VIEW_PARAM[view])
-    else next.delete(DETAILS_PARAM)
-    if (view && pick) next.set(CHAMPION_PARAM, pick)
-    else next.delete(CHAMPION_PARAM)
-    const search = next.toString()
-    return { pathname: location.pathname, search: search ? `?${search}` : '' }
-  }
-  const openDetails = (view: View) => navigate(withDetails(view, ''), { state: { ...pageState, details: true } })
-  const pickDetails = (view: View) => navigate(withDetails(view), { replace: true, state: location.state })
-  const pickChampion = (pick: string) =>
-    detailsView && navigate(withDetails(detailsView, pick), { replace: true, state: location.state })
+  const withDetails = (v: View | null, pick = champion) =>
+    withParams({ [DETAILS_PARAM]: v ? VIEW_PARAM[v] : '', [CHAMPION_PARAM]: v ? pick : '' })
+  const openDetails = (v: View) => navigate(withDetails(v, ''), { state: { ...pageState, details: true } })
+  const pickDetails = (v: View) => navigate(withDetails(v), { replace: true, state: location.state })
+  const pickChampion = (pick: string) => navigate(withDetails(detailsView, pick), { replace: true, state: location.state })
   const closeDetails = () => {
     if (pageState.details) navigate(-1)
     else navigate(withDetails(null), { replace: true, state: location.state })
   }
 
   const go = (player: PlayerSummary | undefined) => {
-    if (player) navigate(playerPath(player, context), { replace: true, state: { fromList: pageState.fromList } })
+    if (player) navigate(walkTo(player), { replace: true, state: { fromList: pageState.fromList } })
   }
 
   // Keyboard ← / →.
@@ -199,8 +287,64 @@ export default function PlayerPage() {
     if (fromList) morph(() => navigate(-1))
     else navigate(context ? listPath(context) : PLAYERS_PATH)
   }
-  const listName = context === FREE_AGENTS ? t('tabs.freeAgents') : front?.team?.name
+  const listName =
+    context === FREE_AGENTS
+      ? t('tabs.freeAgents')
+      : walkRole !== undefined
+        ? positionName(walkRole) || t('roles.none')
+        : front?.team?.name
   const backLabel = listName ? t('page.backTo', { list: listName }) : t('page.back')
+
+  // What follows the role (docs/players.md, Per-role views): the strip, the
+  // headline tiles, the champion table and recent form.
+  const selected = roleIn(view)
+  const roleBlock = base && roles && (
+    <section className="player-details__block player-role" aria-labelledby="details-role">
+      <div className="player-role__head">
+        <h2 className="player-details__title" id="details-role">
+          {t('role.title')}
+        </h2>
+        <ViewSwitch view={view} counts={counts} onView={pickView} />
+      </div>
+      <RoleStrip view={view} roles={roles[view]} min={minAt(view)} selected={selected} onSelect={pickRole} />
+      {unavailable[view] && <p className="player-role__note">{unavailable[view]}</p>}
+    </section>
+  )
+  const tiles = !unavailable[view] && numbers?.card.headlines?.[view]
+  // Without ?funcao= the role's profile is the main one, whose failure the
+  // details column already shows.
+  const tilesBlock =
+    role && roleState.status === 'error' ? (
+      <ErrorState code={roleState.code} retry={retryRole} />
+    ) : (
+      tiles &&
+      tiles.length > 0 && (
+        <section className="player-details__block" aria-labelledby="details-tiles" aria-busy={held || undefined}>
+          <h2 className="player-details__title" id="details-tiles">
+            {t(`tile.title.${view}`, { position: positionName(numbers.card.axes[view]?.position ?? selected) })}
+          </h2>
+          <HeadlineTiles tiles={tiles} view={view} />
+        </section>
+      )
+    )
+  const tableShown = base !== undefined && !unavailable[view] && (view === 'league' || base.card.status !== 'no_riot_account')
+  const roleData = (
+    <>
+      {tableShown && (
+        <ChampionTableBlock
+          key={`${view}:${role}`}
+          playerId={id}
+          view={view}
+          role={role}
+          title={t(`championTable.title.${view}`, { position: positionName(selected) })}
+          link={(c) => ({ to: withDetails(view, c), state: { ...pageState, details: true } })}
+        />
+      )}
+      {view === 'ranked' && !unavailable.ranked && numbers?.card.form && (
+        <RecentForm form={numbers.card.form} position={positionName(selected)} busy={held} />
+      )}
+    </>
+  )
 
   let body
   if (!front && profileState.status === 'error') {
@@ -230,7 +374,15 @@ export default function PlayerPage() {
     body = (
       <div className="player-layout">
         <div className="player-layout__stage" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-          <PlayerCard key={front.id} front={front} profile={profile} onDetails={openDetails} />
+          <PlayerCard
+            key={front.id}
+            front={front}
+            profile={profile}
+            onDetails={openDetails}
+            view={view}
+            onView={pickView}
+            role={role}
+          />
           {walk.length > 1 && index >= 0 && (
             <nav className="player-pager" aria-label={t('page.pager', { list: listName })}>
               <button
@@ -262,26 +414,30 @@ export default function PlayerPage() {
         <Details
           key={front.id}
           front={front}
+          base={base}
           profile={profile}
           claimable={summary !== undefined && !summary.linked}
           error={profileState.status === 'error' ? profileState.code : undefined}
           retry={retry}
-          onDetails={views.length > 0 && profile ? () => openDetails(views[0]) : undefined}
+          onDetails={base ? () => openDetails(view) : undefined}
+          roleBlock={roleBlock}
+          tiles={tilesBlock}
+          roleData={roleData}
         />
         {/* Outside the stage: a swipe inside the panel never changes player. */}
-        {detailsView && (
-          <DetailsPanel
-            playerId={front.id}
-            nickname={front.nickname}
-            open={detailsOpen}
-            view={detailsView}
-            views={views}
-            onView={pickDetails}
-            champion={champion}
-            onChampion={pickChampion}
-            onClose={closeDetails}
-          />
-        )}
+        <DetailsPanel
+          playerId={front.id}
+          nickname={front.nickname}
+          open={detailsOpen}
+          view={detailsView}
+          counts={counts}
+          onView={pickDetails}
+          role={role}
+          unavailable={unavailable}
+          champion={champion}
+          onChampion={pickChampion}
+          onClose={closeDetails}
+        />
       </div>
     )
   }
@@ -339,23 +495,25 @@ function CopyLink({ path }: { path: string }) {
 
 interface DetailsProps {
   front: FrontData
-  profile?: Profile
+  base?: Profile // the main role's: ranks and the data note
+  profile?: Profile // the page role's: highlights
   claimable: boolean // on the season's list (a team or the free agent board), and no Discord user has claimed them yet
   error?: ErrorCode // the profile failed to load
   retry: () => void
   onDetails?: () => void // opens "Mais detalhes"; undefined while there is nothing to show
+  roleBlock: ReactNode // the role strip, under the name
+  tiles: ReactNode // the role's headline tiles, under the Nota
+  roleData: ReactNode // the champion table and recent form, under the ranks
 }
 
-// Beside the card: team, the Nota Rakuzan, ranks, every champion,
-// highlights and the data note.
-function Details({ front, profile, claimable, error, retry, onDetails }: DetailsProps) {
+// Beside the card: team, the role strip, the Nota Rakuzan, the role's
+// tiles, ranks, the champion table, recent form, highlights and the data
+// note.
+function Details({ front, base, profile, claimable, error, retry, onDetails, roleBlock, tiles, roleData }: DetailsProps) {
   const { t, i18n } = useTranslation(['players', 'translation'])
-  const [allChampions, setAllChampions] = useState(false)
   const positionName = positionKey(front)
-  const president = profile?.president
-  const card = profile?.card
-  const champions = profile?.champions ?? []
-  const shown = allChampions ? champions : champions.slice(0, CHAMPIONS_SHOWN)
+  const president = base?.president
+  const card = base?.card
   const day = (iso: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(iso))
 
   const record = (rank: Rank) =>
@@ -380,7 +538,11 @@ function Details({ front, profile, claimable, error, retry, onDetails }: Details
         </div>
       </header>
 
+      {roleBlock}
+
       <OverallBlock overall={front.overall} />
+
+      {tiles}
 
       {onDetails && (
         <p className="player-details__actions">
@@ -391,10 +553,13 @@ function Details({ front, profile, claimable, error, retry, onDetails }: Details
       )}
 
       {front.status === 'no_riot_account' ? (
-        <p className="player-details__note">{front.riotId ? t('details.notCollected') : t('details.noRiotId')}</p>
+        <>
+          <p className="player-details__note">{front.riotId ? t('details.notCollected') : t('details.noRiotId')}</p>
+          {roleData}
+        </>
       ) : error ? (
         <ErrorState code={error} retry={retry} />
-      ) : !profile || !card ? (
+      ) : !base || !card ? (
         <div className="player-details__loading skeleton" aria-hidden="true" />
       ) : (
         <>
@@ -404,7 +569,7 @@ function Details({ front, profile, claimable, error, retry, onDetails }: Details
             </h2>
             <dl className="player-ranks">
               {(['solo', 'flex'] as const).map((queue) => {
-                const rank = profile.ranks[queue]
+                const rank = base.ranks[queue]
                 return (
                   <div key={queue} className="player-ranks__row">
                     <dt>{t(`queue.${queue}`)}</dt>
@@ -418,41 +583,24 @@ function Details({ front, profile, claimable, error, retry, onDetails }: Details
             </dl>
           </section>
 
-          {champions.length > 0 && (
-            <section className="player-details__block" aria-labelledby="details-champions">
-              <h2 className="player-details__title" id="details-champions">
-                {t('details.champions', { total: champions.length })}
-              </h2>
-              <ChampionList champions={shown} />
-              {champions.length > CHAMPIONS_SHOWN && (
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--sm player-details__more"
-                  aria-expanded={allChampions}
-                  onClick={() => setAllChampions(!allChampions)}
-                >
-                  {allChampions ? t('details.showFewer') : t('details.showAll', { total: champions.length })}
-                </button>
-              )}
-            </section>
-          )}
+          {roleData}
 
-          {card.highlights.length > 0 && (
+          {(profile ?? base).card.highlights.length > 0 && (
             <section className="player-details__block" aria-labelledby="details-highlights">
               <h2 className="player-details__title" id="details-highlights">
                 {t('details.highlights')}
               </h2>
-              <Highlights highlights={card.highlights} />
+              <Highlights highlights={(profile ?? base).card.highlights} />
             </section>
           )}
 
           <p className="player-details__note">
-            {card.queue && profile.firstGame
-              ? t('details.games', { count: card.games, queue: t(`queue.${card.queue}`), from: day(profile.firstGame) })
+            {card.queue && base.firstGame
+              ? t('details.games', { count: card.games, queue: t(`queue.${card.queue}`), from: day(base.firstGame) })
               : t('details.noGames')}
-            {card.queue === 'flex' && card.status === 'ok' && <> {t('details.flexFallback', { min: profile.minGames })}</>}
+            {card.queue === 'flex' && card.status === 'ok' && <> {t('details.flexFallback', { min: base.minGames })}</>}
             {card.axes.ranked && <> {t('details.reference', { version: card.axes.benchmark })}</>}
-            {card.status === 'not_enough_data' && <> {t('details.notEnough', { min: profile.minGames })}</>}
+            {card.status === 'not_enough_data' && <> {t('details.notEnough', { min: base.minGames })}</>}
           </p>
         </>
       )}

@@ -3,20 +3,38 @@ import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router'
 import { Footer } from '../components/Footer'
 import { Nav } from '../components/Nav'
+import { TeamTag } from '../components/TeamTag'
 import { PathTile } from '../join/PathTile'
 import { teamStyle } from '../season'
-import { byTeam, matching, usePlayers } from './api'
-import { FREE_AGENTS, TAB_PARAM, teamKey } from './card'
+import { byRole, byTeam, matching, type PlayerSummary, type RoleGroup, type RoleSort, usePlayers } from './api'
+import {
+  FREE_AGENTS,
+  playerPath,
+  ROLES_TAB,
+  roleAnchor,
+  roleList,
+  roleView,
+  SORT_OVERALL,
+  SORT_PARAM,
+  TAB_PARAM,
+  teamKey,
+} from './card'
 import { ErrorState } from './ErrorState'
 import { MiniCard } from './MiniCard'
+import { RoleIcon } from './RoleIcon'
 import { arrived, listScroll, morph } from './transition'
 import './players.css'
 
 // The search is in the URL too, so Back restores it.
 const SEARCH_PARAM = 'busca'
 
-// The players list (docs/players.md): teams and free agents, each player a
-// mini card that opens their page.
+// A role mini card opens the player's page on that role, in the view the
+// role was measured in (docs/players.md, Per-role views); previous / next
+// there walk the group in the order shown.
+const rolePath = (p: PlayerSummary, sort: RoleSort) => playerPath(p, roleList(p.role.position, sort), p.role.position, roleView(p))
+
+// The players list (docs/players.md): teams, free agents and roles, each
+// player a mini card that opens their page.
 export default function PlayersPage() {
   const { t } = useTranslation('players')
   const [params, setParams] = useSearchParams()
@@ -25,12 +43,17 @@ export default function PlayersPage() {
   const navigationType = useNavigationType()
   const navigate = useNavigate()
 
-  const freeAgentsTab = params.get(TAB_PARAM) === FREE_AGENTS
+  const tab = params.get(TAB_PARAM)
+  const freeAgentsTab = tab === FREE_AGENTS
+  const rolesTab = tab === ROLES_TAB
+  const byOverall = params.get(SORT_PARAM) === SORT_OVERALL
+  const sort: RoleSort = byOverall ? 'overall' : 'name'
   const query = params.get(SEARCH_PARAM) ?? ''
   const list = state.status === 'ready' ? state.value : undefined
   const players = list?.players
   const found = useMemo(() => matching(players ?? [], query), [players, query])
   const groups = useMemo(() => byTeam(list?.teams ?? [], found, query.trim() !== ''), [list, found, query])
+  const roles = useMemo(() => byRole(found, sort, query.trim() !== ''), [found, sort, query])
   const freeAgents = found.filter((p) => !p.team)
   const rostered = found.length - freeAgents.length
 
@@ -68,11 +91,11 @@ export default function PlayersPage() {
   }
 
   const tabs = (
-    <div className="segmented" role="group" aria-label={t('tabs.label')}>
+    <div className="segmented segmented--row" role="group" aria-label={t('tabs.label')}>
       <button
         type="button"
         className="segmented__option"
-        aria-pressed={!freeAgentsTab}
+        aria-pressed={!freeAgentsTab && !rolesTab}
         onClick={() => setParam(TAB_PARAM, '', false)}
       >
         {t('tabs.teams')}
@@ -86,6 +109,15 @@ export default function PlayersPage() {
       >
         {t('tabs.freeAgents')}
         {players && <span className="segmented__count">{freeAgents.length}</span>}
+      </button>
+      <button
+        type="button"
+        className="segmented__option"
+        aria-pressed={rolesTab}
+        onClick={() => setParam(TAB_PARAM, ROLES_TAB, false)}
+      >
+        {t('tabs.roles')}
+        {players && <span className="segmented__count">{found.length}</span>}
       </button>
     </div>
   )
@@ -104,6 +136,13 @@ export default function PlayersPage() {
         </li>
       </ul>
     )
+  } else if (rolesTab) {
+    content =
+      roles.length === 0 ? (
+        <p className="players-empty">{t('search.empty', { query })}</p>
+      ) : (
+        <RoleGroups groups={roles} sort={sort} onOpen={open} />
+      )
   } else if (freeAgentsTab) {
     content = (
       <>
@@ -116,7 +155,7 @@ export default function PlayersPage() {
           </li>
           {freeAgents.map((p) => (
             <li key={p.id}>
-              <MiniCard player={p} from={FREE_AGENTS} onOpen={open} />
+              <MiniCard player={p} to={playerPath(p, FREE_AGENTS)} onOpen={open} />
             </li>
           ))}
         </ul>
@@ -132,8 +171,8 @@ export default function PlayersPage() {
       <>
         <nav className="players-jump" aria-label={t('jump.label')}>
           {groups.map(({ team }) => (
-            <Link key={team.id} className="tag" style={teamStyle(team)} to={{ search: location.search, hash: teamKey(team) }}>
-              <span aria-hidden="true">{team.tag}</span>
+            <Link key={team.id} className="team-link" to={{ search: location.search, hash: teamKey(team) }}>
+              <TeamTag team={team} />
               <span className="sr-only">{team.name}</span>
             </Link>
           ))}
@@ -149,9 +188,7 @@ export default function PlayersPage() {
               aria-labelledby={`team-${team.id}`}
             >
               <header className="players-group__head">
-                <span className="tag tag--lg" style={teamStyle(team)} aria-hidden="true">
-                  {team.tag}
-                </span>
+                <TeamTag team={team} size="lg" />
                 <div>
                   <h2 className="players-group__title" id={`team-${team.id}`}>
                     {team.name}
@@ -169,7 +206,7 @@ export default function PlayersPage() {
                 <ul className="players-grid">
                   {members.map((p) => (
                     <li key={p.id}>
-                      <MiniCard player={p} from={teamKey(team)} onOpen={open} />
+                      <MiniCard player={p} to={playerPath(p, teamKey(team))} onOpen={open} />
                     </li>
                   ))}
                 </ul>
@@ -204,10 +241,85 @@ export default function PlayersPage() {
               onChange={(event) => setParam(SEARCH_PARAM, event.target.value, true)}
             />
           </label>
+          {rolesTab && (
+            <div className="segmented" role="group" aria-label={t('sort.label')}>
+              <button type="button" className="segmented__option" aria-pressed={!byOverall} onClick={() => setParam(SORT_PARAM, '', true)}>
+                {t('sort.name')}
+              </button>
+              <button
+                type="button"
+                className="segmented__option"
+                aria-pressed={byOverall}
+                onClick={() => setParam(SORT_PARAM, SORT_OVERALL, true)}
+              >
+                {t('overall.label')}
+              </button>
+            </div>
+          )}
         </div>
         {content}
       </main>
       <Footer />
+    </>
+  )
+}
+
+// The Funções tab (design-manual → Role views): role links, then one group
+// per role in fixed order and "no role yet" last; a role with no player
+// keeps its group and anchor.
+interface RoleGroupsProps {
+  groups: RoleGroup[]
+  sort: RoleSort
+  onOpen: (event: MouseEvent<HTMLAnchorElement>, to: string) => void
+}
+
+function RoleGroups({ groups, sort, onOpen }: RoleGroupsProps) {
+  const { t } = useTranslation(['players', 'translation'])
+  const location = useLocation()
+  const name = (position: RoleGroup['position']) => (position ? t(`position.${position}`, { ns: 'translation' }) : t('roles.none'))
+  return (
+    <>
+      <nav className="players-jump" aria-label={t('roles.jump')}>
+        {groups.map(({ position }) => (
+          <Link key={roleAnchor(position)} className="btn btn--ghost btn--sm" to={{ search: location.search, hash: roleAnchor(position) }}>
+            {position && <RoleIcon role={position} />}
+            {name(position)}
+          </Link>
+        ))}
+      </nav>
+      {groups.map(({ position, players }) => (
+        <section
+          key={roleAnchor(position)}
+          id={roleAnchor(position)}
+          className="players-group players-group--role"
+          aria-labelledby={`role-${roleAnchor(position)}`}
+        >
+          <header className="players-group__head">
+            {position && (
+              <span className="role-mark role-mark--lg" aria-hidden="true">
+                <RoleIcon role={position} />
+              </span>
+            )}
+            <div>
+              <h2 className="players-group__title" id={`role-${roleAnchor(position)}`}>
+                {name(position)}
+              </h2>
+              <p className="players-group__meta">{t('group.count', { count: players.length })}</p>
+            </div>
+          </header>
+          {players.length > 0 ? (
+            <ul className="players-grid">
+              {players.map((p) => (
+                <li key={p.id}>
+                  <MiniCard player={p} to={rolePath(p, sort)} onOpen={onOpen} byRole />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="players-empty">{t('roles.empty')}</p>
+          )}
+        </section>
+      ))}
     </>
   )
 }

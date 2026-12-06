@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/stats"
 )
 
@@ -12,31 +13,58 @@ const (
 	codeInvalidView         = "invalid_view"
 	codeInvalidLimit        = "invalid_limit"
 	codeTooFewChampionGames = "too_few_champion_games"
+	codeTooFewRoleGames     = "too_few_role_games"
 )
 
-// detailRoutes registers the player card's details panel and game list
-// (docs/players.md, API). Public, like the card.
+// detailRoutes registers the player card's details panel, game list and
+// champion table (docs/players.md, API). Public, like the card.
 func (s *server) detailRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/players/{id}/details", s.playerDetails)
 	mux.HandleFunc("GET /api/players/{id}/games", s.playerGames)
+	mux.HandleFunc("GET /api/players/{id}/champions", s.playerChampions)
 }
 
-// playerDetails returns the "Mais detalhes" panel of a player of the
-// current season's list in ?view=ranked|league, over one champion's games
-// with ?champion={id} (stats.Details).
-func (s *server) playerDetails(w http.ResponseWriter, r *http.Request) {
+// viewQuery reads the player, ?view=ranked|league and ?position= (a lane;
+// none for the view's own position) every view endpoint takes. Otherwise
+// it writes the error and returns false.
+func (s *server) viewQuery(w http.ResponseWriter, r *http.Request) (league.SeasonPlayer, stats.View, league.Position, bool) {
 	p, ok := s.seasonPlayer(w, r)
 	if !ok {
-		return
+		return league.SeasonPlayer{}, "", "", false
 	}
 	view, err := stats.ParseView(r.URL.Query().Get("view"))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, codeInvalidView)
+		return league.SeasonPlayer{}, "", "", false
+	}
+	role, ok := queryRole(w, r)
+	return p, view, role, ok
+}
+
+// viewError writes the 400 of a role or champion the view does not offer
+// and reports true; false for any other error.
+func viewError(w http.ResponseWriter, err error) bool {
+	switch {
+	case errors.Is(err, stats.ErrTooFewRoleGames):
+		writeError(w, http.StatusBadRequest, codeTooFewRoleGames)
+	case errors.Is(err, stats.ErrTooFewChampionGames):
+		writeError(w, http.StatusBadRequest, codeTooFewChampionGames)
+	default:
+		return false
+	}
+	return true
+}
+
+// playerDetails returns the "Mais detalhes" panel of a player of the
+// current season's list in ?view=ranked|league at ?position=, over one
+// champion's games with ?champion={id} (stats.Details).
+func (s *server) playerDetails(w http.ResponseWriter, r *http.Request) {
+	p, view, role, ok := s.viewQuery(w, r)
+	if !ok {
 		return
 	}
-	details, err := stats.BuildDetails(r.Context(), s.db, p.ID, view, r.URL.Query().Get("champion"))
-	if errors.Is(err, stats.ErrTooFewChampionGames) {
-		writeError(w, http.StatusBadRequest, codeTooFewChampionGames)
+	details, err := stats.BuildDetails(r.Context(), s.db, p.ID, view, role, r.URL.Query().Get("champion"))
+	if viewError(w, err) {
 		return
 	}
 	if err != nil {
@@ -46,33 +74,29 @@ func (s *server) playerDetails(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, details)
 }
 
-// playerGames returns a player's latest games in ?view=ranked|league, at
-// most ?limit (1 to stats.MaxGames, default stats.DefaultGames), newest
-// first, one champion's with ?champion={id} (stats.GameList).
+// playerGames returns a player's latest games in ?view=ranked|league at
+// ?position=, at most ?limit (1 to stats.MaxGames, default
+// stats.DefaultGames), newest first, one champion's with ?champion={id}
+// (stats.GameList).
 func (s *server) playerGames(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.seasonPlayer(w, r)
+	p, view, role, ok := s.viewQuery(w, r)
 	if !ok {
-		return
-	}
-	view, err := stats.ParseView(r.URL.Query().Get("view"))
-	if err != nil {
-		writeError(w, http.StatusBadRequest, codeInvalidView)
 		return
 	}
 	limit := stats.DefaultGames
 	if q := r.URL.Query().Get("limit"); q != "" {
+		var err error
 		if limit, err = strconv.Atoi(q); err != nil {
 			writeError(w, http.StatusBadRequest, codeInvalidLimit)
 			return
 		}
 	}
-	games, err := stats.BuildGames(r.Context(), s.db, p.ID, view, limit, r.URL.Query().Get("champion"))
-	switch {
-	case errors.Is(err, stats.ErrInvalidLimit):
+	games, err := stats.BuildGames(r.Context(), s.db, p.ID, view, limit, role, r.URL.Query().Get("champion"))
+	if errors.Is(err, stats.ErrInvalidLimit) {
 		writeError(w, http.StatusBadRequest, codeInvalidLimit)
 		return
-	case errors.Is(err, stats.ErrTooFewChampionGames):
-		writeError(w, http.StatusBadRequest, codeTooFewChampionGames)
+	}
+	if viewError(w, err) {
 		return
 	}
 	if err != nil {
@@ -80,4 +104,22 @@ func (s *server) playerGames(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, games)
+}
+
+// playerChampions returns a player's champion table in ?view=ranked|league
+// at ?position= (stats.ChampionTable).
+func (s *server) playerChampions(w http.ResponseWriter, r *http.Request) {
+	p, view, role, ok := s.viewQuery(w, r)
+	if !ok {
+		return
+	}
+	table, err := stats.BuildChampions(r.Context(), s.db, p.ID, view, role)
+	if viewError(w, err) {
+		return
+	}
+	if err != nil {
+		s.fail(w, "build player champions", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, table)
 }

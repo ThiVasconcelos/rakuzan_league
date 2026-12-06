@@ -1,10 +1,10 @@
 import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test'
 import { details, fakeCards, GAMES, patch, STATS, v2List, v2Profile } from './harness/cards.ts'
 
-// The players page, the player page, card v2 and "Mais detalhes"
-// (docs/players.md), on every project. The e2e server collects no Riot
-// data and has no championship game: cards and details are faked
-// (harness/cards.ts).
+// The players page, the player page, card v2, "Mais detalhes" and the
+// per-role views (docs/players.md), on every project. The e2e server
+// collects no Riot data and has no championship game: cards, roles and
+// details are faked (harness/cards.ts).
 
 async function playerId(request: APIRequestContext, nickname: string): Promise<number> {
   const body = await (await request.get('/api/players')).json()
@@ -141,24 +141,39 @@ test('walks the team with previous / next and the arrow keys', async ({ page, re
   await expect(heading(page, 'Bigode')).toBeVisible()
 })
 
-test('starts every player with the champion list folded', async ({ page, request }) => {
-  const champions = Array.from({ length: 8 }, (_, i) => ({ id: `Champ${i}`, name: `Champ ${i}`, games: 20 - i, winRate: 50, kda: 2 }))
+test('starts every player with the champion table folded', async ({ page, request }) => {
+  const champions = Array.from({ length: 8 }, (_, i) => ({
+    id: `Champ${i}`,
+    name: `Champ ${i}`,
+    games: 20 - i,
+    wins: 10,
+    kda: 2,
+    csPerMin: 6,
+    damagePerMin: 500,
+    killParticipation: 50,
+    laningLead: 40,
+  }))
   await page.route('**/api/players/*', patch(async (route) => {
     const response = await route.fetch()
     const body = await response.json()
     v2Profile(body)
     if (body.card) {
       Object.assign(body.card, { status: 'not_enough_data', queue: 'solo', games: 9, stats: STATS })
-      Object.assign(body, { champions, firstGame: '2026-11-02T12:00:00Z' })
+      Object.assign(body, { firstGame: '2026-11-02T12:00:00Z' })
     }
     await route.fulfill({ response, json: body })
   }))
+  await page.route('**/api/players/*/champions?*', (route) =>
+    route.fulfill({ json: { view: 'ranked', status: 'ok', queue: 'solo', position: null, games: 124, champions, minChampionGames: 10 } }),
+  )
   const id = await playerId(request, 'Bigode')
   await page.goto(`/jogadores/${id}-bigode?de=gen`)
   // The threshold comes from the API, never a copy in the text.
   await expect(page.getByText(/Os atributos aparecem a partir de 15 partidas\./)).toBeVisible()
+  await expect(page.locator('.champ-table tbody tr')).toHaveCount(6)
   await page.getByRole('button', { name: 'Mostrar todos (8)' }).click()
   await expect(page.getByRole('button', { name: 'Mostrar menos' })).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('.champ-table tbody tr')).toHaveCount(8)
 
   await page.keyboard.press('ArrowRight')
   await expect(heading(page, 'Dante')).toBeVisible()
@@ -466,6 +481,10 @@ test('opens Mais detalhes, folds its groups on phones, and Back closes it', asyn
   await expect(panel.getByRole('button', { name: 'O que é Participação em abates?' })).toHaveAccessibleDescription(
     /Entra no eixo Luta do radar/,
   )
+  const vision = panel.getByRole('button', { name: /^Visão/ })
+  await expect(vision).toContainText('2 números')
+  if (isMobile) await vision.click()
+  await expect(panel.locator('.stat').filter({ hasText: 'Sentinelas de controle/min' })).toContainText('0,06/min')
 
   // The map's text alternative: counts by zone; each kind toggles.
   const zones = panel.getByRole('table', { name: 'Por região do mapa' })
@@ -489,7 +508,7 @@ test('opens Mais detalhes, folds its groups on phones, and Back closes it', asyn
   expect(Math.round(icon?.width ?? 0)).toBe(Math.round(icon?.height ?? -1))
 
   // The championship view replaces the URL's view; Back closes the panel.
-  await panel.getByRole('button', { name: 'Campeonato', exact: true }).click()
+  await panel.getByRole('button', { name: 'Camp, 4 jogos do campeonato' }).click()
   await expect(page).toHaveURL(/[?&]detalhes=campeonato/)
   await expect(panel).toContainText('Média dos seus 4 jogos do campeonato como Jungle')
   await expect(panel.locator('.stat').filter({ hasText: 'Participação em abates' })).toContainText('liga 51%')
@@ -504,7 +523,7 @@ test('opens Mais detalhes from a link, and closes it in place', async ({ page, r
   const id = await playerId(request, 'Pitbull')
   await page.goto(`/jogadores/${id}-pitbull?de=gen&detalhes=campeonato`)
   const panel = page.getByRole('dialog', { name: 'Mais detalhes · Pitbull' })
-  await expect(panel.getByRole('button', { name: 'Campeonato', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel.getByRole('button', { name: 'Camp, 4 jogos do campeonato' })).toHaveAttribute('aria-pressed', 'true')
   await expect(panel).toContainText('Sem linha do tempo')
   await panel.getByRole('button', { name: 'Fechar' }).click()
   await expect(panel).toBeHidden()
@@ -579,12 +598,12 @@ test('filters Mais detalhes by champion, in the URL', async ({ page, request }) 
   await expect(games).toContainText("Vel'Koz")
 
   // The other view keeps a champion it offers, any count; drops one it does not.
-  await panel.getByRole('button', { name: 'Campeonato', exact: true }).click()
+  await panel.getByRole('button', { name: /^Camp,/ }).click()
   await expect(page).toHaveURL(/[?&]detalhes=campeonato&campeao=Velkoz/)
   await expect(summary).toContainText("Média do seu 1 jogo do campeonato como Jungle com Vel'Koz")
   await filter.getByRole('button', { name: 'Shyvana, 1 jogo' }).click()
   await expect(summary).toContainText('Média do seu 1 jogo do campeonato como Jungle com Shyvana')
-  await panel.getByRole('button', { name: 'Ranqueadas', exact: true }).click()
+  await panel.getByRole('button', { name: /^Ranqueadas,/ }).click()
   await expect(filter.getByRole('button', { name: 'Todos, 200 jogos' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page).not.toHaveURL(/campeao=/)
   await expect(summary).toContainText('Mediana das suas 200 partidas Solo/Duo como Jungle,')
@@ -631,4 +650,308 @@ test('gives every mini card one size, the Nota in its corner', async ({ page }) 
     els.map((el) => `${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`),
   )
   expect(new Set(sizes).size).toBe(1)
+})
+
+// --- Per-role views (docs/players.md, Per-role views) ---
+
+test('groups the Funções tab by role, sorts by name or Nota, and searches', async ({ page }) => {
+  await page.unrouteAll()
+  await fakeCards(page, { kobaLeague: true })
+  await page.goto('/jogadores')
+  await page.getByRole('button', { name: /^Funções/ }).click()
+  await expect(page).toHaveURL(/\?aba=funcoes$/)
+  await expect(page.getByRole('button', { name: /^Funções/ })).toHaveAttribute('aria-pressed', 'true')
+
+  // Fixed order, top to support, then the players with no role yet; a role
+  // with no player keeps its group.
+  await expect(page.locator('.players-group')).toHaveCount(6)
+  await expect(page.locator('.players-group h2')).toHaveText(['Top', 'Jungle', 'Mid', 'Bot', 'Suporte', 'Sem função ainda'])
+  await expect(page.locator('#top')).toContainText('Ninguém nesta função ainda.')
+
+  // A role measured in championship games: its share, a second role, and
+  // the numbers there; the card opens the player on that role and view.
+  const pitbull = page.locator('#jungle').getByRole('link', { name: /Pitbull/ })
+  await expect(pitbull).toContainText('Jungle · 80% do camp')
+  await expect(pitbull).toContainText('também: Mid 20%')
+  await expect(pitbull).toContainText('Jogos no camp4')
+  await expect(pitbull).toContainText('75%')
+  await expect(pitbull).toHaveAttribute('href', /\?de=funcoes-jungle&funcao=jungle&visao=campeonato$/)
+  const bigode = page.locator('#mid').getByRole('link', { name: /Bigode/ })
+  await expect(bigode).toContainText('Mid · pelo elenco')
+  await expect(bigode).toContainText('Ranqueadas120')
+  await expect(bigode).toHaveAttribute('href', /\?de=funcoes-mid&funcao=mid$/)
+
+  // Nome by default; Nota Rakuzan puts the rated first, the rest by name.
+  const mid = page.locator('#mid .mini-card__name')
+  await expect(mid).toHaveText(['Bigode', 'Koba'])
+  const sort = page.getByRole('group', { name: 'Ordenar por' })
+  await expect(sort.getByRole('button', { name: 'Nome' })).toHaveAttribute('aria-pressed', 'true')
+  await sort.getByRole('button', { name: 'Nota Rakuzan' }).click()
+  await expect(page).toHaveURL(/[?&]ordem=nota/)
+  await expect(mid).toHaveText(['Koba', 'Bigode'])
+  expect(await overflow(page)).toBe(0)
+
+  // The search keeps only the groups it found players in; a role link jumps.
+  await page.getByRole('searchbox', { name: 'Buscar jogador' }).fill('kob')
+  await expect(page.locator('.players-group')).toHaveCount(1)
+  await expect(page.locator('#mid .mini-card')).toHaveCount(1)
+  await page.getByRole('searchbox', { name: 'Buscar jogador' }).fill('')
+  await page.getByRole('navigation', { name: 'Ir para a função' }).getByRole('link', { name: 'Suporte' }).click()
+  await expect(page).toHaveURL(/#support$/)
+  await expect(page.locator('#support h2')).toBeInViewport()
+
+  // The design's floor: three tabs on one row, and nothing pushes the page sideways.
+  const tabTops = () =>
+    page
+      .getByRole('group', { name: 'Mostrar' })
+      .getByRole('button')
+      .evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size)
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(await tabTops()).toBe(1)
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await tabTops()).toBe(1)
+  expect(await overflow(page)).toBe(0)
+})
+
+test('opens a player on the role from the Funções tab, walks the role, and Back returns there', async ({ page }) => {
+  // Bigode's Mid is by the roster (ranked), Koba's measured in championship games.
+  await page.unrouteAll()
+  await fakeCards(page, { kobaLeague: true })
+  await page.goto('/jogadores?aba=funcoes')
+  await page.locator('#mid').getByRole('link', { name: /Bigode/ }).click()
+  await expect(page).toHaveURL(/\/jogadores\/\d+-bigode\?de=funcoes-mid&funcao=mid$/)
+  await expect(heading(page, 'Bigode')).toBeVisible()
+  const strip = page.getByRole('group', { name: 'Função' })
+  await expect(strip.getByRole('button', { name: /^Mid:/ })).toHaveAttribute('aria-pressed', 'true')
+
+  // Previous / next walk the role group, on that role, each neighbor in the
+  // view its own card opens: one player's view never follows to the next.
+  const pager = page.getByRole('navigation', { name: 'Jogadores de Mid' })
+  await expect(pager).toContainText('1 de 2')
+  await pager.getByRole('button', { name: 'Próximo: Koba' }).click()
+  await expect(page).toHaveURL(/-koba\?de=funcoes-mid&funcao=mid&visao=campeonato$/)
+  await expect(heading(page, 'Koba')).toBeVisible()
+  await pager.getByRole('button', { name: 'Anterior: Bigode' }).click()
+  await expect(page).toHaveURL(/-bigode\?de=funcoes-mid&funcao=mid$/)
+  await expect(heading(page, 'Bigode')).toBeVisible()
+
+  // A view the visitor picks on the page stays with the walk.
+  await page.locator('.player-role').getByRole('button', { name: /^Camp,/ }).click()
+  await expect(page).toHaveURL(/-bigode\?de=funcoes-mid&funcao=mid&visao=campeonato$/)
+  await pager.getByRole('button', { name: 'Próximo: Koba' }).click()
+  await expect(page).toHaveURL(/-koba\?de=funcoes-mid&funcao=mid&visao=campeonato$/)
+  await expect(heading(page, 'Koba')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Voltar para Mid' }).click()
+  await expect(page).toHaveURL(/\/jogadores\?aba=funcoes$/)
+  await expect(page.getByRole('button', { name: /^Funções/ })).toHaveAttribute('aria-pressed', 'true')
+
+  // Sorted by the Nota, the walk follows that order, and Back keeps it.
+  await page.getByRole('group', { name: 'Ordenar por' }).getByRole('button', { name: 'Nota Rakuzan' }).click()
+  const koba = page.locator('#mid').getByRole('link', { name: /Koba/ })
+  await expect(koba).toHaveAttribute('href', /\?de=funcoes-mid-nota&funcao=mid&visao=campeonato$/)
+  await koba.click()
+  await expect(heading(page, 'Koba')).toBeVisible()
+  await expect(pager).toContainText('1 de 2')
+  await pager.getByRole('button', { name: 'Próximo: Bigode' }).click()
+  await expect(page).toHaveURL(/-bigode\?de=funcoes-mid-nota&funcao=mid$/)
+  await expect(heading(page, 'Bigode')).toBeVisible()
+  await page.getByRole('button', { name: 'Voltar para Mid' }).click()
+  await expect(page).toHaveURL(/\/jogadores\?aba=funcoes&ordem=nota$/)
+})
+
+test('rescores the page by role, in the URL, and dims a role under the minimum', async ({ page, isMobile }) => {
+  await page.goto('/jogadores')
+  await page.locator('#gen').getByRole('link', { name: /Pitbull/ }).click()
+  await expect(heading(page, 'Pitbull')).toBeVisible()
+  const strip = page.getByRole('group', { name: 'Função' })
+  const role = page.locator('.player-role')
+
+  // The main role first, its numbers in the ranked view.
+  const jungle = strip.getByRole('button', { name: 'Jungle: 200 partidas · 110V-90D · 55%' })
+  await expect(jungle).toHaveAttribute('aria-pressed', 'true')
+  await expect(role.getByRole('button', { name: 'Ranqueadas, 200 partidas' })).toHaveAttribute('aria-pressed', 'true')
+  const tiles = page.locator('.headline-tiles')
+  await expect(page.getByRole('heading', { name: 'Jungle nas ranqueadas', exact: true })).toBeVisible()
+  await expect(tiles.locator('.headline-tile').first()).toContainText('Participação em abates')
+  await expect(tiles.locator('.headline-tile').first()).toContainText('58,2%')
+  await expect(tiles.locator('.headline-tile').first()).toContainText('típico 51% · 200 jogos')
+
+  // Recent form: neutral arrows, the difference in words.
+  const form = page.locator('.form-block').filter({ hasText: 'Vitórias' })
+  await expect(form).toContainText('55%')
+  await expect(form).toContainText('temporada 50,2%')
+  await expect(form).toContainText('↑+4,8 p.p. vs temporada')
+  await expect(page.locator('.form-block').filter({ hasText: 'KDA' })).toContainText('→igual à temporada')
+
+  // A role under the ranked minimum is dimmed (aria-disabled, which
+  // Playwright waits on): a tap explains, never selects.
+  const top = strip.getByRole('button', { name: /^Top:/ })
+  await expect(top).toHaveAttribute('aria-disabled', 'true')
+  if (isMobile) await top.tap({ force: true })
+  else await top.click({ force: true })
+  await expect(page.getByRole('tooltip')).toContainText('9 partidas ranqueadas aqui: uma função ranqueada aparece a partir de 15 partidas.')
+  await expect(page).not.toHaveURL(/funcao=/)
+
+  // Mid: the card, tiles and table follow, the URL keeps it.
+  const card = page.getByRole('article', { name: 'Pitbull' })
+  await card.getByRole('button', { name: 'Desempenho' }).click()
+  const farm = card.getByRole('button', { name: /^Farm:/ })
+  await expect(farm).toContainText('74')
+  // While Mid loads, the last role's tiles stay, dimmed: nothing below jumps.
+  let release = () => {}
+  const loading = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/players/*?position=mid', async (route) => {
+    await loading
+    await route.fallback()
+  })
+  await strip.getByRole('button', { name: /^Mid:/ }).click()
+  await expect(page).toHaveURL(/[?&]funcao=mid/)
+  const tilesBlock = page.locator('section[aria-labelledby="details-tiles"]')
+  await expect(tilesBlock).toHaveAttribute('aria-busy', 'true')
+  await expect(tiles.locator('.headline-tile')).toHaveCount(4)
+  release()
+  await expect(tilesBlock).not.toHaveAttribute('aria-busy')
+  await expect(strip.getByRole('button', { name: /^Mid:/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(farm).toContainText('88')
+  await expect(farm).toContainText('8,9 CS/min')
+  await expect(page.getByRole('heading', { name: 'Mid nas ranqueadas', exact: true })).toBeVisible()
+  await expect(tiles.locator('.headline-tile').first()).toContainText('Dano/min')
+  await expect(card.locator('.overall__value')).toHaveText('–')
+  await expect(page.getByRole('heading', { name: 'Campeões como Mid nas ranqueadas' })).toBeVisible()
+
+  // The championship view at that role: typed stats, a small sample marked.
+  await role.getByRole('button', { name: 'Camp, 1 jogo do campeonato' }).click()
+  await expect(page).toHaveURL(/[?&]visao=campeonato/)
+  await expect(page.getByRole('heading', { name: 'Mid no campeonato', exact: true })).toBeVisible()
+  const glyph = tiles.getByRole('button', { name: 'Amostra pequena' })
+  await expect(glyph).toHaveAccessibleDescription('Amostra pequena (1 jogo): este número ainda pode mudar bastante.')
+  await expect(page.locator('.form-blocks')).toHaveCount(0) // ranked only
+  expect(await overflow(page)).toBe(0)
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await overflow(page)).toBe(0)
+
+  // A link opens on the role; choosing one replaces the URL, so Back leaves.
+  await page.goBack()
+  await expect(page).toHaveURL(/\/jogadores$/)
+})
+
+test('shows the radar axis references and every role row at 390px', async ({ page, request, isMobile }) => {
+  const id = await playerId(request, 'Pitbull')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/jogadores/${id}-pitbull?de=gen`)
+  // Below md, five segments side by side and the chosen role's line under them.
+  const rows = page.getByRole('group', { name: 'Função' }).getByRole('button')
+  await expect(rows).toHaveCount(5)
+  const boxes = await rows.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top))
+  expect(new Set(boxes.map(Math.round)).size).toBe(1)
+  await expect(page.locator('.role-strip__selected')).toHaveText('Jungle · 200 partidas · 110V-90D · 55%')
+  expect(await overflow(page)).toBe(0)
+
+  // A radar axis's tip: floor, typical and excellence from the benchmarks.
+  const card = page.getByRole('article', { name: 'Pitbull' })
+  await card.getByRole('button', { name: 'Desempenho' }).click()
+  const farm = card.getByRole('button', { name: /^Farm:/ })
+  if (isMobile) await farm.tap()
+  else await farm.click()
+  const tip = page.getByRole('tooltip')
+  await expect(tip).toContainText('piso 5,1 · típico 6,1 · excelência 8,2')
+  await expect(tip.locator('.ref-bar__tick')).toHaveCount(3)
+})
+
+test('sorts the champion table and opens a champion in Mais detalhes', async ({ page, request }) => {
+  const id = await playerId(request, 'Pitbull')
+  await page.goto(`/jogadores/${id}-pitbull?de=gen`)
+  const table = page.getByRole('table', { name: /Campeões como Jungle nas ranqueadas/ })
+  const names = table.locator('tbody .champ-table__name')
+  await expect(names).toHaveText(['Shyvana', 'Nunu e Willump', 'Heimerdinger', 'Kindred'])
+
+  // By win rate, high to low; again, low to high.
+  const wr = table.getByRole('columnheader', { name: 'V%' })
+  await wr.getByRole('button').click()
+  await expect(wr).toHaveAttribute('aria-sort', 'descending')
+  await expect(names).toHaveText(['Kindred', 'Nunu e Willump', 'Shyvana', 'Heimerdinger'])
+  await wr.getByRole('button').click()
+  await expect(wr).toHaveAttribute('aria-sort', 'ascending')
+  await expect(names.first()).toHaveText('Heimerdinger')
+  await expect(table.getByRole('columnheader', { name: 'Jogos' })).not.toHaveAttribute('aria-sort')
+
+  // 10+ ranked games set the details filter; fewer are plain text.
+  await expect(table.getByRole('link')).toHaveCount(3)
+  await expect(table.getByRole('row', { name: /Kindred/ }).getByRole('link')).toHaveCount(0)
+  await table.getByRole('link', { name: 'Abrir Mais detalhes com Shyvana' }).click()
+  await expect(page).toHaveURL(/[?&]detalhes=ranqueadas&campeao=Shyvana/)
+  const panel = page.getByRole('dialog', { name: 'Mais detalhes · Pitbull' })
+  await expect(panel).toBeVisible()
+  await page.goBack()
+  await expect(panel).toBeHidden()
+  await expect(page).toHaveURL(/\?de=gen$/)
+
+  // The table scrolls inside itself; the page never does.
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await overflow(page)).toBe(0)
+})
+
+test('always shows the Mais detalhes view switch, Camp too with no championship game', async ({ page, request }) => {
+  await page.route('**/api/players/*/details?*', (route) => {
+    const league = new URL(route.request().url()).searchParams.get('view') === 'league'
+    return route.fulfill({ json: league ? { ...details('league'), status: 'no_games', games: 0, groups: [], timeline: null } : details('ranked') })
+  })
+  await page.route('**/api/players/*/games?*', (route) => route.fulfill({ json: { view: 'league', games: [] } }))
+  const id = await playerId(request, 'Bigode')
+  await page.goto(`/jogadores/${id}-bigode?de=gen`)
+  await page.locator('.player-details').getByRole('button', { name: 'Mais detalhes' }).click()
+  const panel = page.getByRole('dialog', { name: 'Mais detalhes · Bigode' })
+  const views = panel.getByRole('group', { name: 'Série' })
+  await expect(views.getByRole('button')).toHaveCount(2)
+  await expect(views.getByRole('button', { name: 'Ranqueadas, 120 partidas' })).toHaveAttribute('aria-pressed', 'true')
+  const camp = views.getByRole('button', { name: 'Camp, 0 jogos do campeonato' })
+  await expect(camp).toBeVisible()
+  await camp.click()
+  await expect(page).toHaveURL(/[?&]detalhes=campeonato/)
+  await expect(camp).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel.locator('.details-panel__summary')).toContainText('Nenhum jogo do campeonato ainda.')
+  expect(await overflow(page)).toBe(0)
+})
+
+test('answers a view with no game at all with its own empty state, whatever the role', async ({ page, request }) => {
+  // The API answers an empty view's status at any position (docs/players.md → API).
+  await page.route('**/api/players/*/details?*', (route) => {
+    const view = new URL(route.request().url()).searchParams.get('view') === 'league' ? 'league' : 'ranked'
+    const empty = { ...details(view), groups: [], games: 0, timeline: null }
+    return route.fulfill({ json: view === 'league' ? { ...empty, status: 'no_games' } : { ...empty, status: 'no_riot_account', queue: null } })
+  })
+  await page.route('**/api/players/*/games?*', (route) => route.fulfill({ json: { view: 'league', games: [] } }))
+
+  // Bigode has no championship game: Camp at Mid opens Camp's empty state,
+  // not a line about the role.
+  const bigode = await playerId(request, 'Bigode')
+  await page.goto(`/jogadores/${bigode}-bigode?funcao=mid&visao=campeonato&detalhes=campeonato`)
+  const panel = page.getByRole('dialog', { name: 'Mais detalhes · Bigode' })
+  await expect(panel.getByRole('button', { name: 'Camp, 0 jogos do campeonato' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel.locator('.details-panel__summary')).toContainText('Cada jogo da temporada entra aqui quando o placar é registrado')
+  await expect(panel).not.toContainText('como Mid ainda')
+  await page.keyboard.press('Escape')
+  await expect(panel).toBeHidden()
+  await expect(page.locator('.player-role__note')).toHaveCount(0)
+
+  // Koba has no Riot account: no role would give him ranked numbers.
+  const koba = await playerId(request, 'Koba')
+  await page.goto(`/jogadores/${koba}-koba?funcao=mid&detalhes=ranqueadas`)
+  const kobaPanel = page.getByRole('dialog', { name: 'Mais detalhes · Koba' })
+  await expect(kobaPanel.locator('.details-panel__summary')).toHaveText('Sem conta Riot vinculada: não há partidas ranqueadas para mostrar.')
+  await expect(kobaPanel).not.toContainText('escolha outra função')
+  await page.keyboard.press('Escape')
+  await expect(kobaPanel).toBeHidden()
+  await expect(page.locator('.player-role__note')).toHaveCount(0)
+})
+
+test('shows one error, with its retry, when the profile fails', async ({ page, request }) => {
+  const id = await playerId(request, 'Bigode')
+  await page.route(`**/api/players/${id}`, (route) => route.fulfill({ status: 500, json: { error: 'internal' } }))
+  await page.goto(`/jogadores/${id}-bigode?de=gen`)
+  await expect(heading(page, 'Bigode')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(1)
 })

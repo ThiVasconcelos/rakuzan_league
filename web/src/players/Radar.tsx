@@ -30,6 +30,7 @@ interface Props {
   series: RadarSeries[]
   focus: View
   shown: boolean // the series grow from the center once shown
+  replay?: string // another value (a role) draws the series anew, growing again
   caption: string // the sr-only table's caption
   heading: string // the sr-only table's first column
   empty: string // a value with not enough data, in the table
@@ -78,7 +79,7 @@ function spread(radar: HTMLElement, chart: HTMLElement) {
   radar.style.setProperty('--spill', `${bottom - chart.clientHeight}px`)
 }
 
-export function Radar({ axes, series, focus, shown, caption, heading, empty, small }: Props) {
+export function Radar({ axes, series, focus, shown, replay = '', caption, heading, empty, small }: Props) {
   const n = axes.length
   const ring = (scale: number) => points(axes.map((_, i) => at(i, n, RADIUS * scale)))
   // Focused series last, so it draws on top.
@@ -129,7 +130,7 @@ export function Radar({ axes, series, focus, shown, caption, heading, empty, sma
             const edges = known.filter(({ i }) => s.values[(i + 1) % n] !== null && n > 1)
             return (
               <g
-                key={s.view}
+                key={`${s.view}:${replay}`}
                 className={s.view === focus ? 'radar__series' : 'radar__series radar__series--back'}
                 style={{ '--i': s.view === 'ranked' ? 0 : 1, '--series': `var(${SERIES_COLOR[s.view]})` } as CSSProperties}
               >

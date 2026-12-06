@@ -5,37 +5,13 @@ import { hideOnError } from '../art'
 import { Dialog } from '../components/Dialog'
 import { Icon } from '../components/Icon'
 import { type DetailGroup, type DetailStat, type Details, type Lane, useDetails, useGames, type View } from './api'
-import { championIcon, formatValue } from './card'
+import { championIcon, formatValue, statKey } from './card'
 import { ErrorState } from './ErrorState'
 import { GameList } from './GameList'
 import { InfoTip } from './InfoTip'
+import { RefBar } from './RefBar'
 import { TimelineBlock } from './Timeline'
-
-// Every detail stat the panel knows (docs/riot_data.md → Details), so each
-// has its locale label and tip; a key a newer API adds stays hidden until
-// it gets words.
-const STAT_KEYS = [
-  'kills', 'deaths', 'assists', 'kda', 'killParticipation', 'takedownsPerMin', 'doubleKills', 'tripleKills',
-  'quadraKills', 'pentaKills', 'firstBlood', 'soloKills', 'outnumberedKills', 'pickKillsWithAlly', 'immobilizeAndKill',
-  'killsNearEnemyTurret', 'killsUnderOwnTurret', 'aces', 'perfectGames', 'ccPerMin', 'immobilizationsPerMin',
-  'skillshotsHitPerMin', 'earlySkillshotsHit', 'skillshotsDodgedPerMin', 'quickDodgesPerMin', 'castsQ', 'castsW',
-  'castsE', 'castsR', 'summonerCasts',
-  'damage', 'damagePerMin', 'damageShare', 'physicalShare', 'magicShare', 'trueShare', 'buildingDamagePerMin',
-  'epicMonsterDamagePerMin',
-  'deathsPerMin', 'deadShare', 'damageTakenPerMin', 'mitigatedPerMin', 'damageTakenShare', 'healPerMin', 'timeDead',
-  'longestAlive', 'lowHpSurvivals', 'ccSurvivals', 'bigHitSurvivals',
-  'allyHealPerMin', 'allyShieldPerMin', 'saves', 'supportQuest',
-  'csPerMin', 'laneCsPerMin', 'jungleCsPerMin', 'gold', 'goldPerMin', 'bountyGold', 'enemyJungleCs', 'buffsStolen',
-  'scuttles',
-  'visionScore', 'visionPerMin', 'wardsPlacedPerMin', 'controlWardsBought', 'controlWardsPlaced', 'wardsKilledPerMin',
-  'visionVsLaneOpponent',
-  'turretTakedowns', 'plates', 'firstTower', 'inhibitorTakedowns', 'nexusTakedowns', 'dragonTakedowns', 'dragonSoul',
-  'elders', 'baronTakedowns', 'heraldTakedowns', 'voidgrubs', 'turretShare', 'epicShare', 'steals',
-  'csAt10', 'maxCsLead', 'aheadAfterLaning', 'maxLevelLead', 'aheadEarlyLaning', 'earlyTakedowns', 'levelOneTakedowns',
-  'gankKills', 'roamKills',
-] as const
-type StatKey = (typeof STAT_KEYS)[number]
-const statKey = (key: string): StatKey | undefined => STAT_KEYS.find((k) => k === key)
+import { ViewSwitch } from './ViewSwitch'
 
 const GROUP_KEYS = ['combat', 'damage', 'survival', 'team', 'farm', 'vision', 'objectives', 'early'] as const
 type GroupKey = (typeof GROUP_KEYS)[number]
@@ -46,8 +22,10 @@ interface Props {
   nickname: string
   open: boolean
   view: View
-  views: View[] // the views this player has: ranked with a Riot account, league with championship games
+  counts: Record<View, number> // each view's games at the page's role, on the switch
   onView: (view: View) => void
+  role: string // the page's role: a lane, or "" for each view's main role
+  unavailable: Partial<Record<View, string>> // why a view does not offer that role, said instead of its numbers
   champion: string // the champion filter's Data Dragon id; "" for every champion
   onChampion: (champion: string) => void
   onClose: () => void
@@ -69,29 +47,30 @@ export function DetailsPanel({ playerId, nickname, open, onClose, ...content }: 
   )
 }
 
-// Mounted only while open: the season's time zone for the game dates.
-function PanelContent({ playerId, view, views, onView, champion, onChampion }: Omit<Props, 'nickname' | 'open' | 'onClose'>) {
-  const { t } = useTranslation('players')
+// Mounted only while open: the season's time zone for the game dates. The
+// view switch is always there, each view's body under its series color
+// (design-manual → Details panel, Ranked × Championship).
+function PanelContent({ playerId, view, counts, onView, role, unavailable, champion, onChampion }: Omit<Props, 'nickname' | 'open' | 'onClose'>) {
   const [season] = useSeason()
+  const note = unavailable[view]
   return (
     <>
-      {views.length > 1 && (
-        <div className="segmented" role="group" aria-label={t('view.label')}>
-          {views.map((v) => (
-            <button key={v} type="button" className="segmented__option" aria-pressed={view === v} onClick={() => onView(v)}>
-              {t(`view.${v}`)}
-            </button>
-          ))}
+      <ViewSwitch view={view} counts={counts} onView={onView} className="details-panel__views" />
+      {note ? (
+        <div className="details-panel__body" data-view={view}>
+          <p className="details-panel__summary">{note}</p>
         </div>
+      ) : (
+        <DetailsBody
+          key={`${view}:${role}`}
+          playerId={playerId}
+          view={view}
+          role={role}
+          champion={champion}
+          onChampion={onChampion}
+          timeZone={season.status === 'ready' ? season.season.timezone : undefined}
+        />
       )}
-      <DetailsBody
-        key={view}
-        playerId={playerId}
-        view={view}
-        champion={champion}
-        onChampion={onChampion}
-        timeZone={season.status === 'ready' ? season.season.timezone : undefined}
-      />
     </>
   )
 }
@@ -99,18 +78,19 @@ function PanelContent({ playerId, view, views, onView, champion, onChampion }: O
 interface BodyProps {
   playerId: number
   view: View
+  role: string
   champion: string
   onChampion: (champion: string) => void
   timeZone?: string
 }
 
-function DetailsBody({ playerId, view, champion, onChampion, timeZone }: BodyProps) {
+function DetailsBody({ playerId, view, role, champion, onChampion, timeZone }: BodyProps) {
   const { t } = useTranslation(['players', 'translation'])
   // Every champion's numbers hold the filter's options, so the filter stays
   // put while one champion's numbers load.
-  const [all] = useDetails(playerId, view)
-  const [details, retry] = useDetails(playerId, view, champion)
-  const [games, retryGames] = useGames(playerId, view, champion)
+  const [all] = useDetails(playerId, view, role)
+  const [details, retry] = useDetails(playerId, view, role, champion)
+  const [games, retryGames] = useGames(playerId, view, role, champion)
   // A champion this view does not offer (a link, or one kept from the other
   // view): back to every champion.
   const offered = !(details.status === 'error' && details.code === 'too_few_champion_games')
@@ -123,7 +103,7 @@ function DetailsBody({ playerId, view, champion, onChampion, timeZone }: BodyPro
   )
   if (details.status === 'loading' || !offered) {
     return (
-      <div className="details-panel__body details-panel__body--loading" aria-busy="true">
+      <div className="details-panel__body details-panel__body--loading" data-view={view} aria-busy="true">
         {filter}
         <p className="sr-only" role="status">
           {t('state.loading', { ns: 'translation' })}
@@ -134,7 +114,7 @@ function DetailsBody({ playerId, view, champion, onChampion, timeZone }: BodyPro
   }
   if (details.status === 'error') {
     return (
-      <div className="details-panel__body">
+      <div className="details-panel__body" data-view={view}>
         {filter}
         <ErrorState code={details.code} retry={retry} />
       </div>
@@ -143,7 +123,7 @@ function DetailsBody({ playerId, view, champion, onChampion, timeZone }: BodyPro
   const d = details.value
   const position = d.position ? t(`position.${d.position}`, { ns: 'translation' }) : t('panel.anyPosition')
   return (
-    <div className="details-panel__body">
+    <div className="details-panel__body" data-view={view}>
       {filter}
       <p className="details-panel__summary">
         <Summary details={d} position={position} />
@@ -151,7 +131,7 @@ function DetailsBody({ playerId, view, champion, onChampion, timeZone }: BodyPro
       {d.status === 'ok' && (
         <>
           {d.groups.map((g, i) => (
-            <StatGroupBlock key={g.key} group={g} view={view} first={i === 0} />
+            <StatGroupBlock key={g.key} group={g} view={view} games={d.games} first={i === 0} />
           ))}
           <section className="details-panel__section" aria-labelledby={`details-${view}-timeline`}>
             <h3 className="details-panel__title" id={`details-${view}-timeline`}>
@@ -274,7 +254,7 @@ function ChampionFilter({ details: d, champion, onChampion }: { details: Details
 
 // One of the user's groups: a heading that folds it (folded below md but
 // the first) and a grid of its stats.
-function StatGroupBlock({ group, view, first }: { group: DetailGroup; view: View; first: boolean }) {
+function StatGroupBlock({ group, view, games, first }: { group: DetailGroup; view: View; games: number; first: boolean }) {
   const { t } = useTranslation('players')
   const id = useId()
   const [open, setOpen] = useState(() => first || matchMedia('(min-width: 768px)').matches)
@@ -294,14 +274,15 @@ function StatGroupBlock({ group, view, first }: { group: DetailGroup; view: View
       </h3>
       <dl className="stat-grid" id={id} hidden={!open}>
         {stats.map((s) => (
-          <StatCell key={s.key} stat={s} view={view} />
+          <StatCell key={s.key} stat={s} view={view} games={games} />
         ))}
       </dl>
     </section>
   )
 }
 
-function StatCell({ stat, view }: { stat: DetailStat; view: View }) {
+// games: the view's; a stat known in fewer games says its own n.
+function StatCell({ stat, view, games }: { stat: DetailStat; view: View; games: number }) {
   const { t, i18n } = useTranslation('players')
   const box = useRef<HTMLDivElement>(null)
   const key = statKey(stat.key)
@@ -316,6 +297,7 @@ function StatCell({ stat, view }: { stat: DetailStat; view: View }) {
         ? t('agg.leagueMean')
         : t(`agg.${stat.agg}`)
   // A total's reference is a rate per game, like its own perGame.
+  const compared = stat.agg === 'total' ? stat.perGame : stat.value
   const reference =
     stat.reference === null
       ? null
@@ -338,7 +320,18 @@ function StatCell({ stat, view }: { stat: DetailStat; view: View }) {
           <span className="stat__per-game">{t('agg.perGame', { value: formatValue(stat.perGame, 'count', lng) })}</span>
         )}
       </dd>
-      {reference !== null && <dd className="stat__ref">{t(`referenceShort.${view}`, { value: reference })}</dd>}
+      {stat.reference !== null && compared !== null && (
+        <dd>
+          <RefBar value={compared} reference={stat.reference} />
+        </dd>
+      )}
+      {(reference !== null || stat.games < games) && (
+        <dd className="stat__ref">
+          {[reference !== null && t(`referenceShort.${view}`, { value: reference }), stat.games < games && t('sample.n', { count: stat.games })]
+            .filter(Boolean)
+            .join(' · ')}
+        </dd>
+      )}
     </div>
   )
 }

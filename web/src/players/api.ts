@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from 'react'
 // internal/api/players.go and internal/cards (Card v2, Front, Extras,
 // Details, game rows).
 
-export type Lane = 'top' | 'jungle' | 'mid' | 'bot' | 'support'
+// The roles in their fixed order, top to support.
+export const LANES = ['top', 'jungle', 'mid', 'bot', 'support'] as const
+export type Lane = (typeof LANES)[number]
 export type CardStatus = 'ok' | 'no_riot_account' | 'not_enough_data'
 export type Queue = 'solo' | 'flex'
 
@@ -52,6 +54,15 @@ export interface AxisMetric {
   unit: Unit
   agg: 'median' | 'mean'
   score: number
+  // The metric's knots at the series' position, from the benchmarks: the
+  // values that score 30, 60 and 99 (never the Nota's league-lowest anchor).
+  anchors: Anchors | null
+}
+
+export interface Anchors {
+  floor: number
+  typical: number
+  excellence: number
 }
 
 export interface AxisValue {
@@ -77,6 +88,7 @@ export interface TeamRef {
   name: string
   color: string
   textColor: string
+  logoUrl?: string // the team's image: the players list's teams and a card's own team tell it (internal/cards: Team)
 }
 
 export interface Rank {
@@ -114,6 +126,32 @@ export interface CardFront {
   overall: Overall
 }
 
+// Games and wins at one role in one view: the role strip's rows.
+export interface RoleGames {
+  position: Lane
+  games: number
+  wins: number
+}
+
+// A role's games in a view, 0 when it has none.
+export const gamesAt = (roles: RoleGames[], role: Lane | null): RoleGames =>
+  roles.find((r) => r.position === role) ?? { position: role ?? 'top', games: 0, wins: 0 }
+
+// Where the players page's Funções tab places a player: the role played
+// most in this season's championship games, else the roster position,
+// else (a free agent) the main ranked role; null: no role yet.
+export type RoleSource = 'league' | 'roster' | 'ranked'
+
+export interface PlayerRole {
+  position: Lane | null
+  source: RoleSource | null
+  games: number // at that role: championship games (league), else the card queue's ranked games
+  wins: number
+  share: number | null // percent of those games played at that role
+  champion: Champion | null // the main champion at that role
+  also: { position: Lane; share: number } | null // a second role with 20%+ of those games
+}
+
 export interface PlayerSummary extends CardFront {
   id: number
   slug: string
@@ -124,6 +162,7 @@ export interface PlayerSummary extends CardFront {
   freeAgent: boolean
   substitute: boolean // on the team as a substitute
   linked: boolean // a Discord user has claimed the player
+  role: PlayerRole
 }
 
 // The players list: every team in standings order (one with no approved
@@ -138,6 +177,33 @@ export type Highlight =
   | { kind: 'champion'; champion: Champion; games: number; winRate: number }
   | { kind: 'pentakills'; count: number }
 
+// A headline tile: one of the four numbers the role is read by
+// (internal/cards, beside the position weights), with its reference.
+export interface Headline {
+  key: string // a metric key: csPerMin, laningLead, epicShare…
+  value: number | null // null: not enough games at the role
+  unit: Unit
+  agg: 'median' | 'mean' | 'rate'
+  games: number
+  reference: number | null // ranked: the position's typical value; league: the league's mean there
+  small: boolean // ranked: under 30 games; league: under 6
+}
+
+// Recent form, ranked only: the last games at the role against the season there.
+export interface FormBlock {
+  key: string // winRate, kda, killParticipation, or the role's first headline
+  unit: Unit
+  agg: DetailStat['agg']
+  recent: number | null
+  season: number | null
+}
+
+export interface Form {
+  recent: number // the window: the last 20 games
+  games: number // the season's games at the role
+  blocks: FormBlock[]
+}
+
 // The card keeps the position under player.
 export interface Card extends Omit<CardFront, 'position'> {
   player: { id: number; nickname: string; riotId: string | null; position: Lane | null; team: TeamRef | null }
@@ -149,6 +215,9 @@ export interface Card extends Omit<CardFront, 'position'> {
   }
   topChampions: ChampionStats[]
   highlights: Highlight[]
+  roles: Record<View, RoleGames[]> // the role strip: each view's games per role, whatever role the card sits at
+  headlines: Record<View, Headline[]> // the role's tiles per view; [] when the view has none
+  form: Form | null // ranked only; null under 40 games at the role
 }
 
 // GET /api/players/{id}/details — the "Mais detalhes" panel.
@@ -238,9 +307,30 @@ export interface Profile {
   substitute: boolean
   card: Card
   ranks: { solo: Rank | null; flex: Rank | null }
-  champions: ChampionStats[]
   firstGame: string | null
-  minGames: number // the fewest games a queue or an axis needs
+  minGames: number // the fewest games a queue, an axis or a ranked role needs
+}
+
+// GET /api/players/{id}/champions — the champion table at a role and view
+// (internal/stats ChampionTable).
+export interface ChampionRow extends Champion {
+  games: number
+  wins: number
+  kda: number | null
+  csPerMin: number | null
+  damagePerMin: number | null
+  killParticipation: number | null // percent
+  laningLead: number | null // percent of games leaving lane ahead
+}
+
+export interface ChampionTable {
+  view: View
+  status: Details['status']
+  queue: Queue | null
+  position: Lane | null // the role, or the view's own position
+  games: number // the view's games there
+  champions: ChampionRow[] // most played first, then by name; [] unless status is ok
+  minChampionGames: number // the fewest games that let a row set the details filter: ranked 10
 }
 
 // Case and accents never matter: "joao" finds "João Bigode".
@@ -266,27 +356,40 @@ export function byTeam(teams: TeamRef[], players: PlayerSummary[], withPlayersOn
     .filter((group) => !withPlayersOnly || group.players.length > 0)
 }
 
-// Error codes these endpoints return, plus "network" for failed requests.
-export type ErrorCode =
-  | 'season_not_found'
-  | 'player_not_found'
-  | 'invalid_player_id'
-  | 'invalid_view'
-  | 'invalid_limit'
-  | 'too_few_champion_games'
-  | 'internal'
-  | 'network'
+export interface RoleGroup {
+  position: Lane | null // null: no role yet
+  players: PlayerSummary[]
+}
 
-const KNOWN_CODES: ErrorCode[] = [
+export type RoleSort = 'name' | 'overall'
+
+const byName = (a: PlayerSummary, b: PlayerSummary) => a.nickname.localeCompare(b.nickname, 'pt-BR', { sensitivity: 'base' })
+
+// One group per role in fixed order, then "no role yet"; a role with no
+// player too unless only groups with players are wanted (a search). By
+// name, or by the Nota Rakuzan with the players without one last.
+export function byRole(players: PlayerSummary[], sort: RoleSort, withPlayersOnly: boolean): RoleGroup[] {
+  const order = (a: PlayerSummary, b: PlayerSummary) =>
+    sort === 'overall' ? (b.overall.value ?? -1) - (a.overall.value ?? -1) || byName(a, b) : byName(a, b)
+  return [...LANES, null]
+    .map((position) => ({ position, players: players.filter((p) => (p.role?.position ?? null) === position).sort(order) })) // an older API sends no role
+    .filter((group) => (group.position !== null && !withPlayersOnly) || group.players.length > 0)
+}
+
+// Error codes these endpoints return, plus "network" for failed requests.
+const KNOWN_CODES = [
   'season_not_found',
   'player_not_found',
   'invalid_player_id',
   'invalid_view',
   'invalid_limit',
+  'invalid_position',
   'too_few_champion_games',
+  'too_few_role_games',
   'internal',
   'network',
-]
+] as const
+export type ErrorCode = (typeof KNOWN_CODES)[number]
 
 class PlayersError extends Error {
   readonly code: ErrorCode
@@ -353,32 +456,44 @@ const isFresh = (entry: { at: number } | undefined) => entry !== undefined && Da
 
 // The list page, the player pages and their previous / next buttons all
 // read the same list; a profile per player.
+// One entry per player, role, view and champion filter, as "13:mid:league:Ahri";
+// an empty part is the API's default (the main role, every champion).
+const key = (...parts: (string | number)[]) => parts.join(':')
+const query = (k: string): [string, URLSearchParams] => {
+  const [id, position, view, champion] = k.split(':')
+  const q = new URLSearchParams()
+  if (view) q.set('view', view)
+  if (position) q.set('position', position)
+  if (champion) q.set('champion', champion)
+  return [id, q]
+}
+const at = (path: string, q: URLSearchParams) => (q.size > 0 ? `${path}?${q}` : path)
+
 const lists = store<undefined, PlayersList>(() => getJSON<PlayersList>('/api/players'))
-const profiles = store<number, Profile>((id) => getJSON<Profile>(`/api/players/${id}`))
+const profiles = store<string, Profile>((k) => {
+  const [id, q] = query(k)
+  return getJSON<Profile>(at(`/api/players/${id}`, q))
+})
 // The game list's length: the latest 10 (docs/players.md).
 const GAMES_SHOWN = 10
-// The details panel and its game list: one entry per player, view and
-// champion filter ("13:league:Ahri"; "13:league:" for every champion).
-const viewKey = (id: number, view: View, champion: string) => `${id}:${view}:${champion}`
-const viewQuery = (key: string): [string, URLSearchParams] => {
-  const [id, view, champion] = key.split(':')
-  const query = new URLSearchParams({ view })
-  if (champion) query.set('champion', champion)
-  return [id, query]
-}
-const details = store<string, Details>((key) => {
-  const [id, query] = viewQuery(key)
-  return getJSON<Details>(`/api/players/${id}/details?${query}`)
+const details = store<string, Details>((k) => {
+  const [id, q] = query(k)
+  return getJSON<Details>(at(`/api/players/${id}/details`, q))
 })
-const games = store<string, GameRow[]>((key) => {
-  const [id, query] = viewQuery(key)
-  query.set('limit', String(GAMES_SHOWN))
-  return getJSON<{ games: GameRow[] }>(`/api/players/${id}/games?${query}`).then((b) => b.games)
+const games = store<string, GameRow[]>((k) => {
+  const [id, q] = query(k)
+  q.set('limit', String(GAMES_SHOWN))
+  return getJSON<{ games: GameRow[] }>(at(`/api/players/${id}/games`, q)).then((b) => b.games)
+})
+const championTables = store<string, ChampionTable>((k) => {
+  const [id, q] = query(k)
+  return getJSON<ChampionTable>(at(`/api/players/${id}/champions`, q))
 })
 
 // Warms the profile of a player the visitor is likely to open next.
-export function prefetchProfile(id: number) {
-  if (!isFresh(profiles.get(id))) profiles.load(id).catch(() => {}) // a failure shows when the page asks again
+export function prefetchProfile(id: number, role = '') {
+  const k = key(id, role)
+  if (!isFresh(profiles.get(k))) profiles.load(k).catch(() => {}) // a failure shows when the page asks again
 }
 
 export type Loadable<T> = { status: 'loading' } | { status: 'error'; code: ErrorCode } | { status: 'ready'; value: T }
@@ -414,15 +529,20 @@ export function usePlayers(): [Loadable<PlayersList>, () => void] {
   return useLoadable(undefined, lists)
 }
 
-export function useProfile(id: number): [Loadable<Profile>, () => void] {
-  return useLoadable(id, profiles)
+// role: a lane, or "" for the main role; champion: a Data Dragon id, or ""
+// for every champion.
+export function useProfile(id: number, role = ''): [Loadable<Profile>, () => void] {
+  return useLoadable(key(id, role), profiles)
 }
 
-// champion: a Data Dragon id, or "" for every champion.
-export function useDetails(id: number, view: View, champion = ''): [Loadable<Details>, () => void] {
-  return useLoadable(viewKey(id, view, champion), details)
+export function useDetails(id: number, view: View, role = '', champion = ''): [Loadable<Details>, () => void] {
+  return useLoadable(key(id, role, view, champion), details)
 }
 
-export function useGames(id: number, view: View, champion = ''): [Loadable<GameRow[]>, () => void] {
-  return useLoadable(viewKey(id, view, champion), games)
+export function useGames(id: number, view: View, role = '', champion = ''): [Loadable<GameRow[]>, () => void] {
+  return useLoadable(key(id, role, view, champion), games)
+}
+
+export function useChampionTable(id: number, view: View, role = ''): [Loadable<ChampionTable>, () => void] {
+  return useLoadable(key(id, role, view), championTables)
 }

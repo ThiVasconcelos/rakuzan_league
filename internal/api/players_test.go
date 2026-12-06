@@ -20,7 +20,7 @@ func TestPlayers(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	handler := New(conn, slog.New(slog.DiscardHandler), auth.Config{}, nil, time.Time{})
+	handler := New(conn, slog.New(slog.DiscardHandler), auth.Config{}, nil, time.Time{}, nil)
 	get := func(path string, wantStatus int, body any) {
 		t.Helper()
 		rec := httptest.NewRecorder()
@@ -103,6 +103,20 @@ func TestPlayers(t *testing.T) {
 	if fa := list.Players[3]; fa["team"] != nil || fa["freeAgent"] != true || fa["slug"] != "free-agent" || fa["linked"] != true {
 		t.Errorf("free agent = %v", fa)
 	}
+	// The role the Funções tab groups by: the roster lane before any
+	// championship game; none for a free agent or a substitute without a
+	// Riot account.
+	noRole := map[string]any{"position": nil, "source": nil, "games": 0.0, "wins": 0.0, "share": nil, "champion": nil, "also": nil}
+	for i, want := range []map[string]any{
+		{"position": "mid", "source": "roster", "games": 0.0, "wins": 0.0, "share": nil, "champion": nil, "also": nil},
+		noRole,
+		{"position": "top", "source": "roster", "games": 0.0, "wins": 0.0, "share": nil, "champion": nil, "also": nil},
+		noRole,
+	} {
+		if got := list.Players[i]["role"]; !reflect.DeepEqual(got, want) {
+			t.Errorf("player %v role = %v, want %v", list.Players[i]["id"], got, want)
+		}
+	}
 
 	var profile map[string]any
 	get("/api/players/3", http.StatusOK, &profile)
@@ -118,8 +132,9 @@ func TestPlayers(t *testing.T) {
 	if ranks, _ := profile["ranks"].(map[string]any); ranks["solo"] != nil || profile["firstGame"] != nil {
 		t.Errorf("profile extras = %v", profile)
 	}
-	if champions, _ := profile["champions"].([]any); champions == nil || len(champions) != 0 {
-		t.Errorf("champions = %v, want []", profile["champions"])
+	// The champion list is the champion table (/champions), not the profile.
+	if _, has := profile["champions"]; has {
+		t.Errorf("profile still carries champions: %v", profile["champions"])
 	}
 
 	for path, want := range map[string]struct {

@@ -217,9 +217,10 @@ func (s *server) sessionUser(w http.ResponseWriter, r *http.Request) (auth.User,
 // sameOrigin rejects a state-changing request (any method but GET, HEAD and
 // OPTIONS) that a browser sent from another site, on top of the SameSite=Lax
 // session cookie: Fetch metadata (Sec-Fetch-Site, else Origin) must say same
-// origin, and the body must be declared JSON — which a cross-site form cannot
-// send without a CORS preflight we never grant. When ok is false it has
-// already written the error response.
+// origin, and the body must be declared JSON, or a PNG for a team image
+// (teamlogos.go) — neither of which a cross-site form can send without a
+// CORS preflight we never grant. When ok is false it has already written the
+// error response.
 func (s *server) sameOrigin(w http.ResponseWriter, r *http.Request) (ok bool) {
 	if err := s.origins.Check(r); err != nil {
 		writeError(w, http.StatusForbidden, codeCrossOrigin)
@@ -229,7 +230,7 @@ func (s *server) sameOrigin(w http.ResponseWriter, r *http.Request) (ok bool) {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
 		return true
 	}
-	if media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); media != "application/json" {
+	if media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); media != "application/json" && media != "image/png" {
 		writeError(w, http.StatusUnsupportedMediaType, codeJSONRequired)
 		return false
 	}

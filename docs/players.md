@@ -2,7 +2,7 @@
 
 How the players list and a player's page work together. The player card
 is the thread: the same card shows small on the list and grows into the
-big flip card on the player's page. Rules for the card itself:
+big card on the player's page. Rules for the card itself:
 docs/league_rules.md (Player cards); its look: design-manual (Player card).
 
 ## Players page — `/jogadores`
@@ -34,6 +34,9 @@ docs/league_rules.md (Player cards); its look: design-manual (Player card).
 
 ## Player page — `/jogadores/:id-:slug`
 
+The big card has one face, no flip, the radar on its front (the user,
+2026-12-05; design-manual → Player card).
+
 - Readable and stable URLs: the id makes it unique, the slug (nickname,
   lowercase, no accents) makes it readable; a wrong slug redirects to the
   right one.
@@ -41,7 +44,7 @@ docs/league_rules.md (Player cards); its look: design-manual (Player card).
   (View Transitions API, the card carries the same `view-transition-name`
   on both pages). Without support, or with reduced motion, the page just
   appears.
-- Desktop: the big flip card on the left; on the right, the details:
+- Desktop: the big card on the left; on the right, the details:
   team (links back to its group on the players page) or the free agent
   status, solo and flex rank, season record, the full champion list
   (beyond the card's top 3), highlights, and the data note (ranked games
@@ -183,12 +186,65 @@ picked the ideas below ("pode ser 15, … pode implementar tudo menos o 7"
 - **Kept out:** no "Top X%" or position among the role's players from
   ranked data, no autofill or off-role labels, no "worst role" wording,
   no per-champion reference (the user dropped it).
-- **API:** `GET /api/players` `role` = `{position, source: "league" |
-  "roster" | "ranked" | null, games, share}` plus the main champion at
-  that role. Card, details, games and champion-table data take
-  `position=`; each view lists `roles: [{position, games, wins}]`; a
-  ranked role under 15 games answers 400 `too_few_role_games`. The card
-  also returns the role's headline tiles.
+- **API:**
+  - `GET /api/players`: each player's `role` = `{position, source:
+    "league" | "roster" | "ranked" | null, games, wins, share, champion,
+    also}`. `games`, `wins` and `champion` (the most played, `{id, name}`)
+    are at that role, in this season's championship games (`league`) or
+    the card queue's ranked games (`roster`, `ranked`); `share` is the
+    role's percent of those games (null without any); `also` =
+    `{position, share}`, the other role with the most of them, from 20%,
+    else null. A substitute without championship games takes the ranked
+    role, like a free agent. Every field null (games 0): no role yet.
+  - `position=` (a lane) on `GET /api/players/{id}`, `…/card`,
+    `…/details`, `…/games` and `…/champions`; any other value answers 400
+    `invalid_position`. Without it, each view sits at its own position, as
+    before (ranked: the axes position; championship: the league
+    position): that is the role strip's default row in that view. The
+    champion highlights and pentakills read the ranked series' games
+    there (every game when no lane has 15); `topChampions` always reads
+    every role.
+  - The card at a role: both radar series, the highlights and the Nota
+    Rakuzan read only that role's games, on that role's anchors (the
+    ranked series under 15 games there has every axis
+    `not_enough_games`; the championship series at a role without a line
+    has 0 games); the Nota's peers are every player with 3+ championship
+    games at the position. The card never refuses a role. It adds `roles:
+    {ranked: [{position, games, wins}], league: […]}` (five rows, top to
+    support, whatever the card's role; ranked counts the card queue),
+    `headlines: {ranked: [Headline], league: [Headline]}` (`[]` where the
+    view has no game there) and `form: Form | null`. Each radar metric
+    also carries `anchors: {floor, typical, excellence}` (the values that
+    score 30, 60 and 99 at the series' position, benchmarks.json only).
+  - `Headline` = `{key, value | null, unit, agg, games, reference | null,
+    small}`: the tile's stat as Mais detalhes computes it over the
+    series' games (`key` as listed above; `laningLead` is the details'
+    `aheadAfterLaning`, `controlWardsPerMin` a new details stat); `value`
+    null under the view's minimum known games (ranked 15, championship
+    1); `reference` the details' (lobby typical, or the league's mean
+    from 3 players); `small` ranked under 30, championship under 6.
+  - `Form` = `{recent: 20, games, blocks: [{key, unit, agg, recent,
+    season}]}`, from 40 card-queue games at the role, null below: blocks
+    `winRate`, `kda`, `killParticipation`, then the role's first ranked
+    tile not among them (jungle: `epicShare`).
+  - Details, games and champions at a role: only that role's games; the
+    details add `roles` (the view's five rows) and their champion filter
+    counts only the role's games. A view with nothing answers its status
+    as before (`no_riot_account`, `no_games`), whatever the role; one with
+    games but under its minimum at the role — ranked 15, championship 1 —
+    answers 400 `too_few_role_games`.
+  - `GET /api/players/{id}/champions?view=ranked|league&position=mid`:
+    `{view, status, queue, position, games, minChampionGames, champions:
+    [{id, name, games, wins, kda, csPerMin, damagePerMin,
+    killParticipation, laningLead}]}` — the view's champions at the role
+    (or the view's own position), most played first, then by name; values
+    as Mais detalhes computes them (null when unknown; `laningLead`: % of
+    games leaving lane ahead). A row with `minChampionGames` games (ranked
+    10, championship 1) sets the champion filter: the details with the
+    table's own `position=` — none in the default view, where the filter
+    measures the champion at its most played position — and `champion=`
+    (passing the default table's `position` instead answers 400 when that
+    lane is under 15 ranked games). Errors as the details.
 
 ## Stats views, phase 4
 
@@ -265,7 +321,10 @@ enough data, never 0. Shapes live in `internal/cards` and
 The players list: `{teams, players}`.
 
 - `teams`: every team of the season in standings order, one with no
-  approved player yet too — `{id, tag, name, color, textColor}`.
+  approved player yet too — `{id, tag, name, color, textColor, logoUrl?}`;
+  `logoUrl` only when the team has an image (league_rules.md, Team
+  images), on these teams, on each player's `team` and on a card's own
+  team.
 - `players`: every player of the current season, in the teams' order,
   then the free agents: `{id, slug, nickname, riotId | null, team | null,
   president, freeAgent, substitute, linked}` plus the card front —
@@ -276,11 +335,11 @@ The players list: `{teams, players}`.
 ### `GET /api/players/{id}`
 
 The player page: `{slug, president, freeAgent, substitute, card, ranks,
-champions, firstGame, minGames}` — `card` is the full card (below);
-`ranks` `{solo: Rank | null, flex: Rank | null}`; `champions` every
-champion of the card queue, most played first; `firstGame` the oldest
-game the card counts (RFC 3339) or null; `minGames` 15, the fewest games
-a ranked queue or a ranked metric needs.
+firstGame, minGames}` — `card` is the full card (below); `ranks` `{solo:
+Rank | null, flex: Rank | null}`; `firstGame` the oldest game the card
+counts (RFC 3339) or null; `minGames` 15, the fewest games a ranked queue
+or a ranked metric needs. The champion list moved to
+`GET /api/players/{id}/champions` (the champion table).
 
 ### `GET /api/players/{id}/card`
 
@@ -291,7 +350,8 @@ The full card alone (`cards.Card`, v2):
   "status": "ok" | "no_riot_account" | "not_enough_data",   // about ranked data only
   "player": {"id": 13, "nickname": "Pitbull", "riotId": "pitbull#cat" | null,
              "position": "top" | "jungle" | "mid" | "bot" | "support" | null,
-             "team": {"id": 3, "tag": "GEN", "name": "…", "color": "#b8892f", "textColor": "#0c0c0e"} | null},
+             "team": {"id": 3, "tag": "GEN", "name": "…", "color": "#b8892f", "textColor": "#0c0c0e",
+                      "logoUrl": "/api/teams/3/logo?v=…"} | null},   // logoUrl only with an image
   "queue": "solo" | "flex" | null,
   "games": 559,                                    // usable games of the card queue
   "rank": {"tier": "MASTER", "division": "I", "lp": 46, "wins": 433, "losses": 440} | null,
@@ -326,8 +386,8 @@ The full card alone (`cards.Card`, v2):
 
 `AxisSeries` — one radar series; every axis key is present, in radar
 order (`fighting`, `damage`, `survival`, `farming`, `gold`, `vision`,
-`earlyGame`, `precision`, `evasion`) — nine axes; `farming` is null for
-support with the missing reason `not_applicable`:
+`earlyGame`, `precision`, `evasion`) — nine axes, support included (its
+farming is scored on the mid/top knots — the user, 2026-12-05):
 
 ```jsonc
 {

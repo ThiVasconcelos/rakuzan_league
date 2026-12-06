@@ -4,7 +4,8 @@
   "tabs": {
     "label": "Mostrar",
     "teams": "Times",
-    "freeAgents": "Free agents"
+    "freeAgents": "Free agents",
+    "roles": "Funções"
   },
   "search": {
     "label": "Buscar jogador",
@@ -15,6 +16,7 @@
     "label": "Ir para o time"
   },
   "group": {
+    "count_zero": "Nenhum jogador",
     "count_one": "{{count}} jogador",
     "count_other": "{{count}} jogadores",
     "withPresident_one": "{{count}} jogador · Presidente: {{president}}",
@@ -310,6 +312,10 @@
         "label": "Wards colocadas/min",
         "tip": "Wards colocadas por minuto."
       },
+      "controlWardsPerMin": {
+        "label": "Sentinelas de controle/min",
+        "tip": "Sentinelas de controle colocadas ÷ minutos jogados."
+      },
       "controlWardsBought": {
         "label": "Sentinelas de controle compradas",
         "tip": "Sentinelas de controle compradas por jogo."
@@ -465,7 +471,8 @@
     "readout": "{{axis}}: {{readings}}",
     "tipValue_one": "{{series}} {{score}}: {{metrics}} · {{count}} jogo",
     "tipValue_other": "{{series}} {{score}}: {{metrics}} · {{count}} jogos",
-    "metricScore": "{{value}} ({{score}})"
+    "metricScore": "{{value}} ({{score}})",
+    "anchors": "piso {{floor}} · típico {{typical}} · excelência {{excellence}}"
   },
   "champion": {
     "games_one": "{{count}} partida",
@@ -484,7 +491,9 @@
     "invalid_player_id": "Endereço de jogador inválido.",
     "invalid_view": "Visão de detalhes inválida.",
     "invalid_limit": "Número de jogos inválido.",
-    "too_few_champion_games": "Este campeão não tem jogos suficientes nesta visão."
+    "too_few_champion_games": "Este campeão não tem jogos suficientes nesta visão.",
+    "invalid_position": "Função inválida.",
+    "too_few_role_games": "Esta função não tem partidas suficientes nesta visão."
   },
   "page": {
     "back": "Jogadores",
@@ -600,7 +609,7 @@
     "noRiotAccount": "Sem conta Riot vinculada: não há partidas ranqueadas para mostrar.",
     "noGames": {
       "ranked": "Nenhuma partida ranqueada usável ainda.",
-      "league": "Nenhum jogo do campeonato nesta temporada ainda."
+      "league": "Nenhum jogo do campeonato ainda. Cada jogo da temporada entra aqui quando o placar é registrado: as médias na posição, ao lado da média da liga."
     },
     "anyPosition": "qualquer posição",
     "summaryRanked_one": "Mediana da sua {{count}} partida {{queue}} como {{position}}, ao lado do típico da posição nas partidas de referência (benchmark {{benchmark}}).",
@@ -760,7 +769,7 @@
     },
     "none": {
       "ranked": "Nenhuma partida ranqueada ainda.",
-      "league": "Nenhum jogo do campeonato nesta temporada ainda."
+      "league": "Nenhum jogo do campeonato ainda: eles aparecem aqui depois de cada série, quando o placar é registrado."
     },
     "caption": "Últimos jogos, do mais novo ao mais antigo",
     "game": "Jogo",
@@ -783,5 +792,129 @@
     "win": "Vitória",
     "loss": "Derrota",
     "kdaValue": "{{kills}}/{{deaths}}/{{assists}}"
+  },
+  "sort": {
+    "label": "Ordenar por",
+    "name": "Nome"
+  },
+  "roles": {
+    "jump": "Ir para a função",
+    "none": "Sem função ainda",
+    "empty": "Ninguém nesta função ainda."
+  },
+  "roleCard": {
+    "league": "{{role}} · {{share}} do camp",
+    "roster": "{{role}} · pelo elenco",
+    "ranked": "{{role}} · por ranked",
+    "also": "também: {{role}} {{share}}",
+    "games": {
+      "league": "Jogos no camp",
+      "ranked": "Ranqueadas"
+    }
+  },
+  "role": {
+    "title": "Funções",
+    "none": {
+      "ranked": "Nenhuma partida ranqueada como {{position}}: escolha outra função para ver os números.",
+      "league": "Nenhum jogo do campeonato como {{position}} ainda."
+    },
+    "under_one": "Só {{count}} partida ranqueada como {{position}}: os números de uma função aparecem a partir de {{min}}.",
+    "under_other": "Só {{count}} partidas ranqueadas como {{position}}: os números de uma função aparecem a partir de {{min}}."
+  },
+  "strip": {
+    "label": "Função",
+    "row": "{{role}}: {{numbers}}",
+    "numbers": {
+      "ranked_one": "{{count}} partida · {{wins}}V-{{losses}}D · {{rate}}",
+      "ranked_other": "{{count}} partidas · {{wins}}V-{{losses}}D · {{rate}}",
+      "league_one": "{{count}} jogo · {{wins}}V-{{losses}}D · {{rate}}",
+      "league_other": "{{count}} jogos · {{wins}}V-{{losses}}D · {{rate}}"
+    },
+    "none": {
+      "ranked": "0 partidas ranqueadas",
+      "league": "0 jogos do campeonato"
+    },
+    "under_one": "{{count}} partida ranqueada aqui: uma função ranqueada aparece a partir de {{min}} partidas.",
+    "under_other": "{{count}} partidas ranqueadas aqui: uma função ranqueada aparece a partir de {{min}} partidas."
+  },
+  "viewShort": {
+    "ranked": "Ranqueadas",
+    "league": "Camp"
+  },
+  "viewSwitch": {
+    "ranked_zero": "Ranqueadas, 0 partidas",
+    "ranked_one": "Ranqueadas, {{count}} partida",
+    "ranked_other": "Ranqueadas, {{count}} partidas",
+    "league_zero": "Camp, 0 jogos do campeonato",
+    "league_one": "Camp, {{count}} jogo do campeonato",
+    "league_other": "Camp, {{count}} jogos do campeonato"
+  },
+  "sample": {
+    "label": "Amostra pequena",
+    "tip_one": "Amostra pequena ({{count}} jogo): este número ainda pode mudar bastante.",
+    "tip_other": "Amostra pequena ({{count}} jogos): este número ainda pode mudar bastante.",
+    "n": "n {{count}}"
+  },
+  "tile": {
+    "title": {
+      "ranked": "{{position}} nas ranqueadas",
+      "league": "{{position}} no campeonato"
+    },
+    "notEnough_zero": "dados insuficientes · 0 jogos",
+    "notEnough_one": "dados insuficientes · {{count}} jogo",
+    "notEnough_other": "dados insuficientes · {{count}} jogos",
+    "reference": {
+      "ranked_one": "típico {{value}} · {{count}} jogo",
+      "ranked_other": "típico {{value}} · {{count}} jogos",
+      "league_one": "liga {{value}} · {{count}} jogo",
+      "league_other": "liga {{value}} · {{count}} jogos"
+    },
+    "games_zero": "0 jogos",
+    "games_one": "{{count}} jogo",
+    "games_other": "{{count}} jogos"
+  },
+  "form": {
+    "winRate": "Vitórias",
+    "title": "Forma recente",
+    "caption_one": "Últimas {{recent}} partidas ranqueadas contra a {{count}} da temporada como {{position}}.",
+    "caption_other": "Últimas {{recent}} partidas ranqueadas contra as {{count}} da temporada como {{position}}.",
+    "season": "temporada {{value}}",
+    "points": "{{value}} p.p.",
+    "delta": "{{value}} vs temporada",
+    "same": "igual à temporada"
+  },
+  "championTable": {
+    "title": {
+      "ranked": "Campeões como {{position}} nas ranqueadas",
+      "league": "Campeões como {{position}} no campeonato"
+    },
+    "none": {
+      "ranked": "Nenhuma partida ranqueada nesta função ainda.",
+      "league": "Nenhum jogo do campeonato nesta função ainda."
+    },
+    "caption": "{{title}}; ordene por qualquer coluna",
+    "open": "Abrir Mais detalhes com {{champion}}",
+    "recordValue": "{{wins}}-{{losses}}",
+    "column": {
+      "champion": "Campeão",
+      "games": "Jogos",
+      "record": "V-D",
+      "winRate": "V%",
+      "kda": "KDA",
+      "csPerMin": "CS/min",
+      "damagePerMin": "Dano/min",
+      "killParticipation": "PA",
+      "laningLead": "À frente"
+    },
+    "long": {
+      "games": "Jogos",
+      "record": "Vitórias e derrotas",
+      "winRate": "Porcentagem de vitórias",
+      "kda": "(Abates + assistências) ÷ mortes",
+      "csPerMin": "CS por minuto",
+      "damagePerMin": "Dano em campeões por minuto",
+      "killParticipation": "Participação em abates",
+      "laningLead": "Jogos em que saiu da rota à frente"
+    }
   }
 }

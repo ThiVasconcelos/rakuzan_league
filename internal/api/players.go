@@ -9,6 +9,7 @@ import (
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/cards"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/stats"
 )
 
 // playerRoutes registers the routes for the players list and player pages (docs/players.md).
@@ -44,14 +45,15 @@ type playerView struct {
 	cards.Front
 }
 
-// profileView is the player page: the card (cards.Card), then what the
-// page shows beyond it (cards.Extras: ranks, champions, firstGame, minGames).
+// profileView is the player page: the card at the page's role (stats.Card:
+// cards.Card, headlines, form), then what the page shows beyond it
+// (cards.Extras: ranks, champions, firstGame, minGames).
 type profileView struct {
 	Slug       string     `json:"slug"`
 	President  bool       `json:"president"`
 	FreeAgent  bool       `json:"freeAgent"`
 	Substitute bool       `json:"substitute"`
-	Card       cards.Card `json:"card"`
+	Card       stats.Card `json:"card"`
 	cards.Extras
 }
 
@@ -85,7 +87,7 @@ func (s *server) players(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, "team text color", err)
 			return
 		}
-		teams = append(teams, cards.Team{ID: t.ID, Tag: t.Tag, Name: t.Name, Color: t.Color, TextColor: text})
+		teams = append(teams, cards.Team{ID: t.ID, Tag: t.Tag, Name: t.Name, Color: t.Color, TextColor: text, LogoURL: league.TeamLogoURL(t.ID, t.LogoVersion)})
 	}
 	byID := make(map[int64]*cards.Team, len(teams))
 	for i := range teams {
@@ -118,13 +120,18 @@ func (s *server) players(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, playersView{Teams: teams, Players: views})
 }
 
-// playerProfile returns a player of the current season's list.
+// playerProfile returns a player of the current season's list, the card at
+// ?position= (a lane; none for each view's own position).
 func (s *server) playerProfile(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.seasonPlayer(w, r)
 	if !ok {
 		return
 	}
-	card, err := cards.Build(r.Context(), s.db, p.ID)
+	role, ok := queryRole(w, r)
+	if !ok {
+		return
+	}
+	card, err := stats.BuildCard(r.Context(), s.db, p.ID, role)
 	if err != nil {
 		s.fail(w, "build player card", err)
 		return

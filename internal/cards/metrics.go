@@ -294,11 +294,14 @@ func deriveGames(matchID string, queueID int, remake bool, detail []byte, puuids
 	return out
 }
 
-// Row is one game's scoring inputs for one player: what a view aggregates.
+// Row is one game's scoring inputs for one player: what a view aggregates,
+// with the game's result and champion, which the role views count.
 type Row struct {
 	PUUID    string
 	Position league.Position // empty when the game gave none
 	Minutes  float64         // time played
+	Win      bool
+	Champion Champion
 	Values   []sql.NullFloat64
 }
 
@@ -314,7 +317,8 @@ func DeriveMatch(detail []byte) []Row {
 	var out []Row
 	for _, p := range m.Info.Participants {
 		if p.TimePlayed > 0 {
-			out = append(out, Row{PUUID: p.PUUID, Position: p.position(), Minutes: float64(p.TimePlayed) / 60, Values: p.values()})
+			out = append(out, Row{PUUID: p.PUUID, Position: p.position(), Minutes: float64(p.TimePlayed) / 60,
+				Win: p.Win, Champion: ChampionOf(p.ChampionID, p.ChampionName), Values: p.values()})
 		}
 	}
 	return out

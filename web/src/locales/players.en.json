@@ -4,7 +4,8 @@
   "tabs": {
     "label": "Show",
     "teams": "Teams",
-    "freeAgents": "Free agents"
+    "freeAgents": "Free agents",
+    "roles": "Roles"
   },
   "search": {
     "label": "Find a player",
@@ -15,6 +16,7 @@
     "label": "Go to team"
   },
   "group": {
+    "count_zero": "No players",
     "count_one": "{{count}} player",
     "count_other": "{{count}} players",
     "withPresident_one": "{{count}} player · President: {{president}}",
@@ -310,6 +312,10 @@
         "label": "Wards placed/min",
         "tip": "Wards placed per minute."
       },
+      "controlWardsPerMin": {
+        "label": "Control wards/min",
+        "tip": "Control wards placed ÷ minutes played."
+      },
       "controlWardsBought": {
         "label": "Control wards bought",
         "tip": "Control wards bought per game."
@@ -465,7 +471,8 @@
     "readout": "{{axis}}: {{readings}}",
     "tipValue_one": "{{series}} {{score}}: {{metrics}} · {{count}} game",
     "tipValue_other": "{{series}} {{score}}: {{metrics}} · {{count}} games",
-    "metricScore": "{{value}} ({{score}})"
+    "metricScore": "{{value}} ({{score}})",
+    "anchors": "floor {{floor}} · typical {{typical}} · excellence {{excellence}}"
   },
   "champion": {
     "games_one": "{{count}} game",
@@ -484,7 +491,9 @@
     "invalid_player_id": "That player address is not valid.",
     "invalid_view": "That details view is not valid.",
     "invalid_limit": "That number of games is not valid.",
-    "too_few_champion_games": "This champion does not have enough games in this view."
+    "too_few_champion_games": "This champion does not have enough games in this view.",
+    "invalid_position": "Invalid role.",
+    "too_few_role_games": "This role has too few games in this view."
   },
   "page": {
     "back": "Players",
@@ -600,7 +609,7 @@
     "noRiotAccount": "No Riot account linked: there are no ranked games to show.",
     "noGames": {
       "ranked": "No usable ranked games yet.",
-      "league": "No championship games this season yet."
+      "league": "No championship games yet. Each game of the season comes here once its scoreboard is recorded: the averages at the position, beside the league’s average."
     },
     "anyPosition": "any position",
     "summaryRanked_one": "Median of your {{count}} {{queue}} game as {{position}}, beside the position's typical value in the reference games (benchmark {{benchmark}}).",
@@ -760,7 +769,7 @@
     },
     "none": {
       "ranked": "No ranked games yet.",
-      "league": "No championship games this season yet."
+      "league": "No championship games yet: they show here after each series, once the scoreboard is recorded."
     },
     "caption": "Latest games, newest first",
     "game": "Game",
@@ -783,5 +792,129 @@
     "win": "Win",
     "loss": "Loss",
     "kdaValue": "{{kills}}/{{deaths}}/{{assists}}"
+  },
+  "sort": {
+    "label": "Sort by",
+    "name": "Name"
+  },
+  "roles": {
+    "jump": "Go to role",
+    "none": "No role yet",
+    "empty": "No one in this role yet."
+  },
+  "roleCard": {
+    "league": "{{role}} · {{share}} in league",
+    "roster": "{{role}} · by the roster",
+    "ranked": "{{role}} · by ranked",
+    "also": "also: {{role}} {{share}}",
+    "games": {
+      "league": "In league",
+      "ranked": "Ranked"
+    }
+  },
+  "role": {
+    "title": "Roles",
+    "none": {
+      "ranked": "No ranked games as {{position}}: pick another role to see the numbers.",
+      "league": "No championship games as {{position}} yet."
+    },
+    "under_one": "Only {{count}} ranked game as {{position}}: a role shows its numbers from {{min}}.",
+    "under_other": "Only {{count}} ranked games as {{position}}: a role shows its numbers from {{min}}."
+  },
+  "strip": {
+    "label": "Role",
+    "row": "{{role}}: {{numbers}}",
+    "numbers": {
+      "ranked_one": "{{count}} game · {{wins}}W-{{losses}}L · {{rate}}",
+      "ranked_other": "{{count}} games · {{wins}}W-{{losses}}L · {{rate}}",
+      "league_one": "{{count}} game · {{wins}}W-{{losses}}L · {{rate}}",
+      "league_other": "{{count}} games · {{wins}}W-{{losses}}L · {{rate}}"
+    },
+    "none": {
+      "ranked": "0 ranked games",
+      "league": "0 championship games"
+    },
+    "under_one": "{{count}} ranked game here: a ranked role shows from {{min}} games.",
+    "under_other": "{{count}} ranked games here: a ranked role shows from {{min}} games."
+  },
+  "viewShort": {
+    "ranked": "Ranked",
+    "league": "League"
+  },
+  "viewSwitch": {
+    "ranked_zero": "Ranked, 0 games",
+    "ranked_one": "Ranked, {{count}} game",
+    "ranked_other": "Ranked, {{count}} games",
+    "league_zero": "League, 0 championship games",
+    "league_one": "League, {{count}} championship game",
+    "league_other": "League, {{count}} championship games"
+  },
+  "sample": {
+    "label": "Small sample",
+    "tip_one": "Small sample ({{count}} game): this number can still move a lot.",
+    "tip_other": "Small sample ({{count}} games): this number can still move a lot.",
+    "n": "n {{count}}"
+  },
+  "tile": {
+    "title": {
+      "ranked": "{{position}} in ranked",
+      "league": "{{position}} in the championship"
+    },
+    "notEnough_zero": "not enough data · 0 games",
+    "notEnough_one": "not enough data · {{count}} game",
+    "notEnough_other": "not enough data · {{count}} games",
+    "reference": {
+      "ranked_one": "typical {{value}} · {{count}} game",
+      "ranked_other": "typical {{value}} · {{count}} games",
+      "league_one": "league {{value}} · {{count}} game",
+      "league_other": "league {{value}} · {{count}} games"
+    },
+    "games_zero": "0 games",
+    "games_one": "{{count}} game",
+    "games_other": "{{count}} games"
+  },
+  "form": {
+    "winRate": "Win rate",
+    "title": "Recent form",
+    "caption_one": "Last {{recent}} ranked games against the season’s {{count}} as {{position}}.",
+    "caption_other": "Last {{recent}} ranked games against the season’s {{count}} as {{position}}.",
+    "season": "season {{value}}",
+    "points": "{{value}} pts",
+    "delta": "{{value}} vs season",
+    "same": "same as the season"
+  },
+  "championTable": {
+    "title": {
+      "ranked": "Champions as {{position}} in ranked",
+      "league": "Champions as {{position}} in the championship"
+    },
+    "none": {
+      "ranked": "No ranked games in this role yet.",
+      "league": "No championship games in this role yet."
+    },
+    "caption": "{{title}}; sort by any column",
+    "open": "Open More details on {{champion}}",
+    "recordValue": "{{wins}}-{{losses}}",
+    "column": {
+      "champion": "Champion",
+      "games": "Games",
+      "record": "W-L",
+      "winRate": "WR",
+      "kda": "KDA",
+      "csPerMin": "CS/min",
+      "damagePerMin": "Dmg/min",
+      "killParticipation": "KP",
+      "laningLead": "Ahead"
+    },
+    "long": {
+      "games": "Games",
+      "record": "Wins and losses",
+      "winRate": "Win rate",
+      "kda": "(Kills + assists) ÷ deaths",
+      "csPerMin": "CS per minute",
+      "damagePerMin": "Damage to champions per minute",
+      "killParticipation": "Kill participation",
+      "laningLead": "Games leaving lane ahead"
+    }
   }
 }

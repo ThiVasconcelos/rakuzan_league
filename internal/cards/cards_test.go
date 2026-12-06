@@ -124,7 +124,13 @@ func (f *fixture) rank(puuid, queueType string, wins, losses int) {
 
 func (f *fixture) card(playerID int64) Card {
 	f.t.Helper()
-	c, err := Build(f.t.Context(), f.db, playerID)
+	return f.cardAt(playerID, "")
+}
+
+// cardAt is the player's card at a role ("" for none).
+func (f *fixture) cardAt(playerID int64, role league.Position) Card {
+	f.t.Helper()
+	c, err := Build(f.t.Context(), f.db, playerID, role)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -133,10 +139,14 @@ func (f *fixture) card(playerID int64) Card {
 
 func TestBuildPlayerNotFound(t *testing.T) {
 	f := newFixture(t)
-	if _, err := Build(t.Context(), f.db, 99); !errors.Is(err, ErrPlayerNotFound) {
+	if _, err := Build(t.Context(), f.db, 99, ""); !errors.Is(err, ErrPlayerNotFound) {
 		t.Fatalf("err = %v, want ErrPlayerNotFound", err)
 	}
 }
+
+// noRoles is a view's role list without a game.
+const noRoles = `[{"position":"top","games":0,"wins":0},{"position":"jungle","games":0,"wins":0},` +
+	`{"position":"mid","games":0,"wins":0},{"position":"bot","games":0,"wins":0},{"position":"support","games":0,"wins":0}]`
 
 func TestBuildNoRiotAccount(t *testing.T) {
 	f := newFixture(t)
@@ -149,7 +159,8 @@ func TestBuildNoRiotAccount(t *testing.T) {
 		`"team":{"id":1,"tag":"GEN","name":"Geralmente é Noob","color":"#b8892f","textColor":"#0c0c0e"}},` +
 		`"queue":null,"games":0,"rank":null,"stats":{"kda":null,"csPerMin":null,"winRate":null},"mainChampion":null,` +
 		`"overall":{"value":null,"status":"no_games","position":null,"games":0,"peers":0},` +
-		`"axes":{"benchmark":"` + Bench().Version + `","ranked":null,"league":null},"topChampions":[],"highlights":[]}`
+		`"axes":{"benchmark":"` + Bench().Version + `","ranked":null,"league":null},"topChampions":[],"highlights":[],` +
+		`"roles":{"ranked":` + noRoles + `,"league":` + noRoles + `}}`
 	if string(body) != want {
 		t.Errorf("card\n got %s\nwant %s", body, want)
 	}

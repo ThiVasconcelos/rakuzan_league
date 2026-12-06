@@ -33,15 +33,17 @@ const (
 // Details is the JSON body of GET /api/players/{id}/details, mirrored by
 // web/src/players/api.ts; shape and rules: docs/players.md (API).
 type Details struct {
-	View      View            `json:"view"`
-	Status    string          `json:"status"`
-	Queue     *string         `json:"queue"` // ranked only
-	Position  *string         `json:"position"`
-	Champion  *cards.Champion `json:"champion"` // the champion filter; null: every champion
-	Games     int             `json:"games"`
-	Benchmark string          `json:"benchmark"`
-	Groups    []Group         `json:"groups"`
-	Timeline  *TimelineView   `json:"timeline"`
+	View     View            `json:"view"`
+	Status   string          `json:"status"`
+	Queue    *string         `json:"queue"` // ranked only
+	Position *string         `json:"position"`
+	Champion *cards.Champion `json:"champion"` // the champion filter; null: every champion
+	Games    int             `json:"games"`
+	// The view's games and wins per role, top to support (cards.CardRoles).
+	Roles     []cards.RoleGames `json:"roles"`
+	Benchmark string            `json:"benchmark"`
+	Groups    []Group           `json:"groups"`
+	Timeline  *TimelineView     `json:"timeline"`
 	// The champions the filter offers in the view, most played first: those
 	// with at least MinChampionGames of the view's games at the position
 	// they were played most at.
@@ -142,19 +144,24 @@ func (v View) minChampionGames() int {
 	return 1
 }
 
-// BuildDetails returns a player's details panel in view, over every
+// ErrTooFewRoleGames means a role the view does not offer: fewer games
+// there than cards.MinRoleGames while the view has games.
+var ErrTooFewRoleGames = errors.New("stats: too few role games")
+
+// BuildDetails returns a player's details panel in view, at a role ("" for
+// the view's own position: docs/players.md, Per-role views), over every
 // champion's games or, with a champion ID, over that champion's alone at
-// the position it was played most at, beside that position's reference.
-// Like the card, it first derives the player's games not derived yet, for
-// at most detailsSyncTime.
-func BuildDetails(ctx context.Context, db *sql.DB, playerID int64, view View, champion string) (Details, error) {
-	v, err := loadView(ctx, db, playerID, view)
+// the position it was played most at (within the role, the role), beside
+// that position's reference. Like the card, it first derives the player's
+// games not derived yet, for at most detailsSyncTime.
+func BuildDetails(ctx context.Context, db *sql.DB, playerID int64, view View, role league.Position, champion string) (Details, error) {
+	v, err := loadView(ctx, db, playerID, view, role)
 	if err != nil {
 		return Details{}, err
 	}
 	d := v.details
 	d.MinChampionGames = view.minChampionGames()
-	offers := champions(v.all, d.MinChampionGames)
+	offers := champions(v.counted(), d.MinChampionGames)
 	d.Champions = make([]ChampionGames, len(offers))
 	for i, o := range offers {
 		d.Champions[i] = ChampionGames{Champion: o.champion, Position: string(o.position), Games: len(o.games)}
@@ -179,7 +186,7 @@ func BuildDetails(ctx context.Context, db *sql.DB, playerID int64, view View, ch
 	d.Groups = buildGroups(games, view == Ranked, v.refs(position))
 	var timelines []Timeline
 	if view == Ranked {
-		if timelines, err = rankedTimelines(ctx, db, v.puuid, chosen); err != nil {
+		if timelines, err = rankedTimelines(ctx, db, v.puuid, v.filter(chosen)); err != nil {
 			return Details{}, err
 		}
 	} else {
@@ -194,31 +201,65 @@ func BuildDetails(ctx context.Context, db *sql.DB, playerID int64, view View, ch
 }
 
 // viewGames is a view before the champion filter: the panel's status,
-// queue, position and benchmark, the games behind it, every game the filter
-// counts and the references at a position.
+// queue, position, roles and benchmark, the games behind it, every game of
+// the view and the references at a position.
 type viewGames struct {
 	details Details
-	puuid   string // "" without a Riot account
-	games   []game // at the view's position (ranked: every game when the axes count them all)
-	all     []game // the player's games in the view at any position: what the champion filter counts
+	puuid   string          // "" without a Riot account
+	role    league.Position // "" for the view's own position
+	games   []game          // at the view's position or the role (ranked: every game when the axes count them all)
+	all     []game          // the player's games in the view at any position
 	refs    func(league.Position) func(stat) *float64
 }
 
-// loadView reads a player's games in view: ranked, the card's axes games
-// among the card queue's; league, this season's championship games at the
-// league position among the season's. It derives the player's games not
-// derived yet first (syncPlayer).
-func loadView(ctx context.Context, db *sql.DB, playerID int64, view View) (viewGames, error) {
-	card, err := cards.Build(ctx, db, playerID) // first: it derives the card_games rows Sync reads
+// counted is what the champion filter counts: every game of the view, or
+// the role's alone.
+func (v viewGames) counted() []game {
+	if v.role != "" {
+		return v.games
+	}
+	return v.all
+}
+
+// filter is what the game list and the timelines keep: the champion
+// filter's pick at its position, else the role's games.
+func (v viewGames) filter(chosen *offer) filter {
+	if chosen != nil {
+		return filter{champion: &chosen.key, position: string(chosen.position)}
+	}
+	return filter{position: string(v.role)}
+}
+
+// loadView reads a player's games in view at a role (viewOf), after
+// deriving their games not derived yet; ErrTooFewRoleGames when the view
+// has games but does not offer the role.
+func loadView(ctx context.Context, db *sql.DB, playerID int64, view View, role league.Position) (viewGames, error) {
+	card, err := cards.Build(ctx, db, playerID, role) // first: it derives the card_games rows Sync reads
 	if err != nil {
 		return viewGames{}, err
 	}
-	v := viewGames{details: Details{View: view, Status: StatusOK, Benchmark: card.Axes.Benchmark, Groups: []Group{}}}
-	if v.puuid, err = syncPlayer(ctx, db, playerID); err != nil {
+	puuid, err := syncPlayer(ctx, db, playerID)
+	if err != nil {
 		return viewGames{}, err
 	}
+	v, err := viewOf(ctx, db, card, puuid, view, role)
+	if err == nil && role != "" && v.details.Status == StatusOK && len(v.all) > 0 &&
+		len(v.games) < cards.MinRoleGames(cards.View(view)) {
+		err = ErrTooFewRoleGames
+	}
+	return v, err
+}
+
+// viewOf reads the games of a player's view, the card's at the role: ranked,
+// the card's axes games among the card queue's, or the role's; league, this
+// season's championship games at the league position or the role among
+// the season's. puuid is the player's, "" without a Riot account.
+func viewOf(ctx context.Context, db *sql.DB, card cards.Card, puuid string, view View, role league.Position) (viewGames, error) {
+	v := viewGames{puuid: puuid, role: role,
+		details: Details{View: view, Status: StatusOK, Benchmark: card.Axes.Benchmark, Groups: []Group{}}}
 	switch view {
 	case Ranked:
+		v.details.Roles = card.Roles.Ranked
 		if v.puuid == "" {
 			v.details.Status = StatusNoRiotAccount
 			return v, nil
@@ -236,15 +277,18 @@ func loadView(ctx context.Context, db *sql.DB, playerID int64, view View) (viewG
 		if err != nil {
 			return viewGames{}, err
 		}
-		var position league.Position
-		position, v.games = rankedAxesGames(all, league.Position(deref(card.Player.Position)))
-		if position != "" {
+		position, games := role, gamesAt(all, role)
+		if role == "" {
+			position, games = rankedAxesGames(all, league.Position(deref(card.Player.Position)))
+		}
+		if v.games = games; position != "" {
 			v.details.Position = ptr(string(position))
 		}
 		v.all = all
 		v.refs = func(p league.Position) func(stat) *float64 { return rankedReference(cards.Bench(), p) }
 	case League:
-		position := league.Position(deref(card.Overall.Position))
+		v.details.Roles = card.Roles.League
+		position := league.Position(deref(card.Overall.Position)) // the role, or the league position
 		if position == "" {
 			v.details.Status = StatusNoGames
 			return v, nil
@@ -259,7 +303,7 @@ func loadView(ctx context.Context, db *sql.DB, playerID int64, view View) (viewG
 			return viewGames{}, err
 		}
 		for _, g := range everyone {
-			if g.player == playerID {
+			if g.player == card.Player.ID {
 				v.all = append(v.all, g)
 				if g.position == position {
 					v.games = append(v.games, g)
@@ -346,15 +390,6 @@ func pick(offers []offer, id string) (*offer, error) {
 	return &offers[i], nil
 }
 
-// filter returns the arguments of ofOffer: the championId, nil for every
-// champion, and the position.
-func (o *offer) filter() (*int, string) {
-	if o == nil {
-		return nil, ""
-	}
-	return &o.key, string(o.position)
-}
-
 // buildGroups aggregates every stat over the games, in catalog order; a
 // stat no game knows, and a group with no stat, are left out.
 func buildGroups(games []game, ranked bool, ref func(stat) *float64) []Group {
@@ -362,20 +397,9 @@ func buildGroups(games []game, ranked bool, ref func(stat) *float64) []Group {
 	for _, g := range groups {
 		var stats []Stat
 		for _, s := range g.stats {
-			value, perGame, n := s.aggregate(games, ranked)
-			if n == 0 {
-				continue
+			if st, ok := s.line(games, ranked, ref); ok {
+				stats = append(stats, st)
 			}
-			st := Stat{Key: s.key, Agg: s.label(ranked), Unit: s.unit, Value: s.rounded(value), PerGame: perGame, Games: n}
-			if !s.noRef {
-				if r := ref(s); r != nil {
-					st.Reference = ptr(roundRef(s, *r))
-				}
-			}
-			if m, ok := metricOf(s); ok && m.Axis != "" {
-				st.Axis = ptr(string(m.Axis))
-			}
-			stats = append(stats, st)
 		}
 		if len(stats) > 0 {
 			out = append(out, Group{Key: g.key, Stats: stats})
@@ -572,8 +596,8 @@ func scanGame(rows *sql.Rows, head ...any) (game, error) {
 // rankedGames returns an account's usable games in a ranked queue, with
 // their positions and champions.
 func rankedGames(ctx context.Context, db *sql.DB, puuid string, queueID int) ([]game, error) {
-	rows, err := db.QueryContext(ctx, `SELECT COALESCE(cg.position, ''), cg.champion_id, cg.champion_name, `+
-		gameColumns+` FROM card_games cg`+gameJoins+`
+	rows, err := db.QueryContext(ctx, `SELECT COALESCE(cg.position, ''), cg.champion_id, cg.champion_name, cg.win,
+		rm.game_start, `+gameColumns+` FROM card_games cg JOIN riot_matches rm ON rm.match_id = cg.match_id`+gameJoins+`
 		WHERE cg.puuid = ? AND cg.usable = 1 AND cg.queue_id = ?`, puuid, queueID)
 	if err != nil {
 		return nil, fmt.Errorf("load ranked games: %w", err)
@@ -585,12 +609,14 @@ func rankedGames(ctx context.Context, db *sql.DB, puuid string, queueID int) ([]
 			position league.Position
 			key      int
 			name     string
+			win      bool
+			start    string
 		)
-		g, err := scanGame(rows, &position, &key, &name)
+		g, err := scanGame(rows, &position, &key, &name, &win, &start)
 		if err != nil {
 			return nil, err
 		}
-		g.position, g.champion, g.championKey = position, cards.ChampionOf(key, name), key
+		g.position, g.champion, g.championKey, g.win, g.start = position, cards.ChampionOf(key, name), key, win, start
 		out = append(out, g)
 	}
 	return out, rows.Err()
@@ -611,28 +637,20 @@ func rankedAxesGames(all []game, cardPosition league.Position) (league.Position,
 	if series.Games == len(all) {
 		return position, all
 	}
-	var at []game
-	for _, g := range all {
-		if g.position == position {
-			at = append(at, g)
-		}
-	}
-	return position, at
+	return position, gamesAt(all, position)
 }
 
 // rankedTimelines returns the timelines of an account's latest usable
-// ranked games (solo and flex) that have one, newest first; with the
-// champion filter's pick, that champion's games at its position only.
-func rankedTimelines(ctx context.Context, db *sql.DB, puuid string, chosen *offer) ([]Timeline, error) {
-	key, position := chosen.filter()
+// ranked games (solo and flex) that have one and f keeps, newest first.
+func rankedTimelines(ctx context.Context, db *sql.DB, puuid string, f filter) ([]Timeline, error) {
 	rows, err := db.QueryContext(ctx, `
 		SELECT t.data FROM card_games cg
 		JOIN riot_matches rm ON rm.match_id = cg.match_id
 		JOIN card_timelines t ON t.puuid = cg.puuid AND t.match_id = cg.match_id AND t.version = ?
-		WHERE cg.puuid = ? AND cg.usable = 1 AND cg.queue_id IN (?, ?) AND t.data IS NOT NULL`+ofOffer("cg")+`
+		WHERE cg.puuid = ? AND cg.usable = 1 AND cg.queue_id IN (?, ?) AND t.data IS NOT NULL`+f.where("cg")+`
 		ORDER BY rm.game_start DESC, cg.match_id DESC
-		LIMIT ?`, timelineVersion, puuid, riot.QueueRankedSolo, riot.QueueRankedFlex, key, key, position,
-		latestTimelines)
+		LIMIT ?`, slices.Concat([]any{timelineVersion, puuid, riot.QueueRankedSolo, riot.QueueRankedFlex}, f.args(),
+		[]any{latestTimelines})...)
 	if err != nil {
 		return nil, fmt.Errorf("load timelines: %w", err)
 	}
@@ -650,6 +668,17 @@ func rankedTimelines(ctx context.Context, db *sql.DB, puuid string, chosen *offe
 		out = append(out, *t)
 	}
 	return out, rows.Err()
+}
+
+// gamesAt returns the games at p; none for no p.
+func gamesAt(games []game, p league.Position) []game {
+	var out []game
+	for _, g := range games {
+		if p != "" && g.position == p {
+			out = append(out, g)
+		}
+	}
+	return out
 }
 
 func deref(s *string) string {

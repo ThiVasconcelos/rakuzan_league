@@ -2,25 +2,28 @@ import type { CSSProperties, MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { hideOnError } from '../art'
+import { formatNumber } from '../format'
 import { teamStyle } from '../season'
-import type { PlayerSummary } from './api'
-import { championArt, playerPath, positionKey } from './card'
+import type { PlayerRole, PlayerSummary } from './api'
+import { championArt, positionKey } from './card'
 import { RankChip, Silhouette, StatList } from './PlayerCard'
 import { morphName } from './transition'
 
 interface Props {
   player: PlayerSummary
-  from: string // the list it sits in: a team key or the free agents
+  to: string // the player's page, with the list it sits in
   onOpen: (event: MouseEvent<HTMLAnchorElement>, to: string) => void
+  byRole?: boolean // in a role group: the numbers at that role
 }
 
 // The small front of a player's card (design-manual → Mini card): one link
 // to the player's page, the Nota Rakuzan in the art's corner as on the big
-// card ("–" before enough championship games).
-export function MiniCard({ player, from, onOpen }: Props) {
+// card ("–" before enough championship games). In a role group it shows
+// that role's champion, share and numbers (Role views, Role mini card).
+export function MiniCard({ player, to, onOpen, byRole }: Props) {
   const { t } = useTranslation(['players', 'translation'])
-  const to = playerPath(player, from)
-  const { team, mainChampion, overall } = player
+  const { team, overall, role } = player
+  const mainChampion = (byRole ? role?.champion : null) ?? player.mainChampion
   const positionName = positionKey(player)
 
   return (
@@ -52,18 +55,63 @@ export function MiniCard({ player, from, onOpen }: Props) {
         <span className="sr-only">
           {overall.value === null ? t('overall.srNone') : t('overall.sr', { value: overall.value })}
         </span>
-        <span className="mini-card__position">
-          {positionName ? t(positionName, { ns: 'translation' }) : t('positionUnset')}
-        </span>
-        {player.status === 'no_riot_account' ? (
-          <span className="mini-card__note">{t('card.noAccount')}</span>
+        {byRole && role?.position ? (
+          <RoleNumbers role={role} noAccount={player.status === 'no_riot_account'} />
         ) : (
           <>
-            <RankChip front={player} />
-            <StatList stats={player.stats} className="mini-card__stats" />
+            <span className="mini-card__position">
+              {positionName ? t(positionName, { ns: 'translation' }) : t('positionUnset')}
+            </span>
+            {player.status === 'no_riot_account' ? (
+              <span className="mini-card__note">{t('card.noAccount')}</span>
+            ) : (
+              <>
+                <RankChip front={player} />
+                <StatList stats={player.stats} className="mini-card__stats" />
+              </>
+            )}
           </>
         )}
       </div>
     </Link>
+  )
+}
+
+// A role group's card body: the share chip, a second role with 20%+ of the
+// games, then the games at the role (named by where they come from) and
+// the win rate there.
+function RoleNumbers({ role, noAccount }: { role: PlayerRole; noAccount: boolean }) {
+  const { t, i18n } = useTranslation(['players', 'translation'])
+  const lng = i18n.language
+  const percent = (v: number) => formatNumber(v / 100, lng, { style: 'percent', maximumFractionDigits: 0 })
+  const name = role.position ? t(`position.${role.position}`, { ns: 'translation' }) : ''
+  const league = role.source === 'league'
+  return (
+    <>
+      <span className="chip mini-card__share">
+        {league && role.share !== null
+          ? t('roleCard.league', { role: name, share: percent(role.share) })
+          : t(`roleCard.${role.source === 'ranked' ? 'ranked' : 'roster'}`, { role: name })}
+      </span>
+      {role.also && (
+        <span className="mini-card__also">
+          {t('roleCard.also', { role: t(`position.${role.also.position}`, { ns: 'translation' }), share: percent(role.also.share) })}
+        </span>
+      )}
+      {!league && noAccount ? (
+        <span className="mini-card__note">{t('card.noAccount')}</span>
+      ) : (
+        <dl className="mini-card__stats mini-card__stats--two">
+          <div>
+            <dt>{t(`roleCard.games.${league ? 'league' : 'ranked'}`)}</dt>
+            <dd>{formatNumber(role.games, lng)}</dd>
+          </div>
+          <div>
+            <dt>{t('stat.winRate')}</dt>
+            <dd>{role.games > 0 ? percent((role.wins / role.games) * 100) : t('stat.missing')}</dd>
+          </div>
+        </dl>
+      )}
+    </>
   )
 }
