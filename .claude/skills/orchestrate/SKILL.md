@@ -27,6 +27,10 @@ limit or a script edit. Checklist with the exact pitfalls:
    every check, the visual look at 390/1440 and small cross-track items.
 5. Structured outputs (`schema`) with `summary, files, checksPass, notes`;
    notes carry "options → choice" so the user gets the decisions.
+6. **Effort cap (the user, 2026-12-06: "nunca passe do high"):** every
+   `agent()` call passes `effort: 'high'` (builds, reviews, fixes,
+   integrate) or `'medium'` (verify and mechanical stages) — never
+   `'xhigh'` or `'max'`, and never left to inherit the session's value.
 
 ## After a run
 
