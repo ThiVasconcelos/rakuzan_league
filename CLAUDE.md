@@ -63,4 +63,4 @@ Path-scoped rules in `.claude/rules/` load with the files they cover.
 ## Skills
 
 `/deploy` `/prod-ops` `/commit` `/migration` `/endpoint` `/ui` `/i18n` `/e2e`
-`/riot` `/scoring` `/orchestrate` — one folder each in `.claude/skills/`.
+`/riot` `/scoring` — one folder each in `.claude/skills/`.
