@@ -173,7 +173,7 @@ func (f *fixture) linkedTo(playerID int64) int64 {
 
 func (f *fixture) claim(userID int64, nickname string) Claim {
 	f.t.Helper()
-	c, err := f.s.CreateClaim(f.t.Context(), userID, f.player(nickname))
+	c, err := f.s.CreateClaim(f.t.Context(), userID, f.player(nickname), "")
 	if err != nil {
 		f.t.Fatal(err)
 	}

@@ -80,13 +80,14 @@ func (s *server) accountRoutes(mux *http.ServeMux) {
 // createClaim starts the user's claim on a player, {"playerId": 7}.
 func (s *server) createClaim(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		PlayerID int64 `json:"playerId"`
+		PlayerID int64  `json:"playerId"`
+		RiotID   string `json:"riotId"` // for a player without one: pending the admin
 	}
 	if !readJSON(w, r, &body) {
 		return
 	}
 	u, _ := auth.UserFrom(r.Context())
-	claim, err := s.accounts.CreateClaim(r.Context(), u.ID, body.PlayerID)
+	claim, err := s.accounts.CreateClaim(r.Context(), u.ID, body.PlayerID, body.RiotID)
 	s.writeAccounts(w, http.StatusCreated, claim, err)
 }
 

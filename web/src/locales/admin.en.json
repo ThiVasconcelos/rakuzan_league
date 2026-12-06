@@ -44,6 +44,7 @@
     "empty": "Nothing is waiting for an admin.",
     "sent": "sent {{date}}",
     "by": "by {{name}}",
+    "requestedRiotId": "Riot ID requested: {{riotId}}",
     "noRiotId": "no Riot ID",
     "claims": "Claims",
     "claim": "{{user}} says they are {{nickname}}",
@@ -267,6 +268,7 @@
     "nickname": "Nickname",
     "nicknameHint": "How the site shows the player. A known player with this account keeps their nickname.",
     "riotId": "Riot ID",
+    "riotIdOptional": "Optional: without a Riot ID, the player gives theirs when claiming the account and an admin approves it.",
     "riotIdAdminHint": "Name#TAG, a BR account. Empty removes the Riot ID.",
     "riotIdPresidentHint": "Name#TAG, a BR account. An admin approves it first.",
     "position": "Position"

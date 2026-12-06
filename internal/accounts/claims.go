@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
 )
 
 const (
@@ -39,6 +40,9 @@ type Claim struct {
 	CreatedAt string     `json:"createdAt"`
 	DecidedAt *string    `json:"decidedAt"`
 	User      *UserRef   `json:"user,omitempty"` // the claimant, in admin lists only
+	// RequestedRiotID is the Riot ID the claimant gave for a player without
+	// one, pending an admin; approving the claim writes it on the player.
+	RequestedRiotID *string `json:"requestedRiotId"`
 }
 
 // Challenge is an icon check: the player sets profile icon IconID in the
@@ -50,14 +54,26 @@ type Challenge struct {
 
 // CreateClaim records the user's claim on a player of the current season:
 // one on the players list (league.LoadSeasonPlayers), with an approved
-// roster entry or on the free agent board, and linked to no one.
-func (s *Service) CreateClaim(ctx context.Context, userID, playerID int64) (Claim, error) {
+// roster entry or on the free agent board, and linked to no one. For a
+// rostered player with no Riot account, riotID (checked on Riot) becomes
+// a Riot ID request by the claimant, pending the admin: approving the
+// claim writes it (the user, 2026-12-06). It is ignored when the player
+// already has an account.
+func (s *Service) CreateClaim(ctx context.Context, userID, playerID int64, riotID string) (Claim, error) {
 	season, err := league.CurrentSeasonID(ctx, s.db)
 	if errors.Is(err, league.ErrNoSeason) {
 		return Claim{}, ErrNotClaimable
 	}
 	if err != nil {
 		return Claim{}, err
+	}
+	var acc riot.Account
+	if riotID != "" {
+		gameName, tagLine, ok := riot.ParseRiotID(riotID)
+		if !ok {
+			return Claim{}, ErrInvalidRiotID
+		}
+		acc = riot.Account{GameName: gameName, TagLine: tagLine}
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -68,16 +84,21 @@ func (s *Service) CreateClaim(ctx context.Context, userID, playerID int64) (Clai
 		return Claim{}, err
 	}
 	var (
-		holder    sql.NullInt64
-		claimable bool
+		holder     sql.NullInt64
+		claimable  bool
+		hasAccount bool
+		teamID     sql.NullInt64
 	)
 	err = tx.QueryRowContext(ctx, `
 		SELECT p.user_id, EXISTS (
 			SELECT 1 FROM roster_entries r JOIN teams t ON t.id = r.team_id
 			WHERE r.player_id = p.id AND r.status = 'approved' AND t.season_id = ?1)
 		OR EXISTS (
-			SELECT 1 FROM free_agents f WHERE f.player_id = p.id AND f.status = 'approved' AND f.season_id = ?1)
-		FROM players p WHERE p.id = ?2`, season, playerID).Scan(&holder, &claimable)
+			SELECT 1 FROM free_agents f WHERE f.player_id = p.id AND f.status = 'approved' AND f.season_id = ?1),
+		p.riot_game_name IS NOT NULL,
+		(SELECT r.team_id FROM roster_entries r JOIN teams t ON t.id = r.team_id
+		 WHERE r.player_id = p.id AND r.status = 'approved' AND t.season_id = ?1 ORDER BY r.team_id LIMIT 1)
+		FROM players p WHERE p.id = ?2`, season, playerID).Scan(&holder, &claimable, &hasAccount, &teamID)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return Claim{}, ErrPlayerNotFound
@@ -88,11 +109,34 @@ func (s *Service) CreateClaim(ctx context.Context, userID, playerID int64) (Clai
 	case holder.Valid:
 		return Claim{}, ErrPlayerLinked
 	}
+	request := riotID != "" && !hasAccount && teamID.Valid
+	if request {
+		if acc, err = s.Resolve(ctx, userID, acc.GameName, acc.TagLine); err != nil {
+			return Claim{}, err
+		}
+		if err := riotAccountTaken(ctx, tx, playerID, acc); err != nil {
+			return Claim{}, err
+		}
+	}
+	now := instant(s.now())
 	var id int64
 	if err := tx.QueryRowContext(ctx,
 		`INSERT INTO player_claims (user_id, player_id, created_at) VALUES (?, ?, ?) RETURNING id`,
-		userID, playerID, instant(s.now())).Scan(&id); err != nil {
+		userID, playerID, now).Scan(&id); err != nil {
 		return Claim{}, err
+	}
+	if request {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE riot_id_requests SET status = 'cancelled', decided_at = ?, decided_by = ?
+			WHERE player_id = ? AND status = 'pending'`, now, userID, playerID); err != nil {
+			return Claim{}, err
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO riot_id_requests (player_id, team_id, user_id, riot_game_name, riot_tag_line, puuid, created_at)
+			VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), ?)`,
+			playerID, teamID.Int64, userID, acc.GameName, acc.TagLine, acc.PUUID, now); err != nil {
+			return Claim{}, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return Claim{}, err
@@ -297,6 +341,31 @@ func (s *Service) approveClaim(ctx context.Context, claimID int64, method string
 		return err
 	}
 	at := instant(s.now())
+	// The claimant's own Riot ID request (CreateClaim) goes on the player
+	// with the claim: the admin approving it vouches for both.
+	var requestID int64
+	var acc riot.Account
+	var puuid sql.NullString
+	err = tx.QueryRowContext(ctx, `
+		SELECT id, riot_game_name, riot_tag_line, puuid FROM riot_id_requests
+		WHERE player_id = ? AND user_id = ? AND status = 'pending'`, playerID, userID).Scan(&requestID, &acc.GameName, &acc.TagLine, &puuid)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if requestID != 0 {
+		acc.PUUID = puuid.String
+		if err := riotAccountTaken(ctx, tx, playerID, acc); err != nil {
+			return err
+		}
+		if err := storeRiotAccount(ctx, tx, playerID, acc); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE riot_id_requests SET status = 'approved', decided_at = ?, decided_by = ? WHERE id = ?`,
+			at, decidedBy, requestID); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE player_claims SET status = 'approved', method = ?, decided_at = ?, decided_by = ? WHERE id = ?`,
 		method, at, decidedBy, claimID); err != nil {
@@ -307,7 +376,13 @@ func (s *Service) approveClaim(ctx context.Context, claimID int64, method string
 		WHERE player_id = ? AND status = 'pending'`, at, decidedBy, playerID); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if requestID != 0 {
+		s.counts(playerID) // data collection starts on the new account
+	}
+	return nil
 }
 
 // linkUser links the user to the player; neither may be linked to anyone else.
@@ -422,7 +497,9 @@ func (s *Service) claims(ctx context.Context, where string, args ...any) ([]Clai
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT c.id, c.status, c.method, c.icon_id, c.icon_expires_at, c.created_at, c.decided_at,
 		       p.id, p.nickname, p.riot_game_name || '#' || p.riot_tag_line, p.puuid IS NOT NULL,
-		       t.id, t.tag, t.name, t.color, u.id, u.discord_id, u.name
+		       t.id, t.tag, t.name, t.color, u.id, u.discord_id, u.name,
+		       (SELECT q.riot_game_name || '#' || q.riot_tag_line FROM riot_id_requests q
+		        WHERE q.player_id = p.id AND q.user_id = c.user_id AND q.status = 'pending')
 		FROM player_claims c
 		JOIN players p ON p.id = c.player_id
 		JOIN users u ON u.id = c.user_id
@@ -440,6 +517,7 @@ func (s *Service) claims(ctx context.Context, where string, args ...any) ([]Clai
 		var (
 			c                Claim
 			method, riotID   sql.NullString
+			requested        sql.NullString
 			expires, decided sql.NullString
 			icon             sql.NullInt64
 			hasPUUID         bool
@@ -449,10 +527,11 @@ func (s *Service) claims(ctx context.Context, where string, args ...any) ([]Clai
 		)
 		if err := rows.Scan(&c.ID, &c.Status, &method, &icon, &expires, &c.CreatedAt, &decided,
 			&c.Player.ID, &c.Player.Nickname, &riotID, &hasPUUID,
-			&teamID, &tag, &name, &color, &user.ID, &user.DiscordID, &user.Name); err != nil {
+			&teamID, &tag, &name, &color, &user.ID, &user.DiscordID, &user.Name, &requested); err != nil {
 			return nil, err
 		}
 		c.Method, c.DecidedAt, c.Player.RiotID = nullable(method), nullable(decided), nullable(riotID)
+		c.RequestedRiotID = nullable(requested)
 		c.IconCheck = c.Status == StatusPending && s.riot != nil && hasPUUID
 		if c.Status == StatusPending && icon.Valid {
 			c.Icon = &Challenge{IconID: int(icon.Int64), ExpiresAt: expires.String}

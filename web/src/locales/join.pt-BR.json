@@ -89,7 +89,12 @@
       "retry": "Tentar de novo",
       "unavailable": "Não conseguimos falar com a Riot agora. Sem problema: seu pedido segue na fila e um admin aprova."
     },
+    "riotId": {
+      "label": "Seu Riot ID",
+      "hint": "{{nickname}} ainda não tem Riot ID no site. Informe o seu (Nome#TAG, conta BR): um admin aprova e sua conta fica vinculada."
+    },
     "noIconCheck": {
+      "requested": "Pedimos ao admin para registrar seu Riot ID {{riotId}}. Quando aprovar o pedido, sua conta fica vinculada e a coleta de dados começa.",
       "noRiotId": "{{nickname}} ainda não tem Riot ID registrado, então a prova pelo ícone não está disponível. Peça ao presidente do {{team}} para registrar — enquanto isso, um admin pode aprovar seu pedido.",
       "notReady": "A prova pelo ícone não está disponível agora: a coleta de dados da Riot ainda não encontrou essa conta. Um admin vai aprovar seu pedido."
     },

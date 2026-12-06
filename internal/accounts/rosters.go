@@ -99,14 +99,22 @@ func (s *Service) ProposePlayer(ctx context.Context, presidentID, teamID int64, 
 	return s.addPlayer(ctx, presidentID, teamID, nickname, riotID, position, StatusPending)
 }
 
+// addPlayer puts a player on a roster: by Riot ID, resolved on Riot, or by
+// nickname alone (the user, 2026-12-06: "adicionar só pelo vulgo") — the
+// Riot ID then comes from the president's request or the player's own
+// claim (CreateClaim), approved by an admin.
 func (s *Service) addPlayer(ctx context.Context, userID, teamID int64, nickname, riotID string, position league.Position, status Status) (RosterPlayer, error) {
 	nickname, ok := league.ValidName(nickname, 1, maxNickname)
 	if !ok {
 		return RosterPlayer{}, ErrInvalidNickname
 	}
-	gameName, tagLine, ok := riot.ParseRiotID(riotID)
-	if !ok {
-		return RosterPlayer{}, ErrInvalidRiotID
+	var acc riot.Account
+	if riotID != "" {
+		gameName, tagLine, ok := riot.ParseRiotID(riotID)
+		if !ok {
+			return RosterPlayer{}, ErrInvalidRiotID
+		}
+		acc = riot.Account{GameName: gameName, TagLine: tagLine}
 	}
 	if position != "" && !slices.Contains(league.Positions, position) {
 		return RosterPlayer{}, ErrInvalidPosition
@@ -115,9 +123,10 @@ func (s *Service) addPlayer(ctx context.Context, userID, teamID int64, nickname,
 	if err != nil {
 		return RosterPlayer{}, err
 	}
-	acc, err := s.Resolve(ctx, userID, gameName, tagLine)
-	if err != nil {
-		return RosterPlayer{}, err
+	if riotID != "" {
+		if acc, err = s.Resolve(ctx, userID, acc.GameName, acc.TagLine); err != nil {
+			return RosterPlayer{}, err
+		}
 	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -125,7 +134,12 @@ func (s *Service) addPlayer(ctx context.Context, userID, teamID int64, nickname,
 		return RosterPlayer{}, err
 	}
 	defer tx.Rollback()
-	playerID, err := rosterPlayer(ctx, tx, season, nickname, acc)
+	var playerID int64
+	if riotID == "" {
+		playerID, err = nickOnlyPlayer(ctx, tx, season, nickname)
+	} else {
+		playerID, err = rosterPlayer(ctx, tx, season, nickname, acc)
+	}
 	if err != nil {
 		return RosterPlayer{}, err
 	}
@@ -179,6 +193,29 @@ func rosterPlayer(ctx context.Context, tx *sql.Tx, season int64, nickname string
 		return 0, ErrPlayerRostered
 	case acc.PUUID != "":
 		return id, storeRiotAccount(ctx, tx, id, acc)
+	}
+	return id, nil
+}
+
+// nickOnlyPlayer returns the player to put on a roster by nickname alone:
+// the known player of that nickname (any case), unless on a team this
+// season, pending or approved; else a new player with no Riot account.
+func nickOnlyPlayer(ctx context.Context, tx *sql.Tx, season int64, nickname string) (int64, error) {
+	var (
+		id       int64
+		rostered bool
+	)
+	err := tx.QueryRowContext(ctx, `
+		SELECT p.id, EXISTS (SELECT 1 FROM roster_entries r JOIN teams t ON t.id = r.team_id
+		                     WHERE r.player_id = p.id AND t.season_id = ?)
+		FROM players p WHERE p.nickname = ?`, season, nickname).Scan(&id, &rostered)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return newPlayer(ctx, tx, nickname, riot.Account{})
+	case err != nil:
+		return 0, err
+	case rostered:
+		return 0, ErrPlayerRostered
 	}
 	return id, nil
 }

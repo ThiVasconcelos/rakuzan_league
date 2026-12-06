@@ -90,7 +90,7 @@ func TestCreateClaim(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newFixture(t, true)
 			userID, playerID := tt.setup(f)
-			c, err := f.s.CreateClaim(t.Context(), userID, playerID)
+			c, err := f.s.CreateClaim(t.Context(), userID, playerID, "")
 			if !errors.Is(err, tt.want) {
 				t.Fatalf("CreateClaim() = %v, want %v", err, tt.want)
 			}
@@ -446,7 +446,7 @@ func TestUnlink(t *testing.T) {
 					f.t.Error("nelly not linked to Hugo")
 				}
 				// Koba is free for anyone to claim.
-				if _, err := f.s.CreateClaim(f.t.Context(), other, koba); err != nil {
+				if _, err := f.s.CreateClaim(f.t.Context(), other, koba, ""); err != nil {
 					f.t.Errorf("other's claim on Koba = %v", err)
 				}
 			}},
@@ -574,4 +574,41 @@ func TestUnlink(t *testing.T) {
 func gen(f *fixture) int64 {
 	f.t.Helper()
 	return f.value(`SELECT id FROM teams WHERE tag = 'GEN'`).(int64)
+}
+
+// A claim on a rostered player with no Riot account carries the Riot ID the
+// player gives: a request pending the admin, written on the player when the
+// claim is approved; ignored for a player who has one.
+func TestClaimWithRiotID(t *testing.T) {
+	f := newFixture(t, true)
+	koba := f.player("Koba")
+	f.exec(`UPDATE players SET riot_game_name = NULL, riot_tag_line = NULL, puuid = NULL WHERE id = ?`, koba)
+	if _, err := f.s.CreateClaim(t.Context(), nelly, koba, "koba"); !errors.Is(err, ErrInvalidRiotID) {
+		t.Fatalf("bad Riot ID: %v", err)
+	}
+	if _, err := f.s.CreateClaim(t.Context(), nelly, koba, "pitbull#cat"); !errors.Is(err, ErrRiotIDTaken) {
+		t.Fatalf("another player's account: %v", err)
+	}
+	c, err := f.s.CreateClaim(t.Context(), nelly, koba, "newcomer # new")
+	if err != nil || c.RequestedRiotID == nil || *c.RequestedRiotID != "Newcomer#NEW" || c.Player.RiotID != nil || c.IconCheck {
+		t.Fatalf("claim = %+v, %v", c, err)
+	}
+	if n := f.value(`SELECT COUNT(*) FROM riot_id_requests WHERE player_id = ? AND user_id = ? AND status = 'pending'`, koba, nelly); n != int64(1) {
+		t.Errorf("%d pending requests, want 1", n)
+	}
+	if err := f.s.ApproveClaim(t.Context(), admin, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.value(`SELECT riot_game_name || '#' || riot_tag_line || '/' || COALESCE(puuid, '') || '/' || user_id FROM players WHERE id = ?`, koba); got != "Newcomer#NEW/p-newcomer/"+fmt.Sprint(nelly) {
+		t.Errorf("after approval: %v", got)
+	}
+	if n := f.value(`SELECT COUNT(*) FROM riot_id_requests WHERE player_id = ? AND status = 'approved'`, koba); n != int64(1) {
+		t.Errorf("%d approved requests, want 1", n)
+	}
+	// A player with an account: the Riot ID given is ignored.
+	hugo := f.player("Hugo")
+	f.exec(`UPDATE players SET riot_game_name = 'Hugo', riot_tag_line = 'BR1' WHERE id = ?`, hugo)
+	if c, err := f.s.CreateClaim(t.Context(), other, hugo, "other#tag"); err != nil || c.RequestedRiotID != nil {
+		t.Errorf("with an account: %+v, %v", c, err)
+	}
 }

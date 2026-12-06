@@ -270,7 +270,12 @@ Positions: Top, Jungle, Mid, Bot, Support, Substitute.
 
 ## Player registration
 
-1. An admin adds a player to a team directly; the player is approved.
+1. An admin adds a player to a team directly; the player is approved. The
+   Riot ID is optional (the user, 2026-12-06: "adicionar só pelo vulgo"):
+   by nickname alone the player has no Riot account until the president
+   registers one or the player gives theirs when claiming (Linking,
+   below); a known player of that nickname not on a team this season is
+   reused.
 2. A president can propose a player by Riot ID (`Name#TAG`). The server
    checks the account exists on Riot; the player stays **pending**. The
    league is Brazilian: only BR accounts (platform `br1`, regional routing
@@ -356,6 +361,12 @@ complete the claim:
   Riot API and the player's Riot account linked by ingest; otherwise the
   claim waits for an admin. Each user runs at most 6 Riot checks a
   minute: they share the app rate limit with data collection.
+- A rostered player with no Riot ID gives theirs on "this is me"
+  (`POST /api/claims` with `riotId`, checked on Riot, not another
+  player's): it becomes a Riot ID request by the claimant, shown on the
+  claim as `requestedRiotId` and in the admin's claims queue; approving
+  the claim writes the Riot ID on the player and starts data collection.
+  The icon check is not available meanwhile.
 - A player whose Riot ID is missing or still pending cannot use the icon
   check: the claim page says so and points to the team's president (who
   registers it), and the claim can still wait for an admin.

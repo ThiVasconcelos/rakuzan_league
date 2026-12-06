@@ -10,6 +10,7 @@ import { profileIcon } from '../players/card'
 import { ErrorState } from '../players/ErrorState'
 import { PLAYERS_PATH } from '../routes'
 import { teamStyle } from '../season'
+import { TextField } from './TextField'
 import {
   cancelClaim,
   type Challenge,
@@ -196,6 +197,8 @@ function ClaimPicker({ preselect, onCreated }: { preselect: number | null; onCre
 
 // "É você?": the chosen player in full, and the claim's button.
 function ClaimConfirm({ player, onCreated, onBack }: { player: PlayerSummary; onCreated: () => void; onBack: () => void }) {
+  const riotField = useId()
+  const [riotId, setRiotId] = useState('')
   const { t } = useTranslation('join')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ErrorCode | null>(null)
@@ -209,7 +212,7 @@ function ClaimConfirm({ player, onCreated, onBack }: { player: PlayerSummary; on
     setBusy(true)
     setError(null)
     try {
-      await createClaim(player.id)
+      await createClaim(player.id, player.riotId === null ? riotId.trim() : '')
       onCreated() // the requests reload with the claim pending
     } catch (err) {
       setError(errorOf(err).code)
@@ -227,13 +230,32 @@ function ClaimConfirm({ player, onCreated, onBack }: { player: PlayerSummary; on
         titleRef={title}
       />
       <p className="join-text">{t('claim.confirm.body')}</p>
+      {player.riotId === null && (
+        <TextField
+          id={riotField}
+          label={t('claim.riotId.label')}
+          value={riotId}
+          onChange={setRiotId}
+          hint={t('claim.riotId.hint', { nickname: player.nickname })}
+          placeholder={t('freeAgent.riotId.placeholder')}
+          required
+          autoComplete="off"
+          spellCheck={false}
+        />
+      )}
       {error && (
         <p className="field__error" role="alert">
           {t(`errors.${error}`)}
         </p>
       )}
       <div className="join-actions">
-        <button className="btn btn--primary" type="button" aria-busy={busy} onClick={() => !busy && void confirm()}>
+        <button
+          className="btn btn--primary"
+          type="button"
+          aria-busy={busy}
+          disabled={player.riotId === null && riotId.trim() === ''}
+          onClick={() => !busy && void confirm()}
+        >
           {t('claim.confirm.yes')}
         </button>
         <button className="btn btn--ghost" type="button" onClick={onBack}>
@@ -320,9 +342,11 @@ function ClaimPanel({ claim, timeZone, reload, onVerified }: PanelProps) {
             <IconCheck claim={claim} reload={reload} onVerified={onVerified} />
           ) : (
             <p className="join-text">
-              {player.riotId === null
-                ? t('claim.noIconCheck.noRiotId', { nickname: player.nickname, team: team?.name ?? '' })
-                : t('claim.noIconCheck.notReady')}
+              {claim.requestedRiotId
+                ? t('claim.noIconCheck.requested', { riotId: claim.requestedRiotId })
+                : player.riotId === null
+                  ? t('claim.noIconCheck.noRiotId', { nickname: player.nickname, team: team?.name ?? '' })
+                  : t('claim.noIconCheck.notReady')}
             </p>
           )}
         </section>

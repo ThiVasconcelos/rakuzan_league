@@ -35,7 +35,7 @@ export function Queue({ queue, season, teams, seriesLink, reload }: Props) {
         team: c.team,
         initials: c.player.nickname,
         title: t('queue.claim', { user: c.user.name, nickname: c.player.nickname }),
-        meta: [c.player.riotId ?? t('queue.noRiotId'), c.team?.name, sent(c.createdAt)],
+        meta: [c.requestedRiotId ? t('queue.requestedRiotId', { riotId: c.requestedRiotId }) : (c.player.riotId ?? t('queue.noRiotId')), c.team?.name, sent(c.createdAt)],
         decide: (verb) => admin.decide('claims', c.id, verb),
       })),
     },

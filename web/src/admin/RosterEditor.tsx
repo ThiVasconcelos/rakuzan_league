@@ -478,7 +478,8 @@ function AddPlayer({ mode, team, onSaved }: { mode: Mode; team: Team; onSaved: (
         value={player.riotId}
         onChange={(riotId) => setPlayer({ ...player, riotId })}
         placeholder={t('freeAgent.riotId.placeholder', { ns: 'join' })}
-        required
+        hint={mode === 'admin' ? t('form.riotIdOptional') : undefined}
+        required={mode !== 'admin'}
         autoComplete="off"
         spellCheck={false}
       />

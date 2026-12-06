@@ -184,7 +184,7 @@ unlink. The public free agent board is the players list
 
 | Endpoint | Answer |
 |---|---|
-| `POST /api/claims` `{playerId}` | 201 the claim: `{id, player: {id, nickname, riotId}, team: {id, tag, name, color}, status, method, iconCheck, icon, createdAt, decidedAt}`. `iconCheck` says whether the icon check can prove it; `icon` is the live challenge `{iconId, expiresAt}` |
+| `POST /api/claims` `{playerId, riotId?}` | 201 the claim: `{id, player: {id, nickname, riotId}, team: {id, tag, name, color}, status, method, iconCheck, icon, createdAt, decidedAt, requestedRiotId}`. `iconCheck` says whether the icon check can prove it; `icon` is the live challenge `{iconId, expiresAt}`. `riotId` is for a rostered player without one: checked on Riot (`invalid_riot_id`, `riot_id_taken`, 422s), it becomes `requestedRiotId`, a Riot ID request the admin's approval of the claim writes on the player; ignored for a player with an account |
 | `DELETE /api/claims/{id}` | 204: the user's pending claim is cancelled |
 | `POST /api/claims/{id}/icon` | 200 `{iconId, expiresAt}`, a new challenge replacing the last one, never an icon a rival claim on the player holds |
 | `POST /api/claims/{id}/verify` | 200 the approved claim, the user now linked; 409 `icon_mismatch` while the account shows another icon |

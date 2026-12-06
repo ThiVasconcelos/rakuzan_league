@@ -89,7 +89,12 @@
       "retry": "Try again",
       "unavailable": "We can't reach Riot right now. No problem: your request stays in the queue and an admin approves it."
     },
+    "riotId": {
+      "label": "Your Riot ID",
+      "hint": "{{nickname}} has no Riot ID on the site yet. Give yours (Name#TAG, a BR account): an admin approves it and your account is linked."
+    },
     "noIconCheck": {
+      "requested": "We asked the admin to register your Riot ID {{riotId}}. Once they approve it, your account is linked and data collection starts.",
       "noRiotId": "{{nickname}} has no Riot ID registered yet, so the icon check isn't available. Ask {{team}}'s president to register it — meanwhile, an admin can approve your request.",
       "notReady": "The icon check isn't available right now: Riot data collection hasn't found this account yet. An admin will approve your request."
     },

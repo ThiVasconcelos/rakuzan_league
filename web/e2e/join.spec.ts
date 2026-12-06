@@ -51,6 +51,7 @@ function claimOf(player: Player, change: Record<string, unknown> = {}) {
     icon: null,
     createdAt: NOW,
     decidedAt: null,
+    requestedRiotId: null,
     ...change,
   }
 }
@@ -110,7 +111,7 @@ test('claims a player and proves it with the profile icon', async ({ page, reque
   await signIn(page, account)
   const claimed = { ...pitbull, riotId: 'pitbull#cat' }
   await page.route('**/api/claims', on('POST', async (route) => {
-    expect(route.request().postDataJSON()).toEqual({ playerId: pitbull.id })
+    expect(route.request().postDataJSON()).toEqual({ playerId: pitbull.id, riotId: '' })
     expect(route.request().headers()['content-type']).toBe('application/json')
     account.requests = { ...NO_REQUESTS, claims: [claimOf(claimed)] }
     await route.fulfill({ status: 201, json: claimOf(claimed) })
@@ -216,6 +217,38 @@ test('explains an expired icon, Riot being down, and a claim without a Riot ID',
   await flow.getByRole('button', { name: 'Cancelar pedido' }).click()
   await expect(flow.getByRole('searchbox', { name: 'Ache seu jogador' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Meus pedidos' })).toContainText('Cancelado')
+})
+
+// A player the admin added by nickname alone: the claim brings the Riot ID,
+// pending the admin with the claim.
+test('asks a player without a Riot ID for theirs on the claim', async ({ page }) => {
+  const vulgo = { id: 9002, nickname: 'Vulgo', riotId: null }
+  await page.route('**/api/players', async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    body.players.push({ ...body.players[0], ...vulgo, linked: false, slug: 'vulgo' })
+    await route.fulfill({ response, json: body })
+  })
+  const account: Account = { player: null, requests: NO_REQUESTS }
+  await signIn(page, account)
+  await page.route('**/api/claims', on('POST', async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ playerId: vulgo.id, riotId: 'Vulgo#BR1' })
+    const claim = claimOf({ ...vulgo, team: null }, { iconCheck: false, requestedRiotId: 'Vulgo#BR1' })
+    account.requests = { ...NO_REQUESTS, claims: [claim] }
+    await route.fulfill({ status: 201, json: claim })
+  }))
+
+  await page.goto(`/participar?via=sou-eu&jogador=${vulgo.id}#pedido`)
+  const flow = page.getByRole('region', { name: 'Sou eu' })
+  await expect(flow.getByRole('heading', { name: 'Você é Vulgo?' })).toBeVisible()
+  const riotId = flow.getByRole('textbox', { name: 'Seu Riot ID' })
+  await expect(flow).toContainText('Vulgo ainda não tem Riot ID no site.')
+  await expect(flow.getByRole('button', { name: 'Sim, sou eu' })).toBeDisabled()
+  await riotId.fill('Vulgo#BR1')
+  expect(await overflow(page)).toBe(0)
+  await flow.getByRole('button', { name: 'Sim, sou eu' }).click()
+  await expect(flow).toContainText('Pedimos ao admin para registrar seu Riot ID Vulgo#BR1.')
+  await expect(flow.getByRole('button', { name: 'Mostrar ícone' })).toHaveCount(0)
 })
 
 test('opens a flow from a player page and from the free agents tab', async ({ page, request }) => {
@@ -418,7 +451,7 @@ test('lets an unlinked free agent claim their player back or register again', as
   const account: Account = { player: null, requests: { ...NO_REQUESTS, freeAgent: registration } }
   await signIn(page, account)
   await page.route('**/api/claims', on('POST', async (route) => {
-    expect(route.request().postDataJSON()).toEqual({ playerId: nova.id })
+    expect(route.request().postDataJSON()).toEqual({ playerId: nova.id, riotId: '' })
     const claim = { ...claimOf({ ...nova, team: null }), iconCheck: false }
     account.requests = { ...NO_REQUESTS, freeAgent: registration, claims: [claim] }
     await route.fulfill({ status: 201, json: claim })

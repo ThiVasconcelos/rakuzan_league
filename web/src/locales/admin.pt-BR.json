@@ -44,6 +44,7 @@
     "empty": "Nada esperando um admin.",
     "sent": "enviado {{date}}",
     "by": "por {{name}}",
+    "requestedRiotId": "Riot ID pedido: {{riotId}}",
     "noRiotId": "sem Riot ID",
     "claims": "Vínculos",
     "claim": "{{user}} diz ser {{nickname}}",
@@ -267,6 +268,7 @@
     "nickname": "Nick",
     "nicknameHint": "Como o site mostra o jogador. Um jogador que já existe com essa conta mantém o nick dele.",
     "riotId": "Riot ID",
+    "riotIdOptional": "Opcional: sem Riot ID, o jogador informa o dele quando reivindicar a conta e um admin aprova.",
     "riotIdAdminHint": "Nome#TAG, conta do BR. Vazio remove o Riot ID.",
     "riotIdPresidentHint": "Nome#TAG, conta do BR. Um admin aprova antes de valer.",
     "position": "Posição"

@@ -178,7 +178,7 @@ func newPlayer(ctx context.Context, tx *sql.Tx, nickname string, acc riot.Accoun
 	case errors.Is(err, sql.ErrNoRows):
 		err = tx.QueryRowContext(ctx, `
 			INSERT INTO players (nickname, riot_game_name, riot_tag_line, puuid)
-			VALUES (?, ?, ?, NULLIF(?, '')) RETURNING id`,
+			VALUES (?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, '')) RETURNING id`,
 			nickname, acc.GameName, acc.TagLine, acc.PUUID).Scan(&id)
 		return id, err
 	case err != nil:

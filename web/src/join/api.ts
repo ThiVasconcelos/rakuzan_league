@@ -38,6 +38,7 @@ export interface Claim {
   icon: Challenge | null // the latest challenge, while pending
   createdAt: string
   decidedAt: string | null
+  requestedRiotId: string | null // the Riot ID the claimant gave for a player without one, pending the admin
 }
 
 export interface FreeAgent {
@@ -116,7 +117,7 @@ export type ErrorCode = (typeof CODES)[number] | 'internal' | 'network'
 const { call, errorOf } = apiClient(CODES)
 export { errorOf }
 
-export const createClaim = (playerId: number) => call<Claim>('POST', '/api/claims', { playerId })
+export const createClaim = (playerId: number, riotId = '') => call<Claim>('POST', '/api/claims', { playerId, riotId })
 export const cancelClaim = (id: number) => call<void>('DELETE', `/api/claims/${id}`)
 export const drawIcon = (id: number) => call<Challenge>('POST', `/api/claims/${id}/icon`)
 export const verifyClaim = (id: number) => call<Claim>('POST', `/api/claims/${id}/verify`)

@@ -69,6 +69,13 @@ func TestAddPlayer(t *testing.T) {
 		{name: "nickname taken", riotOn: true, team: teamGEN, nickname: "KOBA", riotID: "newcomer#new", want: ErrNicknameTaken},
 		{name: "invalid nickname", team: teamGEN, nickname: " ", riotID: "newcomer#new", want: ErrInvalidNickname},
 		{name: "invalid Riot ID", team: teamGEN, nickname: "Newcomer", riotID: "newcomer", want: ErrInvalidRiotID},
+		{name: "nickname alone, Riot on", riotOn: true, team: teamGEN, nickname: "Newcomer", wantNickname: "Newcomer"},
+		{name: "nickname alone, a known player without a team", team: teamGEN, nickname: "retired",
+			setup: func(f *fixture) {
+				f.exec(`UPDATE players SET riot_game_name = NULL, riot_tag_line = NULL WHERE id = ?`, f.freePlayer("Retired", "", ""))
+			},
+			wantNickname: "Retired"},
+		{name: "nickname alone, a rostered player", team: teamGEN, nickname: "koba", want: ErrPlayerRostered},
 		{name: "account not on BR", riotOn: true, team: teamGEN, nickname: "Gringo", riotID: "gringo#na1", want: ErrNotBR},
 		{name: "Riot ID not found", riotOn: true, team: teamGEN, nickname: "Ghost", riotID: "ghost#br1", want: ErrRiotIDNotFound},
 		{name: "starting position taken", team: teamMDP, nickname: "Newcomer", riotID: "newcomer#new", position: "top",
@@ -95,7 +102,11 @@ func TestAddPlayer(t *testing.T) {
 				}
 				return
 			}
-			if p.Status != StatusApproved || p.Nickname != tt.wantNickname || p.RiotID == nil || *p.RiotID != tt.wantRiotID ||
+			riotID := ""
+			if p.RiotID != nil {
+				riotID = *p.RiotID
+			}
+			if p.Status != StatusApproved || p.Nickname != tt.wantNickname || riotID != tt.wantRiotID ||
 				p.ProposedBy != nil || p.Slug == "" {
 				t.Errorf("entry = %+v (Riot ID %v)", p, p.RiotID)
 			}
