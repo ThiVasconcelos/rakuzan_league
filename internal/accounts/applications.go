@@ -34,11 +34,13 @@ type ApplicationPlayer struct {
 	Position league.Position `json:"position"`
 }
 
-// Team application limits: the five starting positions once each, and up to
-// five substitutes.
+// Team application limits: each starting position at most once, up to ten
+// players in all, and at least one — a captain may sign up an incomplete
+// team and complete it later, adding players in the president panel or
+// signing free agents (the user, 2026-12-06).
 const (
 	substitute           league.Position = "substitute"
-	minRoster, maxRoster                 = 5, 10
+	minRoster, maxRoster                 = 1, 10
 )
 
 // ApplyTeam records the user's team application for the current season,
@@ -164,9 +166,6 @@ func validRoster(players []ApplicationPlayer) ([]ApplicationPlayer, error) {
 			starters[p.Position] = true
 		}
 		out[i] = ApplicationPlayer{Nickname: nickname, RiotID: riotID, Position: p.Position}
-	}
-	if len(starters) < len(league.Positions)-1 { // every position but substitute
-		return nil, ErrMissingPosition
 	}
 	return out, nil
 }

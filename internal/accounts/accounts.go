@@ -76,7 +76,6 @@ var (
 	ErrDuplicateNickname  = errors.New("accounts: nickname twice in the roster")
 	ErrDuplicateRiotID    = errors.New("accounts: Riot ID twice in the roster")
 	ErrDuplicatePosition  = league.ErrDuplicatePosition
-	ErrMissingPosition    = errors.New("accounts: a starting position is missing")
 	ErrApplicationPending = errors.New("accounts: user already has a pending team application")
 
 	// ErrRiotUnavailable means RIOT_API is not set or Riot did not answer.

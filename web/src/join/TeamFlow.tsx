@@ -24,7 +24,7 @@ const PLAYER_FIELD: Partial<Record<ErrorCode, keyof Row>> = {
   duplicate_position: 'position',
 }
 // About the roster as a whole: shown under the players.
-const ROSTER_ERRORS: ErrorCode[] = ['roster_size', 'missing_position']
+const ROSTER_ERRORS: ErrorCode[] = ['roster_size']
 
 interface Row {
   key: number
@@ -271,7 +271,7 @@ function TeamForm({ again, onSent }: { again: boolean; onSent: () => void }) {
                       required
                     />
                   </div>
-                  {index >= STARTERS.length && (
+                  {rows.length > 1 && (
                     <button
                       className="btn btn--ghost btn--sm roster__remove"
                       type="button"

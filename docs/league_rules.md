@@ -320,10 +320,13 @@ Positions: Top, Jungle, Mid, Bot, Support, Substitute.
    themselves.
    - Tag: 2–5 letters or digits, free this season (teams and pending or
      approved applications). Name: 2–32 characters.
-   - 5 to 10 players: top, jungle, mid, bot and support once each, the
-     rest substitutes. Nicknames and Riot IDs are unique within the
-     application, and no player may already be on a team this season.
-     Riot IDs are checked for shape only until the team is created.
+   - 1 to 10 players: top, jungle, mid, bot and support at most once
+     each, the rest substitutes. The team may be incomplete (the user,
+     2026-12-06: "pode entrar sem o time estar completo"): the president
+     completes it later, proposing players or signing free agents.
+     Nicknames and Riot IDs are unique within the application, and no
+     player may already be on a team this season. Riot IDs are checked
+     for shape only until the team is created.
    - One pending application per user.
    - **No team joins a season in progress** (decided 2026-12-05). Approval
      records the decision; the team plays from the next season, when the
