@@ -92,8 +92,10 @@ Movement is point to point (click or arrow keys), not free WASD.
 ## Currency
 
 - **Golden Krakens** — Bilgewater's coin, fictitious.
-- Everyone starts the season with **1,000** (raised from 300 by the user,
-  2026-12-05; `bets.DefaultRules.StartingBalance`, changed 2026-12-06).
+- Everyone starts the season with **500** (`bets.DefaultRules.StartingBalance`:
+  300 at first, 1,000 on 2026-12-06, then 500 the same night when the user
+  reset every balance to 500 after the slot machine's rules settled — the
+  reset was adjusting ledger rows, `refund` up or `fine` down, per player).
 - **Lucky tickets, after the final:** every 100 Krakens buy one ticket
   with a lucky number (the player chooses how many to buy). **The admin
   opens and closes the sale** (the user, 2026-12-06: "o admin vai liberar
@@ -149,12 +151,14 @@ rules live in `bets.SlotRules`; every value is adjustable.
     kind is **25% likelier** (`BoostPercent`), a bad one **50% likelier**
     (`BadBoostPercent`) — the user: "a ruim é 3x na ficha de 10, e as
     coisas ruins ficam com chance maior".
-  - **3 coins, MAX (15):** the same multipliers and odds as two coins
-    ("não é prêmio 3x"), and **a pair counts**: a good pair pays **half**
-    of what three would (`PairShare` 50, on the ×2 prize: two Gragas 100,
-    two golden Kai'Sa 25), a bad pair takes the **plain penalty** (×1:
-    −10, −35, 5%, 10%); two Vel'Koz pay 5% of the week's pot (at least
-    10), two Rengar one free spin, two balls nothing.
+  - **3 coins, MAX (15):** the **plain roulette** — one coin's odds and
+    amounts, no boosts (the user: "é a roleta normal, sendo que 2 matches
+    já valem ao invés de 3") — where **a pair already counts**: a good
+    pair pays **half** of what three would (`PairShare` 50: two Gragas 50,
+    two golden Kai'Sa 12), a bad pair takes **twice the penalty**
+    (`PairPenaltyTimes` 2: −20, −70, 10%, 20%); two Vel'Koz pay **10%** of
+    the week's pot (at least 10), two Rengar one free spin, two balls
+    nothing. Three of a kind still pays its plain amount.
   The jackpot's chance is per coin on top (three coins, three times it);
   the ball still pays the spin back (5 per coin).
   Three reels. The **first spin of each day is free** (one coin; the day
@@ -168,7 +172,7 @@ rules live in `bets.SlotRules`; every value is adjustable.
   | Vel'Koz, money face | the **progressive jackpot** | 0.2% per coin |
   | Gragas | 100 per coin | 2% |
   | golden Kai'Sa | 25 per coin | 10% |
-  | basketball | the spin back (5 per coin) | 18% |
+  | basketball | the spin back (what it cost: nothing on a free spin) | 18% |
   | Rengar | **3 free spins** (`BonusSpins`), played next, at the same coins; they can retrigger | 2% |
   | Teemo or Kai'Sa | −10 | 4% (2% each) |
   | Garen | **Demacia's tax: −5% of the balance** (at least 1) | 1% |
@@ -193,14 +197,16 @@ rules live in `bets.SlotRules`; every value is adjustable.
   day** for every full day it ran (`JackpotDaily`) — so it grows even when
   nobody loses much. A week that closes with no hit keeps its pot in a
   **queue** (an idle week is worth 1,200). Three Vel'Koz pay the **oldest
-  queued pot**; with none queued, this week's pot, which then starts over
-  at 500 (its days counted from the hit). Four weeks without a hit mean
-  four jackpots waiting, paid one per hit. No cap. The machine shows this
+  queued pot**; with none queued, **the seed alone (500)** and the running
+  week's pot goes on growing until it closes — a hit never takes the
+  running pot (the user, 2026-12-06: "jackpot foi full" was a bug). Four
+  weeks without a hit mean four jackpots waiting, paid one per hit. No
+  cap. The machine shows this
   week's pot counting up and the queue (`slot.queue`; `slot_jackpots`
   records every payout with its week).
 - **Why this is fun rather than fair:** about half the spins pay
   something (hit frequency, pairs included), the return is a little above
-  what goes in (the league plays with a fictitious 1,000 and the user
+  what goes in (the league plays with fictitious Krakens and the user
   wants dopamine, not a house edge), the jackpot is visibly growing, and
   losing spins are staged as pairs; a dry streak of **30 spins** forces
   at least the Mid on the next one (pity timer). The server draws the outcome from the table above and then
@@ -317,6 +323,11 @@ does; deleting the season removes everything.
 - **Leaderboard:** season balances, richest first, ties by nickname.
 - **Conservation:** grants + alms + loans + slot credits = balances + pot
   + repaid debt + stakes on unsettled series + spins + slot penalties. The
+  **The one deliberate break:** `server tavern-reset AMOUNT` (the admin,
+  on the VM) sets every participant's balance to AMOUNT with one adjusting
+  row each (`refund` up, `fine` down, no series, no pot side) — the house
+  creates or burns the difference (`bets.Engine.ResetBalances`). Used once
+  on 2026-12-06 to put everyone at 500. The
   week's jackpot pot is `JackpotSeed` plus the week's `jackpot` feed rows
   (per spin and the loss share, since Monday or since the week's last hit)
   plus `JackpotDaily` per full day it ran; a hit's payout row returns the

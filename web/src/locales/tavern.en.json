@@ -213,7 +213,7 @@
     "tiers": {
       "one": "Only three of a kind pays. A pair is just a near miss.",
       "more": "Prizes ×{{times}}, penalties ×{{penalty}}. A good three of a kind {{boost}}% likelier, a bad one {{bad}}% likelier.",
-      "max": "Same as 2 coins, but a pair counts too: a good one pays half the prize, a bad one takes the plain penalty."
+      "max": "The plain roulette (one coin's odds and amounts), but a pair already counts: a good one pays half the prize, a bad one takes {{pairPenalty}}× the penalty, two Vel'Koz pay {{velkoz}}% of the jackpot, two Rengar 1 spin, two balls nothing."
     },
     "pull": "Spin ({{cost}} Krakens)",
     "pullFree": "Spin for free",
@@ -266,7 +266,7 @@
       "chance": "Chance"
     },
     "pays": {
-      "jackpot": "the jackpot",
+      "jackpot": "the queued jackpot",
       "jackpotPair": "{{n}}% of the jackpot",
       "plus": "+{{n}}",
       "minus": "−{{n}}",
@@ -276,7 +276,7 @@
       "spins_one": "{{count}} free spin",
       "spins_other": "{{count}} free spins"
     },
-    "paytableNote": "Every week has its own jackpot: it starts at {{n}} and grows with everyone — 1 Kraken a spin, everything the machine takes and {{daily}} more a day. A closed week nobody hit joins the queue; the next hit takes the oldest queued one, or this week's (which starts over). With 3 coins the jackpot chance triples. With 2 or 3 coins a good three of a kind pays ×{{times}} and a bad one takes ×{{penalty}}.",
+    "paytableNote": "Every week has its own jackpot: it starts at {{n}} and grows with everyone — 1 Kraken a spin, everything the machine takes and {{daily}} more a day. When the week closes, its pot joins the queue; three Vel'Koz take the oldest queued one. Empty queue? It pays a flat {{n}}, and the week's pot keeps growing. With 3 coins the jackpot chance triples. With 2 coins a good three of a kind pays ×{{times}} and a bad one takes ×{{penalty}}.",
     "season_zero": "You have not spun this season yet.",
     "season_one": "{{spins}} spin this season, {{net}} against the machine.",
     "season_other": "{{spins}} spins this season, {{net}} against the machine."

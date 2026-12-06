@@ -98,18 +98,20 @@ type SlotRules struct {
 	// ball, then the five negatives together (one of them at random).
 	PairWeights [6]int `json:"pairWeights"`
 	// The coin tiers (the user, 2026-12-06): one coin, only three of a
-	// kind pays. From two coins on, the prizes are PrizeTimes, the
-	// penalties PenaltyTimes, a good three of a kind BoostPercent likelier
-	// and a bad one BadBoostPercent likelier. At MaxCoins the odds and the
-	// multipliers stay, and a pair also counts: a good pair pays PairShare
-	// percent of what three would, a bad pair takes the plain penalty (×1);
-	// the jackpot pair pays PairVelkozPercent of the week's pot instead, at
-	// least PairVelkozMin; two Rengar one free spin; two balls nothing.
+	// kind pays. Two coins: the prizes are PrizeTimes, the penalties
+	// PenaltyTimes, a good three of a kind BoostPercent likelier and a bad
+	// one BadBoostPercent likelier. MaxCoins: the plain roulette (one
+	// coin's odds and amounts), but a pair already counts: a good pair pays
+	// PairShare percent of what three would, a bad pair takes
+	// PairPenaltyTimes the penalty; two Vel'Koz pay PairVelkozPercent of
+	// the week's pot (at least PairVelkozMin), two Rengar one free spin, two
+	// balls nothing.
 	PrizeTimes        int64 `json:"prizeTimes"`
 	PenaltyTimes      int64 `json:"penaltyTimes"`
 	BoostPercent      int   `json:"boostPercent"`
 	BadBoostPercent   int   `json:"badBoostPercent"`
 	PairShare         int64 `json:"pairShare"`
+	PairPenaltyTimes  int64 `json:"pairPenaltyTimes"`
 	PairVelkozPercent int64 `json:"pairVelkozPercent"`
 	PairVelkozMin     int64 `json:"pairVelkozMin"`
 	// MinInterval between two spins of a player.
@@ -125,7 +127,7 @@ func DefaultSlotRules() SlotRules {
 		Pity:        30,
 		Chances:     [9]int{2, 20, 100, 180, 20, 40, 10, 15, 3},
 		PairPercent: 40, PairWeights: [6]int{10, 15, 20, 10, 10, 35},
-		PrizeTimes: 2, PenaltyTimes: 3, BoostPercent: 25, BadBoostPercent: 50, PairShare: 50, PairVelkozPercent: 5, PairVelkozMin: 10,
+		PrizeTimes: 2, PenaltyTimes: 3, BoostPercent: 25, BadBoostPercent: 50, PairShare: 50, PairPenaltyTimes: 2, PairVelkozPercent: 10, PairVelkozMin: 10,
 		MinInterval: time.Second,
 	}
 }
@@ -223,9 +225,9 @@ func (sr SlotRules) draw(r *rand.Rand, coins int, forced bool) Prize {
 	for i, c := range sr.Chances {
 		if i == 0 {
 			c *= coins
-		} else if coins >= 2 && prizes[i].bad() {
+		} else if coins == 2 && prizes[i].bad() {
 			c = c * (100 + sr.BadBoostPercent) / 100
-		} else if coins >= 2 {
+		} else if coins == 2 {
 			c = c * (100 + sr.BoostPercent) / 100
 		}
 		acc += c
@@ -361,7 +363,7 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 		after := balance - cost
 		// From two coins on, the prizes and the penalties are multiplied.
 		prizeTimes, penaltyTimes := int64(1), int64(1)
-		if coins >= 2 {
+		if coins == 2 {
 			prizeTimes, penaltyTimes = sr.PrizeTimes, sr.PenaltyTimes
 		}
 		take := func(amount int64) int64 { return -min(amount, max(after, 0)) }
@@ -373,7 +375,7 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 		case PrizeMid:
 			credit = sr.Mid * prizeTimes
 		case PrizeRefund:
-			credit = sr.Spin * int64(coins)
+			credit = cost // the spin back: nothing on a free one (the user, 2026-12-06)
 		case PrizeRengar:
 			bonusLeft += sr.BonusSpins
 		case PrizeLose:
@@ -386,7 +388,8 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 			credit = take(sr.Sivir * penaltyTimes)
 		default:
 			// A pair counts at MaxCoins only; below, it is the near miss. A
-			// good pair pays its share of three; a bad one the plain penalty.
+			// good pair pays its share of three, a bad one PairPenaltyTimes
+			// the penalty (the user, 2026-12-06: "2 matches já valem").
 			if coins < sr.MaxCoins {
 				break
 			}
@@ -400,13 +403,13 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 			case SymbolRengar:
 				bonusLeft++
 			case SymbolTeemo, SymbolKaisaX:
-				credit = take(sr.Lose)
+				credit = take(sr.Lose * sr.PairPenaltyTimes)
 			case SymbolGaren:
-				credit = take(tax(sr.TaxPercent))
+				credit = take(tax(sr.TaxPercent * sr.PairPenaltyTimes))
 			case SymbolGarenG:
-				credit = take(tax(sr.TaxGold))
+				credit = take(tax(sr.TaxGold * sr.PairPenaltyTimes))
 			case SymbolSivir:
-				credit = take(sr.Sivir)
+				credit = take(sr.Sivir * sr.PairPenaltyTimes)
 			}
 		}
 		// The week's pot takes every spin's feed and a share of what the
@@ -417,25 +420,27 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 		}
 		pool += feed
 		if prize == PrizeJackpot {
-			// The oldest closed week's pot still in the queue, else this
-			// week's, which then starts over (the user, 2026-12-06: "jackpot
-			// da semana"). The seed and the daily growth are the house's,
-			// created, never taken from anyone; the payout row returns the
-			// pot's feeds to the ledger's balance.
-			week, amount, err := o.nextJackpot(pool)
+			// The oldest closed week's pot still in the queue (the user,
+			// 2026-12-06: "jackpot da semana"); with none queued, the seed
+			// alone, and the running week's pot goes on growing until it
+			// closes (a hit never takes it: "jackpot foi full" was a bug).
+			// The seed and the daily growth are the house's, created, never
+			// taken from anyone; the payout row returns the pot's feeds.
+			week, amount, err := o.nextJackpot()
 			if err != nil {
 				return err
 			}
 			credit = amount
-			if _, err := o.add(entry{kind: KindJackpot, amount: -min(amount, o.feedsOf(week))}); err != nil {
-				return err
+			label := "" // a seed-only payout belongs to no week
+			if !week.IsZero() {
+				label = stamp(week)
+				if _, err := o.add(entry{kind: KindJackpot, amount: -min(amount, o.feedsOf(week))}); err != nil {
+					return err
+				}
 			}
 			if _, err := o.tx.ExecContext(o.ctx, `INSERT INTO slot_jackpots (season_id, player_id, week, amount, paid_at) VALUES (?, ?, ?, ?, ?)`,
-				o.season.ID, playerID, stamp(week), amount, o.at); err != nil {
+				o.season.ID, playerID, label, amount, o.at); err != nil {
 				return fmt.Errorf("record jackpot: %w", err)
-			}
-			if stamp(week) == o.weekStart() {
-				pool = sr.JackpotSeed
 			}
 		}
 		if credit > 0 {
@@ -553,9 +558,9 @@ func (o *op) queue() ([]Jackpot, error) {
 	return out, nil
 }
 
-// nextJackpot is what a hit pays now: the oldest queued pot, else this
-// week's (current, as the caller computed it with this spin's feed).
-func (o *op) nextJackpot(current int64) (time.Time, int64, error) {
+// nextJackpot is what a hit pays now: the oldest queued pot and its week,
+// else the seed alone (no week).
+func (o *op) nextJackpot() (time.Time, int64, error) {
 	queue, err := o.queue()
 	if err != nil {
 		return time.Time{}, 0, err
@@ -563,7 +568,7 @@ func (o *op) nextJackpot(current int64) (time.Time, int64, error) {
 	if len(queue) > 0 {
 		return queue[0].Week, queue[0].Amount, nil
 	}
-	return o.weekOf(o.now), current, nil
+	return time.Time{}, o.rules.Slot.JackpotSeed, nil
 }
 
 // dayStart is the start of now's day in the season's time zone, as stored.
@@ -665,4 +670,48 @@ func b2i(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// ResetBalances sets every participant's balance to amount (the user,
+// 2026-12-06: "reseta todo mundo para 500 krakens" when the slot machine's
+// rules settled): an adjusting row per player — a refund up, a fine down —
+// so the ledger stays append-only. Open stakes are left as they are. It
+// returns how many players moved.
+func (e *Engine) ResetBalances(ctx context.Context, amount int64, now time.Time) (int, error) {
+	moved := 0
+	err := e.run(ctx, now, func(o *op) error {
+		rows, err := o.tx.QueryContext(o.ctx, `SELECT DISTINCT player_id FROM ledger WHERE season_id = ? AND kind = 'grant'`, o.season.ID)
+		if err != nil {
+			return err
+		}
+		var players []int64
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				rows.Close()
+				return err
+			}
+			players = append(players, id)
+		}
+		rows.Close()
+		for _, id := range players {
+			balance, err := o.balance(id)
+			if err != nil {
+				return err
+			}
+			delta := amount - balance
+			kind := KindRefund
+			if delta < 0 {
+				kind = KindFine
+			}
+			if _, err := o.add(entry{player: id, kind: kind, amount: delta}); err != nil {
+				return err
+			}
+			if delta != 0 {
+				moved++
+			}
+		}
+		return nil
+	})
+	return moved, err
 }

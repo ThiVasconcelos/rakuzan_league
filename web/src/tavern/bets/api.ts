@@ -75,7 +75,8 @@ export interface SlotRules {
   penaltyTimes: number // from two coins: the penalties this many times
   boostPercent: number // from two coins: a good three of a kind this much likelier
   badBoostPercent: number // and a bad one this much
-  pairShare: number // at max coins: a good pair pays this percent of three (a bad pair takes the plain penalty)
+  pairShare: number // at max coins: a good pair pays this percent of three
+  pairPenaltyTimes: number // at max coins: a bad pair takes this many times the plain penalty
   pairVelkozPercent: number // the jackpot pair: of the week's pot
   pairVelkozMin: number
 }
@@ -133,6 +134,7 @@ export interface SlotState {
 }
 
 export interface Table {
+  playerId: number // whose table
   wallet: Wallet
   almsReady: boolean
   series: OpenSeries[]
@@ -183,10 +185,10 @@ export const spinSlot = (coins: number) => call<Spin>('POST', '/api/tavern/slot'
 // The table after a spin: the spin says what it changed (the wallet, the
 // machine, the player's row among the rich), so no second request (which
 // would also mark notifications seen).
-export function afterSpin(table: Table, spin: Spin, playerId: number | undefined): Table {
+export function afterSpin(table: Table, spin: Spin): Table {
   const { slot, wallet } = table
   const leaderboard = table.leaderboard
-    .map((row) => (row.playerId === playerId ? { ...row, balance: spin.balance } : row))
+    .map((row) => (row.playerId === table.playerId ? { ...row, balance: spin.balance } : row))
     .sort((a, b) => b.balance - a.balance)
   return {
     ...table,

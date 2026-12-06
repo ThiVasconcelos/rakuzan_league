@@ -78,22 +78,21 @@ func TestSlot(t *testing.T) {
 				t.Fatalf("spin %d: pair of %s on %v", i, pair, s.Reels)
 			}
 		}
-		after := s.Balance - s.Credit // the balance once the spin was paid for
-		prizeTimes, penaltyTimes := int64(1), int64(1)
-		if s.Coins >= 2 {
+		after := s.Balance - s.Credit                  // the balance once the spin was paid for
+		prizeTimes, penaltyTimes := int64(1), int64(1) // MAX plays the plain roulette
+		if s.Coins == 2 {
 			prizeTimes, penaltyTimes = rules.PrizeTimes, rules.PenaltyTimes
 		}
 		shown := pool // the pool as the machine showed it before this spin
 		pool += rules.JackpotFeed + (cost-min(s.Credit, 0))*rules.JackpotLossShare/100
 		switch s.Prize {
 		case bets.PrizeJackpot:
-			// No closed week waits: the hit takes this week's pot, which
-			// starts over (its daily growth too).
+			// No closed week waits: the hit pays the seed alone, and this
+			// week's pot goes on.
 			jackpots++
-			if s.Credit != pool {
-				t.Fatalf("spin %d: jackpot paid %d, pool was %d", i, s.Credit, pool)
+			if s.Credit != rules.JackpotSeed {
+				t.Fatalf("spin %d: jackpot paid %d, want the seed %d", i, s.Credit, rules.JackpotSeed)
 			}
-			pool = rules.JackpotSeed
 		case bets.PrizeBig:
 			if s.Credit != rules.Big*prizeTimes {
 				t.Fatalf("spin %d: big paid %d at %d coins", i, s.Credit, s.Coins)
@@ -103,8 +102,8 @@ func TestSlot(t *testing.T) {
 				t.Fatalf("spin %d: mid paid %d at %d coins", i, s.Credit, s.Coins)
 			}
 		case bets.PrizeRefund:
-			if s.Credit != rules.Spin*int64(s.Coins) {
-				t.Fatalf("spin %d: refund paid %d", i, s.Credit)
+			if s.Credit != cost {
+				t.Fatalf("spin %d: refund paid %d, the spin cost %d", i, s.Credit, cost)
 			}
 		case bets.PrizeRengar:
 			bonusLeft += rules.BonusSpins
@@ -146,13 +145,13 @@ func TestSlot(t *testing.T) {
 				bonusLeft++
 			case pair == bets.SymbolBall:
 			case pair == bets.SymbolGaren:
-				want = -max(after*rules.TaxPercent/100, 1)
+				want = -max(after*rules.TaxPercent*rules.PairPenaltyTimes/100, 1)
 			case pair == bets.SymbolGarenG:
-				want = -max(after*rules.TaxGold/100, 1)
+				want = -max(after*rules.TaxGold*rules.PairPenaltyTimes/100, 1)
 			case pair == bets.SymbolSivir:
-				want = -rules.Sivir
+				want = -rules.Sivir * rules.PairPenaltyTimes
 			default:
-				want = -rules.Lose
+				want = -rules.Lose * rules.PairPenaltyTimes
 			}
 			if s.Credit != want || s.BonusLeft != bonusLeft {
 				t.Fatalf("spin %d: pair of %s paid %d, bonus left %d; want %d, %d", i, pair, s.Credit, s.BonusLeft, want, bonusLeft)
@@ -176,16 +175,11 @@ func TestSlot(t *testing.T) {
 		t.Errorf("longest dry streak = %d, want <= %d (the pity timer)", longestDry, rules.Pity)
 	}
 	// Chances within a few points of the table (the pity timer adds Mids;
-	// three coins triple the jackpot's and boost every other three of a kind).
+	// three coins triple the jackpot's, nothing else: the plain roulette).
 	for i, p := range []bets.Prize{bets.PrizeJackpot, bets.PrizeBig, bets.PrizeMid, bets.PrizeRefund, bets.PrizeRengar, bets.PrizeLose, bets.PrizeTax, bets.PrizeSivir, bets.PrizeTaxGold} {
 		want := float64(rules.Chances[i]) / 1000
-		switch {
-		case i == 0:
+		if i == 0 {
 			want *= coins
-		case p == bets.PrizeLose || p == bets.PrizeTax || p == bets.PrizeSivir || p == bets.PrizeTaxGold:
-			want *= float64(100+rules.BadBoostPercent) / 100
-		default:
-			want *= float64(100+rules.BoostPercent) / 100
 		}
 		got := float64(counts[p]) / spins
 		if got < want*0.5-0.005 || got > want*1.5+0.02 {
@@ -221,9 +215,6 @@ func TestSlot(t *testing.T) {
 	// Tuesday pot plus six more days (with a hit, the pot since it plus
 	// the six days to Monday).
 	closed := pool + 6*rules.JackpotDaily
-	if jackpots > 0 {
-		closed = pool + 5*rules.JackpotDaily // the hit's day does not count
-	}
 	idle := rules.JackpotSeed + 7*rules.JackpotDaily
 	table, err = f.e.Table(t.Context(), koba, at(2026, time.December, 29, 12)) // Tuesday, week 4
 	if err != nil || len(table.Slot.Queue) != 3 || table.Slot.Queue[0].Amount != closed || table.Slot.Queue[1].Amount != idle ||
@@ -269,8 +260,8 @@ func TestSlotQueue(t *testing.T) {
 	if hits[0].Credit != week1 || hits[1].Credit != idle {
 		t.Errorf("hits paid %d then %d, want week 1's %d then week 2's %d", hits[0].Credit, hits[1].Credit, week1, idle)
 	}
-	if hits[2].Credit < rules.JackpotSeed+rules.JackpotDaily || hits[2].Jackpot != rules.JackpotSeed {
-		t.Errorf("third hit paid %d and left %d, want the running week's pot and a fresh %d", hits[2].Credit, hits[2].Jackpot, rules.JackpotSeed)
+	if hits[2].Credit != rules.JackpotSeed || hits[2].Jackpot <= rules.JackpotSeed+rules.JackpotDaily {
+		t.Errorf("third hit paid %d and left %d, want the seed alone and the running week's pot untouched", hits[2].Credit, hits[2].Jackpot)
 	}
 	table, err := f.e.Table(t.Context(), koba, week3.Add(6*time.Hour))
 	if err != nil || len(table.Slot.Queue) != 0 {
@@ -339,4 +330,39 @@ func TestSlotPaceAndBroke(t *testing.T) {
 		t.Errorf("alley pot = %d, want 0", pot)
 	}
 	f.checkConservation()
+}
+
+// TestResetBalances moves every participant to the amount with one
+// adjusting row each: the one deliberate break of conservation (the house
+// creates or burns the difference), so the check is on the rows.
+func TestResetBalances(t *testing.T) {
+	f := newFixture(t)
+	f.e.Seed(5)
+	koba := f.player("Koba")
+	now := at(2026, time.December, 8, 12)
+	f.bet("Koba", f.series("JDG", "MDP"), "JDG", 100, now) // 200 left, 100 at stake
+	if _, err := f.e.SpinSlot(t.Context(), koba, 2, now); err != nil {
+		t.Fatal(err)
+	}
+	moved, err := f.e.ResetBalances(t.Context(), 500, now.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	players := int(f.scalar(`SELECT COUNT(DISTINCT player_id) FROM ledger WHERE kind = 'grant'`))
+	if moved != players {
+		t.Errorf("moved %d players, want all %d", moved, players)
+	}
+	for _, nick := range []string{"Koba", "Leo", "Brandao"} {
+		if got := f.wallet(nick).Balance; got != 500 {
+			t.Errorf("%s: balance %d, want 500", nick, got)
+		}
+	}
+	// Koba had 200 (100 at stake, the spin's cost and prize aside): one
+	// refund row brings him to 500; the others get +200 each; no pot row.
+	if rows := f.scalar(`SELECT COUNT(*) FROM ledger WHERE kind IN ('refund', 'fine') AND series_id IS NULL AND player_id IS NOT NULL`); int(rows) != players {
+		t.Errorf("adjusting rows = %d, want %d", rows, players)
+	}
+	if pot := f.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE player_id IS NULL AND kind <> 'jackpot'`); pot != 0 {
+		t.Errorf("the reset touched the pot: %d", pot)
+	}
 }

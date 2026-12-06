@@ -213,7 +213,7 @@
     "tiers": {
       "one": "Só três iguais paga. Dois iguais é só um \"quase\".",
       "more": "Prêmios ×{{times}}, castigos ×{{penalty}}. Trinca boa {{boost}}% mais fácil, trinca ruim {{bad}}% mais fácil.",
-      "max": "Igual às 2 fichas, mas dois iguais também valem: a boa paga metade do prêmio, a ruim cobra o castigo normal."
+      "max": "Roleta normal (chances e valores de 1 ficha), mas dois iguais já valem: a boa paga metade do prêmio, a ruim cobra {{pairPenalty}}× o castigo, dois Vel'Koz pagam {{velkoz}}% do jackpot, dois Rengar 1 giro, duas bolas nada."
     },
     "pull": "Girar ({{cost}} Krakens)",
     "pullFree": "Girar de graça",
@@ -266,7 +266,7 @@
       "chance": "Chance"
     },
     "pays": {
-      "jackpot": "o jackpot",
+      "jackpot": "o jackpot da fila",
       "jackpotPair": "{{n}}% do jackpot",
       "plus": "+{{n}}",
       "minus": "−{{n}}",
@@ -276,7 +276,7 @@
       "spins_one": "{{count}} giro grátis",
       "spins_other": "{{count}} giros grátis"
     },
-    "paytableNote": "Cada semana tem seu jackpot: começa em {{n}} e cresce com todo mundo — 1 Kraken por giro, tudo que a máquina toma e mais {{daily}} por dia. Semana fechada sem acerto vai pra fila; o próximo acerto leva o mais antigo da fila, ou o da semana (que recomeça). Com 3 fichas a chance de jackpot é o triplo. Com 2 ou 3 fichas, trinca boa paga ×{{times}} e trinca ruim cobra ×{{penalty}}.",
+    "paytableNote": "Cada semana tem seu jackpot: começa em {{n}} e cresce com todo mundo — 1 Kraken por giro, tudo que a máquina toma e mais {{daily}} por dia. Quando a semana fecha, o pote vai pra fila; três Vel'Koz levam o mais antigo da fila. Fila vazia? Paga {{n}} fixos, e o pote da semana segue crescendo. Com 3 fichas a chance de jackpot é o triplo. Com 2 fichas, trinca boa paga ×{{times}} e trinca ruim cobra ×{{penalty}}.",
     "season_zero": "Você ainda não girou nesta temporada.",
     "season_one": "{{spins}} giro nesta temporada, saldo com a máquina: {{net}}.",
     "season_other": "{{spins}} giros nesta temporada, saldo com a máquina: {{net}}."

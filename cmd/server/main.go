@@ -23,6 +23,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"sync"
 	"syscall"
 	"time"
@@ -39,7 +40,7 @@ import (
 	"github.com/ThiVasconcelos/rakuzan_league/internal/tournament"
 )
 
-const usage = "usage: server [serve] | server seed [-replace] FILE | server ingest | server backup FILE"
+const usage = "usage: server [serve] | server seed [-replace] FILE | server ingest | server backup FILE | server tavern-reset AMOUNT"
 
 func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
@@ -67,7 +68,7 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		if cfg.RiotAPIKey == "" {
 			return errors.New("ingest: RIOT_API is not set (see .env.example)")
 		}
-	case "backup":
+	case "backup", "tavern-reset":
 		if len(args) != 1 {
 			return errors.New(usage)
 		}
@@ -91,6 +92,18 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		return collector(cfg, conn, client, tournaments(cfg, conn, client, logger), logger)(ctx)
 	case "backup":
 		return db.Backup(ctx, conn, args[0])
+	case "tavern-reset":
+		// Every participant's balance set to AMOUNT (docs/tavern.md, Currency).
+		amount, err := strconv.ParseInt(args[0], 10, 64)
+		if err != nil || amount < 0 {
+			return errors.New(usage)
+		}
+		moved, err := bets.New(conn, bets.DefaultRules()).ResetBalances(ctx, amount, time.Now())
+		if err != nil {
+			return err
+		}
+		logger.Info("tavern balances reset", "amount", amount, "players_moved", moved)
+		return nil
 	}
 	return serve(ctx, cfg, conn, logger)
 }

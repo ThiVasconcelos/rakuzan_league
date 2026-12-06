@@ -7,7 +7,8 @@ import (
 
 // Table is what a participant sees at Garen's table: GET /api/tavern.
 type Table struct {
-	Wallet Wallet `json:"wallet"`
+	PlayerID int64  `json:"playerId"` // whose table: the screen finds their row among the rich
+	Wallet   Wallet `json:"wallet"`
 	// AlmsReady: Samira would give alms now — broke, a stage started, and
 	// none taken this week yet.
 	AlmsReady bool         `json:"almsReady"`
@@ -48,7 +49,7 @@ type Side struct {
 // Table syncs, then returns the player's view of the tavern and marks
 // their notifications seen. Only participants sit at the table.
 func (e *Engine) Table(ctx context.Context, playerID int64, now time.Time) (Table, error) {
-	t := Table{Rules: e.rules}
+	t := Table{PlayerID: playerID, Rules: e.rules}
 	err := e.run(ctx, now, func(o *op) error {
 		p, ok := o.participant(playerID)
 		if !ok {

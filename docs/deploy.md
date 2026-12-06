@@ -162,6 +162,12 @@ Manual, from the dev machine, whenever wanted (decided 2026-12-05):
 deploy/backup.sh    # → backups/league-<UTC time>.db, ignored by git
 ```
 
+One-off commands run the same way, as the service user with the service's
+environment (`sudo systemd-run --wait --pipe -p User=rakuzan -p
+Group=rakuzan -p EnvironmentFile=/etc/rakuzan/env -p WorkingDirectory=/opt/rakuzan
+/opt/rakuzan/bin/server <command>`): `tavern-reset AMOUNT` sets every
+tavern balance (docs/tavern.md, Engine). Back up first.
+
 On the VM it runs `server backup FILE` as the service user — `VACUUM INTO`,
 one consistent snapshot, safe while the site runs — streams the file back
 and deletes the VM copy. It needs a release with the `backup` command

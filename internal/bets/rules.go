@@ -21,7 +21,7 @@ type Rules struct {
 
 func DefaultRules() Rules {
 	return Rules{
-		StartingBalance: 1000,
+		StartingBalance: 500,
 		MinStakePercent: 10,
 		MinStake:        10,
 		AlmsPerRound:    20,
