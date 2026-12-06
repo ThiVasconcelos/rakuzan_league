@@ -31,7 +31,7 @@
   "system": {
     "tag": "System",
     "title": "Garen's table",
-    "greeting": "Sit down. Every series, everyone bets — and whoever doesn't, Sivir robs. Feeling lucky? Regarzinho's game is right there.",
+    "greeting": "Sit down. Every series, everyone bets — and whoever doesn't, well, you'll find out later lol. Feeling lucky? Regarzinho's game is right there, give it a go.",
     "loading": "Reading the system…",
     "skip": "Skip the walk next time",
     "skipHint": "For now it only applies on this device.",
@@ -61,7 +61,7 @@
   "tabs": {
     "label": "Views",
     "bets": "Bets",
-    "slot": "Slot machine",
+    "slot": "Rengarzinho",
     "rich": "The alley's rich"
   },
   "open": {

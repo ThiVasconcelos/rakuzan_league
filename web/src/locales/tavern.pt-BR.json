@@ -31,7 +31,7 @@
   "system": {
     "tag": "Sistema",
     "title": "Mesa do Garen",
-    "greeting": "Senta aí. Toda série, todo mundo aposta — e quem não aposta, a Sivir rouba. Quer tentar a sorte? O jogo do Regarzinho fica ali.",
+    "greeting": "Senta aí. Toda série, todo mundo aposta — e quem não aposta, bom, você vai descobrir depois kkkkk. Quer tentar a sorte? O jogo do Regarzinho tá aí, tenta a sorte.",
     "loading": "Lendo o sistema…",
     "skip": "Pular a caminhada da próxima vez",
     "skipHint": "Por enquanto vale só neste aparelho.",
@@ -61,7 +61,7 @@
   "tabs": {
     "label": "Telas",
     "bets": "Apostas",
-    "slot": "Caça-níquel",
+    "slot": "Rengarzinho",
     "rich": "Os ricos do beco"
   },
   "open": {
