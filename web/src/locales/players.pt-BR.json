@@ -826,6 +826,8 @@
       "ranked": "Últimas partidas ranqueadas",
       "league": "Jogos do campeonato"
     },
+    "more": "Mostrar mais ({{shown}} de {{total}})",
+    "moreFailed": "Não deu para carregar mais. Tente de novo.",
     "titleChampion": {
       "ranked": "Últimas partidas ranqueadas como {{position}} com {{champion}}",
       "league": "Jogos do campeonato como {{position}} com {{champion}}"

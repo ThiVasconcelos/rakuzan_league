@@ -70,6 +70,8 @@ func TestPlayerDetailsAndGames(t *testing.T) {
 		{"/api/players/1/games?limit=0", http.StatusBadRequest, codeInvalidLimit},
 		{"/api/players/1/games?limit=21", http.StatusBadRequest, codeInvalidLimit},
 		{"/api/players/1/games?limit=ten", http.StatusBadRequest, codeInvalidLimit},
+		{"/api/players/1/games?offset=-1", http.StatusBadRequest, codeInvalidOffset},
+		{"/api/players/1/games?offset=x", http.StatusBadRequest, codeInvalidOffset},
 		// The champion filter: a champion the view does not offer. Ranked
 		// needs 10 games at one position (internal/stats TestChampionFilter);
 		// no Riot account or no ranked game offers none.

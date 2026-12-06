@@ -322,7 +322,11 @@ each follows the role strip and the ranked × championship split.
    games, the win rate and the role's first ranked headline tile over
    each, a table under the recent form (design-manual → Role views, By
    game length).
-8. **Games list:** grouped by day, compact rows on phones, pagination.
+8. **Games list** — **built 2026-12-06**: grouped by day (a day row in the
+   season's time zone heads each day's games, the rows show the time),
+   compact rows below `md`, and "Mostrar mais (10 de 312)" under the
+   list appending the next ten (`offset` and `total` on
+   `GET /api/players/{id}/games`).
 9. **Series preview lane by lane:** championship data only (Nota by role,
    championship numbers) and the official rank as text; never on or
    linked from the tavern's bet screen.
@@ -578,16 +582,17 @@ list.
 }]}
 ```
 
-### `GET /api/players/{id}/games?view=ranked|league&limit=10&champion=Velkoz`
+### `GET /api/players/{id}/games?view=ranked|league&limit=10&offset=0&champion=Velkoz`
 
 The player's games, newest first: `ranked` = usable solo and flex games;
 `league` = this season's championship games at any position; with
 `champion`, that champion's games at the position its details are
 measured at ([Per-champion view](#per-champion-view)). `limit` 1–20,
-default 10.
+default 10; `offset` 0 or more, default 0 — the page of `total` games
+(the filter's count) from there.
 
 ```jsonc
-{"view": "league", "games": [{
+{"view": "league", "offset": 0, "total": 312, "games": [{
   "matchId": "BR1_3310192592" | null,              // null: a typed scoreboard
   "source": "riot" | "manual",
   "queue": "solo" | "flex" | "league",
@@ -611,4 +616,4 @@ default 10.
 - No Riot ID from a stored match and no other participant's data.
 - `no_riot_account` is not an error here: `ranked` answers an empty list.
 - Errors: 400 `invalid_player_id`, `invalid_view`, `invalid_limit`,
-  `too_few_champion_games`; 404 `player_not_found`.
+  `invalid_offset`, `too_few_champion_games`; 404 `player_not_found`.

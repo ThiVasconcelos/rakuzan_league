@@ -4,7 +4,7 @@ import { useSeason } from '../api'
 import { hideOnError } from '../art'
 import { Dialog } from '../components/Dialog'
 import { Icon } from '../components/Icon'
-import { type DetailGroup, type DetailStat, type Details, type Lane, useDetails, useGames, type View } from './api'
+import { type DetailGroup, type DetailStat, type Details, type Lane, useDetails, useGames, type View, fetchMoreGames, type GameRow } from './api'
 import { championIcon, formatValue, statKey } from './card'
 import { ErrorState } from './ErrorState'
 import { GameList } from './GameList'
@@ -91,6 +91,20 @@ function DetailsBody({ playerId, view, role, champion, onChampion, timeZone }: B
   const [all] = useDetails(playerId, view, role)
   const [details, retry] = useDetails(playerId, view, role, champion)
   const [games, retryGames] = useGames(playerId, view, role, champion)
+  // The pages "show more" added, for this list; another list starts over.
+  const listKey = `${playerId}:${role}:${view}:${champion}`
+  const [more, setMore] = useState<{ key: string; rows: GameRow[]; state: 'idle' | 'loading' | 'failed' }>({ key: listKey, rows: [], state: 'idle' })
+  const extra = more.key === listKey ? more : { key: listKey, rows: [], state: 'idle' as const }
+  const showMore = async () => {
+    if (games.status !== 'ready') return
+    setMore({ ...extra, state: 'loading' })
+    try {
+      const page = await fetchMoreGames(playerId, view, role, champion, games.value.games.length + extra.rows.length)
+      setMore({ key: listKey, rows: [...extra.rows, ...page.games], state: 'idle' })
+    } catch {
+      setMore({ ...extra, state: 'failed' })
+    }
+  }
   // A champion this view does not offer (a link, or one kept from the other
   // view): back to every champion.
   const offered = !(details.status === 'error' && details.code === 'too_few_champion_games')
@@ -163,10 +177,20 @@ function DetailsBody({ playerId, view, role, champion, onChampion, timeZone }: B
             <div className="details-panel__skeleton skeleton" aria-hidden="true" />
           ) : games.status === 'error' ? (
             <ErrorState code={games.code} retry={retryGames} />
-          ) : games.value.length === 0 ? (
+          ) : games.value.games.length === 0 ? (
             <p className="details-panel__note">{t(`games.none.${view}`)}</p>
           ) : (
-            <GameList games={games.value} timeZone={timeZone} />
+            <>
+              <GameList games={[...games.value.games, ...extra.rows]} timeZone={timeZone} />
+              {games.value.games.length + extra.rows.length < games.value.total && (
+                <p className="details-panel__more">
+                  <button type="button" className="btn btn--ghost btn--sm" disabled={extra.state === 'loading'} onClick={showMore}>
+                    {t('games.more', { shown: games.value.games.length + extra.rows.length, total: games.value.total })}
+                  </button>
+                  {extra.state === 'failed' && <span role="alert">{t('games.moreFailed')}</span>}
+                </p>
+              )}
+            </>
           )}
         </section>
       )}

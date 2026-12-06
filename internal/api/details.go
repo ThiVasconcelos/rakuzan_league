@@ -12,6 +12,7 @@ import (
 const (
 	codeInvalidView         = "invalid_view"
 	codeInvalidLimit        = "invalid_limit"
+	codeInvalidOffset       = "invalid_offset"
 	codeTooFewChampionGames = "too_few_champion_games"
 	codeTooFewRoleGames     = "too_few_role_games"
 )
@@ -134,9 +135,21 @@ func (s *server) playerGames(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	games, err := stats.BuildGames(r.Context(), s.db, p.ID, view, limit, role, r.URL.Query().Get("champion"))
+	offset := 0
+	if q := r.URL.Query().Get("offset"); q != "" {
+		var err error
+		if offset, err = strconv.Atoi(q); err != nil {
+			writeError(w, http.StatusBadRequest, codeInvalidOffset)
+			return
+		}
+	}
+	games, err := stats.BuildGames(r.Context(), s.db, p.ID, view, limit, offset, role, r.URL.Query().Get("champion"))
 	if errors.Is(err, stats.ErrInvalidLimit) {
 		writeError(w, http.StatusBadRequest, codeInvalidLimit)
+		return
+	}
+	if errors.Is(err, stats.ErrInvalidOffset) {
+		writeError(w, http.StatusBadRequest, codeInvalidOffset)
 		return
 	}
 	if viewError(w, err) {

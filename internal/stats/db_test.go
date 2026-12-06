@@ -285,7 +285,7 @@ func TestChampionFilter(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(string(tt.view)+"/"+tt.champion, func(t *testing.T) {
 			d, err := BuildDetails(t.Context(), conn, 1, tt.view, "", tt.champion)
-			list, listErr := BuildGames(t.Context(), conn, 1, tt.view, MaxGames, "", tt.champion)
+			list, listErr := BuildGames(t.Context(), conn, 1, tt.view, MaxGames, 0, "", tt.champion)
 			if tt.wantErr {
 				if !errors.Is(err, ErrTooFewChampionGames) || !errors.Is(listErr, ErrTooFewChampionGames) {
 					t.Fatalf("errors = %v, %v; want ErrTooFewChampionGames from both", err, listErr)
@@ -542,7 +542,7 @@ func TestGameRows(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ranked, err := rankedRows(t.Context(), conn, "p-2", filter{}, 1)
+	ranked, err := rankedRows(t.Context(), conn, "p-2", filter{}, 1, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -561,7 +561,7 @@ func TestGameRows(t *testing.T) {
 		t.Error("a row carries the Riot ID stored in the match")
 	}
 
-	rows, err := leagueRows(t.Context(), conn, 1, 1, filter{}, 10)
+	rows, err := leagueRows(t.Context(), conn, 1, 1, filter{}, 10, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -575,6 +575,22 @@ func TestGameRows(t *testing.T) {
 		attached.Champion != (cards.Champion{ID: "Newchamp", Name: "Newchamp"}) {
 		a, _ := json.Marshal(attached)
 		t.Errorf("attached row = %s", a)
+	}
+	// Paging: the second ranked row from offset 1, and the totals.
+	if second, err := rankedRows(t.Context(), conn, "p-2", filter{}, 1, 1); err != nil || len(second) != 1 || *second[0].MatchID != "BR1_8" {
+		t.Errorf("ranked rows from offset 1 = %v, %v, want BR1_8", second, err)
+	}
+	if n, err := rankedTotal(t.Context(), conn, "p-2", filter{}); err != nil || n != 2 {
+		t.Errorf("ranked total = %d, %v, want 2", n, err)
+	}
+	if n, err := leagueTotal(t.Context(), conn, 1, 1, filter{}); err != nil || n != 2 {
+		t.Errorf("league total = %d, %v, want 2", n, err)
+	}
+	if list, err := BuildGames(t.Context(), conn, 1, League, 1, 1, "", ""); err != nil || list.Total != 2 || list.Offset != 1 || len(list.Games) != 1 || list.Games[0].Source != "manual" {
+		t.Errorf("league list from offset 1 = %+v, %v", list, err)
+	}
+	if _, err := BuildGames(t.Context(), conn, 1, League, 1, -1, "", ""); !errors.Is(err, ErrInvalidOffset) {
+		t.Errorf("offset -1 = %v, want ErrInvalidOffset", err)
 	}
 	if typed.Source != "manual" || typed.MatchID != nil || !typed.Win || typed.Timeline != nil ||
 		typed.Queue != "league" || *typed.Position != "mid" || *typed.Gold != 12000 || *typed.DamageShare != 20 ||

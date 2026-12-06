@@ -21,9 +21,13 @@ const (
 
 // GameList is the JSON body of GET /api/players/{id}/games, mirrored by
 // web/src/players/api.ts.
+// Offset and Total page the list (docs/players.md, Stats views — item 8):
+// Games are the Total's games from Offset, newest first.
 type GameList struct {
-	View  View      `json:"view"`
-	Games []GameRow `json:"games"`
+	View   View      `json:"view"`
+	Games  []GameRow `json:"games"`
+	Offset int       `json:"offset"`
+	Total  int       `json:"total"`
 }
 
 // GameRow is one game of a player, in one shape for ranked and championship
@@ -137,6 +141,9 @@ func lane(t *Timeline) *GameLane {
 	return l
 }
 
+// ErrInvalidOffset means a game list offset under 0.
+var ErrInvalidOffset = errors.New("stats: invalid offset")
+
 // ErrInvalidLimit means a game list limit outside 1 to MaxGames.
 var ErrInvalidLimit = errors.New("stats: invalid limit")
 
@@ -148,11 +155,14 @@ var ErrInvalidLimit = errors.New("stats: invalid limit")
 // details' champion filter offers it in view and role
 // (ErrTooFewChampionGames otherwise). Like the details, it first derives
 // the player's games not derived yet, for at most detailsSyncTime.
-func BuildGames(ctx context.Context, db *sql.DB, playerID int64, view View, limit int, role league.Position, champion string) (GameList, error) {
+func BuildGames(ctx context.Context, db *sql.DB, playerID int64, view View, limit, offset int, role league.Position, champion string) (GameList, error) {
 	if limit < 1 || limit > MaxGames {
 		return GameList{}, ErrInvalidLimit
 	}
-	out := GameList{View: view, Games: []GameRow{}}
+	if offset < 0 {
+		return GameList{}, ErrInvalidOffset
+	}
+	out := GameList{View: view, Games: []GameRow{}, Offset: offset}
 	var (
 		puuid string
 		f     filter
@@ -178,7 +188,9 @@ func BuildGames(ctx context.Context, db *sql.DB, playerID int64, view View, limi
 		if puuid == "" {
 			return out, nil // no Riot account: no ranked game
 		}
-		out.Games, err = rankedRows(ctx, db, puuid, f, limit)
+		if out.Total, err = rankedTotal(ctx, db, puuid, f); err == nil {
+			out.Games, err = rankedRows(ctx, db, puuid, f, limit, offset)
+		}
 	case League:
 		seasonID, seasonErr := league.CurrentSeasonID(ctx, db)
 		if errors.Is(seasonErr, league.ErrNoSeason) {
@@ -187,7 +199,9 @@ func BuildGames(ctx context.Context, db *sql.DB, playerID int64, view View, limi
 		if seasonErr != nil {
 			return GameList{}, seasonErr
 		}
-		out.Games, err = leagueRows(ctx, db, seasonID, playerID, f, limit)
+		if out.Total, err = leagueTotal(ctx, db, seasonID, playerID, f); err == nil {
+			out.Games, err = leagueRows(ctx, db, seasonID, playerID, f, limit, offset)
+		}
 	}
 	if err != nil {
 		return GameList{}, err
@@ -195,9 +209,19 @@ func BuildGames(ctx context.Context, db *sql.DB, playerID int64, view View, limi
 	return out, nil
 }
 
+// rankedTotal counts an account's usable solo and flex games that f keeps.
+func rankedTotal(ctx context.Context, db *sql.DB, puuid string, f filter) (int, error) {
+	var n int
+	err := db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM card_games cg
+		WHERE cg.puuid = ? AND cg.usable = 1 AND cg.queue_id IN (?, ?)`+f.where("cg"),
+		slices.Concat([]any{puuid, riot.QueueRankedSolo, riot.QueueRankedFlex}, f.args())...).Scan(&n)
+	return n, err
+}
+
 // rankedRows returns an account's latest usable solo and flex games that
-// f keeps.
-func rankedRows(ctx context.Context, db *sql.DB, puuid string, f filter, limit int) ([]GameRow, error) {
+// f keeps, limit of them from offset.
+func rankedRows(ctx context.Context, db *sql.DB, puuid string, f filter, limit, offset int) ([]GameRow, error) {
 	rows, err := db.QueryContext(ctx, `
 		SELECT cg.match_id, cg.queue_id, rm.game_start, rm.game_duration, COALESCE(cg.position, ''),
 			cg.champion_id, cg.champion_name, cg.win, cg.kills, cg.deaths, cg.assists, cg.cs,
@@ -206,7 +230,7 @@ func rankedRows(ctx context.Context, db *sql.DB, puuid string, f filter, limit i
 		JOIN riot_matches rm ON rm.match_id = cg.match_id`+gameJoins+`
 		WHERE cg.puuid = ? AND cg.usable = 1 AND cg.queue_id IN (?, ?)`+f.where("cg")+`
 		ORDER BY rm.game_start DESC, cg.match_id DESC
-		LIMIT ?`, slices.Concat([]any{puuid, riot.QueueRankedSolo, riot.QueueRankedFlex}, f.args(), []any{limit})...)
+		LIMIT ? OFFSET ?`, slices.Concat([]any{puuid, riot.QueueRankedSolo, riot.QueueRankedFlex}, f.args(), []any{limit, offset})...)
 	if err != nil {
 		return nil, fmt.Errorf("load ranked games: %w", err)
 	}
@@ -250,9 +274,20 @@ func rankedRows(ctx context.Context, db *sql.DB, puuid string, f filter, limit i
 	return out, rows.Err()
 }
 
+// leagueTotal counts a player's counting championship games this season
+// that f keeps.
+func leagueTotal(ctx context.Context, db *sql.DB, seasonID, playerID int64, f filter) (int, error) {
+	var n int
+	err := db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM series_game_players sgp`+leagueJoins+`
+		WHERE st.season_id = ? AND sgp.player_id = ?`+leagueCounts+f.where("sgp"),
+		slices.Concat([]any{seasonID, playerID}, f.args())...).Scan(&n)
+	return n, err
+}
+
 // leagueRows returns a player's latest counting championship games this
-// season that f keeps.
-func leagueRows(ctx context.Context, db *sql.DB, seasonID, playerID int64, f filter, limit int) ([]GameRow, error) {
+// season that f keeps, limit of them from offset.
+func leagueRows(ctx context.Context, db *sql.DB, seasonID, playerID int64, f filter, limit, offset int) ([]GameRow, error) {
 	rows, err := db.QueryContext(ctx, `
 		SELECT g.match_id, se.id, g.number, g.played_at, g.duration, sgp.position, sgp.champion_id,
 			g.winner_team_id = sgp.team_id, sgp.kills, sgp.deaths, sgp.assists, sgp.cs, sgp.gold, sgp.damage,
@@ -267,7 +302,7 @@ func leagueRows(ctx context.Context, db *sql.DB, seasonID, playerID int64, f fil
 		LEFT JOIN card_games cg ON cg.match_id = g.match_id AND cg.puuid = sgp.puuid AND cg.usable = 1`+gameJoins+`
 		WHERE st.season_id = ? AND sgp.player_id = ?`+leagueCounts+f.where("sgp")+`
 		ORDER BY g.played_at DESC, g.id DESC
-		LIMIT ?`, slices.Concat([]any{seasonID, playerID}, f.args(), []any{limit})...)
+		LIMIT ? OFFSET ?`, slices.Concat([]any{seasonID, playerID}, f.args(), []any{limit, offset})...)
 	if err != nil {
 		return nil, fmt.Errorf("load championship games: %w", err)
 	}

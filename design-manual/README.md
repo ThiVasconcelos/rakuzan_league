@@ -884,8 +884,11 @@ cell (its divider lines up) with the icon, never squeezed, beside the
 words; the meta line wraps, so the table fits 320px; under the meta
 line, the gold at the game's end against the lane opponent and the
 team's against the other team ("+1,2 mil vs rota · time +4 mil", each
-only when known), then the game's badges (Badges). Never another
-participant's data or a Riot ID read from a stored match.
+only when known), then the game's badges (Badges). Below `md` the rows
+are compact (less vertical padding). Under the table, "Show more (10 of
+312)" (ghost `sm`) appends the next ten; it goes once every game shows,
+and a failure says so beside it. Never another participant's data or a
+Riot ID read from a stored match.
 
 ### Box score
 

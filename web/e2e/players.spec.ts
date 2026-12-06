@@ -317,6 +317,9 @@ async function overlaps(a: Locator, b: Locator) {
 // or a scroller that pans sideways. Empty when all is well.
 // The radar's labels on the card: none covers another, leaves the card or
 // reaches the foot (the stats and "Mais detalhes").
+// A game list's game rows: the day rows head each day's games.
+const gameRows = (table: Locator) => table.locator('tbody tr:not(.game-list__day)')
+
 function radarFaults(card: Locator): Promise<string[]> {
   return card.evaluate((el) => {
     const faults: string[] = []
@@ -493,10 +496,13 @@ test('opens Mais detalhes, folds its groups on phones, and Back closes it', asyn
   await expect(deaths).toHaveAttribute('aria-pressed', 'false')
   await expect(panel.locator('.rift-map__death')).toHaveCount(0)
 
-  // The latest games.
+  // The latest games, grouped by day: three games on three days.
   const games = panel.getByRole('table', { name: 'Últimos jogos, do mais novo ao mais antigo' })
-  await expect(games.getByRole('row')).toHaveCount(4)
+  await expect(gameRows(games)).toHaveCount(3)
+  await expect(games.locator('.game-list__day')).toHaveCount(3)
+  await expect(games.locator('.game-list__day').first()).toContainText('04/12/2026')
   await expect(games).toContainText('5/2/9')
+  await expect(panel.getByRole('button', { name: /^Mostrar mais/ })).toHaveCount(0) // every game shows
   expect(await overflow(page)).toBe(0)
   expect(await panel.locator('.details-panel__body').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
   // At the design's floor the table still fits, its icons square.
@@ -592,7 +598,7 @@ test('filters Mais detalhes by champion, in the URL', async ({ page, request }) 
   await expect(summary).toContainText("Mediana das suas 44 partidas Solo/Duo como Mid com Vel'Koz")
   await expect(panel.getByRole('heading', { name: "Últimas partidas ranqueadas como Mid com Vel'Koz" })).toBeVisible()
   const games = panel.getByRole('table', { name: 'Últimos jogos, do mais novo ao mais antigo' })
-  await expect(games.getByRole('row')).toHaveCount(2)
+  await expect(gameRows(games)).toHaveCount(1)
   await expect(games).toContainText("Vel'Koz")
 
   // The other view keeps a champion it offers, any count; drops one it does not.
@@ -1032,15 +1038,16 @@ test('shows positive badges on game rows and on a headline tile', async ({ page,
   await page.goto(`/jogadores/${id}-pitbull?de=gen&detalhes=ranqueadas`)
   const panel = page.getByRole('dialog', { name: 'Mais detalhes · Pitbull' })
   const games = panel.getByRole('table', { name: 'Últimos jogos, do mais novo ao mais antigo' })
-  const first = games.getByRole('row').nth(1)
+  const rows = gameRows(games)
+  const first = rows.nth(0)
   await expect(first.getByText('Penta')).toHaveAttribute('title', '2 pentakills neste jogo.')
   await expect(first.getByText('1º sangue')).toHaveAttribute('title', 'Participou do primeiro abate do jogo.')
-  await expect(games.getByRole('row').nth(2).locator('.game-list__badges')).toHaveCount(0)
+  await expect(rows.nth(1).locator('.game-list__badges')).toHaveCount(0)
   // End-of-game gold: against the lane and the team's, each only when known.
   await expect(first).toContainText('-1,2 mil vs rota · time +4 mil')
-  await expect(games.getByRole('row').nth(2)).toContainText('time +4 mil')
-  await expect(games.getByRole('row').nth(2)).not.toContainText('vs rota')
-  await expect(games.getByRole('row').nth(3).locator('.game-list__gold')).toHaveCount(0)
+  await expect(rows.nth(1)).toContainText('time +4 mil')
+  await expect(rows.nth(1)).not.toContainText('vs rota')
+  await expect(rows.nth(2).locator('.game-list__gold')).toHaveCount(0)
   await panel.getByRole('button', { name: 'Fechar' }).click()
   // Jungle's gank kills: 2.1 against a typical 1.8, 17% above — a badge; the
   // other tiles stay under 15%.
@@ -1092,4 +1099,30 @@ test('shows who a player queued with, and lets the player choose it', async ({ p
   await expect(choice).toBeChecked()
   expect(sent).toEqual([{ sharesTeammates: true }])
   await expect(block.getByRole('link', { name: 'Gala' })).toBeVisible()
+})
+
+// Pagination (docs/players.md, Stats views — item 8): "show more" appends
+// the next page until every game shows.
+test('shows more games page by page', async ({ page, request }) => {
+  await fakeCards(page)
+  const id = await playerId(request, 'Pitbull')
+  const more = [0, 1].map((i) => ({ ...GAMES.ranked[0], matchId: `BR1_9${i}`, playedAt: `2026-11-2${8 - i}T20:00:00Z`, badges: [] }))
+  const offsets: string[] = []
+  await page.route('**/api/players/*/games?*', (route) => {
+    const url = new URL(route.request().url())
+    if (url.searchParams.get('view') === 'league') return route.fulfill({ json: { view: 'league', games: GAMES.league, offset: 0, total: 2 } })
+    const offset = url.searchParams.get('offset') ?? '0'
+    offsets.push(offset)
+    return route.fulfill({ json: { view: 'ranked', games: offset === '0' ? GAMES.ranked : more, offset: Number(offset), total: 5 } })
+  })
+  await page.goto(`/jogadores/${id}-pitbull?de=gen&detalhes=ranqueadas`)
+  const panel = page.getByRole('dialog', { name: 'Mais detalhes · Pitbull' })
+  const games = panel.getByRole('table', { name: 'Últimos jogos, do mais novo ao mais antigo' })
+  await expect(gameRows(games)).toHaveCount(3)
+  const button = panel.getByRole('button', { name: 'Mostrar mais (3 de 5)' })
+  await button.click()
+  await expect(gameRows(games)).toHaveCount(5)
+  await expect(games.locator('.game-list__day')).toHaveCount(5)
+  await expect(panel.getByRole('button', { name: /^Mostrar mais/ })).toHaveCount(0)
+  expect(offsets).toEqual(['0', '3'])
 })

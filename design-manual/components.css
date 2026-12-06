@@ -4239,6 +4239,31 @@ th[aria-sort="ascending"] .sort-button .icon {
   gap: var(--space-2);
 }
 
+/* A day's row heads its games: muted, the table's own surface. */
+.game-list__day th {
+  padding-top: var(--space-4);
+  color: var(--color-text-muted);
+  font: var(--font-label);
+  text-transform: uppercase;
+}
+
+/* Compact rows on phones: less vertical room per game. */
+@media (max-width: 767px) {
+  .game-list :is(td, tbody th) {
+    padding-block: var(--space-2);
+  }
+}
+
+/* "Show more" under the list, with its failure beside it. */
+.details-panel__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  font: var(--font-small);
+}
+
 /* A long name breaks rather than widen the table past a 320px screen. */
 .game-list__who {
   display: grid;

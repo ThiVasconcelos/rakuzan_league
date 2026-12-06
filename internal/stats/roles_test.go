@@ -117,7 +117,7 @@ func TestRoleViews(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			d, err := BuildDetails(t.Context(), conn, tt.player, tt.view, tt.role, tt.champion)
-			list, listErr := BuildGames(t.Context(), conn, tt.player, tt.view, MaxGames, tt.role, tt.champion)
+			list, listErr := BuildGames(t.Context(), conn, tt.player, tt.view, MaxGames, 0, tt.role, tt.champion)
 			if tt.err != nil {
 				if !errors.Is(err, tt.err) || !errors.Is(listErr, tt.err) {
 					t.Fatalf("errors = %v, %v; want %v from both", err, listErr, tt.err)

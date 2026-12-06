@@ -826,6 +826,8 @@
       "ranked": "Latest ranked games",
       "league": "Championship games"
     },
+    "more": "Show more ({{shown}} of {{total}})",
+    "moreFailed": "Could not load more. Try again.",
     "titleChampion": {
       "ranked": "Latest ranked games as {{position}} on {{champion}}",
       "league": "Championship games as {{position}} on {{champion}}"

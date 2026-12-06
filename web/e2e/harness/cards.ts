@@ -559,7 +559,7 @@ export async function fakeCards(page: Page, { overall = OVERALL, league = true, 
   })
   await page.route('**/api/players/*/games?*', (route) => {
     const view = new URL(route.request().url()).searchParams.get('view') === 'league' ? 'league' : 'ranked'
-    return route.fulfill({ json: { view, games: GAMES[view] } })
+    return route.fulfill({ json: { view, games: GAMES[view], offset: 0, total: GAMES[view].length } })
   })
   await page.route('**/api/players/*/champions?*', (route) => {
     const url = route.request().url()

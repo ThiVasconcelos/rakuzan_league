@@ -516,11 +516,27 @@ const details = store<string, Details>((k) => {
   const [id, q] = query(k)
   return getJSON<Details>(at(`/api/players/${id}/details`, q))
 })
-const games = store<string, GameRow[]>((k) => {
+// The first page of a game list, with how many games there are in all
+// (docs/players.md, Stats views — item 8).
+export interface GamesPage {
+  games: GameRow[]
+  offset: number
+  total: number
+}
+
+const games = store<string, GamesPage>((k) => {
   const [id, q] = query(k)
   q.set('limit', String(GAMES_SHOWN))
-  return getJSON<{ games: GameRow[] }>(at(`/api/players/${id}/games`, q)).then((b) => b.games)
+  return getJSON<GamesPage>(at(`/api/players/${id}/games`, q))
 })
+
+// The next page of a list, from offset: what "show more" appends.
+export function fetchMoreGames(id: number, view: View, role: string, champion: string, offset: number): Promise<GamesPage> {
+  const [, q] = query(key(id, role, view, champion))
+  q.set('limit', String(GAMES_SHOWN))
+  q.set('offset', String(offset))
+  return getJSON<GamesPage>(at(`/api/players/${id}/games`, q))
+}
 const championTables = store<string, ChampionTable>((k) => {
   const [id, q] = query(k)
   return getJSON<ChampionTable>(at(`/api/players/${id}/champions`, q))
@@ -670,7 +686,7 @@ export function useDetails(id: number, view: View, role = '', champion = ''): [L
   return useLoadable(key(id, role, view, champion), details)
 }
 
-export function useGames(id: number, view: View, role = '', champion = ''): [Loadable<GameRow[]>, () => void] {
+export function useGames(id: number, view: View, role = '', champion = ''): [Loadable<GamesPage>, () => void] {
   return useLoadable(key(id, role, view, champion), games)
 }
 
