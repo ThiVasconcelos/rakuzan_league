@@ -342,6 +342,7 @@
       "player": {
         "edit": "editou o jogador",
         "refresh": "atualizou os dados da Riot",
+        "link": "vinculou uma conta do Discord a",
         "unlink": "desvinculou uma conta do Discord de",
         "approve": "aprovou o free agent",
         "reject": "recusou o free agent"
@@ -620,6 +621,14 @@
     "confirmGrant": "Tornar {{name}} admin? Vai poder fazer tudo o que você faz.",
     "confirmRevoke": "Tirar o admin de {{name}}? Vale na hora.",
     "confirmUnlink": "Desvincular {{name}} de {{nickname}}?",
+    "link": "Vincular a jogador",
+    "linkLabel": "Vincular {{name}} a um jogador",
+    "confirmLink": "Vincular {{name}} a qual jogador?",
+    "linkPick": "Jogador",
+    "linkChoose": "Escolha o jogador",
+    "linkFreeAgent": "free agent",
+    "linkWhat": "Vale na hora, sem {{name}} precisar reivindicar. Só aparecem jogadores da temporada ainda sem conta vinculada.",
+    "linked": "{{name}} vinculado a {{nickname}}.",
     "confirm": "Confirmar",
     "granted": "{{name}} agora é admin.",
     "revoked": "{{name}} não é mais admin."

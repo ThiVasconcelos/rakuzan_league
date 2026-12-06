@@ -403,6 +403,76 @@ func linkUser(ctx context.Context, tx *sql.Tx, userID, playerID int64) error {
 	return changed(res, ErrPlayerLinked)
 }
 
+// Link links the user to a player of the season by an admin's hand, with no
+// claim from the user (the user, 2026-12-06: "vincular sem o cara precisar
+// reivindicar"): the user's pending claim on that player, if any, becomes
+// approved; every other pending claim on the player, and the user's on
+// other players, is rejected. Returns both for the audit entry.
+func (s *Service) Link(ctx context.Context, adminID, userID, playerID int64) (UserRef, PlayerRef, error) {
+	season, err := league.CurrentSeasonID(ctx, s.db)
+	if errors.Is(err, league.ErrNoSeason) {
+		return UserRef{}, PlayerRef{}, ErrNotClaimable
+	}
+	if err != nil {
+		return UserRef{}, PlayerRef{}, err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return UserRef{}, PlayerRef{}, err
+	}
+	defer tx.Rollback()
+	u := UserRef{ID: userID}
+	err = tx.QueryRowContext(ctx, `SELECT discord_id, name FROM users WHERE id = ?`, userID).Scan(&u.DiscordID, &u.Name)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return UserRef{}, PlayerRef{}, ErrUserNotFound
+	case err != nil:
+		return UserRef{}, PlayerRef{}, err
+	}
+	var (
+		p         = PlayerRef{ID: playerID}
+		riotID    sql.NullString
+		holder    sql.NullInt64
+		claimable bool
+	)
+	err = tx.QueryRowContext(ctx, `
+		SELECT p.nickname, p.riot_game_name || '#' || p.riot_tag_line, p.user_id, EXISTS (
+			SELECT 1 FROM roster_entries r JOIN teams t ON t.id = r.team_id
+			WHERE r.player_id = p.id AND r.status = 'approved' AND t.season_id = ?1)
+		OR EXISTS (
+			SELECT 1 FROM free_agents f WHERE f.player_id = p.id AND f.status = 'approved' AND f.season_id = ?1)
+		FROM players p WHERE p.id = ?2`, season, playerID).Scan(&p.Nickname, &riotID, &holder, &claimable)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return UserRef{}, PlayerRef{}, ErrPlayerNotFound
+	case err != nil:
+		return UserRef{}, PlayerRef{}, err
+	case holder.Valid:
+		return UserRef{}, PlayerRef{}, ErrPlayerLinked
+	case !claimable:
+		return UserRef{}, PlayerRef{}, ErrNotClaimable
+	}
+	if err := linkUser(ctx, tx, userID, playerID); err != nil {
+		return UserRef{}, PlayerRef{}, err
+	}
+	at := instant(s.now())
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE player_claims SET status = 'approved', method = ?, decided_at = ?, decided_by = ?
+		WHERE user_id = ? AND player_id = ? AND status = 'pending'`, MethodAdmin, at, adminID, userID, playerID); err != nil {
+		return UserRef{}, PlayerRef{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE player_claims SET status = 'rejected', decided_at = ?, decided_by = ?
+		WHERE (player_id = ? OR user_id = ?) AND status = 'pending'`, at, adminID, playerID, userID); err != nil {
+		return UserRef{}, PlayerRef{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return UserRef{}, PlayerRef{}, err
+	}
+	p.RiotID = nullable(riotID)
+	return u, p, nil
+}
+
 // Unlink frees the player from the user linked to it, decided by an admin,
 // and returns both. Only the link goes: the player keeps their roster entry,
 // president role, free agent registration, wallet and card, and can be

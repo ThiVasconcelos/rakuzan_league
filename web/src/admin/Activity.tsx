@@ -28,7 +28,8 @@ const ACTIONS = [
   'proposal.reject',
   'player.edit',
   'player.refresh',
-  'player.unlink', // accounts.go
+  'player.link', // accounts.go
+  'player.unlink',
   'player.approve',
   'player.reject',
   'claim.approve',

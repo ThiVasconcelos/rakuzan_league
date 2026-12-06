@@ -1396,7 +1396,11 @@ here, never inline on public pages.
 - **Activity (`.audit`):** the latest panel writes, newest first: when
   (tabular), who, what in a sentence, and on what.
 - **Admins (admin):** one line on where admins come from (and that
-  anyone linked to a player is unlinked here too), then two
+  anyone linked to a player is unlinked here too — and anyone not linked
+  can be linked by hand: "Vincular a jogador" (ghost, `sm`) opens, in the
+  row, a select of the season's unclaimed players ("Nick · TAG" or "Nick
+  · free agent") with a hint, Confirm (primary) disabled until one is
+  chosen — the user, 2026-12-06), then two
   groups of `.request` rows, each led by the person's Discord avatar
   (`.request__avatar`, a `--tag-md` circle; the name is the row's title,
   so the image is `alt=""`). *Current admins*: a root admin carries a

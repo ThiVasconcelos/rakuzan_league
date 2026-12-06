@@ -612,3 +612,48 @@ func TestClaimWithRiotID(t *testing.T) {
 		t.Errorf("with an account: %+v, %v", c, err)
 	}
 }
+
+// An admin links a user to a player with no claim: the user's own pending
+// claim on the player is approved, rivals and the user's other claims
+// rejected; a linked player or user, an unknown user and a player off the
+// season's list are refused.
+func TestLink(t *testing.T) {
+	f := newFixture(t, true)
+	koba, hugo := f.player("Koba"), f.player("Hugo")
+	rival, err := f.s.CreateClaim(t.Context(), other, koba, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, err := f.s.CreateClaim(t.Context(), nelly, koba, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, p, err := f.s.Link(t.Context(), admin, nelly, koba)
+	if err != nil || u.Name != "Nelly" || p.Nickname != "Koba" || f.linkedTo(koba) != nelly {
+		t.Fatalf("Link() = %+v, %+v, %v", u, p, err)
+	}
+	if got := f.value(`SELECT status || '/' || method FROM player_claims WHERE id = ?`, own.ID); got != "approved/admin" {
+		t.Errorf("own claim = %v", got)
+	}
+	if got := f.value(`SELECT status FROM player_claims WHERE id = ?`, rival.ID); got != "rejected" {
+		t.Errorf("rival claim = %v", got)
+	}
+	for _, tt := range []struct {
+		name           string
+		userID, player int64
+		want           error
+	}{
+		{"player linked", other, koba, ErrPlayerLinked},
+		{"user linked", nelly, hugo, ErrUserLinked},
+		{"unknown user", 99, hugo, ErrUserNotFound},
+		{"unknown player", other, 9999, ErrPlayerNotFound},
+	} {
+		if _, _, err := f.s.Link(t.Context(), admin, tt.userID, tt.player); !errors.Is(err, tt.want) {
+			t.Errorf("%s: Link() = %v, want %v", tt.name, err, tt.want)
+		}
+	}
+	retired := f.freePlayer("Retired", "retired", "old")
+	if _, _, err := f.s.Link(t.Context(), admin, other, retired); !errors.Is(err, ErrNotClaimable) {
+		t.Errorf("off the season: Link() = %v, want %v", err, ErrNotClaimable)
+	}
+}

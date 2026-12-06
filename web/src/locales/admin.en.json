@@ -342,6 +342,7 @@
       "player": {
         "edit": "edited the player",
         "refresh": "refreshed the Riot data",
+        "link": "linked a Discord account to",
         "unlink": "unlinked a Discord account from",
         "approve": "approved the free agent",
         "reject": "rejected the free agent"
@@ -620,6 +621,14 @@
     "confirmGrant": "Make {{name}} an admin? They can do everything you can.",
     "confirmRevoke": "Revoke admin from {{name}}? It takes effect at once.",
     "confirmUnlink": "Unlink {{name}} from {{nickname}}?",
+    "link": "Link to a player",
+    "linkLabel": "Link {{name}} to a player",
+    "confirmLink": "Link {{name}} to which player?",
+    "linkPick": "Player",
+    "linkChoose": "Choose the player",
+    "linkFreeAgent": "free agent",
+    "linkWhat": "Takes effect at once, with no claim from {{name}}. Only the season's players with no account linked are listed.",
+    "linked": "{{name}} linked to {{nickname}}.",
     "confirm": "Confirm",
     "granted": "{{name}} is now an admin.",
     "revoked": "{{name}} is no longer an admin."

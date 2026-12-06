@@ -50,6 +50,7 @@ var (
 	ErrPlayerLinked     = errors.New("accounts: player already linked to another user")
 	ErrNotLinked        = errors.New("accounts: player not linked to a user")
 	ErrUserLinked       = errors.New("accounts: user already linked to a player")
+	ErrUserNotFound     = errors.New("accounts: user not found")
 	ErrClaimPending     = errors.New("accounts: user already has a pending claim")
 	ErrNoRiotAccount    = errors.New("accounts: player has no Riot account linked")
 	ErrNoChallenge      = errors.New("accounts: no icon challenge requested")

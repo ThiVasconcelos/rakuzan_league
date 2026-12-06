@@ -34,6 +34,7 @@ var accountErrors = []struct {
 	{accounts.ErrPlayerLinked, http.StatusConflict, "player_linked"},
 	{accounts.ErrNotLinked, http.StatusConflict, "not_linked"},
 	{accounts.ErrUserLinked, http.StatusConflict, "user_linked"},
+	{accounts.ErrUserNotFound, http.StatusNotFound, "user_not_found"},
 	{accounts.ErrClaimPending, http.StatusConflict, "claim_pending"},
 	{accounts.ErrNoRiotAccount, http.StatusConflict, "no_riot_account"},
 	{accounts.ErrNoChallenge, http.StatusConflict, "no_icon_challenge"},
@@ -73,6 +74,7 @@ func (s *server) accountRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/free-agents", s.requireUser(s.registerFreeAgent))
 	mux.HandleFunc("POST /api/team-applications", s.requireUser(s.applyTeam))
 	mux.HandleFunc("GET /api/me/requests", s.requireUser(s.myRequests))
+	mux.HandleFunc("PUT /api/admin/players/{id}/link", s.requireAdmin(s.linkPlayer))
 	mux.HandleFunc("DELETE /api/admin/players/{id}/link", s.requireAdmin(s.unlinkPlayer))
 }
 
@@ -153,6 +155,29 @@ func (s *server) applyTeam(w http.ResponseWriter, r *http.Request) {
 	u, _ := auth.UserFrom(r.Context())
 	app, err := s.accounts.ApplyTeam(r.Context(), u.ID, body.Tag, body.Name, body.Color, body.Players)
 	s.writeAccounts(w, http.StatusCreated, app, err)
+}
+
+// linkPlayer links a Discord user to a player by the admin's hand,
+// {"userId": 7}, with no claim from the user. Audited like an unlink: who
+// linked whom, to which player.
+func (s *server) linkPlayer(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id", codeInvalidPlayerID)
+	if !ok {
+		return
+	}
+	var body struct {
+		UserID int64 `json:"userId"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	u, _ := auth.UserFrom(r.Context())
+	user, player, err := s.accounts.Link(r.Context(), u.ID, body.UserID, id)
+	if err == nil {
+		s.audit(r, "player.link", fmt.Sprintf("user:%d", user.ID),
+			map[string]any{"name": user.Name, "player": player.ID, "nickname": player.Nickname})
+	}
+	s.writeAccounts(w, http.StatusNoContent, nil, err)
 }
 
 // unlinkPlayer frees a player from the Discord user linked to it, so the

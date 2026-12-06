@@ -345,6 +345,9 @@ in with Discord and claims their player ("this is me"). Two ways to
 complete the claim:
 
 1. **Admin approval** — the claim stays pending until an admin approves it.
+   An admin may also link a signed-in Discord user to a player directly,
+   with no claim from them (Admins tab, "Vincular a jogador"; the user,
+   2026-12-06): same rules as a claim, effective at once.
 2. **Profile icon check** — no admin needed. The site picks one of the
    free starter profile icons at random; the player sets it in the League
    client and presses "verify"; the server reads the account's current

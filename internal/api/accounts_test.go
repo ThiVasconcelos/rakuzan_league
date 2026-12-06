@@ -420,3 +420,36 @@ func TestPlayerSettings(t *testing.T) {
 		t.Errorf("unknown field: %d %v", status, body)
 	}
 }
+
+// TestLinkPlayer: an admin links a user to a player with no claim; the audit
+// log names who linked whom.
+func TestLinkPlayer(t *testing.T) {
+	h := newAdminHarness(t)
+	koba := h.playerID("Koba")
+	path := "/api/admin/players/" + itoa(koba) + "/link"
+	if status, body := h.send(http.MethodPut, path, `{"userId": 2}`, h.other); status != http.StatusForbidden {
+		t.Fatalf("as a user: PUT %s = %d %v", path, status, body)
+	}
+	if status, body := h.send(http.MethodPut, path, `{"userId": 99}`, h.nelly); status != http.StatusNotFound || body["error"] != "user_not_found" {
+		t.Fatalf("unknown user: PUT %s = %d %v", path, status, body)
+	}
+	if status, body := h.send(http.MethodPut, path, `{"userId": 2}`, h.nelly); status != http.StatusNoContent {
+		t.Fatalf("PUT %s = %d %v", path, status, body)
+	}
+	if status, body := h.send(http.MethodPut, path, `{"userId": 2}`, h.nelly); status != http.StatusConflict || body["error"] != "player_linked" {
+		t.Fatalf("again: PUT %s = %d %v", path, status, body)
+	}
+	_, me := h.send(http.MethodGet, "/api/me", "", h.other)
+	if p, _ := me["player"].(map[string]any); p == nil || p["nickname"] != "Koba" {
+		t.Errorf("other's player = %v, want Koba", me["player"])
+	}
+	_, log := h.send(http.MethodGet, "/api/admin/audit", "", h.nelly)
+	entries, _ := log["entries"].([]any)
+	if len(entries) == 0 {
+		t.Fatalf("audit = %v", log)
+	}
+	first := entries[0].(map[string]any)
+	if first["action"] != "player.link" || first["subject"] != "user:2" {
+		t.Errorf("first audit entry = %v", first)
+	}
+}

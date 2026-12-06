@@ -265,6 +265,7 @@ export const admin = {
   editPlayer: (playerId: number, nickname: string, riotId: string) =>
     call<void>('PATCH', `/api/admin/players/${playerId}`, { nickname, riotId }),
   refresh: (playerId: number) => call<Refreshed>('POST', `/api/admin/players/${playerId}/refresh`),
+  link: (playerId: number, userId: number) => call<void>('PUT', `/api/admin/players/${playerId}/link`, { userId }), // accounts.go
   unlink: (playerId: number) => call<void>('DELETE', `/api/admin/players/${playerId}/link`), // accounts.go
   members: () => call<{ users: Member[] }>('GET', '/api/admin/admins').then((r) => r.users),
   grant: (userId: number) => call<void>('PUT', `/api/admin/admins/${userId}`),

@@ -883,7 +883,7 @@ test('grants and revokes admins', async ({ page }) => {
   const root = current.locator('.request').first()
   await expect(root).toContainText('Raiz')
   await expect(root).toContainText('Você')
-  await expect(root.getByRole('button')).toHaveCount(0)
+  await expect(root.getByRole('button')).toHaveText(['Vincular a jogador']) // never a revoke
   await expect(current.locator('.request').filter({ hasText: 'Koba' })).toContainText('Feito admin por Admin')
   await expect(current.getByRole('link', { name: 'Koba' })).toHaveAttribute('href', '/jogadores/30-koba')
   expect(await overflow(page)).toBe(0)
@@ -921,7 +921,27 @@ test('grants and revokes admins', async ({ page }) => {
   await expect(page.getByText('Koba não é mais admin.')).toBeVisible()
   await expect(add.getByRole('button', { name: 'Tornar Koba admin' })).toBeVisible()
 
-  expect(sent.map((s) => s.call)).toEqual(['PUT /api/admin/admins/4', 'PUT /api/admin/admins/5', 'DELETE /api/admin/admins/3'])
+  // Linking someone to a player with no claim: a picker of the season's
+  // unclaimed players; Confirm waits for a choice.
+  const bigode = add.locator('.request').filter({ hasText: 'João Bigode' })
+  await bigode.getByRole('button', { name: 'Cancelar' }).click() // the refused grant's question is still open
+  await bigode.getByRole('button', { name: 'Vincular João Bigode a um jogador' }).click()
+  await expect(bigode.getByText('Vincular João Bigode a qual jogador?')).toBeVisible()
+  const confirmLink = bigode.getByRole('button', { name: 'Confirmar' })
+  await expect(confirmLink).toBeDisabled()
+  const picker = bigode.getByRole('combobox', { name: 'Jogador' })
+  await picker.selectOption({ label: 'Hugo · GEN' })
+  const hugoId = Number(await picker.inputValue())
+  await confirmLink.click()
+  await expect(page.getByText('João Bigode vinculado a Hugo.')).toBeVisible()
+  expect(sent.at(-1)).toEqual({ call: `PUT /api/admin/players/${hugoId}/link`, body: { userId: 5 } })
+
+  expect(sent.map((s) => s.call)).toEqual([
+    'PUT /api/admin/admins/4',
+    'PUT /api/admin/admins/5',
+    'DELETE /api/admin/admins/3',
+    `PUT /api/admin/players/${hugoId}/link`,
+  ])
   expect(await overflow(page)).toBe(0)
 })
 
