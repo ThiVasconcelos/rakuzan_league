@@ -495,6 +495,24 @@ test('opens Mais detalhes, folds its groups on phones, and Back closes it', asyn
   await deaths.click()
   await expect(deaths).toHaveAttribute('aria-pressed', 'false')
   await expect(panel.locator('.rift-map__death')).toHaveCount(0)
+  // The minute range: up to minute 10 keeps two kills and no death.
+  const range = panel.getByRole('group', { name: 'Minutos do jogo' })
+  await expect(range).toContainText('Do minuto 0 ao 25: 6 marcas')
+  await range.getByLabel('Até').fill('10')
+  await expect(range).toContainText('Do minuto 0 ao 10: 2 marcas')
+  await expect(panel.getByRole('button', { name: '2 abates' })).toBeVisible()
+  await expect(panel.getByRole('button', { name: '0 mortes' })).toBeVisible()
+  await expect(zones.getByRole('row', { name: /Rio/ })).toHaveCount(0)
+  await range.getByLabel('Até').fill('25')
+  await expect(range).toContainText('Do minuto 0 ao 25: 6 marcas')
+  // The heat map: cells in place of the marks, one layer per kind shown.
+  const heatSwitch = panel.getByRole('checkbox', { name: 'Mapa de calor' })
+  await heatSwitch.check()
+  await expect(panel.locator('.rift-map__kill')).toHaveCount(0)
+  await expect(panel.locator('.rift-map__heat--kills rect')).toHaveCount(3)
+  await expect(panel.locator('.rift-map__heat--deaths')).toHaveCount(0) // deaths are toggled off above
+  await heatSwitch.uncheck()
+  await expect(panel.locator('.rift-map__kill')).toHaveCount(3)
 
   // The latest games, grouped by day: three games on three days.
   const games = panel.getByRole('table', { name: 'Últimos jogos, do mais novo ao mais antigo' })

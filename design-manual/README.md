@@ -625,8 +625,16 @@ marks, recessive grid.
   whichever the sign — a deficit is not shamed with red.
 - **Rift map:** our own marks over Data Dragon's minimap, by shape — kill
   a filled circle with a dark ring, death a light cross with a dark halo,
-  assist a ring —, each kind toggled from the legend; a table counts them
-  by zone (the text alternative).
+  assist a ring —, each kind toggled from the legend, and a minute range
+  (`.rift-map__range`: two native sliders, "From" and "To", 0 to the last
+  mark's minute, their values beside them, the ends never crossing, and a
+  live line "Minute 0 to 25: 6 marks") narrowing every kind, the legend's
+  counts and the table; a "Heat map" checkbox (the user, 2026-12-06)
+  turns the marks into a 24 × 24 grid of blurred cells, one layer per
+  kind shown in its color — kills `--color-series-1`, deaths
+  `--color-danger`, assists `--color-series-2` —, each cell's opacity its
+  share of the densest cell; a table counts them by zone (the text
+  alternative).
 - Tooltips enhance, never gate: every value is also in text or a table.
 
 ### Role views

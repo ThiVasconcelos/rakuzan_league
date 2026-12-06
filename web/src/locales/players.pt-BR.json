@@ -795,11 +795,15 @@
     "mapTip": "Cada marca é um abate (círculo), uma morte (x) ou uma assistência (anel) nos jogos com linha do tempo. A tabela conta por região do mapa.",
     "noPoints": "Nenhum abate, morte ou assistência nesses jogos.",
     "mapShow": "Mostrar no mapa",
+    "heat": "Mapa de calor",
     "kind": {
+      "kills_zero": "0 abates",
       "kills_one": "{{count}} abate",
       "kills_other": "{{count}} abates",
+      "deaths_zero": "0 mortes",
       "deaths_one": "{{count}} morte",
       "deaths_other": "{{count}} mortes",
+      "assists_zero": "0 assistências",
       "assists_one": "{{count}} assistência",
       "assists_other": "{{count}} assistências"
     },
@@ -807,6 +811,14 @@
       "kills": "Abates",
       "deaths": "Mortes",
       "assists": "Assist."
+    },
+    "range": {
+      "label": "Minutos do jogo",
+      "from": "De",
+      "to": "Até",
+      "shown_zero": "Do minuto {{from}} ao {{to}}: nenhuma marca",
+      "shown_one": "Do minuto {{from}} ao {{to}}: {{count}} marca",
+      "shown_other": "Do minuto {{from}} ao {{to}}: {{count}} marcas"
     },
     "zones": "Por região do mapa",
     "zone": "Região",

@@ -4134,6 +4134,62 @@ th[aria-sort="ascending"] .sort-button .icon {
   min-width: 0;
 }
 
+/* The minute range: two native sliders (from, to) with their values, and
+   a live line saying what the range holds. */
+.rift-map__range {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.rift-map__range-label {
+  font: var(--font-label);
+}
+
+.rift-map__range label {
+  display: grid;
+  grid-template-columns: var(--space-8) minmax(0, var(--zoom-max)) auto;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--font-small);
+}
+
+.rift-map__range input {
+  width: 100%;
+  height: var(--control-height-sm);
+  accent-color: var(--color-accent);
+}
+
+.rift-map__range output {
+  font-variant-numeric: tabular-nums;
+}
+
+.rift-map__range-shown {
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+/* The heat map: one color per kind (the marks' own), the cell's opacity
+   its share of the densest cell; the switch sits above the legend. */
+.rift-map__heat--kills {
+  fill: var(--color-series-1);
+}
+
+.rift-map__heat--deaths {
+  fill: var(--color-danger);
+}
+
+.rift-map__heat--assists {
+  fill: var(--color-series-2);
+}
+
+.rift-map__heat-switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--font-small);
+}
+
 .rift-map__keys {
   display: flex;
   flex-wrap: wrap;

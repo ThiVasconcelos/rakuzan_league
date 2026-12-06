@@ -204,6 +204,8 @@ function LaneDiff({ rows }: { rows: TimelineData['laneDiff'] }) {
 }
 
 const KINDS = ['kills', 'deaths', 'assists'] as const
+// The heat map's grid, cells per side of the minimap.
+const HEAT_CELLS = 24
 type Kind = (typeof KINDS)[number]
 
 // Summoner's Rift zones in image space (x right, y down; blue base bottom
@@ -225,16 +227,41 @@ function zoneOf(x: number, y: number): Zone {
 
 // Where the player killed, died and assisted, on the minimap: our own marks
 // over Data Dragon's map11.png (a circle, a cross, a ring), each kind
-// toggled from the legend; a table counts them by zone.
-function RiftMap({ points }: { points: TimelineData['points'] }) {
+// toggled from the legend, a minute range narrowing all of them
+// (docs/players.md, Stats views — item 11); a table counts them by zone.
+function RiftMap({ points: all }: { points: TimelineData['points'] }) {
   const { t } = useTranslation('players')
   const titleId = useId()
+  const rangeId = useId()
   const [hidden, setHidden] = useState<Kind[]>([])
+  const last = Math.max(1, ...KINDS.flatMap((k) => all[k].map(([, , minute]) => Math.ceil(minute))))
+  const [range, setRange] = useState<[number, number]>([0, last])
+  const [from, to] = [Math.min(range[0], last), Math.min(range[1], last)]
+  const points = Object.fromEntries(KINDS.map((k) => [k, all[k].filter(([, , minute]) => minute >= from && minute <= to)])) as TimelineData['points']
   const counts = ZONES.map((zone) => ({
     zone,
     ...(Object.fromEntries(KINDS.map((k) => [k, points[k].filter(([x, y]) => zoneOf(x, y) === zone).length])) as Record<Kind, number>),
   })).filter((row) => KINDS.some((k) => row[k] > 0))
-  const total = KINDS.reduce((n, k) => n + points[k].length, 0)
+  const total = KINDS.reduce((n, k) => n + all[k].length, 0)
+  const shown = KINDS.reduce((n, k) => n + points[k].length, 0)
+  // The two ends never cross: moving one past the other drags it along.
+  const setFrom = (v: number) => setRange([v, Math.max(v, to)])
+  const setTo = (v: number) => setRange([Math.min(from, v), v])
+  // The heat map (the user, 2026-12-06): the marks become cells of a
+  // HEAT_CELLS² grid, each kind in its color, its opacity the cell's share
+  // of the densest cell among the kinds shown; a blur softens the grid.
+  const [heat, setHeat] = useState(false)
+  const visible = KINDS.filter((k) => !hidden.includes(k))
+  const cells = (kind: Kind) => {
+    const grid = new Map<number, number>()
+    for (const [x, y] of points[kind]) {
+      const cell = Math.min(HEAT_CELLS - 1, Math.floor(y * HEAT_CELLS)) * HEAT_CELLS + Math.min(HEAT_CELLS - 1, Math.floor(x * HEAT_CELLS))
+      grid.set(cell, (grid.get(cell) ?? 0) + 1)
+    }
+    return grid
+  }
+  const grids = Object.fromEntries(visible.map((k) => [k, cells(k)])) as Partial<Record<Kind, Map<number, number>>>
+  const densest = Math.max(1, ...visible.flatMap((k) => [...(grids[k]?.values() ?? [])]))
 
   const mark = (kind: Kind, [x, y]: MapPoint, i: number) => {
     const cx = x * 100
@@ -264,12 +291,52 @@ function RiftMap({ points }: { points: TimelineData['points'] }) {
           <div className="rift-map__frame">
             <img src={riftMap()} alt="" loading="lazy" onError={hideOnError} />
             <svg viewBox="0 0 100 100" aria-hidden="true">
-              {KINDS.filter((k) => !hidden.includes(k)).map((k) => (
-                <g key={k}>{points[k].map((p, i) => mark(k, p, i))}</g>
-              ))}
+              <defs>
+                <filter id={`${rangeId}blur`} x="-10%" y="-10%" width="120%" height="120%">
+                  <feGaussianBlur stdDeviation="2" />
+                </filter>
+              </defs>
+              {heat
+                ? visible.map((k) => (
+                    <g key={k} className={`rift-map__heat rift-map__heat--${k}`} filter={`url(#${rangeId}blur)`}>
+                      {[...(grids[k] ?? [])].map(([cell, n]) => (
+                        <rect
+                          key={cell}
+                          x={(cell % HEAT_CELLS) * (100 / HEAT_CELLS)}
+                          y={Math.floor(cell / HEAT_CELLS) * (100 / HEAT_CELLS)}
+                          width={100 / HEAT_CELLS}
+                          height={100 / HEAT_CELLS}
+                          fillOpacity={0.3 + (0.7 * n) / densest}
+                        />
+                      ))}
+                    </g>
+                  ))
+                : visible.map((k) => <g key={k}>{points[k].map((p, i) => mark(k, p, i))}</g>)}
             </svg>
           </div>
           <div className="rift-map__side">
+            <div className="rift-map__range" role="group" aria-labelledby={`${rangeId}label`}>
+              <span className="rift-map__range-label" id={`${rangeId}label`}>
+                {t('timeline.range.label')}
+              </span>
+              <label>
+                <span>{t('timeline.range.from')}</span>
+                <input type="range" min={0} max={last} step={1} value={from} onChange={(e) => setFrom(Number(e.target.value))} />
+                <output>{from}</output>
+              </label>
+              <label>
+                <span>{t('timeline.range.to')}</span>
+                <input type="range" min={0} max={last} step={1} value={to} onChange={(e) => setTo(Number(e.target.value))} />
+                <output>{to}</output>
+              </label>
+              <p className="rift-map__range-shown" aria-live="polite">
+                {t('timeline.range.shown', { from, to, count: shown })}
+              </p>
+            </div>
+            <label className="rift-map__heat-switch">
+              <input type="checkbox" checked={heat} onChange={(e) => setHeat(e.target.checked)} />
+              <span>{t('timeline.heat')}</span>
+            </label>
             <div className="rift-map__keys" role="group" aria-label={t('timeline.mapShow')}>
               {KINDS.map((k) => (
                 <button

@@ -795,11 +795,15 @@
     "mapTip": "Each mark is a kill (circle), a death (cross) or an assist (ring) in the games with a timeline. The table counts them by map zone.",
     "noPoints": "No kills, deaths or assists in these games.",
     "mapShow": "Show on the map",
+    "heat": "Heat map",
     "kind": {
+      "kills_zero": "0 kills",
       "kills_one": "{{count}} kill",
       "kills_other": "{{count}} kills",
+      "deaths_zero": "0 deaths",
       "deaths_one": "{{count}} death",
       "deaths_other": "{{count}} deaths",
+      "assists_zero": "0 assists",
       "assists_one": "{{count}} assist",
       "assists_other": "{{count}} assists"
     },
@@ -807,6 +811,14 @@
       "kills": "Kills",
       "deaths": "Deaths",
       "assists": "Assists"
+    },
+    "range": {
+      "label": "Game minutes",
+      "from": "From",
+      "to": "To",
+      "shown_zero": "Minute {{from}} to {{to}}: no mark",
+      "shown_one": "Minute {{from}} to {{to}}: {{count}} mark",
+      "shown_other": "Minute {{from}} to {{to}}: {{count}} marks"
     },
     "zones": "By map zone",
     "zone": "Zone",

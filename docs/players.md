@@ -337,7 +337,13 @@ each follows the role strip and the ranked × championship split.
    page).
 10. **Championship stats by role and the championship champion meta:**
     neutral order (by name or by games, never "worst").
-11. **Minute control on the kills/deaths map:** a time range filter.
+11. **Minute control on the kills/deaths map** — **built 2026-12-06**: a
+    minute range (two sliders, from and to) narrowing the map's marks,
+    the legend's counts and the zone table (design-manual → Data viz,
+    Rift map); the points already carried their minute. Plus a heat map
+    switch (the user, 2026-12-06): kills, deaths and assists as blurred
+    density cells in their own colors, following the legend's toggles and
+    the minute range.
 12. **Ranked lane matchups by champion:** opponent champions faced in
     lane with 5+ games, W-L and n, never sorted by win rate (an explicit
     exception to showing an opponent's champion; no opponent names).
