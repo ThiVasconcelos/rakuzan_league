@@ -78,6 +78,15 @@ export function GameList({ games, timeZone }: { games: GameRow[]; timeZone?: str
                     {' · '}
                     {formatValue(g.duration, 'seconds', lng)}
                   </span>
+                  {g.badges.length > 0 && (
+                    <span className="game-list__badges">
+                      {g.badges.map((b) => (
+                        <span key={b.key} className="chip chip--gold" title={t(`badge.game.${b.key}.tip`, { count: b.value })}>
+                          {t(`badge.game.${b.key}.label`)}
+                        </span>
+                      ))}
+                    </span>
+                  )}
                 </span>
               </span>
             </th>

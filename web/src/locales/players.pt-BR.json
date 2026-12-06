@@ -8,6 +8,31 @@
     "roles": "Funções",
     "records": "Recordes"
   },
+  "badge": {
+    "game": {
+      "deathless": { "label": "Sem mortes", "tip": "Terminou o jogo sem morrer." },
+      "pentakill": { "label": "Penta", "tip_one": "{{count}} pentakill neste jogo.", "tip_other": "{{count}} pentakills neste jogo." },
+      "perfectGame": { "label": "Perfeito", "tip": "Jogo perfeito segundo a Riot: sem mortes e com participação alta." },
+      "objectiveSteal": { "label": "Roubo", "tip_one": "{{count}} objetivo roubado neste jogo.", "tip_other": "{{count}} objetivos roubados neste jogo." },
+      "firstBlood": { "label": "1º sangue", "tip": "Participou do primeiro abate do jogo." }
+    },
+    "tile": {
+      "tip": "{{name}}: {{value}} · típico {{reference}}",
+      "laningLead": "Dono da rota",
+      "csPerMin": "Farmador",
+      "damageShare": "Carregador",
+      "maxCsLead": "Rei do CS",
+      "killParticipation": "Sempre presente",
+      "epicShare": "Caçador de objetivos",
+      "gankKills": "Gankador",
+      "damagePerMin": "Dano puro",
+      "goldPerMin": "Rico",
+      "visionPerMin": "Olho vivo",
+      "controlWardsPerMin": "Ward de controle",
+      "wardsKilledPerMin": "Limpa-wards",
+      "deathsPerMin": "Sobrevivente"
+    }
+  },
   "records": {
     "title": "Recordes nas ranqueadas",
     "since": "Melhor partida em cada número, nas {{count}} ranqueadas desde {{from}}.",

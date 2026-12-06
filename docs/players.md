@@ -279,11 +279,15 @@ each follows the role strip and the ranked × championship split.
    APIs: `GET /api/players/{id}/records`, `GET /api/records` (below). A
    record linking to its row in the player's games list waits for the
    games list's pagination (item 8).
-3. **Positive badges** with the number in the tooltip: on the profile
-   ("Farmador: 8.9 CS/min · típico 7.1", from the role's tiles) and per
-   game from what the match keeps (Sem mortes, Pentakill, Jogo perfeito,
-   Roubo de objetivo, Primeiro sangue). No "comeback" badge (needs team
-   gold per minute we do not keep).
+3. **Positive badges** — **built 2026-12-06** (design-manual → Badges)
+   with the number in the tooltip: on the profile ("Farmador: 8,9
+   CS/min · típico 7,1" — a headline tile 15% past the position's typical
+   value, 15% under for deaths per minute, never on a small sample; the
+   names live in the `badge.tile` locale keys) and per game from what the
+   match keeps (`badges` on a game row: Sem mortes, Pentakill, Jogo
+   perfeito, Roubo de objetivo, Primeiro sangue; a typed scoreboard knows
+   deaths only). No "comeback" badge (needs team gold per minute we do
+   not keep).
 4. **Lane gold at game end, per game:** "+1,2k vs rota · time +4,0k" on a
    game row (ranked from the stored detail, championship from the typed
    lines). Never averaged across ranked games to compare players.
@@ -558,6 +562,7 @@ default 10.
   "kills": 5, "deaths": 2, "assists": 9, "cs": 245, "gold": 13002,
   "damage": 24311, "visionScore": 31,
   "killParticipation": 52.0 | null, "damageShare": 24.1 | null, "csAt10": 78 | null,
+  "badges": [{"key": "deathless" | "pentakill" | "perfectGame" | "objectiveSteal" | "firstBlood", "value": 1}],
   "timeline": {"goldDiff10": -534, "csDiff10": 2, "xpDiff10": -86,
                "goldDiff15": null, "csDiff15": null, "xpDiff15": null} | null
 }]}

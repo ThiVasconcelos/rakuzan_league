@@ -20,6 +20,20 @@ function useValueText() {
     t(`unit.${unit}`, { value: formatValue(value, unit, i18n.language, options) })
 }
 
+// A tile earns its badge (docs/players.md, Stats views — badges) when the
+// value stands this far past the position's typical value: 15% above, or
+// 15% below for a stat where lower is better (deaths per minute). Never
+// on a small sample.
+const BADGE_ABOVE = 1.15
+const BADGE_BELOW = 0.85
+const LOWER_IS_BETTER = ['deathsPerMin']
+
+function earnsBadge(tile: Headline): boolean {
+  if (tile.value === null || tile.reference === null || tile.reference <= 0 || tile.small) return false
+  const ratio = tile.value / tile.reference
+  return LOWER_IS_BETTER.includes(tile.key) ? ratio <= BADGE_BELOW : ratio >= BADGE_ABOVE
+}
+
 // Four numbers chosen by the role (design-manual → Role views, Headline
 // tiles), each beside the position's reference with its n.
 export function HeadlineTiles({ tiles, view }: { tiles: Headline[]; view: View }) {
@@ -67,6 +81,16 @@ function Tile({ tile, view }: { tile: Headline; view: View }) {
             ? t(`tile.reference.${view}`, { value: reference, count: tile.games })
             : t('tile.games', { count: tile.games })}
       </dd>
+      {tile.value !== null && reference !== null && earnsBadge(tile) && (
+        <dd className="headline-tile__badge">
+          <span
+            className="chip chip--gold"
+            title={t('badge.tile.tip', { name: t(`badge.tile.${tile.key}`, { defaultValue: label }), value: text(tile.value, tile.unit), reference })}
+          >
+            {t(`badge.tile.${tile.key}`, { defaultValue: label })}
+          </span>
+        </dd>
+      )}
     </div>
   )
 }

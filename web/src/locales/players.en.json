@@ -8,6 +8,31 @@
     "roles": "Roles",
     "records": "Records"
   },
+  "badge": {
+    "game": {
+      "deathless": { "label": "Deathless", "tip": "Finished the game without dying." },
+      "pentakill": { "label": "Penta", "tip_one": "{{count}} pentakill in this game.", "tip_other": "{{count}} pentakills in this game." },
+      "perfectGame": { "label": "Perfect", "tip": "A perfect game by Riot's count: no deaths and a high participation." },
+      "objectiveSteal": { "label": "Steal", "tip_one": "{{count}} objective stolen in this game.", "tip_other": "{{count}} objectives stolen in this game." },
+      "firstBlood": { "label": "1st blood", "tip": "Took part in the game's first kill." }
+    },
+    "tile": {
+      "tip": "{{name}}: {{value}} · typical {{reference}}",
+      "laningLead": "Lane boss",
+      "csPerMin": "Farmer",
+      "damageShare": "Carry",
+      "maxCsLead": "CS king",
+      "killParticipation": "Always there",
+      "epicShare": "Objective hunter",
+      "gankKills": "Ganker",
+      "damagePerMin": "Raw damage",
+      "goldPerMin": "Rich",
+      "visionPerMin": "Sharp eye",
+      "controlWardsPerMin": "Control ward",
+      "wardsKilledPerMin": "Ward cleaner",
+      "deathsPerMin": "Survivor"
+    }
+  },
   "records": {
     "title": "Ranked records",
     "since": "The best game for each number, over {{count}} ranked games since {{from}}.",

@@ -278,6 +278,13 @@ export interface Details {
 }
 
 // GET /api/players/{id}/games — one row per game, newest first.
+export type GameBadgeKey = 'deathless' | 'pentakill' | 'perfectGame' | 'objectiveSteal' | 'firstBlood'
+
+export interface GameBadge {
+  key: GameBadgeKey
+  value: number // deathless: the deaths (0); pentakill, objectiveSteal: how many; the rest 1
+}
+
 export interface GameRow {
   matchId: string | null // null: a typed scoreboard
   source: 'riot' | 'manual'
@@ -298,6 +305,7 @@ export interface GameRow {
   killParticipation: number | null // percent
   damageShare: number | null // percent
   csAt10: number | null
+  badges: GameBadge[] // positive badges the game earned (docs/players.md, Stats views — badges)
   timeline: {
     goldDiff10: number | null
     csDiff10: number | null

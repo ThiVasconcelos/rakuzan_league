@@ -700,9 +700,9 @@ The players page's "Funções" tab and the player page's role strip
   with its info tip — the "More details" stat's own words, one source for
   both (recent form's blocks too) —, the value in `--font-score` (with the
   low-sample glyph when small), a reference bar, and "típico 6,5 · 48
-  jogos" (championship: "liga 6,5"). A value the role lacks shows "—"
-  and "dados insuficientes". Colors stay neutral: no tile says good or
-  bad.
+  jogos" (championship: "liga 6,5"), then its badge when earned
+  (Badges). A value the role lacks shows "—" and "dados insuficientes".
+  Colors stay neutral: no tile says good or bad.
 - **Reference bar** (`.ref-bar`): a 4px track on `--color-surface-1`
   (`--color-line` on a surface-1 tile), the value as a fill from 0 in
   `--color-text-soft`, and the reference as a 2px tick taller than the
@@ -871,7 +871,8 @@ CS; from `md` also gold, damage (compact), vision, kill participation,
 damage share, CS at 10 and gold against the lane opponent at 10.
 Abbreviated headers carry their full name. The game cell stays a table
 cell (its divider lines up) with the icon, never squeezed, beside the
-words; the meta line wraps, so the table fits 320px. Never another
+words; the meta line wraps, so the table fits 320px; the game's badges
+(Badges) follow the meta line. Never another
 participant's data or a Riot ID read from a stored match.
 
 ### Box score
@@ -929,6 +930,23 @@ and the game under it — champion, queue, date and the Game list's Win /
 Loss chip (pentakills: the total and the last one). No ranked game yet,
 or no Riot account: one muted line saying so. The league's records live on
 the players page's Records tab (Players grid).
+
+### Badges
+
+Positive badges only (the user, 2026-12-05), as small gold chips (Chip)
+with the number in their title — never a verdict, never a "bad" badge,
+no "comeback" (it would need the team's gold per minute, which is not
+kept). **Per game** (`.game-list__badges`, under the game's meta line in
+the Game list, in short words so the table still fits 320px):
+"Deathless" (no death with a takedown), "Penta" (how many), "Perfect"
+(Riot's perfect game), "Steal" (objectives stolen, how many) and "1st
+blood" (took part), from what the match keeps, the full words and the
+number in the title; a typed scoreboard knows deaths only. **On the profile** (`.headline-tile__badge`): a
+headline tile whose value stands 15% past the position's typical value
+(15% under it for deaths per minute), not on a small sample, earns its
+name — "Farmer" for CS/min, "Lane boss" for the laning lead, "Sharp eye"
+for vision per minute… — with "Farmer: 8.9 CS/min · typical 7.1" in the
+title.
 
 ### Rift map
 

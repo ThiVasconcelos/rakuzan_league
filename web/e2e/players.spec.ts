@@ -1014,3 +1014,23 @@ test('shows a player\'s ranked records with the game each was set in', async ({ 
   await expect(block).toContainText('Última: Jinx')
   expect(await overflow(page)).toBe(0)
 })
+
+// Badges (docs/players.md, Stats views — item 3): a game's from what the
+// match keeps, a profile's from a headline tile well past the typical.
+test('shows positive badges on game rows and on a headline tile', async ({ page, request }) => {
+  await fakeCards(page)
+  const id = await playerId(request, 'Pitbull')
+  await page.goto(`/jogadores/${id}-pitbull?de=gen&detalhes=ranqueadas`)
+  const panel = page.getByRole('dialog', { name: 'Mais detalhes · Pitbull' })
+  const games = panel.getByRole('table', { name: 'Últimos jogos, do mais novo ao mais antigo' })
+  const first = games.getByRole('row').nth(1)
+  await expect(first.getByText('Penta')).toHaveAttribute('title', '2 pentakills neste jogo.')
+  await expect(first.getByText('1º sangue')).toHaveAttribute('title', 'Participou do primeiro abate do jogo.')
+  await expect(games.getByRole('row').nth(2).locator('.game-list__badges')).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Fechar' }).click()
+  // Jungle's gank kills: 2.1 against a typical 1.8, 17% above — a badge; the
+  // other tiles stay under 15%.
+  const tiles = page.locator('.headline-tiles')
+  await expect(tiles.getByText('Gankador')).toHaveAttribute('title', /^Gankador: 2,1 · típico 1,8/)
+  await expect(tiles.locator('.headline-tile__badge')).toHaveCount(1)
+})

@@ -2630,6 +2630,27 @@ dialog.ballot:not([open]) {
   font: var(--font-small);
 }
 
+/* Badges (README → Badges): small gold chips, on a game row and on a
+   headline tile; the number lives in the title. */
+.game-list__badges,
+.headline-tile__badge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.headline-tile__badge {
+  margin: var(--space-1) 0 0;
+}
+
+/* On a game row the chips take the width the cell has and wrap (inline-size
+   containment: they add nothing to the table's minimum, so it still fits
+   320px). */
+.game-list__badges {
+  contain: inline-size;
+}
+
 /* The league's records tab: the title, its line, then the table. */
 .league-records {
   display: grid;

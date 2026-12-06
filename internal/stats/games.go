@@ -51,6 +51,33 @@ type GameRow struct {
 	DamageShare       *float64       `json:"damageShare"`
 	CSAt10            *float64       `json:"csAt10"`
 	Timeline          *GameLane      `json:"timeline"`
+	Badges            []Badge        `json:"badges"` // positive badges the game earned, never empty-nil
+}
+
+// Badge is a positive thing a game shows (docs/players.md, Stats views —
+// badges): deathless (value: the deaths, 0), pentakill (how many),
+// perfectGame, objectiveSteal (how many), firstBlood. A typed scoreboard
+// knows deaths only.
+type Badge struct {
+	Key   string  `json:"key"`
+	Value float64 `json:"value"`
+}
+
+// badges reads a game's badges from its deaths, kills and assists and the
+// details' values (nil without details).
+func badges(deaths, kills, assists int, values map[string]float64) []Badge {
+	out := []Badge{}
+	if deaths == 0 && kills+assists > 0 {
+		out = append(out, Badge{Key: "deathless", Value: 0})
+	}
+	for _, b := range []struct{ key, stat string }{
+		{"pentakill", "pentaKills"}, {"perfectGame", "perfectGames"}, {"objectiveSteal", "steals"}, {"firstBlood", "firstBlood"},
+	} {
+		if v := values[b.stat]; v > 0 {
+			out = append(out, Badge{Key: b.key, Value: v})
+		}
+	}
+	return out
 }
 
 // GameSeries places a championship game: its series, number and opponent.
@@ -198,6 +225,7 @@ func rankedRows(ctx context.Context, db *sql.DB, puuid string, f filter, limit i
 		}
 		r.Gold, r.Damage, r.VisionScore = intOf(values, "gold"), intOf(values, "damage"), intOf(values, "visionScore")
 		r.Timeline = lane(t)
+		r.Badges = badges(r.Deaths, r.Kills, r.Assists, values)
 		out = append(out, r)
 	}
 	return out, rows.Err()
@@ -210,14 +238,13 @@ func leagueRows(ctx context.Context, db *sql.DB, seasonID, playerID int64, f fil
 		SELECT g.match_id, se.id, g.number, g.played_at, g.duration, sgp.position, sgp.champion_id,
 			g.winner_team_id = sgp.team_id, sgp.kills, sgp.deaths, sgp.assists, sgp.cs, sgp.gold, sgp.damage,
 			sgp.vision_score, sgp.kill_participation, sgp.damage_share, cg.cs_at_10, COALESCE(cg.champion_name, ''),
-			t.data, o.id, o.tag, o.name, o.color
+			d.stats, t.data, o.id, o.tag, o.name, o.color
 		FROM series_game_players sgp`+leagueJoins+`
 		JOIN teams o ON o.id = CASE WHEN se.team_a_id = sgp.team_id THEN se.team_b_id ELSE se.team_a_id END
-		LEFT JOIN card_games cg ON cg.match_id = g.match_id AND cg.puuid = sgp.puuid AND cg.usable = 1
-		LEFT JOIN card_timelines t ON t.puuid = cg.puuid AND t.match_id = cg.match_id AND t.version = ?
+		LEFT JOIN card_games cg ON cg.match_id = g.match_id AND cg.puuid = sgp.puuid AND cg.usable = 1`+gameJoins+`
 		WHERE st.season_id = ? AND sgp.player_id = ?`+leagueCounts+f.where("sgp")+`
 		ORDER BY g.played_at DESC, g.id DESC
-		LIMIT ?`, slices.Concat([]any{timelineVersion, seasonID, playerID}, f.args(), []any{limit})...)
+		LIMIT ?`, slices.Concat([]any{seasonID, playerID}, f.args(), []any{limit})...)
 	if err != nil {
 		return nil, fmt.Errorf("load championship games: %w", err)
 	}
@@ -232,12 +259,12 @@ func leagueRows(ctx context.Context, db *sql.DB, seasonID, playerID int64, f fil
 			championID             int
 			gold, damage, vis      int
 			kp, share, csAt10      sql.NullFloat64
-			timelineJSON           sql.NullString
+			details, timelineJSON  sql.NullString
 		)
 		o := &series.Opponent
 		if err := rows.Scan(&matchID, &series.ID, &series.Game, &r.PlayedAt, &r.Duration, &position, &championID,
 			&r.Win, &r.Kills, &r.Deaths, &r.Assists, &r.CS, &gold, &damage, &vis, &kp, &share, &csAt10,
-			&championName, &timelineJSON, &o.ID, &o.Tag, &o.Name, &o.Color); err != nil {
+			&championName, &details, &timelineJSON, &o.ID, &o.Tag, &o.Name, &o.Color); err != nil {
 			return nil, err
 		}
 		if o.TextColor, err = league.TagTextColor(o.Color); err != nil {
@@ -254,11 +281,12 @@ func leagueRows(ctx context.Context, db *sql.DB, seasonID, playerID int64, f fil
 		if csAt10.Valid {
 			r.CSAt10 = ptr(round(csAt10.Float64, 2))
 		}
-		_, t, err := decodeGame(sql.NullString{}, timelineJSON)
+		values, t, err := decodeGame(details, timelineJSON)
 		if err != nil {
 			return nil, err
 		}
 		r.Timeline = lane(t)
+		r.Badges = badges(r.Deaths, r.Kills, r.Assists, values)
 		out = append(out, r)
 	}
 	return out, rows.Err()

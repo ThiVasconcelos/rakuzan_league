@@ -550,7 +550,7 @@ func TestGameRows(t *testing.T) {
 		MatchID: ptr("BR1_9"), Source: "riot", Queue: "flex", PlayedAt: "2026-12-11T21:00:00Z", Duration: 1800,
 		Position: mid, Champion: cards.ChampionOf(62, "MonkeyKing"), Win: true, Kills: 5, Deaths: 2, Assists: 7, CS: 240,
 		Gold: intp(11000), Damage: intp(21000), VisionScore: intp(25),
-		KillParticipation: ptr(50.0), DamageShare: ptr(24.0), CSAt10: ptr(68.0),
+		KillParticipation: ptr(50.0), DamageShare: ptr(24.0), CSAt10: ptr(68.0), Badges: []Badge{},
 	}}
 	if !reflect.DeepEqual(ranked, wantRanked) {
 		a, _ := json.Marshal(ranked)
