@@ -1,20 +1,24 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DiscordMark } from '../auth/DiscordMark'
+import { Link } from 'react-router'
 import { Icon } from '../components/Icon'
+import { JOIN_PATH } from '../routes'
 
 // How to get into the league, in four steps that light up one after
 // another (design-manual → Join tour; the user, 2026-12-06: "um tutorial
 // simples, uma animação em CSS e HTML"). The scenes are drawings; the
 // words under them carry the meaning.
-export function JoinTour() {
+export function JoinTour({ titled = true, cta = false }: { titled?: boolean; cta?: boolean }) {
   const { t } = useTranslation('join')
   const id = useId()
   return (
-    <section className="join-tour" aria-labelledby={`${id}title`}>
-      <h2 className="join-tour__title" id={`${id}title`}>
-        {t('tour.title')}
-      </h2>
+    <section className="join-tour" aria-labelledby={titled ? `${id}title` : undefined} aria-label={titled ? undefined : t('tour.title')}>
+      {titled && (
+        <h2 className="join-tour__title" id={`${id}title`}>
+          {t('tour.title')}
+        </h2>
+      )}
       <ol className="join-tour__steps">
         <li className="join-tour__step" style={{ '--i': 0 } as React.CSSProperties}>
           <div className="join-tour__scene" aria-hidden="true">
@@ -74,6 +78,13 @@ export function JoinTour() {
           <p className="join-tour__step-body">{t('tour.card.body')}</p>
         </li>
       </ol>
+      {cta && (
+        <p className="join-tour__cta">
+          <Link className="btn btn--primary" to={JOIN_PATH}>
+            {t('tour.cta')}
+          </Link>
+        </p>
+      )}
     </section>
   )
 }

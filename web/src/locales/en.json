@@ -101,6 +101,10 @@
     "substitute": "Substitute",
     "all": "Overall"
   },
+  "join": {
+    "title": "How to join",
+    "sub": "Four steps into the league, with your Discord account."
+  },
   "rules": {
     "title": "Format and rules",
     "sub": "Everything you need to know to play.",

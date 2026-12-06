@@ -1491,7 +1491,10 @@ returns.
 - **Join tour** (`.join-tour`; the user, 2026-12-06: "um tutorial
   simples, uma animação em CSS e HTML"): under the page's title, "How to
   join the league" as four numbered steps in a row from `md` (stacked
-  below): sign in with Discord (the mark in a circle and an accent pill),
+  below) — and on the home, a "Como participar" section after the teams
+  with the same four steps (no title of its own, the section carries it)
+  and a primary "Participar" button to the join page (the user: "colocar o
+  tutorial na home também"): sign in with Discord (the mark in a circle and an accent pill),
   pick your way in (the three entry tiles, miniature), prove it or wait
   (the icon check's gold frame, "or", the admin's green stamp), get your
   card (a miniature card whose radar series grows). The steps light up in

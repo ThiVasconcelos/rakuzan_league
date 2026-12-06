@@ -2389,6 +2389,10 @@ dialog.ballot:not([open]) {
   text-transform: uppercase;
 }
 
+.join-tour__cta {
+  margin: 0;
+}
+
 .join-tour__steps {
   display: grid;
   gap: var(--space-3);

@@ -101,6 +101,10 @@
     "substitute": "Reserva",
     "all": "Geral"
   },
+  "join": {
+    "title": "Como participar",
+    "sub": "Quatro passos para entrar na liga, com a sua conta do Discord."
+  },
   "rules": {
     "title": "Formato e regras",
     "sub": "Tudo o que você precisa saber para jogar.",

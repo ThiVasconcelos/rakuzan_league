@@ -20,7 +20,8 @@
     "card": {
       "title": "4. Get your card",
       "body": "Your account is linked to the player: the card, numbers and history are yours."
-    }
+    },
+    "cta": "Join"
   },
   "paths": {
     "label": "How do you want to join",

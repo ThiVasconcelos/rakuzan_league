@@ -10,6 +10,7 @@ import { Playoffs } from './components/Playoffs'
 import { Rules } from './components/Rules'
 import { Schedule } from './components/Schedule'
 import { Section } from './components/Section'
+import { JoinTour } from './join/JoinTour'
 import { SeasonSkeleton } from './components/Skeleton'
 import { StandingsTable } from './components/StandingsTable'
 import { Teams } from './components/Teams'
@@ -107,6 +108,9 @@ function SeasonPage({ season }: { season: Season }) {
         </Section>
         <Section id="teams" title={t('teams.title')} sub={t('teams.sub')}>
           <Teams teams={season.teams} />
+        </Section>
+        <Section id="join" title={t('join.title')} sub={t('join.sub')}>
+          <JoinTour titled={false} cta />
         </Section>
         <Section id="rules" title={t('rules.title')} sub={t('rules.sub')}>
           <Rules season={season} />
