@@ -27,6 +27,8 @@ const (
 	codeInvalidRequestID     = "invalid_request_id"
 	codeInvalidApplicationID = "invalid_application_id"
 	codeInvalidUserID        = "invalid_user_id"
+	codeInvalidStageID       = "invalid_stage_id"
+	codeRepeatedMatchup      = "repeated_matchup"
 )
 
 // refreshTime bounds an admin's Riot refresh of a player, under the HTTP
@@ -51,7 +53,13 @@ var panelErrors = []struct {
 	{league.ErrResultRecorded, http.StatusConflict, "result_recorded"},
 	{league.ErrNotPresident, http.StatusForbidden, "not_president"},
 	{league.ErrNeedsWinner, http.StatusConflict, "needs_winner"},
-	{accounts.ErrTeamNotFound, http.StatusNotFound, "team_not_found"},
+	{league.ErrStageNotFound, http.StatusNotFound, "stage_not_found"},
+	{league.ErrNotARound, http.StatusBadRequest, "not_a_round"},
+	{league.ErrInvalidPairings, http.StatusBadRequest, "invalid_pairings"},
+	{league.ErrHasResult, http.StatusConflict, "has_result"},
+	{league.ErrHasBets, http.StatusConflict, "has_bets"},
+	{league.ErrTeamNotFound, http.StatusNotFound, "team_not_found"},  // accounts.ErrTeamNotFound too
+	{league.ErrTeamWithdrawn, http.StatusConflict, "team_withdrawn"}, // league.SeasonTeam: no roster or image write
 	{accounts.ErrNotOnRoster, http.StatusNotFound, "not_on_roster"},
 	{accounts.ErrEntryPending, http.StatusConflict, "entry_pending"},
 	{accounts.ErrRequestNotFound, http.StatusNotFound, "request_not_found"},
@@ -66,6 +74,7 @@ var panelErrors = []struct {
 	{auth.ErrAlreadyAdmin, http.StatusConflict, "already_admin"},
 	{auth.ErrNotGranted, http.StatusConflict, "not_granted"},
 	{auth.ErrOwnGrant, http.StatusConflict, "own_grant"},
+	{league.ErrInvalidLogo, http.StatusBadRequest, "invalid_image"}, // teamlogos.go
 }
 
 // writePanel answers a panel request like writeAccounts, with the panels'
@@ -139,6 +148,7 @@ func (s *server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/admin/series/{id}/schedule", s.requireAdmin(s.adminSchedule))
 	mux.HandleFunc("PUT /api/admin/series/{id}/result", s.requireAdmin(s.adminResult))
 	mux.HandleFunc("DELETE /api/admin/series/{id}/result", s.requireAdmin(s.adminClearResult))
+	mux.HandleFunc("PUT /api/admin/stages/{id}/pairings", s.requireAdmin(s.adminPairings))
 
 	mux.HandleFunc("POST /api/admin/teams/{id}/players", s.requireAdmin(s.adminAddPlayer))
 	mux.HandleFunc("DELETE /api/admin/teams/{id}/players/{player}",
@@ -284,6 +294,35 @@ func (s *server) adminClearResult(w http.ResponseWriter, r *http.Request) {
 	s.writePanel(w, http.StatusNoContent, nil, err)
 }
 
+// adminPairings sets a regular season round's series, the whole round:
+// {"series": [{"id", "teamA", "teamB"}], "confirmRepeat": false}, no id for
+// a new series, a series left out removed (league.SetPairings, which
+// audits each change itself). A matchup another round holds answers 409
+// with the repeats: {"error": "repeated_matchup", "repeats": [...]}.
+func (s *server) adminPairings(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id", codeInvalidStageID)
+	if !ok {
+		return
+	}
+	var body struct {
+		Series        []league.Pairing `json:"series"`
+		ConfirmRepeat bool             `json:"confirmRepeat"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	u, _ := auth.UserFrom(r.Context())
+	err := league.SetPairings(r.Context(), s.db, u.ID, id, body.Series, body.ConfirmRepeat, s.now())
+	if re, ok := errors.AsType[*league.RepeatError](err); ok {
+		writeJSON(w, http.StatusConflict, map[string]any{"error": codeRepeatedMatchup, "repeats": re.Repeats})
+		return
+	}
+	if err == nil {
+		s.resultsChanged(r.Context())
+	}
+	s.writePanel(w, http.StatusNoContent, nil, err)
+}
+
 // playerBody is a player to put on a roster.
 type playerBody struct {
 	Nickname string          `json:"nickname"`
@@ -393,6 +432,22 @@ func (s *server) adminEditPlayer(w http.ResponseWriter, r *http.Request) {
 		s.audit(r, "player.edit", fmt.Sprintf("player:%d", id), body)
 	}
 	s.writePanel(w, http.StatusNoContent, nil, err)
+}
+
+// collect is accounts.Service.Collect: a player who just started to count
+// (an approved Riot ID or free agent, a player an admin added or edited)
+// gets their Riot data collected in the background, within refreshTime,
+// so the approval never waits and the card shows up before the next
+// collection run (docs/riot_data.md, Collection). Errors are logged like
+// a collection run's; the next run retries.
+func (s *server) collect(playerID int64) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), refreshTime)
+		defer cancel()
+		if _, err := s.ingest.Refresh(ctx, playerID); err != nil {
+			s.log.Error("collection on approval failed", "player", playerID, "err", err)
+		}
+	}()
 }
 
 // adminRefresh collects one player's Riot data now: account link, rank and

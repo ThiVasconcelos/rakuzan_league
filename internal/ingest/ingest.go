@@ -101,19 +101,19 @@ func (in *Ingester) skip(ctx context.Context, err error, msg string, args ...any
 	return true
 }
 
-// unlinkRejected unlinks p when Riot rejected its PUUID with a 400. Riot
-// encrypts PUUIDs per application, so one resolved under another key is
-// invalid (docs/riot_data.md, Identity); the next run resolves the Riot ID
-// again.
-func (in *Ingester) unlinkRejected(ctx context.Context, p player, err error) error {
+// relinkRejected handles err from a Riot call about p's PUUID. A 400 means
+// Riot cannot decrypt the PUUID: it was resolved under another
+// application's key (docs/riot_data.md, Identity). The player keeps it
+// while p's Riot ID is resolved again (link), which re-keys the player's
+// rows to the new PUUID. It reports whether p was re-keyed; the pass skips
+// the rest of p's work either way, and the following passes read the new
+// PUUID.
+func (in *Ingester) relinkRejected(ctx context.Context, p player, err error) (bool, error) {
 	if !errors.Is(err, riot.ErrBadRequest) {
-		return nil
+		return false, nil
 	}
-	in.logger.Warn("riot PUUID rejected, player unlinked", "player", p.nickname)
-	if _, err := in.db.ExecContext(ctx, `UPDATE players SET puuid = NULL WHERE id = ?`, p.id); err != nil {
-		return fmt.Errorf("unlink %s: %w", p.nickname, err)
-	}
-	return nil
+	in.logger.Warn("riot PUUID rejected, resolving the Riot ID again", "player", p.nickname)
+	return in.link(ctx, p)
 }
 
 // player is an approved player of the current season. Empty strings stand
@@ -173,44 +173,68 @@ func (in *Ingester) LinkAccounts(ctx context.Context) (int, error) {
 	}
 	linked := 0
 	for _, p := range players {
-		if p.puuid != "" || p.gameName == "" || p.tagLine == "" {
+		if p.puuid != "" {
 			continue
 		}
-		riotID := p.gameName + "#" + p.tagLine
-		acc, err := in.riot.AccountByRiotID(ctx, p.gameName, p.tagLine)
-		var region string
-		if err == nil {
-			region, err = in.riot.Region(ctx, acc.PUUID)
-		}
+		ok, err := in.link(ctx, p)
 		if err != nil {
-			if in.skip(ctx, err, "riot account not linked", "player", p.nickname, "riot_id", riotID) {
-				continue
-			}
-			return linked, fmt.Errorf("account %s: %w", riotID, err)
-		}
-		if !strings.EqualFold(region, riot.Platform) {
-			in.logger.Error("riot account does not play on BR, not linked",
-				"player", p.nickname, "riot_id", riotID, "region", region)
-			continue
-		}
-		var holder string
-		err = in.db.QueryRowContext(ctx, `SELECT nickname FROM players WHERE puuid = ?`, acc.PUUID).Scan(&holder)
-		if err == nil {
-			in.logger.Error("riot account already linked to another player",
-				"player", p.nickname, "riot_id", riotID, "holder", holder)
-			continue
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
 			return linked, err
 		}
-		if _, err := in.db.ExecContext(ctx,
-			`UPDATE players SET puuid = ?, riot_game_name = ?, riot_tag_line = ? WHERE id = ?`,
-			acc.PUUID, acc.GameName, acc.TagLine, p.id); err != nil {
-			return linked, fmt.Errorf("link %s: %w", p.nickname, err)
+		if ok {
+			linked++
 		}
-		linked++
 	}
 	return linked, nil
+}
+
+// link resolves p's Riot ID and, when the account plays on BR and no other
+// player holds it, stores the PUUID with the canonical Riot ID. A player
+// who already has a PUUID is one Riot rejected (relinkRejected): their
+// Riot ID has not changed, since changing it drops the PUUID (the seed,
+// internal/accounts), so a different PUUID is the same account under
+// another key and the player's rows are re-keyed to it (storeAccount). It
+// reports whether the player was linked or re-keyed. A Riot error about
+// the account is logged and reported false; one every call would hit is
+// returned.
+func (in *Ingester) link(ctx context.Context, p player) (bool, error) {
+	if p.gameName == "" || p.tagLine == "" {
+		return false, nil
+	}
+	riotID := p.gameName + "#" + p.tagLine
+	acc, err := in.riot.AccountByRiotID(ctx, p.gameName, p.tagLine)
+	var region string
+	if err == nil {
+		region, err = in.riot.Region(ctx, acc.PUUID)
+	}
+	if err != nil {
+		if in.skip(ctx, err, "riot account not linked", "player", p.nickname, "riot_id", riotID) {
+			return false, nil
+		}
+		return false, fmt.Errorf("account %s: %w", riotID, err)
+	}
+	if !strings.EqualFold(region, riot.Platform) {
+		in.logger.Error("riot account does not play on BR, not linked",
+			"player", p.nickname, "riot_id", riotID, "region", region)
+		return false, nil
+	}
+	if acc.PUUID == p.puuid {
+		in.logger.Warn("riot rejected a PUUID it still resolves, kept", "player", p.nickname, "riot_id", riotID)
+		return false, nil
+	}
+	var holder string
+	err = in.db.QueryRowContext(ctx, `SELECT nickname FROM players WHERE puuid = ?`, acc.PUUID).Scan(&holder)
+	if err == nil {
+		in.logger.Error("riot account already linked to another player",
+			"player", p.nickname, "riot_id", riotID, "holder", holder)
+		return false, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return false, err
+	}
+	if err := in.storeAccount(ctx, p, acc); err != nil {
+		return false, fmt.Errorf("link %s: %w", p.nickname, err)
+	}
+	return true, nil
 }
 
 // SnapshotRanks stores the solo and flex league-v4 entries of every linked
@@ -231,7 +255,7 @@ func (in *Ingester) SnapshotRanks(ctx context.Context) (int, error) {
 			if !in.skip(ctx, err, "rank skipped", "player", p.nickname) {
 				return stored, fmt.Errorf("rank %s: %w", p.nickname, err)
 			}
-			if err := in.unlinkRejected(ctx, p, err); err != nil {
+			if _, err := in.relinkRejected(ctx, p, err); err != nil {
 				return stored, err
 			}
 			continue
@@ -297,10 +321,13 @@ func (in *Ingester) DiscoverMatches(ctx context.Context) (int, error) {
 			continue
 		}
 		for _, queue := range matchQueues {
-			n, err := in.discover(ctx, p, queue)
+			n, rekeyed, err := in.discover(ctx, p, queue)
 			added += n
 			if err != nil {
 				return added, fmt.Errorf("match ids %s queue %d: %w", p.nickname, queue, err)
+			}
+			if rekeyed {
+				break // the next run pages the new PUUID
 			}
 		}
 	}
@@ -310,13 +337,14 @@ func (in *Ingester) DiscoverMatches(ctx context.Context) (int, error) {
 // discover pages p's match IDs in queue, then stores them in one
 // transaction with the backfill, if this paging was one. An interrupted
 // paging stores nothing, so the next run pages from the top again instead
-// of stopping at the IDs it stored. It returns how many IDs were new.
-func (in *Ingester) discover(ctx context.Context, p player, queue int) (int, error) {
+// of stopping at the IDs it stored. It returns how many IDs were new, and
+// whether Riot rejected p's PUUID and the player was re-keyed instead.
+func (in *Ingester) discover(ctx context.Context, p player, queue int) (added int, rekeyed bool, err error) {
 	var backfilled bool
 	if err := in.db.QueryRowContext(ctx,
 		`SELECT EXISTS (SELECT 1 FROM match_backfills WHERE puuid = ? AND queue_id = ?)`,
 		p.puuid, queue).Scan(&backfilled); err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	var ids []string
 	for start := 0; ; start += riot.MaxMatchIDsPerPage {
@@ -328,9 +356,10 @@ func (in *Ingester) discover(ctx context.Context, p player, queue int) (int, err
 		})
 		if err != nil {
 			if !in.skip(ctx, err, "match ids skipped", "player", p.nickname, "queue", queue) {
-				return 0, err
+				return 0, false, err
 			}
-			return 0, in.unlinkRejected(ctx, p, err)
+			rekeyed, err := in.relinkRejected(ctx, p, err)
+			return 0, rekeyed, err
 		}
 		ids = append(ids, page...)
 		if len(page) < riot.MaxMatchIDsPerPage {
@@ -345,13 +374,14 @@ func (in *Ingester) discover(ctx context.Context, p player, queue int) (int, err
 		if err := in.db.QueryRowContext(ctx,
 			`SELECT EXISTS (SELECT 1 FROM player_matches WHERE puuid = ? AND match_id = ?)`,
 			p.puuid, page[len(page)-1]).Scan(&known); err != nil {
-			return 0, err
+			return 0, false, err
 		}
 		if known {
 			break
 		}
 	}
-	return in.storeMatchIDs(ctx, p.puuid, queue, ids, !backfilled)
+	added, err = in.storeMatchIDs(ctx, p.puuid, queue, ids, !backfilled)
+	return added, false, err
 }
 
 // storeMatchIDs inserts an account's match IDs in queue, and records its

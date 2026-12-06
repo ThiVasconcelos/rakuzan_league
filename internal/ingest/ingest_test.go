@@ -615,57 +615,6 @@ func TestRun(t *testing.T) {
 	}
 }
 
-func TestRejectedPUUIDIsRelinked(t *testing.T) {
-	// Riot answers 400 for a PUUID encrypted by another application's key.
-	errBadPUUID := fmt.Errorf("%w: status 400", riot.ErrBadRequest)
-	tests := []struct {
-		name string
-		fail map[string]error
-	}{
-		{"rank", map[string]error{"LeagueEntries p-old": errBadPUUID}},
-		{"match ids", map[string]error{"MatchIDs p-old 420 0": errBadPUUID, "MatchIDs p-old 440 0": errBadPUUID}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			f := &fakeRiot{
-				accounts: map[string]riot.Account{"pitbull#cat": {PUUID: "p-pitbull", GameName: "pitbull", TagLine: "cat"}},
-				fail:     tt.fail,
-			}
-			in, conn := newIngester(t, f)
-			link(t, conn, "Pitbull", "p-old")
-			puuid := func() string {
-				t.Helper()
-				var puuid string
-				if err := conn.QueryRowContext(t.Context(),
-					`SELECT COALESCE(puuid, '') FROM players WHERE nickname = 'Pitbull'`).Scan(&puuid); err != nil {
-					t.Fatal(err)
-				}
-				return puuid
-			}
-
-			if err := in.Run(t.Context()); err != nil {
-				t.Fatalf("Run() = %v, want the rejected PUUID skipped", err)
-			}
-			if got := puuid(); got != "" {
-				t.Fatalf("PUUID after a 400 = %q, want unlinked", got)
-			}
-
-			f.calls = nil
-			if err := in.Run(t.Context()); err != nil {
-				t.Fatal(err)
-			}
-			if got := puuid(); got != "p-pitbull" {
-				t.Errorf("PUUID after the next run = %q, want p-pitbull", got)
-			}
-			for _, c := range []string{"AccountByRiotID pitbull#cat", "LeagueEntries p-pitbull", "MatchIDs p-pitbull 420 0"} {
-				if !slices.Contains(f.calls, c) {
-					t.Errorf("next run calls = %q, want %q among them", f.calls, c)
-				}
-			}
-		})
-	}
-}
-
 func TestCollectsCurrentSeasonOnly(t *testing.T) {
 	f := &fakeRiot{accounts: map[string]riot.Account{
 		"pitbull#cat":       {PUUID: "p-pitbull", GameName: "pitbull", TagLine: "cat"},

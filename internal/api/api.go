@@ -18,6 +18,7 @@ import (
 	"github.com/ThiVasconcelos/rakuzan_league/internal/ingest"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/tournament"
 )
 
 const (
@@ -35,34 +36,42 @@ type server struct {
 	secure    bool // PUBLIC_URL is https: cookies are Secure and __Host- prefixed
 	origins   *http.CrossOriginProtection
 
-	accounts *accounts.Service // claims, free agents, team applications
-	ingest   *ingest.Ingester  // the admin's Riot refresh of one player; nil: Riot off
-	bets     *bets.Engine      // the tavern
+	accounts   *accounts.Service   // claims, free agents, team applications
+	ingest     *ingest.Ingester    // the admin's Riot refresh of one player; nil: Riot off
+	bets       *bets.Engine        // the tavern
+	tournament *tournament.Service // tournament codes and test games
 }
 
 // New returns the API handler. Discord sign-in is on when signIn has a
 // ClientID; the Riot checks of the account flows and the admin's refresh of
 // a player, which collects ranked games from rankedSince, are on with a
-// client.
-func New(db *sql.DB, log *slog.Logger, signIn auth.Config, client *riot.Client, rankedSince time.Time) http.Handler {
+// client. tourney runs the tournament codes and test games; nil: codes
+// off, test games without matches.
+func New(db *sql.DB, log *slog.Logger, signIn auth.Config, client *riot.Client, rankedSince time.Time,
+	tourney *tournament.Service) http.Handler {
 	s := newServer(db, log, signIn)
 	if client != nil {
 		s.accounts = accounts.New(db, client)
 		s.ingest = ingest.New(db, client, log, rankedSince)
+		s.accounts.Collect = s.collect
+	}
+	if tourney != nil {
+		s.tournament = tourney
 	}
 	return s.routes()
 }
 
 func newServer(db *sql.DB, log *slog.Logger, signIn auth.Config) *server {
 	s := &server{
-		db:        db,
-		log:       log,
-		now:       time.Now,
-		publicURL: signIn.PublicURL,
-		secure:    strings.HasPrefix(signIn.PublicURL, "https://"),
-		origins:   http.NewCrossOriginProtection(),
-		accounts:  accounts.New(db, nil),
-		bets:      bets.New(db, bets.DefaultRules()),
+		db:         db,
+		log:        log,
+		now:        time.Now,
+		publicURL:  signIn.PublicURL,
+		secure:     strings.HasPrefix(signIn.PublicURL, "https://"),
+		origins:    http.NewCrossOriginProtection(),
+		accounts:   accounts.New(db, nil),
+		bets:       bets.New(db, bets.DefaultRules()),
+		tournament: tournament.New(db, log, nil, nil, riot.TournamentOff, signIn.PublicURL),
 	}
 	if signIn.ClientID != "" {
 		s.auth = auth.New(db, signIn)
@@ -95,6 +104,9 @@ func (s *server) routes() http.Handler {
 	s.tavernRoutes(mux)     // tavern.go
 	s.leagueGameRoutes(mux) // leaguegames.go
 	s.detailRoutes(mux)     // details.go
+	s.teamLogoRoutes(mux)   // teamlogos.go
+	s.teamRoutes(mux)       // teams.go
+	s.tournamentRoutes(mux) // tournament.go
 	return mux
 }
 

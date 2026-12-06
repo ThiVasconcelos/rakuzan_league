@@ -7,7 +7,24 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/ingest"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
 )
+
+// Collection on approval runs in the background: the approval that calls
+// Collect never waits on Riot (docs/riot_data.md, Collection). An unknown
+// player makes Refresh answer ErrNotCollected before any Riot call.
+func TestCollectOnApprovalNeverBlocks(t *testing.T) {
+	h := newAdminHarness(t)
+	h.s.ingest = ingest.New(h.db, riot.New("test-key"), h.s.log, time.Time{})
+	h.s.accounts.Collect = h.s.collect
+	start := time.Now()
+	h.s.accounts.Collect(999999)
+	if d := time.Since(start); d > 100*time.Millisecond {
+		t.Errorf("Collect took %v, must not wait on the refresh", d)
+	}
+}
 
 // The seeded season's ids: teams in seed order, series in calendar order.
 const (
@@ -447,5 +464,101 @@ func TestAdminGrantsSameOrigin(t *testing.T) {
 	}
 	if n := h.count(`SELECT COUNT(*) FROM admin_grants`); n != 0 {
 		t.Errorf("%d grants written by refused requests", n)
+	}
+}
+
+func TestAdminPairings(t *testing.T) {
+	h := newAdminHarness(t)
+	const (
+		round1   = "/api/admin/stages/1/pairings"
+		swap     = `{"id": 1, "teamA": 1, "teamB": 5}, {"id": 2, "teamA": 2, "teamB": 6}, {"id": 3, "teamA": 3, "teamB": 4}` // JDG × KONO, MKOI × MDP, GEN × ACC
+		swapBody = `{"series": [` + swap + `]}`
+	)
+	// Only an admin, and only from the site.
+	for _, tt := range []struct {
+		name    string
+		session *http.Cookie
+		status  int
+		code    string
+	}{
+		{"signed out", nil, http.StatusUnauthorized, codeUnauthorized},
+		{"not an admin", h.other, http.StatusForbidden, codeForbidden},
+	} {
+		status, body := h.send(http.MethodPut, round1, swapBody, tt.session)
+		if status != tt.status || body["error"] != tt.code {
+			t.Errorf("%s: PUT pairings = %d %v, want %d %s", tt.name, status, body, tt.status, tt.code)
+		}
+	}
+	req := httptest.NewRequest(http.MethodPut, round1, strings.NewReader(`{"series": [`+swap+`], "confirmRepeat": true}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Sec-Fetch-Site", "cross-site")
+	if resp := h.do(req, h.nelly); resp.StatusCode != http.StatusForbidden {
+		t.Errorf("cross-site PUT pairings = %d, want 403", resp.StatusCode)
+	}
+
+	tests := []struct {
+		name   string
+		path   string
+		body   string
+		status int
+		code   string
+	}{
+		{"bad stage id", "/api/admin/stages/x/pairings", swapBody, http.StatusBadRequest, codeInvalidStageID},
+		{"unknown stage", "/api/admin/stages/99/pairings", swapBody, http.StatusNotFound, "stage_not_found"},
+		{"playoff stage", "/api/admin/stages/6/pairings", `{"series": [{"id": 16, "teamA": 1, "teamB": 6}]}`,
+			http.StatusBadRequest, "not_a_round"},
+		{"malformed body", round1, `{"series": {}}`, http.StatusBadRequest, codeInvalidBody},
+		{"team twice", round1, `{"series": [{"id": 1, "teamA": 1, "teamB": 5}, {"id": 2, "teamA": 2, "teamB": 5}, {"id": 3, "teamA": 3, "teamB": 4}]}`,
+			http.StatusBadRequest, "invalid_pairings"},
+		{"team against itself", round1, `{"series": [{"id": 1, "teamA": 1, "teamB": 1}, {"id": 2, "teamA": 2, "teamB": 5}, {"id": 3, "teamA": 3, "teamB": 4}]}`,
+			http.StatusBadRequest, "invalid_pairings"},
+		{"a series short", round1, `{"series": [{"id": 1, "teamA": 1, "teamB": 6}, {"id": 2, "teamA": 2, "teamB": 5}]}`,
+			http.StatusBadRequest, "invalid_pairings"},
+		{"repeat without a confirm", round1, swapBody, http.StatusConflict, codeRepeatedMatchup},
+		{"repeat confirmed", round1, `{"series": [` + swap + `], "confirmRepeat": true}`, http.StatusNoContent, ""},
+	}
+	for _, tt := range tests {
+		status, body := h.send(http.MethodPut, tt.path, tt.body, h.nelly)
+		if status != tt.status || tt.code != "" && body["error"] != tt.code {
+			t.Errorf("%s: PUT %s = %d %v, want %d %s", tt.name, tt.path, status, body, tt.status, tt.code)
+		}
+	}
+
+	// The 409 names each repeat and the round holding it.
+	status, body := h.send(http.MethodPut, "/api/admin/stages/2/pairings",
+		`{"series": [{"id": 4, "teamA": 1, "teamB": 2}, {"id": 5, "teamA": 6, "teamB": 4}, {"id": 6, "teamA": 5, "teamB": 3}]}`,
+		h.nelly) // JDG × MKOI, MDP × ACC, KONO × GEN
+	repeats, _ := body["repeats"].([]any)
+	if status != http.StatusConflict || len(repeats) != 2 {
+		t.Fatalf("round 2 repeating rounds 5 and 3 = %d %v", status, body)
+	}
+	if r := repeats[0].(map[string]any); r["seriesId"] != 4.0 || r["round"] != 5.0 || r["heldBy"] != 13.0 {
+		t.Errorf("first repeat = %v, want series 4's JDG × MKOI held by round 5's series 13", r)
+	}
+
+	// A series with a result keeps its teams.
+	if status, _ := h.send(http.MethodPut, mkoiVsKONO+"/result", `{"scoreA": 2, "scoreB": 0}`, h.nelly); status != http.StatusNoContent {
+		t.Fatalf("result = %d", status)
+	}
+	status, body = h.send(http.MethodPut, round1,
+		`{"series": [{"id": 1, "teamA": 1, "teamB": 6}, {"id": 2, "teamA": 2, "teamB": 5}, {"id": 3, "teamA": 3, "teamB": 4}], "confirmRepeat": true}`,
+		h.nelly)
+	if status != http.StatusConflict || body["error"] != "has_result" {
+		t.Errorf("changing a series with a result = %d %v, want 409 has_result", status, body)
+	}
+
+	s := h.firstSeries()
+	if s["teamA"] != 1.0 || s["teamB"] != 5.0 {
+		t.Errorf("round 1's first series = %v, want JDG × KONO", s)
+	}
+	_, audit := h.send(http.MethodGet, "/api/admin/audit", "", h.nelly)
+	var subjects []string
+	for _, e := range audit["entries"].([]any) {
+		if e := e.(map[string]any); e["action"] == "series.pairings" {
+			subjects = append(subjects, e["subject"].(string))
+		}
+	}
+	if strings.Join(subjects, " ") != "series:2 series:1" {
+		t.Errorf("pairings audit = %v, want series 2 then 1", subjects)
 	}
 }
