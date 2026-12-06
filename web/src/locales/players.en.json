@@ -590,6 +590,7 @@
     "reference": "Attributes use fixed references (benchmark {{version}}), never compared with league players.",
     "notEnough": "Attributes show from {{min}} games.",
     "claimQuestion": "Is this you?",
+    "claimNote": "Link your Discord account to this player and get your card.",
     "claim": "Claim this player"
   },
   "axisTip": {

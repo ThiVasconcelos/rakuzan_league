@@ -1451,7 +1451,9 @@ here, never inline on public pages.
 - **Dialog:** native `<dialog>`, title in `--font-display-md`.
 - **Hero:** gradient from `--color-hero-tint`; art on the right, masked
   and faded. A CTA leads to something the viewer can do (the prototype's
-  public "Marcar jogos" led to an admin-only action).
+  public "Marcar jogos" led to an admin-only action): the schedule
+  (primary), the standings and "Participar" (ghost) — the join page, so a
+  newcomer finds the way in from the first screen (the user, 2026-12-06).
 - **Footer:** on every page. It must carry Riot's legal notice (Riot
   developer policies), then the author's signature on its own line, "made
   by pitbull#cat 2026", in the same small muted type. The words are a
@@ -1466,6 +1468,17 @@ user's requests. The flow lives in the URL (`?via=sou-eu`, `free-agent`,
 `time`; `&jogador={id}` preselects a claim), so links open one and Back
 returns.
 
+- **Join tour** (`.join-tour`; the user, 2026-12-06: "um tutorial
+  simples, uma animação em CSS e HTML"): under the page's title, "How to
+  join the league" as four numbered steps in a row from `md` (stacked
+  below): sign in with Discord (the mark in a circle and an accent pill),
+  pick your way in (the three entry tiles, miniature), prove it or wait
+  (the icon check's gold frame, "or", the admin's green stamp), get your
+  card (a miniature card whose radar series grows). The steps light up in
+  turn — opacity and an accent border, a 12s CSS loop, 3s each, the
+  miniature tiles taking turns inside step 2 — with no script; under
+  reduced motion all four stay lit. The scenes are `aria-hidden`: the
+  titles and lines carry the meaning.
 - **Join paths:** the players page's entry tiles, three of them ("This is
   me" with a check mark, "I want to play" and "Sign up my team" with "+"),
   as links that choose the flow shown below them. The chosen one is

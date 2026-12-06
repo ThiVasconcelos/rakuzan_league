@@ -1,6 +1,27 @@
 {
   "title": "Participar",
   "sub": "Três jeitos de entrar na liga, todos com a sua conta do Discord.",
+  "tour": {
+    "title": "Como entrar na liga",
+    "discord": {
+      "pill": "Entrar com Discord",
+      "title": "1. Entre com o Discord",
+      "body": "É assim que a liga sabe quem é você. Nada é postado."
+    },
+    "path": {
+      "title": "2. Escolha seu caminho",
+      "body": "Já está num time? “Sou eu”. Sem time? “Quero jogar”. Capitão? “Inscrever meu time”."
+    },
+    "proof": {
+      "or": "ou",
+      "title": "3. Prove ou espere",
+      "body": "Quem já tem Riot ID prova na hora pelo ícone de perfil; senão, um admin aprova."
+    },
+    "card": {
+      "title": "4. Ganhe sua carta",
+      "body": "Sua conta fica vinculada ao jogador: carta, números e histórico são seus."
+    }
+  },
   "paths": {
     "label": "Como você quer participar",
     "claim": {

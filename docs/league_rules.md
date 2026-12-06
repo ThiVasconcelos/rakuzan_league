@@ -340,6 +340,12 @@ Positions: Top, Jungle, Mid, Bot, Support, Substitute.
 
 ## Linking a Discord account to a player
 
+The join page opens with a four-step tour of the ways in (sign in with
+Discord, pick a path, prove it or wait, get your card), the home hero
+links to it ("Participar"), and a player's page carries "Reivindicar este
+jogador" as its own highlighted block (the user, 2026-12-06: "melhorar a
+UX … um tutorial simples").
+
 A player of the season — rostered, or a free agent on the board — signs
 in with Discord and claims their player ("this is me"). Two ways to
 complete the claim:

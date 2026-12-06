@@ -9,6 +9,7 @@ import { ErrorState } from '../players/ErrorState'
 import { useRequests } from './api'
 import { ClaimFlow } from './ClaimFlow'
 import { FreeAgentFlow } from './FreeAgentFlow'
+import { JoinTour } from './JoinTour'
 import { PathTile } from './PathTile'
 import { FLOW_ID, type JoinPathKey, PATH_KEYS, PATHS, PLAYER_PARAM, VIA_PARAM } from './paths'
 import { RequestList } from './RequestList'
@@ -43,6 +44,7 @@ export default function JoinPage() {
           <h1 className="section__title">{t('title')}</h1>
           <p className="section__sub">{t('sub')}</p>
         </header>
+        <JoinTour />
         {body}
       </main>
       <Footer />

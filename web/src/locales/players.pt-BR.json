@@ -590,6 +590,7 @@
     "reference": "Os atributos usam referências fixas (benchmark {{version}}), sem comparar com jogadores da liga.",
     "notEnough": "Os atributos aparecem a partir de {{min}} partidas.",
     "claimQuestion": "É você?",
+    "claimNote": "Vincule sua conta do Discord a este jogador e ganhe sua carta.",
     "claim": "Reivindicar este jogador"
   },
   "axisTip": {

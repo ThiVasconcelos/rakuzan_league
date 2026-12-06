@@ -1,8 +1,10 @@
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import type { Season } from '../api'
 import { ART, hideOnError } from '../art'
 import { BRAND } from '../brand'
 import { formatNumber } from '../format'
+import { JOIN_PATH } from '../routes'
 
 // Without a season (still loading) the lead and progress are skeletons;
 // art, title and actions never depend on data, so they show at once.
@@ -36,6 +38,9 @@ export function Hero({ season }: { season?: Season }) {
           <a className="btn btn--ghost" href="#standings">
             {t('hero.ctaStandings')}
           </a>
+          <Link className="btn btn--ghost" to={JOIN_PATH}>
+            {t('hero.ctaJoin')}
+          </Link>
         </div>
         {season ? (
           <div className="hero__progress">

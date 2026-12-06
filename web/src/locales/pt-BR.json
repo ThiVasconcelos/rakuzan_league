@@ -15,6 +15,7 @@
     "lead": "Campeonato de League of Legends com {{teams}} equipes. Todos contra todos em MD{{bestOf}}, depois semifinal e final em MD{{playoffBestOf}}.",
     "ctaSchedule": "Ver jogos",
     "ctaStandings": "Ver tabela",
+    "ctaJoin": "Participar",
     "progress": "{{closed}} de {{total}} séries da fase de pontos finalizadas"
   },
   "standings": {

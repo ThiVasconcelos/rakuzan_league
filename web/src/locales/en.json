@@ -15,6 +15,7 @@
     "lead": "A League of Legends championship with {{teams}} teams. Single round robin in BO{{bestOf}}, then semifinal and final in BO{{playoffBestOf}}.",
     "ctaSchedule": "See schedule",
     "ctaStandings": "See standings",
+    "ctaJoin": "Join",
     "progress": "{{closed}} of {{total}} regular season series played"
   },
   "standings": {

@@ -89,6 +89,10 @@ test('explains sign-in to a visitor and returns them after it', async ({ page })
 
   await page.goto('/participar')
   await expect(page.getByRole('heading', { level: 1, name: 'Participar' })).toBeVisible()
+  // The tour: four steps, the words carrying the meaning.
+  const tour = page.getByRole('region', { name: 'Como entrar na liga' })
+  await expect(tour.getByRole('listitem')).toHaveCount(4)
+  await expect(tour.getByRole('heading', { level: 3 })).toHaveText([/^1\. /, /^2\. /, /^3\. /, /^4\. /])
   const paths = page.getByRole('navigation', { name: 'Como você quer participar' })
   await expect(paths.getByRole('link')).toHaveCount(3)
   const gate = page.getByRole('region', { name: 'Entre com o Discord para continuar' })

@@ -1,6 +1,27 @@
 {
   "title": "Join",
   "sub": "Three ways into the league, all with your Discord account.",
+  "tour": {
+    "title": "How to join the league",
+    "discord": {
+      "pill": "Sign in with Discord",
+      "title": "1. Sign in with Discord",
+      "body": "That is how the league knows who you are. Nothing is posted."
+    },
+    "path": {
+      "title": "2. Pick your way in",
+      "body": "Already on a team? “This is me”. No team? “I want to play”. A captain? “Sign up my team”."
+    },
+    "proof": {
+      "or": "or",
+      "title": "3. Prove it or wait",
+      "body": "With a Riot ID you prove it at once with the profile icon; otherwise an admin approves."
+    },
+    "card": {
+      "title": "4. Get your card",
+      "body": "Your account is linked to the player: the card, numbers and history are yours."
+    }
+  },
   "paths": {
     "label": "How do you want to join",
     "claim": {

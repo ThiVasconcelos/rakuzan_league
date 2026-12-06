@@ -2375,6 +2375,266 @@ dialog.ballot:not([open]) {
   }
 }
 
+/* Join tour — how to get in, in four steps that light up in turn (a 12s
+   loop, 3s each; reduced motion shows all four lit). The scenes are
+   drawings of the steps: the Discord sign-in, the three entry tiles, the
+   icon check or the admin's stamp, and the card earned. */
+.join-tour {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.join-tour__title {
+  font: var(--font-title-sm);
+  text-transform: uppercase;
+}
+
+.join-tour__steps {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+
+.join-tour__step {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+.join-tour__step-title {
+  font: var(--font-label);
+  text-transform: uppercase;
+}
+
+.join-tour__step-body {
+  color: var(--color-text-soft);
+  font: var(--font-small);
+}
+
+.join-tour__scene {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 88px; /* the tallest scene (the three tiles stacked), so the titles line up */
+  margin-bottom: var(--space-2);
+  color: var(--color-text-soft);
+  font: var(--font-small);
+}
+
+.join-tour__discord {
+  display: grid;
+  place-items: center;
+  width: var(--tag-md);
+  height: var(--tag-md);
+  border-radius: 50%;
+  background: var(--color-surface-2);
+}
+
+.join-tour__discord .signin__mark {
+  width: var(--space-5);
+  height: var(--space-5);
+}
+
+.join-tour__pill {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: var(--font-label);
+}
+
+.join-tour__tile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px dashed var(--color-border-control);
+  border-radius: var(--radius-sm);
+  font: var(--font-label);
+  text-transform: uppercase;
+}
+
+.join-tour__mark {
+  display: grid;
+  place-items: center;
+  width: var(--space-5);
+  height: var(--space-5);
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: var(--font-label);
+}
+
+.join-tour__mark .icon {
+  width: var(--space-3);
+  height: var(--space-3);
+  stroke-width: 3;
+}
+
+.join-tour__icon-frame {
+  display: grid;
+  place-items: center;
+  width: var(--tag-md);
+  height: var(--tag-md);
+  border: 2px solid var(--color-gold);
+  border-radius: var(--radius-sm);
+}
+
+.join-tour__icon-face {
+  width: 60%;
+  height: 60%;
+  border-radius: 50%;
+  background: var(--color-gold);
+}
+
+.join-tour__or {
+  color: var(--color-text-muted);
+}
+
+.join-tour__stamp {
+  display: grid;
+  place-items: center;
+  width: var(--tag-md);
+  height: var(--tag-md);
+  border: 2px solid var(--color-success);
+  border-radius: 50%;
+  color: var(--color-success);
+}
+
+.join-tour__stamp .icon {
+  width: var(--space-4);
+  height: var(--space-4);
+  stroke-width: 3;
+}
+
+.join-tour__card {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: var(--space-1);
+  width: 64px;
+  padding: var(--space-1);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 40%, var(--color-line));
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+}
+
+.join-tour__card-art {
+  height: var(--space-3);
+  border-radius: 2px;
+  background: linear-gradient(120deg, var(--color-accent), var(--color-surface-2));
+}
+
+.join-tour__card-name {
+  width: 70%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-text-muted);
+}
+
+.join-tour__card-radar {
+  width: 100%;
+  fill: none;
+  stroke: var(--color-line);
+  stroke-width: 2;
+}
+
+.join-tour__card-series {
+  fill: color-mix(in srgb, var(--color-series-1) 35%, transparent);
+  stroke: var(--color-series-1);
+}
+
+@media (min-width: 768px) {
+  .join-tour__steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .join-tour__step {
+    animation: tour-step 12s infinite;
+    animation-delay: calc(var(--i, 0) * 3s);
+  }
+
+  .join-tour__scene--paths .join-tour__tile {
+    animation: tour-tile 12s infinite;
+    animation-delay: calc(3s + var(--j, 0) * 0.8s);
+  }
+
+  .join-tour__scene--paths .join-tour__tile:nth-child(2) {
+    --j: 1;
+  }
+
+  .join-tour__scene--paths .join-tour__tile:nth-child(3) {
+    --j: 2;
+  }
+
+  .join-tour__card-series {
+    transform-origin: 50% 50%;
+    animation: tour-radar 12s infinite;
+    animation-delay: 9s;
+  }
+}
+
+@keyframes tour-step {
+  0%,
+  100% {
+    border-color: var(--color-line);
+    opacity: 0.55;
+  }
+
+  4%,
+  22% {
+    border-color: var(--color-accent);
+    opacity: 1;
+  }
+
+  28% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes tour-tile {
+  0%,
+  100% {
+    border-color: var(--color-border-control);
+    background: transparent;
+  }
+
+  3%,
+  5% {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) var(--tint-subtle), transparent);
+  }
+
+  8% {
+    border-color: var(--color-border-control);
+    background: transparent;
+  }
+}
+
+@keyframes tour-radar {
+  0%,
+  100% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+
+  4%,
+  25% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
 /* Team teaser — the home page taste of the players page: each team (tag
    and name link to its group) with its players as links. */
 
@@ -2537,14 +2797,25 @@ dialog.ballot:not([open]) {
   font: var(--font-small);
 }
 
-/* "Is this you?" — a way from a team player's page to claiming them. */
+/* "Is this you?" — the way from a player's page to claiming them: the
+   question as a title, one line on what it gives, a primary button (the
+   user, 2026-12-06: "colocar o reivindicar este jogador"). */
 .player-details__claim {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-line);
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-accent) var(--tint-subtle), var(--color-surface-1));
+}
+
+.player-details__claim-question {
+  font: var(--font-title-sm);
+  text-transform: uppercase;
+}
+
+.player-details__claim-note {
   color: var(--color-text-soft);
   font: var(--font-small);
 }

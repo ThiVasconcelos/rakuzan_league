@@ -1442,9 +1442,52 @@
         <div class="manual-group" id="join-page">
           <h3 class="manual-group__title">Join page</h3>
           <p class="manual-note manual-note--lead">
-            /participar: the user's requests first, then the three ways in as entry tiles (the chosen one is
-            aria-current: solid and tinted), then the chosen flow. Below md each tile is one row.
+            /participar: the tour (how to join, four steps lighting up in turn), the user's requests, then the
+            three ways in as entry tiles (the chosen one is aria-current: solid and tinted), then the chosen flow.
+            Below md each tile is one row.
           </p>
+          <section class="join-tour manual-gap" aria-labelledby="manual-tour-title">
+            <h2 class="join-tour__title" id="manual-tour-title">How to join the league</h2>
+            <ol class="join-tour__steps">
+              <li class="join-tour__step" style="--i: 0">
+                <div class="join-tour__scene" aria-hidden="true">
+                  <span class="join-tour__discord"><svg class="signin__mark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /></svg></span>
+                  <span class="join-tour__pill">Sign in with Discord</span>
+                </div>
+                <h3 class="join-tour__step-title">1. Sign in with Discord</h3>
+                <p class="join-tour__step-body">That is how the league knows who you are. Nothing is posted.</p>
+              </li>
+              <li class="join-tour__step" style="--i: 1">
+                <div class="join-tour__scene join-tour__scene--paths" aria-hidden="true">
+                  <span class="join-tour__tile"><span class="join-tour__mark"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg></span>This is me</span>
+                  <span class="join-tour__tile"><span class="join-tour__mark">+</span>I want to play</span>
+                  <span class="join-tour__tile"><span class="join-tour__mark">+</span>Sign up my team</span>
+                </div>
+                <h3 class="join-tour__step-title">2. Pick your way in</h3>
+                <p class="join-tour__step-body">Already on a team? “This is me”. No team? “I want to play”. A captain? “Sign up my team”.</p>
+              </li>
+              <li class="join-tour__step" style="--i: 2">
+                <div class="join-tour__scene join-tour__scene--proof" aria-hidden="true">
+                  <span class="join-tour__icon-frame"><span class="join-tour__icon-face"></span></span>
+                  <span class="join-tour__or">or</span>
+                  <span class="join-tour__stamp"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg></span>
+                </div>
+                <h3 class="join-tour__step-title">3. Prove it or wait</h3>
+                <p class="join-tour__step-body">With a Riot ID you prove it at once with the profile icon; otherwise an admin approves.</p>
+              </li>
+              <li class="join-tour__step" style="--i: 3">
+                <div class="join-tour__scene" aria-hidden="true">
+                  <span class="join-tour__card">
+                    <span class="join-tour__card-art"></span>
+                    <span class="join-tour__card-name"></span>
+                    <svg class="join-tour__card-radar" viewBox="0 0 60 60"><polygon points="30,4 54,20 46,52 14,52 6,20" /><polygon class="join-tour__card-series" points="30,12 46,24 40,44 20,44 14,24" /></svg>
+                  </span>
+                </div>
+                <h3 class="join-tour__step-title">4. Get your card</h3>
+                <p class="join-tour__step-body">Your account is linked to the player: the card, numbers and history are yours.</p>
+              </li>
+            </ol>
+          </section>
           <ul class="request-list">
             <li class="request">
               <span class="tag" data-team="GEN" aria-hidden="true">GEN</span>

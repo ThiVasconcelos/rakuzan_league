@@ -608,8 +608,9 @@ function Details({ front, base, profile, claimable, error, retry, onDetails, rol
 
       {claimable && (
         <p className="player-details__claim">
-          {t('details.claimQuestion')}
-          <Link className="btn btn--ghost btn--sm" to={flowLink('claim', front.id)}>
+          <span className="player-details__claim-question">{t('details.claimQuestion')}</span>
+          <span className="player-details__claim-note">{t('details.claimNote')}</span>
+          <Link className="btn btn--primary" to={flowLink('claim', front.id)}>
             {t('details.claim')}
           </Link>
         </p>
