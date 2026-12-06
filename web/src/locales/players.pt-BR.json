@@ -5,7 +5,37 @@
     "label": "Mostrar",
     "teams": "Times",
     "freeAgents": "Free agents",
-    "roles": "Funções"
+    "roles": "Funções",
+    "records": "Recordes"
+  },
+  "records": {
+    "title": "Recordes nas ranqueadas",
+    "since": "Melhor partida em cada número, nas {{count}} ranqueadas desde {{from}}.",
+    "none": "Nenhuma partida ranqueada ainda: os recordes vêm com a coleta.",
+    "noAccount": "Sem conta Riot vinculada: sem recordes nas ranqueadas.",
+    "league": {
+      "title": "Recordes do campeonato",
+      "sub": "O melhor de cada número em um jogo do campeonato, só com os jogos que contam. Só recordes positivos.",
+      "empty": "Nenhum jogo do campeonato registrado ainda.",
+      "record": "Recorde",
+      "value": "Valor",
+      "player": "Jogador",
+      "champion": "Campeão",
+      "game": "Jogo",
+      "when": "Quando",
+      "versus": "vs {{team}} · jogo {{game}}"
+    },
+    "key": {
+      "kills": "Mais abates",
+      "assists": "Mais assistências",
+      "damage": "Mais dano a campeões",
+      "gold": "Mais ouro",
+      "csPerMin": "Melhor CS/min",
+      "visionScore": "Maior visão",
+      "pentakills": "Pentakills"
+    },
+    "game": "{{champion}} · {{queue}} · {{when}}",
+    "lastOf": "Última: {{champion}} · {{when}}"
   },
   "search": {
     "label": "Buscar jogador",

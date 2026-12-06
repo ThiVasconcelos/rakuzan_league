@@ -106,6 +106,7 @@ export function rankLabel(t: TFunction<'players'>, rank: Rank): string {
 // for the teams; the Funções tab's order: ?ordem=nota, or none for names.
 export const TAB_PARAM = 'aba'
 export const ROLES_TAB = 'funcoes'
+export const RECORDS_TAB = 'recordes'
 export const SORT_PARAM = 'ordem'
 export const SORT_OVERALL = 'nota'
 

@@ -537,6 +537,59 @@ export function usePlayers(): [Loadable<PlayersList>, () => void] {
   return useLoadable(undefined, lists)
 }
 
+// Records (docs/players.md, Stats views — item 2): a player's best ranked
+// games since the API horizon, and the league's in the championship games
+// that count. Positive records only.
+export const RECORD_KEYS = ['kills', 'assists', 'damage', 'gold', 'csPerMin', 'visionScore', 'pentakills'] as const
+export type RecordKey = (typeof RECORD_KEYS)[number]
+
+export interface PlayerRecords {
+  since: string // the first ranked game; "" without one
+  games: number
+  records: PlayerRecord[]
+}
+
+export interface PlayerRecord {
+  key: RecordKey
+  value: number // pentakills: the total, its game the latest one
+  game: {
+    matchId: string
+    queue: Queue
+    playedAt: string
+    duration: number
+    position: Lane | null
+    champion: Champion
+    win: boolean
+  }
+}
+
+export interface LeagueRecords {
+  records: LeagueRecord[]
+}
+
+export interface LeagueRecord {
+  key: RecordKey
+  value: number
+  player: { id: number; slug: string; nickname: string }
+  team: TeamRef
+  champion: Champion
+  position: Lane
+  series: { id: number; game: number; opponent: TeamRef }
+  playedAt: string
+  duration: number
+}
+
+const playerRecords = store<number, PlayerRecords>((id) => getJSON<PlayerRecords>(`/api/players/${id}/records`))
+const leagueRecords = store<undefined, LeagueRecords>(() => getJSON<LeagueRecords>('/api/records'))
+
+export function usePlayerRecords(id: number): [Loadable<PlayerRecords>, () => void] {
+  return useLoadable(id, playerRecords)
+}
+
+export function useLeagueRecords(): [Loadable<LeagueRecords>, () => void] {
+  return useLoadable(undefined, leagueRecords)
+}
+
 // role: a lane, or "" for the main role; champion: a Data Dragon id, or ""
 // for every champion.
 export function useProfile(id: number, role = ''): [Loadable<Profile>, () => void] {

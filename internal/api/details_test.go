@@ -61,6 +61,8 @@ func TestPlayerDetailsAndGames(t *testing.T) {
 		code   string
 	}{
 		{"/api/players/x/details", http.StatusBadRequest, codeInvalidPlayerID},
+		{"/api/players/x/records", http.StatusBadRequest, codeInvalidPlayerID},
+		{"/api/players/4/records", http.StatusNotFound, codePlayerNotFound},
 		{"/api/players/4/details", http.StatusNotFound, codePlayerNotFound}, // pending
 		{"/api/players/99/games", http.StatusNotFound, codePlayerNotFound},
 		{"/api/players/1/details?view=tavern", http.StatusBadRequest, codeInvalidView},

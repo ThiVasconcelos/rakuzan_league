@@ -2588,6 +2588,66 @@ dialog.ballot:not([open]) {
   font-variant-numeric: tabular-nums;
 }
 
+/* Records (README → Records) — a player's best games, one row per record:
+   the record's name, its value and the game it was set in. */
+.records {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.records__row {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+.records dt {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.records dd {
+  display: grid;
+  margin: 0;
+}
+
+.records__value {
+  font: var(--font-title-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.records__game {
+  color: var(--color-text-soft);
+  font: var(--font-small);
+}
+
+.records__note {
+  color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+/* The league's records tab: the title, its line, then the table. */
+.league-records {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.league-records__who,
+.league-records__champ {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Its cells never wrap: the table scrolls inside itself on phones. */
+.league-records__table :is(th, td) {
+  white-space: nowrap;
+}
+
 .player-details .champ-list {
   grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   column-gap: var(--space-6);

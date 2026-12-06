@@ -268,9 +268,17 @@ each follows the role strip and the ranked × championship split.
    `/api/season`) and from championship rows in the games list. The
    public read is `GET /api/series/{id}/games` (league_rules.md,
    Championship games).
-2. **Records:** the player's (ranked, "desde fev/2026", each linking to
-   its row in their games list) and the league's (championship games
-   only): most kills, damage, CS/min, vision… positive records only.
+2. **Records** — **built 2026-12-06** (design-manual → Records): the
+   player's ranked records on the player page (most kills, assists,
+   damage to champions, gold, best CS/min, highest vision score,
+   pentakills — each with the game it was set in: champion, queue, date,
+   win or loss; "nas N ranqueadas desde fev/2026") and the league's on
+   the players page's Recordes tab (`?aba=recordes`; championship games
+   that count only, with the player, team, champion and a link to the
+   game page). Positive records only; a tie goes to the latest game.
+   APIs: `GET /api/players/{id}/records`, `GET /api/records` (below). A
+   record linking to its row in the player's games list waits for the
+   games list's pagination (item 8).
 3. **Positive badges** with the number in the tooltip: on the profile
    ("Farmador: 8.9 CS/min · típico 7.1", from the role's tiles) and per
    game from what the match keeps (Sem mortes, Pentakill, Jogo perfeito,
@@ -490,6 +498,42 @@ Data Dragon id, optional) filters it to one champion — rules:
 - Errors: 400 `invalid_player_id`, `invalid_view`,
   `too_few_champion_games` (a champion the view does not offer); 404
   `player_not_found`.
+
+### `GET /api/players/{id}/records`
+
+The player's ranked records since the API horizon (their usable solo and
+flex games, derived first like the details). Keys in a fixed order; a key
+with no game yet is absent; `pentakills` is the total, its game the last
+one. No Riot account: `games` 0 and no record, not an error.
+
+```jsonc
+{"since": "2026-02-22T21:40:00Z", "games": 200, "records": [{
+  "key": "kills" | "assists" | "damage" | "gold" | "csPerMin" | "visionScore" | "pentakills",
+  "value": 17,
+  "game": {"matchId": "BR1_3310192592", "queue": "solo" | "flex", "playedAt": "…", "duration": 1964,
+           "position": "jungle" | null, "champion": {"id": "Jinx", "name": "Jinx"}, "win": true}
+}]}
+```
+
+Errors: 400 `invalid_player_id`; 404 `player_not_found`.
+
+### `GET /api/records`
+
+The season's championship records, from the games that count (a played
+series, not a walkover, game numbers within the score), one per key with
+a holder; a tie goes to the latest game. No season or no game: an empty
+list.
+
+```jsonc
+{"records": [{
+  "key": "kills", "value": 12,
+  "player": {"id": 13, "slug": "pitbull", "nickname": "Pitbull"},
+  "team": {"id": 2, "tag": "GEN", "name": "…", "color": "#…", "textColor": "#…"},
+  "champion": {"id": "Jinx", "name": "Jinx"}, "position": "bot",
+  "series": {"id": 12, "game": 2, "opponent": {"id": 4, "tag": "JDG", "name": "…", "color": "#…", "textColor": "#…"}},
+  "playedAt": "2026-12-12T21:40:00Z", "duration": 1964
+}]}
+```
 
 ### `GET /api/players/{id}/games?view=ranked|league&limit=10&champion=Velkoz`
 

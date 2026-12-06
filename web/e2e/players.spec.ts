@@ -953,3 +953,64 @@ test('shows one error, with its retry, when the profile fails', async ({ page, r
   await expect(heading(page, 'Bigode')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(1)
 })
+
+// Records (docs/players.md, Stats views — item 2): the league's on the
+// Recordes tab, the player's on their page.
+const RECORD_GAME = { matchId: 'BR1_1', queue: 'solo', playedAt: '2026-03-12T21:40:00Z', duration: 1964, position: 'jungle', champion: { id: 'Jinx', name: 'Jinx' }, win: true }
+
+test('lists the championship records with links to players and games', async ({ page, request }) => {
+  const list = await (await request.get('/api/players')).json()
+  const pitbull = list.players.find((p: { nickname: string }) => p.nickname === 'Pitbull')
+  const team = { id: 1, tag: 'GEN', name: 'Geralmente é Noob', color: '#c8aa6e', textColor: '#1c1c1c' }
+  const opponent = { id: 2, tag: 'JDG', name: 'Já Deu Gala', color: '#f0a0c0', textColor: '#1c1c1c' }
+  const record = (key: string, value: number) => ({
+    key, value, player: { id: pitbull.id, slug: pitbull.slug, nickname: 'Pitbull' }, team, champion: { id: 'Jinx', name: 'Jinx' }, position: 'bot',
+    series: { id: 1, game: 2, opponent }, playedAt: '2026-12-12T21:40:00Z', duration: 1964,
+  })
+  await page.route('**/api/records', (route) => route.fulfill({ json: { records: [record('kills', 12), record('csPerMin', 9.46)] } }))
+  await page.goto('/jogadores?aba=recordes')
+  await expect(page.getByRole('button', { name: 'Recordes' })).toHaveAttribute('aria-pressed', 'true')
+  const table = page.getByRole('table', { name: 'Recordes do campeonato' })
+  const kills = table.getByRole('row', { name: /Mais abates/ })
+  await expect(kills).toContainText('12')
+  await expect(kills.getByRole('link', { name: 'Pitbull' })).toHaveAttribute('href', `/jogadores/${pitbull.id}-${pitbull.slug}`)
+  await expect(kills.getByRole('link', { name: 'vs JDG · jogo 2' })).toHaveAttribute('href', '/jogos/1?jogo=2')
+  await expect(table.getByRole('row', { name: /Melhor CS\/min/ })).toContainText('9,5')
+  expect(await overflow(page)).toBe(0)
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await overflow(page)).toBe(0)
+
+  // No game yet: one line.
+  await page.route('**/api/records', (route) => route.fulfill({ json: { records: [] } }))
+  await page.reload()
+  await expect(page.getByText('Nenhum jogo do campeonato registrado ainda.')).toBeVisible()
+})
+
+test('shows a player\'s ranked records with the game each was set in', async ({ page, request }) => {
+  await fakeCards(page)
+  const id = await playerId(request, 'Pitbull')
+  await page.route(`**/api/players/${id}/records`, (route) =>
+    route.fulfill({
+      json: {
+        since: '2026-02-22T21:40:00Z',
+        games: 200,
+        records: [
+          { key: 'kills', value: 17, game: RECORD_GAME },
+          { key: 'damage', value: 61204, game: { ...RECORD_GAME, matchId: 'BR1_2', win: false, champion: { id: 'Velkoz', name: "Vel'Koz" } } },
+          { key: 'pentakills', value: 2, game: { ...RECORD_GAME, queue: 'flex' } },
+        ],
+      },
+    }),
+  )
+  await page.goto(`/jogadores/${id}-pitbull?de=gen`)
+  const block = page.getByRole('region', { name: 'Recordes nas ranqueadas' })
+  await expect(block).toContainText('nas 200 ranqueadas desde 22 de fev. de 2026')
+  await expect(block).toContainText('Mais abates')
+  await expect(block).toContainText('17')
+  await expect(block).toContainText('Jinx · Solo/Duo · 12 de mar. de 2026')
+  await expect(block).toContainText('61.204')
+  await expect(block).toContainText("Vel'Koz")
+  await expect(block.getByText('Derrota')).toBeVisible()
+  await expect(block).toContainText('Última: Jinx')
+  expect(await overflow(page)).toBe(0)
+})

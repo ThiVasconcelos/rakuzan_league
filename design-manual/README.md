@@ -510,9 +510,9 @@ and stats never grow a card — long text truncates with its full value in
 the accessible name).
 
 - **Tabs:** a segmented control, Teams / Free agents / Roles (Role
-  views), each option with its count (`.segmented__count`); the tab lives
-  in the URL (`?aba=free-agents`, `?aba=funcoes`), so links and Back
-  restore it. Below `md` it is `.segmented--row` (Segmented control): the
+  views) / Records, each option but Records with its count
+  (`.segmented__count`); the tab lives in the URL (`?aba=free-agents`,
+  `?aba=funcoes`, `?aba=recordes`), so links and Back restore it. Below `md` it is `.segmented--row` (Segmented control): the
   three tabs share one row across the page, 320px too — never two rows in
   one pill. Beside it, a search field that filters every tab by nickname or
   Riot ID, ignoring case and accents.
@@ -529,6 +529,11 @@ the accessible name).
   "+" mark, a title and a line on what happens next.
 - Empty search, empty board or a season with no team yet: one muted line
   saying so.
+- **Records:** the league's championship records (Records): a title, a
+  line on what counts, then a `.table` in a `.table-scroll` — the record,
+  its value, who set it (team tag and a link to the player), the champion
+  (icon and name), the game as a link to the game page ("vs JDG · game
+  2") and the date. No game yet: one muted line.
 
 ### Team teaser
 
@@ -554,8 +559,9 @@ page.
   provisional, waiting for games or peers —, and under it the caption:
   computed only from Rakuzan League games, not a Riot ranking or MMR),
   then "More details" (primary `sm`; it opens the details panel), ranked
-  (solo and flex, each with its season record), every champion (the first
-  few, then "show all"), highlights, and the data note in muted text
+  (solo and flex, each with its season record), the ranked records
+  (Records), every champion (the first few, then "show all"), highlights,
+  and the data note in muted text
   (games counted, since when, the flex fallback, and that the attributes
   use fixed references — the benchmark version — never league players).
 - **Back:** "Back to <team>" (or to the free agents) returns to the same
@@ -910,6 +916,19 @@ exception to "no other participant's data" — both are league players in
 a championship game. A share a typed scoreboard cannot give reads "not
 recorded", never 0; a lane with no line says so. Numbers never wrap; the
 page never scrolls sideways at 320px.
+
+### Records
+
+Positive records only (docs/riot_data.md, Riot policy constraints) — most
+kills, most assists, most damage to champions, most gold, best CS/min,
+highest vision score, pentakills — never a worst list, and no color says
+good or bad. On the player page, `.records`: a muted line (how many
+ranked games, since when), then one card-like row per record (the ranks'
+rows) with the record's name as the term, the value in `--font-title-sm`
+and the game under it — champion, queue, date and the Game list's Win /
+Loss chip (pentakills: the total and the last one). No ranked game yet,
+or no Riot account: one muted line saying so. The league's records live on
+the players page's Records tab (Players grid).
 
 ### Rift map
 

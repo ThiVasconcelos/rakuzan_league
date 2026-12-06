@@ -53,6 +53,7 @@ import { HeadlineTiles, RecentForm } from './Headlines'
 import { InfoTip } from './InfoTip'
 import { Highlights, PlayerCard } from './PlayerCard'
 import { RoleStrip } from './RoleStrip'
+import { PlayerRecordsBlock } from './Records'
 import { arrived, morph } from './transition'
 import { ViewSwitch } from './ViewSwitch'
 import './players.css'
@@ -582,6 +583,8 @@ function Details({ front, base, profile, claimable, error, retry, onDetails, rol
               })}
             </dl>
           </section>
+
+          <PlayerRecordsBlock id={front.id} linked={card.status !== 'no_riot_account'} />
 
           {roleData}
 

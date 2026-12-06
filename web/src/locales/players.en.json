@@ -5,7 +5,37 @@
     "label": "Show",
     "teams": "Teams",
     "freeAgents": "Free agents",
-    "roles": "Roles"
+    "roles": "Roles",
+    "records": "Records"
+  },
+  "records": {
+    "title": "Ranked records",
+    "since": "The best game for each number, over {{count}} ranked games since {{from}}.",
+    "none": "No ranked game yet: records come with data collection.",
+    "noAccount": "No Riot account linked: no ranked records.",
+    "league": {
+      "title": "Championship records",
+      "sub": "The best of each number in one championship game, counting games only. Positive records only.",
+      "empty": "No championship game recorded yet.",
+      "record": "Record",
+      "value": "Value",
+      "player": "Player",
+      "champion": "Champion",
+      "game": "Game",
+      "when": "When",
+      "versus": "vs {{team}} · game {{game}}"
+    },
+    "key": {
+      "kills": "Most kills",
+      "assists": "Most assists",
+      "damage": "Most damage to champions",
+      "gold": "Most gold",
+      "csPerMin": "Best CS/min",
+      "visionScore": "Highest vision score",
+      "pentakills": "Pentakills"
+    },
+    "game": "{{champion}} · {{queue}} · {{when}}",
+    "lastOf": "Last: {{champion}} · {{when}}"
   },
   "search": {
     "label": "Find a player",
