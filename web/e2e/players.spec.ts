@@ -378,7 +378,11 @@ test('shows card v2: the Nota Rakuzan, one size, both series on one scale', asyn
   await expect(precision).toHaveAccessibleName(/Campeonato: sem dados/)
   await head.click()
   await expect(page.getByRole('tooltip')).toContainText('Média dos seus 4 jogos do campeonato como Jungle')
-  await expect(page.getByText('Precisão em destaque · 81 (Ranqueadas)')).toBeVisible()
+  // Nothing ranked below the card in the championship view (the user, 2026-12-06).
+  await expect(page.getByText('Precisão em destaque · 81 (Ranqueadas)')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Ranqueadas' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Recordes nas ranqueadas' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Jogaram juntos' })).toHaveCount(0)
   expect(await size(card)).toEqual(front)
   expect(await overflow(page)).toBe(0)
 
@@ -388,6 +392,8 @@ test('shows card v2: the Nota Rakuzan, one size, both series on one scale', asyn
   await views.getByRole('button', { name: 'Ranqueadas' }).click()
   await expect.poll(() => radarFaults(card)).toEqual([])
   await expect(page.getByText('65% de vitórias com Nunu e Willump em 20 partidas')).toBeVisible()
+  await expect(page.getByText('Precisão em destaque · 81 (Ranqueadas)')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Recordes nas ranqueadas' })).toBeVisible()
   expect(await overflow(page)).toBe(0)
 })
 

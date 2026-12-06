@@ -428,6 +428,7 @@ export default function PlayerPage() {
           roleBlock={roleBlock}
           tiles={tilesBlock}
           roleData={roleData}
+          view={view}
         />
         {/* Outside the stage: a swipe inside the panel never changes player. */}
         <DetailsPanel
@@ -509,18 +510,24 @@ interface DetailsProps {
   roleBlock: ReactNode // the role strip, under the name
   tiles: ReactNode // the role's headline tiles, under the Nota
   roleData: ReactNode // the champion table and recent form, under the ranks
+  view: View // the championship view hides every ranked-only block (the user, 2026-12-06)
 }
 
 // Beside the card: team, the role strip, the Nota Rakuzan, the role's
 // tiles, ranks, the champion table, recent form, highlights and the data
 // note.
-function Details({ front, base, profile, claimable, error, retry, onDetails, roleBlock, tiles, roleData }: DetailsProps) {
+function Details({ front, base, profile, claimable, error, retry, onDetails, roleBlock, tiles, roleData, view }: DetailsProps) {
   const { t, i18n } = useTranslation(['players', 'translation'])
   const positionName = positionKey(front)
   const president = base?.president
   const card = base?.card
   const day = (iso: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(iso))
 
+  // The championship view keeps only what the championship games say:
+  // no ranks, ranked records, teammates, ranked highlights or the ranked
+  // data note.
+  const ranked = view === 'ranked'
+  const highlights = ((profile ?? base)?.card.highlights ?? []).filter((h) => ranked || (h.kind === 'axis' && h.view === 'league'))
   const record = (rank: Rank) =>
     t('details.record', {
       wins: formatNumber(rank.wins, i18n.language),
@@ -568,6 +575,7 @@ function Details({ front, base, profile, claimable, error, retry, onDetails, rol
         <div className="player-details__loading skeleton" aria-hidden="true" />
       ) : (
         <>
+          {ranked && (
           <section className="player-details__block" aria-labelledby="details-ranked">
             <h2 className="player-details__title" id="details-ranked">
               {t('details.ranked')}
@@ -587,22 +595,24 @@ function Details({ front, base, profile, claimable, error, retry, onDetails, rol
               })}
             </dl>
           </section>
+          )}
 
-          <PlayerRecordsBlock id={front.id} linked={card.status !== 'no_riot_account'} />
+          {ranked && <PlayerRecordsBlock id={front.id} linked={card.status !== 'no_riot_account'} />}
 
-          <TogetherBlock id={front.id} />
+          {ranked && <TogetherBlock id={front.id} />}
 
           {roleData}
 
-          {(profile ?? base).card.highlights.length > 0 && (
+          {highlights.length > 0 && (
             <section className="player-details__block" aria-labelledby="details-highlights">
               <h2 className="player-details__title" id="details-highlights">
                 {t('details.highlights')}
               </h2>
-              <Highlights highlights={(profile ?? base).card.highlights} />
+              <Highlights highlights={highlights} />
             </section>
           )}
 
+          {ranked && (
           <p className="player-details__note">
             {card.queue && base.firstGame
               ? t('details.games', { count: card.games, queue: t(`queue.${card.queue}`), from: day(base.firstGame) })
@@ -611,6 +621,7 @@ function Details({ front, base, profile, claimable, error, retry, onDetails, rol
             {card.axes.ranked && <> {t('details.reference', { version: card.axes.benchmark })}</>}
             {card.status === 'not_enough_data' && <> {t('details.notEnough', { min: base.minGames })}</>}
           </p>
+          )}
         </>
       )}
 

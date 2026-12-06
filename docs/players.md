@@ -68,6 +68,12 @@ The big card has one face, no flip, the radar on its front (the user,
   championship games exist); not enough games → the radar axes say "not
   enough data"; loading → a card skeleton.
 - A "copy link" button for sharing.
+- **The championship view keeps the column to the championship** (the
+  user, 2026-12-06: "quando clica em Camp, não queremos ver nada da
+  ranked"): with "Camp" chosen, the ranks, the ranked records, "played
+  together", the ranked highlights and the ranked data note are not
+  shown; the role strip, tiles, champion table and championship
+  highlights stay.
 - **Every number explains itself** (asked by the user, 2026-12-05): the
   overall rating, each radar axis, the front's stats and every stat in
   "Mais detalhes" carry an info tooltip (design-manual → Info tooltip)
