@@ -13,7 +13,6 @@ const (
 
 	SpinTime    = 2.0  // Garen: seconds spinning, killing on touch, deflecting boomerangs
 	SpinSpeed   = 0.8  // × PlayerSpeed while spinning
-	SpinShove   = 1.5  // metres a slash on the spinner throws the slasher back
 	SpinToss    = 2.0  // metres a shielded player touching the spin is thrown
 	BoltSpeed   = 14.0 // Vel'Koz: his Q, a bolt straight ahead...
 	BoltRange   = 11.0 // ...that, at the end of its path, splits in a T (8 m until 2026-12-07: "um buffzinho, pode ir mais longe")

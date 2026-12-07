@@ -910,13 +910,9 @@ func (s *Sim) slash(p *Player) {
 		if math.Hypot(q.X-p.X, q.Y-p.Y) > SlashRadius+PlayerRadius || q.dash > 0 {
 			continue
 		}
-		if q.spin > 0 {
-			// A slash on a spinning Garen: the slasher is thrown back
-			// (the user, 2026-12-07).
-			s.shove(p, q.X, q.Y, SpinShove)
-			s.Events = append(s.Events, Event{Kind: "block", Player: q.ID, By: p.ID})
-			continue
-		}
+		// A spinning Garen no longer turns a slash (patch 1.1, the user,
+		// 2026-12-07: "o Garen não tanka mais skill com a ult, só o
+		// bumerangue"): the slash lands like on anyone.
 		if s.guarding(q) {
 			// Two slashes that meet throw both back a little ("igual
 			// quando é os 2 cortando").
@@ -980,9 +976,15 @@ func (s *Sim) deflect(b *Boomerang) {
 // guarding: the slash, with the boomerang in hand, is a guard while its
 // arc shows (the user, 2026-12-06: "se tem na mão ... bloqueia um ataque
 // ou boomerang"). A slash pressed this same tick counts, so two players
-// who cut at once both block.
+// who cut at once both block. Garen's spin is no guard (patch 1.1): it
+// only turns boomerangs (deflects).
 func (s *Sim) guarding(q *Player) bool {
-	return q.spin > 0 || (q.Holding && (q.slash > 0 || q.input.Slash))
+	return q.Holding && (q.slash > 0 || q.input.Slash)
+}
+
+// deflects: what turns a boomerang — a guard, or Garen's spin.
+func (s *Sim) deflects(q *Player) bool {
+	return q.spin > 0 || s.guarding(q)
 }
 
 // wear is a bounce: the angle reflects (done by the caller) but the
@@ -1112,7 +1114,7 @@ func (s *Sim) moveBoomerangs(dt float64) {
 			if q.dash > 0 {
 				continue
 			}
-			if s.guarding(q) {
+			if s.deflects(q) {
 				s.deflect(b)
 				s.Events = append(s.Events, Event{Kind: "block", Player: q.ID, By: b.Owner})
 				continue

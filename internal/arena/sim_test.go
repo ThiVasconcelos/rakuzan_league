@@ -561,15 +561,21 @@ func TestSpecials(t *testing.T) {
 	if !a.Alive || len(s.Boomerangs) == 0 || s.Boomerangs[0].VX <= 0 {
 		t.Errorf("the spin should deflect the boomerang: alive %v, vx %.1f", a.Alive, s.Boomerangs[0].VX)
 	}
+	// Patch 1.1: the spin turns boomerangs only; a slash lands on Garen.
 	b.X, b.Y = 1.3, 0
 	b.Holding, s.Boomerangs = true, nil // the blade back in hand: a slash, not a punch
 	s.SetInput(2, Input{AimX: -1, Slash: true})
 	s.Step()
-	if !has(s, "block") || b.kb == 0 || b.kbX <= 0 {
-		t.Errorf("a slash on the spinner should throw the slasher back: events %v, kb %.2f dir %.1f", s.Events, b.kb, b.kbX)
+	if a.Alive {
+		t.Errorf("a slash should kill a spinning Garen: events %v", s.Events)
 	}
-	b.X, b.kb = 1.0, 0                         // shoved off, then back against the blade
-	steps(s, int(math.Ceil(SlashTime/Tick))+3) // once her own guard (the slash's arc) is over
+	// And standing by the spin kills.
+	s, a, b = pair(ChampGaren, ChampTeemo)
+	a.X, a.Y, b.X, b.Y = 0, 0, 4, 0
+	s.SetInput(1, Input{Special: true})
+	s.Step()
+	b.X = 1.0
+	s.Step()
 	if b.Alive {
 		t.Errorf("standing by the spinner should kill")
 	}
