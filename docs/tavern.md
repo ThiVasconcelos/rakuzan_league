@@ -174,14 +174,18 @@ Movement is point to point (click or arrow keys), not free WASD.
   "se todo mundo apostar em 1, ninguém ganha nada"; before, winners
   shared the losing pool). Each side shows **odds** (`bets.OddsRules`,
   `odds.go`): the fair price from the teams' **strength** — the mean card
-  overall of each roster (`cards.TeamStrengths`: the championship Nota
-  Rakuzan, an admin's provisional grade, or the ranked-derived card until
-  there is championship data; a team with no number counts as even) on an
+  number of each roster (`cards.TeamStrengths`: the championship Nota
+  Rakuzan, an admin's provisional grade, or — until there is championship
+  data — a temporary grade that is the mean of the ranked radar's axes,
+  used for the odds and never shown, the user 2026-12-07; a team with no
+  number counts as even) on an
   Elo-like scale (`Scale` 20: a 10-point edge ≈ 76%), less the house's
   `MarginPercent` (5), **nudged by the crowd** (`CrowdPercent` 30: a side
   everyone backs pays 15% less, one nobody backs 15% more; the bettor's
   own earlier bet is left out), bounded `Min` 1.15 – `Max` 6.00, rounded
-  to hundredths. **The odds lock on the bet when placed** (`bets.odds`,
+  to hundredths. **No cap on what the house pays** and **no odds outside
+  the tavern** (the user, 2026-12-07: "não é dinheiro real"; "não bota
+  isso"). **The odds lock on the bet when placed** (`bets.odds`,
   migration 0027; bets from before got 1.90) and **the house pays** stake
   × odds, floored, to every winning bet regardless of the pools; the
   losing stakes go to the alley pot. Nothing per player is shown: the bet
