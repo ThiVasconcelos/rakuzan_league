@@ -119,7 +119,24 @@ var Maps = []Map{
 		Holes:  []Pillar{{-12.25, 0, 11.5, 2.8}, {0, 0, 6, 2.8}, {12.25, 0, 11.5, 2.8}},
 		Spawns: [][2]float64{{-15, -7.5}, {15, 7.5}, {-15, 7.5}, {15, -7.5}},
 	},
+	{
+		// The Wuju Temple (the user, 2026-12-07: "uma sala de treino
+		// aberta, sem boneco, até 10 jogadores, morrer revive, qualquer um
+		// pode dar spec; ela fica lá sempre"): a wide hall, two rows of
+		// columns, an altar in the middle, no chasms; ten spawns around the
+		// edges, so a tenth player still has their own corner.
+		Name: "Templo Wuju", Width: 32, Height: 18,
+		Pillars: []Pillar{
+			{-11, 3.5, 1, 1}, {-5, 3.5, 1, 1}, {5, 3.5, 1, 1}, {11, 3.5, 1, 1}, // the columns
+			{-11, -3.5, 1, 1}, {-5, -3.5, 1, 1}, {5, -3.5, 1, 1}, {11, -3.5, 1, 1},
+			{0, 0, 2.4, 1.4}, // the altar
+		},
+		Spawns: [][2]float64{{-14, 0}, {14, 0}, {-14, 7}, {14, -7}, {-14, -7}, {14, 7}, {0, 7.5}, {0, -7.5}, {-7, -7.5}, {7, 7.5}},
+	},
 }
+
+// OpenRoomSize is how many may train in the temple at once.
+const OpenRoomSize = 10
 
 // Bridges of a map's river (the floor between its water), for the clients.
 func (m *Map) Bridges() []Pillar {
@@ -268,14 +285,20 @@ type Sim struct {
 	// Training (docs/arena.md, Training): no clock, no end; whoever dies
 	// comes back at their spawn after RespawnTime.
 	Training bool
+	Respawn  float64           // the wait before a dead player is back; 0 is RespawnTime
 	respawn  map[int64]float64 // seconds until a dead player is back
 }
 
 // DummyID is the training dummy's player id: no account behind it.
 const DummyID int64 = -1
 
-// RespawnTime is how long a dead player waits in training.
-const RespawnTime = 2.0
+// RespawnTime is how long a dead player waits in training; in the temple
+// a little longer (the user, 2026-12-07: "morrer revive depois de N
+// segundos").
+const (
+	RespawnTime     = 2.0
+	OpenRespawnTime = 3.0
+)
 
 // New starts a match on the first map with the players at their spawns.
 func New(ids []int64) *Sim { return NewOn(&Maps[0], ids) }
@@ -288,6 +311,30 @@ func NewOn(m *Map, ids []int64) *Sim {
 		s.Players = append(s.Players, &Player{ID: id, X: sp[0], Y: sp[1], Dir: math.Atan2(-sp[1], -sp[0]), Alive: true, Holding: true, Specials: SpecialUses})
 	}
 	return s
+}
+
+// AddPlayer seats a player who joins a running sim (the temple): at the
+// next spawn, holding, with their champion.
+func (s *Sim) AddPlayer(id int64, champion string) {
+	if s.player(id) != nil {
+		return
+	}
+	sp := s.Map.Spawn(len(s.Players))
+	s.Players = append(s.Players, &Player{ID: id, X: sp[0], Y: sp[1], Dir: math.Atan2(-sp[1], -sp[0]), Alive: true, Holding: true, Specials: SpecialUses})
+	s.SetChampion(id, champion)
+}
+
+// RemovePlayer takes a player out of a running sim (the temple); what
+// they left flying or planted stays, nobody's now.
+func (s *Sim) RemovePlayer(id int64) {
+	kept := s.Players[:0]
+	for _, p := range s.Players {
+		if p.ID != id {
+			kept = append(kept, p)
+		}
+	}
+	s.Players = kept
+	delete(s.respawn, id)
 }
 
 // SetChampion names a player's champion, which picks their special.
@@ -370,7 +417,10 @@ func (s *Sim) respawnDead(dt float64) {
 		}
 		left, waiting := s.respawn[p.ID]
 		if !waiting {
-			s.respawn[p.ID] = RespawnTime
+			s.respawn[p.ID] = s.Respawn
+			if s.Respawn == 0 {
+				s.respawn[p.ID] = RespawnTime
+			}
 			continue
 		}
 		left -= dt

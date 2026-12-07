@@ -18,6 +18,14 @@ export interface RoomInfo {
   players: Seat[]
   left: number
   phase: Phase
+  open?: boolean // the Wuju Temple: always there, anyone in and out
+}
+
+// Who sits in a room now (the temple's comings and goings).
+export interface SeatsMsg {
+  type: 'seats'
+  room: number
+  players: Seat[]
 }
 
 export interface Money {
@@ -76,6 +84,7 @@ export interface StartMsg {
   players: Seat[]
   watching: boolean
   training: boolean // one player and the dummy; no clock, no prize
+  open?: boolean // the temple: no clock, no prize, the dead come back
   map: string // the map's name (docs/arena.md, The maps)
   width: number
   height: number
@@ -181,7 +190,7 @@ export interface RTCMsg {
   sdp: string // the server's offer; rtc.ts answers
 }
 
-export type ServerMsg = LobbyMsg | StartMsg | StateMsg | EndMsg | ErrorMsg | RTCMsg | FoundMsg
+export type ServerMsg = LobbyMsg | StartMsg | StateMsg | EndMsg | ErrorMsg | RTCMsg | FoundMsg | SeatsMsg
 
 export interface InputMsg {
   type: 'input'
@@ -202,6 +211,7 @@ export type ClientMsg =
   | { type: 'leave' } // also the no to a match found
   | { type: 'accept' }
   | { type: 'train' }
+  | { type: 'open' } // into the Wuju Temple
   | { type: 'watch'; room: number }
   | { type: 'rtc'; sdp?: string } // the fast lane: asked for, then the answer (rtc.ts)
   | InputMsg

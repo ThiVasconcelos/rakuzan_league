@@ -117,6 +117,33 @@ below). `train` opens it, `leave` closes it **without leaving the queue**
 for closing a watch — only the lobby's own Leave leaves the queue); the
 `start` and `end` messages carry `training: true`.
 
+## The Wuju Temple
+
+The open training hall (the user, 2026-12-07: "uma sala de treino
+aberta, onde não tem boneco de treino e pode entrar até 10 jogadores,
+morrer revive depois de N segundos, e qualquer pessoa pode dar spec";
+"ela fica lá sempre"; "com nome engraçado chamativo"): **room 0**, made
+with the hub and running for its whole life, on its own map **"Templo
+Wuju"** (32 × 18: two rows of columns, an altar, no chasms, ten spawns
+around the edges; warm stone and gold light). Up to **`OpenRoomSize`
+(10) players**, no dummy, no clock, no stake, no prize, specials
+unlimited as in training; the dead are back at a spawn after
+**`OpenRespawnTime` (3 s)**. It does not count toward `ARENA_ROOMS`.
+
+- `open` seats the client (`JoinOpen`): from the lobby, from a watch, or
+  from a training (which is stopped); never from a match. It claims the
+  seat like a queue does (one seat per player). The newcomer gets
+  `start` with `open: true`; everyone in the room (players and watchers)
+  gets **`seats` `{room, players}`** on every arrival and departure, and
+  the lobby lists the temple first (`rooms[].open: true`) with who is
+  in. `leave` walks out (the queue stays); a disconnect walks out at
+  once, no grace. An eleventh player gets `arena_full`.
+- Anyone may **watch** it (`watch` with `room: 0`), signed in or not.
+- The queue works from inside: a match found pulls the player out of
+  the temple into the ready check.
+- The lobby card: "Sala aberta, sempre de pé — Templo Wuju", the
+  disciples inside, **TREINAR NO TEMPLO WUJU** and **ASSISTIR**.
+
 ## The game
 
 - Arena: one map for now — a 16 × 10 m rectangle with four pillars, in
@@ -260,6 +287,7 @@ for closing a watch — only the lobby's own Leave leaves the queue); the
   | `leave` | leave the queue, stop watching, close the training room, or say no to a match found |
   | `accept` | yes to the match found |
   | `train` | open a training room (Training above) |
+  | `open` | into the Wuju Temple (above) |
   | `watch` | `{room}` — spectate |
   | `input` | `{seq, move: [x, y], aim: [x, y], throw, charge, recall, dash, slash, special}` — held keys as -1/0/1, buttons as presses, `charge` the throw button held, sent at most 30×/s; over the data channel when open |
   | `rtc` | `{}` asks for the fast lane; `{sdp}` is the client's answer (above) |
@@ -268,6 +296,7 @@ for closing a watch — only the lobby's own Leave leaves the queue); the
   | `type` | fields |
   |---|---|
   | `found` | `{size, players, accepted, seconds}` — a match found, waiting for the accepts (also as `found` on the lobby while it waits) |
+  | `seats` | `{room, players}` — who sits in the temple now |
   | `lobby` | `{rooms: [{id, map, players: [{id, nickname, champion, klepto, rengar}], left, phase}], queues: [{size, waiting: [...]}] (2, 3, 4 and −1), me, queued, money: {prize, kleptoStake, kleptoPrize, rengarStake, rengarKill}, ranking: [{playerId, nickname, matches, wins, losses, kills, won, lost}], balance}` |
   | `start` | `{room, players, watching, training, map, width, height, pillars, holes}` — the match the client is in (or watches) |
   | `state` | one per tick: `{t, left, phase, players: [{id, x, y, dir, alive, holding, dashing, slash, kills, charge, cooldown}], boomerangs: [{owner, x, y, returning, stopped}]}` |

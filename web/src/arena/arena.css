@@ -460,6 +460,31 @@
   margin-left: var(--space-1);
 }
 
+/* The Wuju Temple: the open training hall, a card above the matches. */
+.arena__temple {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-gold) 45%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-gold) 6%, var(--color-surface-1));
+}
+
+.arena__temple-kicker {
+  margin: 0;
+  color: var(--color-gold);
+  font: var(--font-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.arena__temple-title {
+  margin: 0;
+  font: var(--font-display-md);
+  text-transform: uppercase;
+}
+
 .arena__rooms {
   display: grid;
   gap: var(--space-2);

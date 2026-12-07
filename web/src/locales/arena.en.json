@@ -202,5 +202,16 @@
     "waiting": "Waiting for the others: {{a}} of {{n}} accepted",
     "accept": "Accept",
     "decline": "Decline"
+  },
+  "temple": {
+    "kicker": "Open hall, always up",
+    "title": "Wuju Temple",
+    "pitch": "Master Yi's dojo: up to {{max}} players, no dummy, no clock, no prize. Die and you are back in 3 s. Come and go as you please, and anyone may watch.",
+    "empty": "The temple is empty. Be the first disciple.",
+    "train": "TRAIN AT THE WUJU TEMPLE",
+    "watch": "WATCH",
+    "seats": "{{n}} of {{max}} in the temple",
+    "leave": "Leave the temple",
+    "clock": "WUJU TEMPLE"
   }
 }

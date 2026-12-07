@@ -7,7 +7,7 @@ import "github.com/ThiVasconcelos/rakuzan_league/internal/bets"
 
 // ClientMsg is anything a client sends.
 type ClientMsg struct {
-	Type     string     `json:"type"` // hello, queue, accept, leave, watch, input, train, rtc
+	Type     string     `json:"type"` // hello, queue, accept, leave, watch, input, train, open, rtc
 	Champion string     `json:"champion,omitempty"`
 	Size     int        `json:"size,omitempty"`
 	Klepto   bool       `json:"klepto,omitempty"` // queue with Kleptomancy: a stake for a bigger prize
@@ -48,6 +48,14 @@ type RoomInfo struct {
 	Players []Seat `json:"players"`
 	Left    int    `json:"left"` // seconds
 	Phase   Phase  `json:"phase"`
+	Open    bool   `json:"open,omitempty"` // the temple: always there, anyone in
+}
+
+// SeatsMsg says who sits in a room now (the temple's comings and goings).
+type SeatsMsg struct {
+	Type    string `json:"type"` // seats
+	Room    int    `json:"room"`
+	Players []Seat `json:"players"`
 }
 
 // QueueInfo is who waits for a match of this size (AnyQueue: for the
@@ -99,8 +107,9 @@ type StartMsg struct {
 	Room     int      `json:"room"`
 	Players  []Seat   `json:"players"`
 	Watching bool     `json:"watching"`
-	Training bool     `json:"training"` // one player and the dummy; no clock, no prize
-	Map      string   `json:"map"`      // the map's name (docs/arena.md, The maps)
+	Training bool     `json:"training"`       // one player and the dummy; no clock, no prize
+	Open     bool     `json:"open,omitempty"` // the temple: no clock, no prize, the dead come back
+	Map      string   `json:"map"`            // the map's name (docs/arena.md, The maps)
 	Width    float64  `json:"width"`
 	Height   float64  `json:"height"`
 	Pillars  []Pillar `json:"pillars"`

@@ -104,9 +104,10 @@ export class ArenaScene {
     const { width, height, pillars, holes } = start
     const pit = start.map.startsWith('Po')
     const docks = start.map.startsWith('Cais')
-    this.scene.background = new THREE.Color(pit ? '#0a0612' : docks ? '#06090f' : '#0b0e0a')
-    this.scene.add(new THREE.HemisphereLight(pit ? '#b58cff' : docks ? '#8fb8d8' : '#9fc2ff', pit ? '#1a0f2a' : docks ? '#14202c' : '#2a3a1a', 0.9))
-    const sun = new THREE.DirectionalLight(pit ? '#d9b8ff' : docks ? '#ffd9a0' : '#ffe6b0', 1.6)
+    const temple = start.map.startsWith('Templo') // the Wuju Temple: warm stone, gold light
+    this.scene.background = new THREE.Color(pit ? '#0a0612' : docks ? '#06090f' : temple ? '#100b06' : '#0b0e0a')
+    this.scene.add(new THREE.HemisphereLight(pit ? '#b58cff' : docks ? '#8fb8d8' : temple ? '#ffd27a' : '#9fc2ff', pit ? '#1a0f2a' : docks ? '#14202c' : temple ? '#2c1d0e' : '#2a3a1a', 0.9))
+    const sun = new THREE.DirectionalLight(pit ? '#d9b8ff' : docks ? '#ffd9a0' : temple ? '#ffe3a8' : '#ffe6b0', 1.6)
     sun.position.set(6, 14, 8)
     this.scene.add(sun)
 
@@ -115,7 +116,7 @@ export class ArenaScene {
       map: canvasTexture(
         64,
         (ctx, rand) => {
-          ctx.fillStyle = pit ? '#2a1f3a' : docks ? '#5a4631' : '#3b3431'
+          ctx.fillStyle = pit ? '#2a1f3a' : docks ? '#5a4631' : temple ? '#5c4a30' : '#3b3431'
           ctx.fillRect(0, 0, 64, 64)
           if (docks) {
             // Quay planks: long boards with dark seams.
@@ -143,7 +144,7 @@ export class ArenaScene {
     }
 
     // Walls: low stone, so the camera sees over them.
-    const stone = new THREE.MeshLambertMaterial({ color: pit ? '#4a3a66' : docks ? '#4c3a2a' : '#7a7074' })
+    const stone = new THREE.MeshLambertMaterial({ color: pit ? '#4a3a66' : docks ? '#4c3a2a' : temple ? '#a08a5a' : '#7a7074' })
     const wallH = 0.7
     this.scene.add(place(box(width + 0.6, wallH, 0.3, stone), 0, wallH / 2, -height / 2 - 0.15))
     this.scene.add(place(box(width + 0.6, wallH, 0.3, stone), 0, wallH / 2, height / 2 + 0.15))
@@ -151,7 +152,7 @@ export class ArenaScene {
     this.scene.add(place(box(0.3, wallH, height + 0.6, stone), width / 2 + 0.15, wallH / 2, 0))
 
     // Pillars: crates and tables in the alley; void shards in the pit.
-    const block = new THREE.MeshLambertMaterial({ color: pit ? '#5a3f8f' : docks ? '#7a5a36' : '#6e4e2e' })
+    const block = new THREE.MeshLambertMaterial({ color: pit ? '#5a3f8f' : docks ? '#7a5a36' : temple ? '#c9a45a' : '#6e4e2e' })
     for (const p of pillars) {
       const barrel = docks && p.W === 1.4
       const post = docks && p.W === 1.2

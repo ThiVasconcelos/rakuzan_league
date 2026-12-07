@@ -562,3 +562,72 @@ func TestHubOneSeat(t *testing.T) {
 		t.Errorf("train while playing elsewhere = %v, want ErrElsewhere", err)
 	}
 }
+
+// TestHubTemple: the temple is always there; players come and go (the
+// others learn the seats), anyone may watch, a tenth seat fills it, a
+// queue from it works and the match found pulls the player out.
+func TestHubTemple(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	h := NewHub(ctx, &fakeMoney{}, rules, 10, slog.New(slog.DiscardHandler))
+	h.AcceptTime = 0
+	h.PickMap = func(int) *Map { return &Maps[0] }
+	a := h.Connect(Seat{ID: 1, Nickname: "A"})
+	lobby := read(t, a, "lobby", time.Second)
+	if rooms := lobby["rooms"].([]any); len(rooms) != 1 || rooms[0].(map[string]any)["open"] != true {
+		t.Fatalf("the lobby should list the temple: %v", lobby["rooms"])
+	}
+	if err := h.JoinOpen(a); err != nil {
+		t.Fatal(err)
+	}
+	if s := read(t, a, "start", time.Second); s["open"] != true || s["map"] != "Templo Wuju" || len(s["players"].([]any)) != 1 {
+		t.Errorf("start = %v", s)
+	}
+	b := h.Connect(Seat{ID: 2, Nickname: "B"})
+	_ = h.JoinOpen(b)
+	if m := read(t, a, "seats", time.Second); len(m["players"].([]any)) != 2 {
+		t.Errorf("A's seats = %v, want two", m)
+	}
+	w := h.Connect(Seat{})
+	if err := h.Watch(w, 0); err != nil {
+		t.Fatalf("watch the temple: %v", err)
+	}
+	read(t, w, "state", time.Second)
+	// A leaves: B and the watcher learn it; A is free to train.
+	h.Handle(a, ClientMsg{Type: "leave"})
+	if m := read(t, b, "seats", time.Second); len(m["players"].([]any)) != 1 {
+		t.Errorf("B's seats after A left = %v", m)
+	}
+	if a.room != nil {
+		t.Error("A should be out of the temple")
+	}
+	// Ten in: the eleventh is refused.
+	for id := int64(3); id <= 11; id++ {
+		c := h.Connect(Seat{ID: id})
+		if err := h.JoinOpen(c); err != nil {
+			t.Fatalf("player %d: %v", id, err)
+		}
+	}
+	if err := h.JoinOpen(h.Connect(Seat{ID: 12})); !errors.Is(err, ErrFull) {
+		t.Errorf("the eleventh = %v, want ErrFull", err)
+	}
+	if h.Rooms() != 0 {
+		t.Errorf("rooms = %d, want none but the temple", h.Rooms())
+	}
+	// B queues from the temple; the match found pulls B out of it.
+	if err := h.Queue(b, 2, false, false); err != nil {
+		t.Fatal(err)
+	}
+	c := h.Connect(Seat{ID: 20, Nickname: "C"})
+	_ = h.Queue(c, 2, false, false)
+	s := read(t, b, "start", time.Second)
+	for s["open"] == true {
+		s = read(t, b, "start", time.Second)
+	}
+	h.mu.Lock()
+	n := len(h.open.players)
+	h.mu.Unlock()
+	if n != 9 {
+		t.Errorf("the temple holds %d, want 9 after B left for the match", n)
+	}
+}

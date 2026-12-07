@@ -117,6 +117,7 @@ type Hub struct {
 	clients  map[*Client]struct{}
 	queues   map[int][]*Client
 	rooms    map[int]*Room
+	open     *Room // the temple, room 0, always running
 	nextRoom int
 	any      []*Client        // waiting for the first queue that fills
 	ranking  []bets.ArenaRank // the season's, refreshed after each match
@@ -142,9 +143,54 @@ func NewHub(ctx context.Context, bank Bank, rules bets.ArenaRules, maxRooms int,
 			}
 			return &Maps[rand.IntN(2)]
 		}}
+	// The temple is always there (the user, 2026-12-07: "ela fica lá
+	// sempre"): room 0, outside the ARENA_ROOMS count.
+	h.open = newOpen(h, 0)
+	h.rooms[0] = h.open
+	go h.open.run(ctx)
 	go h.ticker()
 	h.refreshRanking()
 	return h
+}
+
+// JoinOpen seats the client in the temple (docs/arena.md, The Wuju
+// Temple): from the lobby, a watch or a training; never from a match.
+// The queue stays, as in training.
+func (h *Hub) JoinOpen(c *Client) error {
+	if c.ID == 0 {
+		return ErrNotParticipant
+	}
+	if err := h.claim(c); err != nil {
+		return err
+	}
+	h.mu.Lock()
+	var training *Room
+	switch {
+	case c.room == nil:
+	case c.room == h.open && !h.open.isWatcher(c):
+		h.mu.Unlock()
+		return nil
+	case c.room.isWatcher(c):
+		c.room.unwatch(c)
+	case c.room.training:
+		training = c.room
+	default:
+		h.mu.Unlock()
+		return ErrInMatch
+	}
+	c.room = h.open
+	h.mu.Unlock()
+	if training != nil {
+		training.stop()
+	}
+	if err := h.open.join(c); err != nil {
+		h.mu.Lock()
+		c.room = nil
+		h.mu.Unlock()
+		return err
+	}
+	h.broadcastLobby()
+	return nil
 }
 
 // refreshRanking reads the season's ranking again (a failure keeps the
@@ -207,7 +253,7 @@ func (h *Hub) claim(c *Client) error {
 		if o == c || o.ID != c.ID {
 			continue
 		}
-		if o.room != nil && !o.room.training && !o.room.isWatcher(o) {
+		if o.room != nil && !o.room.training && !o.room.open && !o.room.isWatcher(o) {
 			h.mu.Unlock()
 			return ErrElsewhere
 		}
@@ -268,8 +314,12 @@ func (h *Hub) Handle(c *Client, m ClientMsg) {
 		// from the lobby itself is the queue's.
 		h.mu.Lock()
 		var training *Room
+		var temple bool
 		if c.room != nil && c.room.isWatcher(c) {
 			c.room.unwatch(c)
+			c.room = nil
+		} else if c.room != nil && c.room.open {
+			temple = true
 			c.room = nil
 		} else if c.room != nil && c.room.training {
 			training = c.room
@@ -280,9 +330,17 @@ func (h *Hub) Handle(c *Client, m ClientMsg) {
 		if training != nil {
 			training.stop()
 		}
+		if temple {
+			h.open.drop(c)
+			h.broadcastLobby()
+		}
 		h.broadcastLobby()
 	case "train":
 		if err := h.Train(c); err != nil {
+			c.Send(ErrorMsg{Type: "error", Code: codeOf(err)})
+		}
+	case "open":
+		if err := h.JoinOpen(c); err != nil {
 			c.Send(ErrorMsg{Type: "error", Code: codeOf(err)})
 		}
 	case "watch":
@@ -343,11 +401,11 @@ func (h *Hub) Queue(c *Client, size int, klepto, rengar bool) error {
 	}
 	h.mu.Lock()
 	// Training does not count as a match: one may queue from it.
-	if c.room != nil && !c.room.isWatcher(c) && !c.room.training || c.queued != 0 {
+	if c.room != nil && !c.room.isWatcher(c) && !c.room.training && !c.room.open || c.queued != 0 {
 		h.mu.Unlock()
 		return ErrInMatch
 	}
-	if len(h.rooms) >= h.maxRooms {
+	if len(h.rooms)-1 >= h.maxRooms { // minus the temple
 		h.mu.Unlock()
 		return ErrFull
 	}
@@ -523,12 +581,16 @@ func (h *Hub) Train(c *Client) error {
 		h.mu.Unlock()
 		return ErrInMatch
 	}
-	if len(h.rooms) >= h.maxRooms {
+	if len(h.rooms)-1 >= h.maxRooms { // minus the temple
 		h.mu.Unlock()
 		return ErrFull
 	}
-	if c.room != nil {
+	if c.room != nil && c.room.isWatcher(c) {
 		c.room.unwatch(c)
+	} else if c.room != nil && c.room.open {
+		h.mu.Unlock()
+		h.open.drop(c)
+		h.mu.Lock()
 	}
 	h.nextRoom++
 	room := newTraining(h, h.nextRoom, c)
@@ -546,9 +608,13 @@ func (h *Hub) Train(c *Client) error {
 func (h *Hub) start(party []*Client) {
 	h.mu.Lock()
 	var trainings []*Room
+	var temple []*Client
 	for _, p := range party {
 		if p.room != nil && p.room.training {
 			trainings = append(trainings, p.room)
+			p.room = nil
+		} else if p.room != nil && p.room.open && !p.room.isWatcher(p) {
+			temple = append(temple, p)
 			p.room = nil
 		} else if p.room != nil && p.room.isWatcher(p) {
 			p.room.unwatch(p)
@@ -558,6 +624,9 @@ func (h *Hub) start(party []*Client) {
 	h.mu.Unlock()
 	for _, t := range trainings {
 		t.stop()
+	}
+	for _, p := range temple {
+		h.open.drop(p)
 	}
 	if err := h.bank.Charge(h.ctx, entrants(party), h.now()); err != nil {
 		h.log.Warn("arena stakes refused", "err", err)
@@ -748,8 +817,9 @@ func (h *Hub) ticker() {
 }
 
 // Rooms counts the rooms running, for the health of the thing.
+// Rooms counts the matches and trainings running, the temple aside.
 func (h *Hub) Rooms() int {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return len(h.rooms)
+	return len(h.rooms) - 1
 }

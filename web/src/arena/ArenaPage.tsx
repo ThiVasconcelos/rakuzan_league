@@ -167,6 +167,11 @@ function Arena() {
             setState(null)
             setScreen({ kind: 'match', start: m, lobby: lobbyRef.current })
             break
+          case 'seats':
+            // The temple's comings and goings: the roster alone changes.
+            for (const p of m.players) names.current.set(p.id, p.nickname)
+            setScreen((s) => (s.kind === 'match' && s.start.room === m.room ? { ...s, start: { ...s.start, players: m.players } } : s))
+            break
           case 'state':
             sceneRef.current?.push(m)
             setState(m)
@@ -238,6 +243,10 @@ function Arena() {
     setError(null)
     send(ws.current, { type: 'train' })
   }
+  const joinTemple = () => {
+    setError(null)
+    send(ws.current, { type: 'open' })
+  }
   const watch = (room: number) => {
     setError(null)
     send(ws.current, { type: 'watch', room })
@@ -284,6 +293,7 @@ function Arena() {
           onLeave={leave}
           onWatch={watch}
           onTrain={train}
+          onTemple={joinTemple}
         />
         {found && <Found found={found} onAccept={accept} onDecline={decline} />}
       </Shell>
@@ -321,12 +331,12 @@ function Arena() {
           </button>
         </div>
       )}
-      {(start.watching || start.training) && (
+      {(start.watching || start.training || start.open) && (
         <button className="btn btn--ghost btn--sm arena__stop" type="button" onClick={backToLobby}>
-          {start.training ? t('lobby.stopTraining') : t('lobby.stopWatching')}
+          {start.watching ? t('lobby.stopWatching') : start.open ? t('temple.leave') : t('lobby.stopTraining')}
         </button>
       )}
-      {(start.training || start.watching) && screen.lobby?.queued ? <p className="arena__training-note">{t('match.trainingQueued')}</p> : null}
+      {(start.training || start.watching || start.open) && screen.lobby?.queued ? <p className="arena__training-note">{t('match.trainingQueued')}</p> : null}
       {found && <Found found={found} onAccept={accept} onDecline={decline} />}
     </main>
   )
@@ -341,9 +351,11 @@ interface LobbyProps {
   onLeave: () => void
   onWatch: (room: number) => void
   onTrain: () => void
+  onTemple: () => void // into the Wuju Temple
 }
 
 const KEYS = ['move', 'aim', 'throw', 'recall', 'slash', 'dash', 'special', 'bounce', 'touch'] as const
+const TEMPLE_SEATS = 10 // arena.OpenRoomSize
 
 // A button at the top of the stage that puts the match full screen (and
 // tries to lock the phone sideways); hidden where the browser has no
@@ -473,10 +485,12 @@ function SeatNotice() {
   )
 }
 
-function Lobby({ lobby, champion, error, onChampion, onQueue, onLeave, onWatch, onTrain }: LobbyProps) {
+function Lobby({ lobby, champion, error, onChampion, onQueue, onLeave, onWatch, onTrain, onTemple }: LobbyProps) {
   const { t, i18n } = useTranslation('arena')
   const n = (value: number) => formatNumber(value, i18n.language)
   const canPlay = !!lobby.me // a phone plays too, with the touch controls (2026-12-07)
+  const temple = lobby.rooms.find((r) => r.open) // the Wuju Temple, always listed first
+  const matches = lobby.rooms.filter((r) => !r.open)
   const [picked, setPicked] = useState(2) // the queue's size, or ANY_QUEUE
   // Waiting in a queue, the seats show that one; otherwise the picked one.
   // "Any" shows the smallest queue, the one it would fill first.
@@ -676,11 +690,43 @@ function Lobby({ lobby, champion, error, onChampion, onQueue, onLeave, onWatch, 
         <h2 id="arena-rooms-title" className="arena__section-title">
           {t('lobby.rooms')}
         </h2>
-        {lobby.rooms.length === 0 ? (
+        {temple && (
+          <div className="arena__temple" aria-labelledby="arena-temple-title">
+            <p className="arena__temple-kicker">{t('temple.kicker')}</p>
+            <h3 id="arena-temple-title" className="arena__temple-title">
+              {t('temple.title')}
+            </h3>
+            <p className="arena__aside">{t('temple.pitch', { max: n(TEMPLE_SEATS) })}</p>
+            <p className="arena__room-players">
+              {temple.players.length === 0 ? (
+                <span className="arena__aside">{t('temple.empty')}</span>
+              ) : (
+                temple.players.map((p) => (
+                  <span key={p.id} className="arena__room-player">
+                    <img src={championIcon(p.champion)} alt="" />
+                    {p.nickname}
+                  </span>
+                ))
+              )}
+            </p>
+            <div className="arena__queue">
+              {canPlay && (
+                <button className="btn btn--primary" type="button" onClick={onTemple} disabled={temple.players.length >= TEMPLE_SEATS}>
+                  {t('temple.train')}
+                </button>
+              )}
+              <button className="btn btn--ghost" type="button" onClick={() => onWatch(temple.id)}>
+                {t('temple.watch')}
+              </button>
+              <span className="arena__aside">{t('temple.seats', { n: n(temple.players.length), max: n(TEMPLE_SEATS) })}</span>
+            </div>
+          </div>
+        )}
+        {matches.length === 0 ? (
           <p className="arena__aside">{t('lobby.noRooms')}</p>
         ) : (
           <ul className="arena__rooms">
-            {lobby.rooms.map((room) => (
+            {matches.map((room) => (
               <li key={room.id} className="arena__room">
                 <span className="chip chip--success">{t('lobby.live')}</span>
                 <span className="arena__room-name">
@@ -889,10 +935,10 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
       {touch && <Fullscreen host={host} />}
       {touch && playing && <Rotate />}
       <div className="arena__hud" aria-live="polite">
-        <p className="arena__map">{start.map}</p>
+        {!start.open && <p className="arena__map">{start.map}</p>}
         <div className="arena__clock" data-sudden={state?.phase === 'sudden' || undefined}>
-          {start.training ? (
-            t('match.training')
+          {start.training || start.open ? (
+            start.open ? t('temple.clock') : t('match.training')
           ) : (
             <>
               {state?.phase === 'sudden' ? t('match.sudden') : null} <span className="arena__clock-value">{t('match.left', { s: left })}</span>
@@ -943,9 +989,9 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
           </p>
         )}
         {me?.alive && (
-          <p className="arena__dash arena__special" data-ready={((start.training || me.specials > 0) && !(me.specialCd ?? 0)) || undefined} style={{ '--left': me.specialCd ?? 0 } as React.CSSProperties}>
+          <p className="arena__dash arena__special" data-ready={((start.training || start.open || me.specials > 0) && !(me.specialCd ?? 0)) || undefined} style={{ '--left': me.specialCd ?? 0 } as React.CSSProperties}>
             <span className="arena__dash-bar" aria-hidden="true" />
-            {start.training
+            {start.training || start.open
               ? (me.specialCd ?? 0) > 0
                 ? t('match.specialWaitFree')
                 : t('match.specialReadyFree', { what: t(`specials.${champKey(champion)}.name`) })

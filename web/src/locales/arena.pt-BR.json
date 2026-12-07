@@ -202,5 +202,16 @@
     "waiting": "Esperando os outros: {{a}} de {{n}} aceitaram",
     "accept": "Aceitar",
     "decline": "Recusar"
+  },
+  "temple": {
+    "kicker": "Sala aberta, sempre de pé",
+    "title": "Templo Wuju",
+    "pitch": "O dojo do Mestre Yi: até {{max}} jogadores, sem boneco, sem relógio e sem prêmio. Morreu, volta em 3 s. Entra e sai quando quiser, e qualquer um pode assistir.",
+    "empty": "O templo está vazio. Seja o primeiro discípulo.",
+    "train": "TREINAR NO TEMPLO WUJU",
+    "watch": "ASSISTIR",
+    "seats": "{{n}} de {{max}} no templo",
+    "leave": "Sair do templo",
+    "clock": "TEMPLO WUJU"
   }
 }

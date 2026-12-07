@@ -14,6 +14,7 @@ type Room struct {
 	players  []*Client
 	started  time.Time
 	training bool // one player and the dummy; no money, no end
+	open     bool // the temple: anyone in and out, no money, no end
 	stopped  chan struct{}
 
 	mu       sync.Mutex
@@ -48,6 +49,77 @@ func newTraining(h *Hub, id int, player *Client) *Room {
 	return r
 }
 
+// newOpen is the temple (docs/arena.md, The Wuju Temple): a room with
+// no players yet that runs for the hub's life; players come and go.
+func newOpen(h *Hub, id int) *Room {
+	r := newRoom(h, id, nil, &Maps[3])
+	r.sim.Training = true // no clock, no end, the dead come back
+	r.sim.Respawn = OpenRespawnTime
+	r.open = true
+	return r
+}
+
+// join seats a player in the temple; ErrFull past OpenRoomSize. The
+// newcomer gets the start, everyone else the new seats.
+func (r *Room) join(c *Client) error {
+	r.mu.Lock()
+	for _, p := range r.players {
+		if p == c {
+			r.mu.Unlock()
+			return nil
+		}
+	}
+	if len(r.players) >= OpenRoomSize {
+		r.mu.Unlock()
+		return ErrFull
+	}
+	r.players = append(r.players, c)
+	r.sim.AddPlayer(c.ID, c.Champion)
+	r.mu.Unlock()
+	c.Send(r.startMsg(false))
+	r.sendSeats(c)
+	return nil
+}
+
+// drop takes a player out of the temple.
+func (r *Room) drop(c *Client) {
+	r.mu.Lock()
+	kept := r.players[:0]
+	for _, p := range r.players {
+		if p != c {
+			kept = append(kept, p)
+		}
+	}
+	r.players = kept
+	r.sim.RemovePlayer(c.ID)
+	delete(r.inputs, c.ID)
+	delete(r.seqs, c.ID)
+	delete(r.dropped, c.ID)
+	r.mu.Unlock()
+	r.sendSeats(c)
+}
+
+// sendSeats tells everyone but `except` who sits in the room now.
+func (r *Room) sendSeats(except *Client) {
+	m := SeatsMsg{Type: "seats", Room: r.id, Players: r.seats()}
+	for _, c := range r.members() {
+		if c != except {
+			c.Send(m)
+		}
+	}
+}
+
+// members are the players and the watchers, a copy.
+func (r *Room) members() []*Client {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := append([]*Client(nil), r.players...)
+	for w := range r.watchers {
+		out = append(out, w)
+	}
+	return out
+}
+
 // stop ends a training room from outside (the player left, or their
 // real match starts). Idempotent.
 func (r *Room) stop() {
@@ -61,8 +133,11 @@ func (r *Room) stop() {
 }
 
 func (r *Room) seats() []Seat {
-	out := make([]Seat, 0, len(r.players)+1)
-	for _, p := range r.players {
+	r.mu.Lock()
+	players := append([]*Client(nil), r.players...)
+	r.mu.Unlock()
+	out := make([]Seat, 0, len(players)+1)
+	for _, p := range players {
 		out = append(out, p.Seat)
 	}
 	if r.training {
@@ -73,7 +148,7 @@ func (r *Room) seats() []Seat {
 
 func (r *Room) startMsg(watching bool) StartMsg {
 	m := r.sim.Map
-	return StartMsg{Type: "start", Room: r.id, Players: r.seats(), Watching: watching, Training: r.training,
+	return StartMsg{Type: "start", Room: r.id, Players: r.seats(), Watching: watching, Training: r.training, Open: r.open,
 		Map: m.Name, Width: m.Width, Height: m.Height, Pillars: m.Pillars, Holes: m.Holes, Bridges: m.Bridges()}
 }
 
@@ -90,7 +165,7 @@ func (r *Room) info() RoomInfo {
 	if left < 0 {
 		left = 0
 	}
-	return RoomInfo{ID: r.id, Map: r.sim.Map.Name, Players: r.seats(), Left: int(left), Phase: phase}
+	return RoomInfo{ID: r.id, Map: r.sim.Map.Name, Players: r.seats(), Left: int(left), Phase: phase, Open: r.open}
 }
 
 // kills is each player's count at the end, for the bounties.
@@ -153,6 +228,12 @@ func (r *Room) leave(c *Client) {
 		delete(r.watchers, c)
 		return
 	}
+	if r.open { // the temple: out at once, no grace
+		r.mu.Unlock()
+		r.drop(c)
+		r.mu.Lock()
+		return
+	}
 	r.dropped[c.ID] = r.hub.now()
 }
 
@@ -196,8 +277,9 @@ func (r *Room) run(ctx context.Context) {
 		for w := range r.watchers {
 			watchers = append(watchers, w)
 		}
+		players := append([]*Client(nil), r.players...) // the temple's change under the lock
 		r.mu.Unlock()
-		for _, p := range r.players {
+		for _, p := range players {
 			p.Send(state)
 		}
 		for _, w := range watchers {
