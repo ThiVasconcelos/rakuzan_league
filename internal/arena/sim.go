@@ -421,12 +421,12 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 // never a throw that turned into one.
 func (s *Sim) act(p *Player) {
 	in := p.input
-	// The pull: held while standing still, the boomerang comes home
-	// gaining speed; let go, or move, before it is back and it stops where
-	// it is (the user, 2026-12-07: "pra puxar precisa ficar parado, como
-	// no Boomerang Fu"). The throw button is the recall when the hand is
-	// empty: the client sends it as the pull.
-	pulling := in.Recall && in.MoveX == 0 && in.MoveY == 0 && p.dash == 0 && p.kb == 0
+	// The pull: held, the boomerang comes home gaining speed, walking or
+	// not (the user, 2026-12-07, after trying a still-only pull: "vão
+	// reclamar de ter que parar, fica meio travado"); let go before it is
+	// back and it stops where it is. The throw button is the recall when
+	// the hand is empty: the client sends it as the pull.
+	pulling := in.Recall
 	for _, b := range s.Boomerangs {
 		if b.Owner != p.ID {
 			continue

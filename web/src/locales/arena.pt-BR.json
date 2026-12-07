@@ -66,7 +66,7 @@
       },
       "recall": {
         "key": "Clique esquerdo / Botão do meio",
-        "does": "Sem o bumerangue na mão e parado, segure para puxar: ele ganha força e vem. Soltou, ou andou, antes de chegar e ele para onde está."
+        "does": "Sem o bumerangue na mão, segure para puxar (andando ou parado): ele ganha força e vem. Soltou antes de chegar e ele para onde está."
       },
       "slash": {
         "key": "Clique direito / F",
@@ -108,7 +108,7 @@
     "trainingQueued": "Você está na fila: a partida abre sozinha quando ela encher.",
     "holding": "Bumerangue na mão",
     "thrown": "Bumerangue fora",
-    "thrownHint": "Bumerangue fora — pare e segure o clique para puxar",
+    "thrownHint": "Bumerangue fora — segure o clique para puxar",
     "charging": "Carregando o arremesso…",
     "fastLane": "canal rápido (WebRTC)",
     "dashReady": "Dash pronto (Espaço)",
