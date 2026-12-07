@@ -88,8 +88,8 @@ type Blast struct {
 }
 
 const (
-	BlastShow = 0.45 // the flash
-	BurnTime  = 1.5  // the fire after it
+	BlastShow = 0.3 // the flash (0.45 until 2026-12-07)
+	BurnTime  = 1.0 // the fire after it (1.5 before: it outlived the shields, the user: "o fogo mata alguns segundos depois")
 )
 
 func (s *Sim) blast(owner int64, x, y, r float64) {

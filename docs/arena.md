@@ -377,9 +377,10 @@ unlimited as in training; the dead are back at a spawn after
    - **Jinx — Rocket:** flies straight at 12 m/s for up to 2.5 s; a wall,
      a pillar or an enemy within 0.8 m sets it off: everyone but Jinx
      within 1.5 m dies (a dash saves). The explosion is drawn (`blasts`
-     on the state: a 0.45 s flash, a ball of fire swelling and fading)
-     and then **the ground burns for 1.5 s** (the user: "fica pegando
-     fogo essa área"): flames on a scorch mark, and whoever steps in
+     on the state: a 0.3 s flash, a ball of fire swelling and fading)
+     and then **the ground burns for 1 s** (the user: "fica pegando
+     fogo essa área"; 0.45 s and 1.5 s until 2026-12-07, when the fire
+     outlived the shields it had bounced off): flames on a scorch mark, and whoever steps in
      (80% of the blast's radius; not dashing) dies as her kill — **Jinx
      included** (the user, 2026-12-07: "se a Jinx passar no próprio fogo
      ela também morre"; nobody's kill). A shroom going off blasts and
