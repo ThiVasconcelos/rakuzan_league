@@ -10,6 +10,7 @@ import { JOIN_PATH, TAVERN_PATH } from '../routes'
 import { useTavernSeat } from '../tavern/access'
 import { type FastLane, openFastLane } from './rtc'
 import { ANY_QUEUE, type FoundMsg } from './socket'
+import { SpecialPreview } from './preview'
 import { TouchControls } from './touch'
 import { ArenaScene, champColor } from './scene'
 import {
@@ -610,9 +611,12 @@ function Lobby({ lobby, champion, error, onChampion, onQueue, onLeave, onWatch, 
           <h2 id="arena-icon-title" className="arena__section-title">
             {t('lobby.champion')} <span className="arena__picked">{champion}</span>
           </h2>
-          <p className="arena__aside">
-            <strong>{t(`specials.${champKey(champion)}.name`)}</strong> — {t(`specials.${champKey(champion)}.does`)}
-          </p>
+          <div className="arena__special-row">
+            <SpecialPreview key={champion} champion={champKey(champion)} />
+            <p className="arena__aside">
+              <strong>{t(`specials.${champKey(champion)}.name`)}</strong> — {t(`specials.${champKey(champion)}.does`)}
+            </p>
+          </div>
           <div className="arena__icons" role="group" aria-label={t('lobby.champion')}>
             {CHAMPIONS.map((c) => (
               <button

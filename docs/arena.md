@@ -48,6 +48,10 @@ is never money (docs/tavern.md, the rules there apply).
   house refuses new queues with `arena_full`.
 - Milestone 1: queues of 2. Milestone 2 adds 3, 4 and "the first that
   fits".
+- Picking an icon shows its special's name and text with a little
+  looping animation of it (`web/src/arena/preview.tsx`; the user,
+  2026-12-07: "uma pequena animação mostrando a ult dos campeões quando
+  seleciona").
 - The lobby lists the running rooms (players, time left) with a Watch
   button, and who is waiting in each queue (a Kleptomancy icon beside
   those who staked). **A waiting player may watch** a running match (the

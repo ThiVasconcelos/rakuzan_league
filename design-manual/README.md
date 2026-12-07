@@ -1666,7 +1666,14 @@ docs/arena.md. Styles: `web/src/arena/arena.css`. Two screens.
     right now" when empty.
   - **Controls** (right): a `dl` of key → action rows, the keys as `.kbd`
     (Key below): move, aim, throw (hold to charge), recall, slash or
-    punch, dash, and how bounces spend momentum.
+    punch, dash, and how bounces spend momentum. Beside the chosen
+    icon's special, a **preview vignette** (160 × 80, nav background,
+    subtle border): an inline SVG of the special's beat in the champion's
+    colour — Garen's blades whirl and bounce a boomerang, Vel'Koz's bolt
+    splits into a T, Sivir's shield blinks on and her big boomerang comes
+    back, Teemo's shroom pops and blows under a passer-by, Jinx's rocket
+    crosses and leaves fire, Kai'Sa fades and walks past a puzzled foe;
+    reduced motion holds the last frame.
 - **Match:** a fixed stage with the pixel canvas (the tavern's shader; the
   alley in cobbles and wood, Vel'Koz's pit in void purple with black holes
   rimmed in a faint glow; the puppets little figures in the champion's

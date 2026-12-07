@@ -403,6 +403,390 @@
 }
 
 /* The icons: round champion squares, the picked one ringed in its colour. */
+/* The special's preview (preview.tsx): a 160×80 vignette beside the
+   description, the animation keyed on the champion; reduced motion holds
+   the last frame. */
+.arena__special-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.arena__preview {
+  flex: 0 0 160px;
+  width: 160px;
+  height: 80px;
+  border: 1px solid color-mix(in srgb, var(--color-text) var(--tint-subtle), transparent);
+  border-radius: var(--radius-md);
+  background: var(--color-nav-bg);
+}
+
+.arena__preview-spin {
+  transform: rotate(360deg);
+}
+
+.arena__preview-boom {
+  transform: translateX(44px);
+}
+
+.arena__preview-boom--big {
+  transform: translateX(70px) scale(1.6);
+}
+
+.arena__preview-bolt {
+  transform: translateX(60px);
+  opacity: 0;
+}
+
+.arena__preview-split {
+  opacity: 1;
+}
+
+.arena__preview-shield {
+  opacity: 1;
+}
+
+.arena__preview-shroom {
+  transform: scale(1);
+}
+
+.arena__preview-walker {
+  opacity: 0.25;
+}
+
+.arena__preview-victim {
+  opacity: 0;
+}
+
+.arena__preview-blast {
+  transform: scale(5);
+  opacity: 0;
+}
+
+.arena__preview-rocket {
+  transform: translateX(72px);
+  opacity: 0;
+}
+
+.arena__preview-fire {
+  opacity: 0.9;
+}
+
+.arena__preview-stealth {
+  opacity: 0.3;
+}
+
+.arena__preview-question {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arena__preview-spin {
+    animation: arena-pv-spin 1s linear infinite;
+  }
+
+  .arena__preview-boom--deflect {
+    animation: arena-pv-deflect 2s ease-in-out infinite;
+  }
+
+  .arena__preview-boom--big {
+    animation: arena-pv-bigboom 2.4s ease-in-out infinite;
+  }
+
+  .arena__preview-bolt {
+    animation: arena-pv-bolt 2.4s ease-out infinite;
+  }
+
+  .arena__preview-split {
+    animation: arena-pv-split 2.4s ease-out infinite;
+  }
+
+  .arena__preview-shield {
+    animation: arena-pv-shield 2.4s ease-in-out infinite;
+  }
+
+  .arena__preview-shroom {
+    animation: arena-pv-shroom 3.2s ease-out infinite;
+  }
+
+  .arena__preview-walker {
+    animation: arena-pv-walker 3.2s ease-in-out infinite;
+  }
+
+  .arena__preview-victim {
+    animation: arena-pv-victim 3.2s ease-in-out infinite;
+  }
+
+  .arena__preview-blast {
+    animation: arena-pv-blast 3.2s ease-out infinite;
+  }
+
+  .arena__preview-blast--rocket {
+    animation: arena-pv-rblast 2.4s ease-out infinite;
+  }
+
+  .arena__preview-rocket {
+    animation: arena-pv-rocket 2.4s linear infinite;
+  }
+
+  .arena__preview-fire {
+    animation: arena-pv-fire 2.4s ease-out infinite;
+  }
+
+  .arena__preview-stealth {
+    animation: arena-pv-stealth 2.4s ease-in-out infinite;
+  }
+
+  .arena__preview-question {
+    animation: arena-pv-question 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes arena-pv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes arena-pv-deflect {
+  0% {
+    transform: translateX(0);
+  }
+
+  45% {
+    transform: translateX(44px);
+  }
+
+  100% {
+    transform: translateX(-30px);
+  }
+}
+
+@keyframes arena-pv-bigboom {
+  0%,
+  15% {
+    transform: translateX(0) scale(1);
+  }
+
+  55% {
+    transform: translateX(70px) scale(1.6);
+  }
+
+  100% {
+    transform: translateX(0) scale(1.6);
+  }
+}
+
+@keyframes arena-pv-bolt {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+
+  40% {
+    transform: translateX(60px);
+    opacity: 1;
+  }
+
+  45%,
+  100% {
+    transform: translateX(60px);
+    opacity: 0;
+  }
+}
+
+@keyframes arena-pv-split {
+  0%,
+  40% {
+    opacity: 0;
+  }
+
+  50%,
+  85% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes arena-pv-shield {
+  0%,
+  10% {
+    opacity: 0;
+  }
+
+  20%,
+  80% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes arena-pv-shroom {
+  0%,
+  10% {
+    transform: scale(0);
+  }
+
+  25%,
+  70% {
+    transform: scale(1);
+  }
+
+  75%,
+  100% {
+    transform: scale(0);
+  }
+}
+
+@keyframes arena-pv-walker {
+  0%,
+  25% {
+    transform: translate(40px, 40px);
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    transform: translate(100px, 20px);
+    opacity: 0.25;
+  }
+}
+
+@keyframes arena-pv-victim {
+  0%,
+  45% {
+    transform: translate(130px, 40px);
+    opacity: 1;
+  }
+
+  70% {
+    transform: translate(44px, 40px);
+    opacity: 1;
+  }
+
+  76%,
+  100% {
+    transform: translate(44px, 40px);
+    opacity: 0;
+  }
+}
+
+@keyframes arena-pv-blast {
+  0%,
+  70% {
+    transform: scale(0);
+    opacity: 1;
+  }
+
+  80% {
+    transform: scale(5);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scale(5);
+    opacity: 0;
+  }
+}
+
+@keyframes arena-pv-rocket {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+
+  45% {
+    transform: translateX(72px);
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    transform: translateX(72px);
+    opacity: 0;
+  }
+}
+
+@keyframes arena-pv-rblast {
+  0%,
+  45% {
+    transform: scale(0);
+    opacity: 1;
+  }
+
+  55% {
+    transform: scale(4);
+    opacity: 1;
+  }
+
+  70%,
+  100% {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
+
+@keyframes arena-pv-fire {
+  0%,
+  50% {
+    opacity: 0;
+  }
+
+  60%,
+  90% {
+    opacity: 0.9;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes arena-pv-stealth {
+  0%,
+  15% {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+
+  30% {
+    opacity: 0.3;
+  }
+
+  85% {
+    transform: translate(50px, 0);
+    opacity: 0.3;
+  }
+
+  100% {
+    transform: translate(50px, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes arena-pv-question {
+  0%,
+  35% {
+    opacity: 0;
+  }
+
+  50%,
+  85% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
 .arena__icons {
   display: flex;
   flex-wrap: wrap;
