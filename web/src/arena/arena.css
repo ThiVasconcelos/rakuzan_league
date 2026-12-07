@@ -690,6 +690,8 @@
   }
 }
 
+/* Teemo walks off at full sight, stops, and only then fades (the user,
+   2026-12-07: "só fica invisível depois que para"). */
 @keyframes arena-pv-walker {
   0%,
   25% {
@@ -698,6 +700,12 @@
   }
 
   50%,
+  58% {
+    transform: translate(100px, 20px);
+    opacity: 1;
+  }
+
+  72%,
   100% {
     transform: translate(100px, 20px);
     opacity: 0.25;
