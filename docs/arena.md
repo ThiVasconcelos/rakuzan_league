@@ -105,7 +105,7 @@ opens it, `leave` closes it; the `start` and `end` messages carry
     two long tables across the lanes; spawns at the ends (±9) and the
     sides (±5).
   - **Poço do Vel'Koz** — 22 × 12 m of void-purple stone: the four
-    corners are gone (3 × 3 m holes), a 3 × 2.4 m chasm opens in the
+    corners are gone (3 × 3 m holes), a 2.2 × 2.4 m chasm opens in the
     middle (a dash clears it), two shards to hide behind; spawns at ±8 and ±4.6.
   - **Holes** ("mapas que desse para cair em alguns cantos ou ser
     empurrado"): a player whose centre crosses a hole falls (event
@@ -127,8 +127,10 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   it stops where it is, grey, until pulled again or picked up; a
   boomerang coming home on its own (after its flight) is not stopped by
   a release unless it was pulled; **Space (or Shift) dashes** (the user,
-  2026-12-07: "o dash no espaço"; 0.25 s, 2.5× speed, invulnerable, **1 s
-  cooldown** — halved the same day, "tá muito grande"; the HUD shows a
+  2026-12-07: "o dash no espaço"; **0.18 s** (shortened the same day,
+  "tá muito longo"), 2.5× speed, invulnerable, **1 s cooldown**, and
+  **0.4 s after it no throw or slash goes** ("só pra ninguém dar dash e
+  cortar rapidão") — halved the same day, "tá muito grande"; the HUD shows a
   bar emptying while it recharges and "Dash pronto" after, from
   `cooldown` on the player's state). **Right click (or F) is the slash** (the
   user, 2026-12-06: "deixa o corte ser um botão fixo", then "botão direito
@@ -257,24 +259,36 @@ opens it, `leave` closes it; the `start` and `end` messages carry
      no final do trajeto faz um T"): a bolt (radius 0.35) straight along
      the aim at 14 m/s for 8 m, then two bolts at right angles, 6 m each;
      a wall or a pillar ends a bolt; whoever a bolt touches dies (a dash
-     saves).
-   - **Sivir — Ricochet:** the next throw's boomerang loses no energy on
-     its bounces out (it still comes home after its flight).
+     saves). **Q again while the bolt flies splits it there**, spending
+     nothing (the user: "reapertado explode para os lados mais cedo").
+   - **Sivir — Shield** (the user, 2026-12-07, replacing a ricochet-only
+     special): 3 s in which no blow lands (`block` events); while it
+     lasts, each throw's boomerang is **bigger** (radius × 1.6, hits and
+     catches alike) and loses no energy on its bounces out.
    - **Teemo — Shroom:** a trap where she stands, live after 0.5 s for
      10 s; an enemy within 0.7 m sets it off and dies (the owner's kill).
      Nothing disarms it, and **the other players do not see it** (the
      user): the state carries every shroom, the client draws only the
-     viewer's own while they play; watchers see them all.
+     viewer's own while they play; watchers see them all. Drawn as a
+     mushroom: pale stem, red cap, white spots.
    - **Jinx — Rocket:** flies straight at 12 m/s for up to 2.5 s; a wall,
      a pillar or an enemy within 0.8 m sets it off: everyone but Jinx
      within 1.5 m dies (a dash saves).
-   - **Kai'Sa — Supercharge:** 2 s at 1.7× speed and the dash's cooldown
-     cleared.
+   - **Kai'Sa — Stealth** (the user, 2026-12-07: "fica invisível e ganha
+     proteção contra dano por 3 s"): 3 s unseen by the other players (the
+     state still carries her; the client hides her from the others and
+     draws her at 35% to herself — a watcher sees everyone) and
+     shielded. No dash reset. Walking is all she may do unseen: charging
+     or throwing, dashing, slashing or pulling ends the stealth (the user:
+     "carregar boomerang ou dar dash cancela a invisibilidade, cortar
+     também, em si ela só pode andar"); the shield runs its 3 s
+     regardless.
    Also from this round: **two slashes that meet throw both back 1.2 m**
    ("igual quando é os 2 cortando"). Events: `special`, `bolt`,
    `shroom`, `boom`; the state carries `specials`, `specialCd`, `spin`,
-   `boost`, `ricochet` per player and the `shrooms`, `rockets` and
-   `bolts` lists.
+   `shield`, `stealth` per player, `big` on a boomerang, and the
+   `shrooms`, `rockets` and `bolts` lists. A shield stops every
+   elimination but a fall or the zone.
 4. Power-ups: dropped (the user, 2026-12-07: "não vamos ter o marco 4").
 
 Repo rules apply: standard library first (the one dependency is argued

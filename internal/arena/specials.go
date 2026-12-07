@@ -5,7 +5,7 @@ import "math"
 // The champions' specials (docs/arena.md, Specials; milestone 3): one per
 // champion, Q on the keyboard, SpecialUses per match with SpecialCooldown
 // between two. Each is a few lines on the simulation; the clients draw
-// what the state carries (spin, boost, beams, shrooms, rockets).
+// what the state carries (spin, shield, stealth, bolts, shrooms, rockets).
 const (
 	SpecialUses     = 2
 	SpecialCooldown = 5.0
@@ -23,8 +23,8 @@ const (
 	RocketSpeed = 12.0 // Jinx
 	RocketLife  = 2.5  // seconds before it blows on its own
 	RocketBlast = 1.5  // metres
-	BoostTime   = 2.0  // Kai'Sa: seconds at BoostSpeed, the dash reset
-	BoostSpeed  = 1.7  // × PlayerSpeed
+	ShieldTime  = 3.0  // Sivir, Kai'Sa: seconds no damage lands (the user, 2026-12-07)
+	BigBoom     = 1.6  // × BoomRadius for Sivir's shielded throws
 	BlockShove  = 1.2  // metres two slashes that meet throw each other back
 )
 
@@ -73,6 +73,16 @@ type Bolt struct {
 
 // useSpecial spends one use when the champion has one ready.
 func (s *Sim) useSpecial(p *Player) {
+	// Vel'Koz's Q pressed again while the bolt flies: it splits at once
+	// (the user, 2026-12-07: "reapertado explode para os lados mais cedo").
+	if p.Champion == ChampVelkoz {
+		for _, b := range s.Bolts {
+			if b.Owner == p.ID && !b.split && b.left > 0 {
+				b.left = 0 // the next tick makes the T where it is
+				return
+			}
+		}
+	}
 	if p.Specials <= 0 || p.specialCd > 0 || p.spin > 0 || p.ID == DummyID {
 		return
 	}
@@ -85,7 +95,8 @@ func (s *Sim) useSpecial(p *Player) {
 		s.Bolts = append(s.Bolts, &Bolt{ID: s.nextID, Owner: p.ID, X: p.X + dx*(PlayerRadius+BoltRadius), Y: p.Y + dy*(PlayerRadius+BoltRadius),
 			VX: dx * BoltSpeed, VY: dy * BoltSpeed, left: BoltRange})
 	case ChampSivir:
-		p.ricochet = true // the next throw's boomerang bounces for free
+		// A shield; while it lasts her throws are bigger and bounce for free.
+		p.shield = ShieldTime
 	case ChampTeemo:
 		s.nextID++
 		s.Shrooms = append(s.Shrooms, &Shroom{ID: s.nextID, Owner: p.ID, X: p.X, Y: p.Y, life: ShroomLife, arm: ShroomArm})
@@ -95,8 +106,8 @@ func (s *Sim) useSpecial(p *Player) {
 		s.Rockets = append(s.Rockets, &Rocket{ID: s.nextID, Owner: p.ID, X: p.X + dx*(PlayerRadius+0.3), Y: p.Y + dy*(PlayerRadius+0.3),
 			VX: dx * RocketSpeed, VY: dy * RocketSpeed, life: RocketLife})
 	case ChampKaisa:
-		p.boost = BoostTime
-		p.cooldown = 0 // the dash is back
+		// Gone from the others' sight, and shielded, for a while.
+		p.shield, p.stealth = ShieldTime, ShieldTime
 	default:
 		return // no special: nothing spent
 	}
@@ -110,7 +121,8 @@ func (s *Sim) useSpecial(p *Player) {
 func (s *Sim) tickSpecials(dt float64) {
 	for _, p := range s.Players {
 		p.specialCd = math.Max(0, p.specialCd-dt)
-		p.boost = math.Max(0, p.boost-dt)
+		p.shield = math.Max(0, p.shield-dt)
+		p.stealth = math.Max(0, p.stealth-dt)
 		if p.spin > 0 {
 			p.spin = math.Max(0, p.spin-dt)
 			if p.Alive {

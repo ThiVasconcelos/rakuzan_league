@@ -156,8 +156,8 @@
       "does": "o Q dele: um raio reto que, no fim do trajeto, se divide num T para os dois lados."
     },
     "Sivir": {
-      "name": "Ricochete",
-      "does": "o próximo arremesso ricocheteia sem gastar impulso."
+      "name": "Escudo",
+      "does": "escudo de 3 s que bloqueia todo dano; enquanto dura, o bumerangue dela sai maior e ricocheteia sem perder impulso."
     },
     "Teemo": {
       "name": "Cogumelo",
@@ -168,8 +168,8 @@
       "does": "um foguete reto que explode num raio de 1,5 m ao bater em algo."
     },
     "Kaisa": {
-      "name": "Sobrecarga",
-      "does": "2 s muito mais rápida e o dash recarregado na hora."
+      "name": "Invisibilidade",
+      "does": "some da vista dos outros por 3 s (você se vê meio transparente) e nenhum dano entra; só dá para andar: arremessar, cortar, puxar ou dar dash te revela, o escudo fica."
     }
   }
 }

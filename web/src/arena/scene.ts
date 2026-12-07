@@ -47,6 +47,9 @@ interface Puppet {
   shadow: THREE.Mesh
   slash: THREE.Mesh
   held: THREE.Mesh // the boomerang in hand, shown only while holding
+  blades: THREE.Group // Garen's spin
+  shield: THREE.Mesh // the bubble of a shield
+  fading: THREE.Material[] // what dims for stealth
   color: THREE.Color
 }
 
@@ -216,9 +219,27 @@ export class ArenaScene {
     const held = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.12), new THREE.MeshBasicMaterial({ color }))
     held.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.45), new THREE.MeshBasicMaterial({ color })))
     held.position.set(0.55, 0.55, 0)
-    group.add(icon, ring, shadow, slash, held)
+    // Garen's spin: three blades whirling at hip height, a ring of light under them.
+    const blades = new THREE.Group()
+    for (let i = 0; i < 3; i++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 0.14), new THREE.MeshBasicMaterial({ color: '#f4f0ff' }))
+      blade.rotation.y = (i * Math.PI) / 3
+      blades.add(blade)
+    }
+    const whirl = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.35, side: THREE.DoubleSide }))
+    whirl.rotation.x = -Math.PI / 2
+    blades.add(whirl)
+    blades.position.y = 0.55
+    blades.visible = false
+    // A shield: a translucent bubble.
+    const shield = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 8), new THREE.MeshBasicMaterial({ color: '#9fd8ff', transparent: true, opacity: 0.16 }))
+    shield.position.y = 0.7
+    shield.visible = false
+    group.add(icon, ring, shadow, slash, held, blades, shield)
     this.scene.add(group)
-    return { group, icon, ring, shadow, slash, held, color }
+    const fading: THREE.Material[] = [icon.material, cloth, ring.material as THREE.Material]
+    for (const m of fading) m.transparent = true
+    return { group, icon, ring, shadow, slash, held, blades, shield, fading, color }
   }
 
   private makeBoom(color: THREE.Color): Boom {
@@ -280,7 +301,6 @@ export class ArenaScene {
       const y = from.y + (p.y - from.y) * k
       puppet.group.position.set(x, 0, -y)
       puppet.group.visible = p.alive
-      puppet.icon.material.opacity = p.dashing ? 0.45 : 1
       // Charging a throw: the ring swells and the boomerang in hand rises
       // and spins faster.
       const charge = p.charge ?? 0
@@ -289,10 +309,25 @@ export class ArenaScene {
       puppet.held.visible = p.holding
       puppet.held.position.set(Math.cos(p.dir) * 0.55, 0.55 + charge * 0.35, -Math.sin(p.dir) * 0.55)
       if (this.motion) puppet.held.rotation.y = (now / 400) * (1 + charge * 6)
-      // Garen's spin keeps the arc turning; Kai'Sa's boost pulses the ring.
-      puppet.slash.visible = p.slash || !!p.spin
-      if (p.spin) puppet.slash.rotation.z = now / 60
-      if (p.boost) puppet.ring.scale.multiplyScalar(1 + 0.15 * Math.sin(now / 80))
+      // Garen's spin: the blades whirl and the body turns with them.
+      puppet.slash.visible = p.slash && !p.spin
+      puppet.blades.visible = !!p.spin
+      if (p.spin) {
+        puppet.blades.rotation.y = now / 25
+        puppet.group.rotation.y = now / 50
+      } else {
+        puppet.group.rotation.y = 0
+      }
+      // A shield: the bubble breathes. Stealth: gone for the others, faded
+      // for the one who cast it (the user, 2026-12-07).
+      puppet.shield.visible = !!p.shield
+      if (p.shield) puppet.shield.scale.setScalar(1 + 0.05 * Math.sin(now / 120))
+      const stealthy = !!p.stealth
+      const mine = this.viewer === p.id
+      puppet.group.visible = p.alive && (!stealthy || mine || this.viewer === undefined)
+      const alpha = stealthy ? (mine ? 0.35 : 0) : 1
+      for (const m of puppet.fading) m.opacity = alpha * (m === puppet.icon.material && p.dashing ? 0.45 : 1)
+      if (!stealthy && !p.dashing) puppet.icon.material.opacity = 1
       puppet.slash.rotation.z = p.dir - Math.PI * 0.45
       if (this.motion && p.alive) puppet.icon.position.y = 1.15 + Math.sin(now / 180 + p.id) * 0.03
     }
@@ -308,6 +343,7 @@ export class ArenaScene {
       }
       const from = prevBooms.get(b.owner) ?? b
       boom.mesh.position.set(from.x + (b.x - from.x) * k, b.stopped ? 0.12 : 0.8, -(from.y + (b.y - from.y) * k))
+      boom.mesh.scale.setScalar(b.big ? 1.6 : 1) // Sivir's shielded throw
       if (this.motion && !b.stopped) boom.mesh.rotation.y += delta * 18
       // Fallen: grey, a thing on the floor.
       const tint = b.stopped ? FALLEN : boom.color
@@ -341,7 +377,6 @@ export class ArenaScene {
   // drops them.
   private drawProps(next: StateMsg, now: number) {
     const live = new Set<string>()
-    const colorOf = (owner: number) => this.puppets.get(owner)?.color ?? new THREE.Color('#e8e2dc')
     for (const m of next.shrooms ?? []) {
       // A shroom is Teemo's secret: a playing viewer sees only their own.
       if (this.viewer !== undefined && m.owner !== this.viewer) continue
@@ -349,9 +384,19 @@ export class ArenaScene {
       live.add(key)
       let obj = this.props.get(key)
       if (!obj) {
+        // A mushroom: a pale stem, a red cap with white spots.
         const g = new THREE.Group()
-        g.add(place(box(0.5, 0.2, 0.5, new THREE.MeshLambertMaterial({ color: colorOf(m.owner) })), 0, 0.3, 0))
-        g.add(place(box(0.16, 0.25, 0.16, new THREE.MeshLambertMaterial({ color: '#e8e2dc' })), 0, 0.12, 0))
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.3, 8), new THREE.MeshLambertMaterial({ color: '#efe3c8' }))
+        stem.position.y = 0.15
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#d8392b' }))
+        cap.position.y = 0.26
+        cap.scale.y = 0.7
+        g.add(stem, cap)
+        for (const [dx, dz] of [[0.16, 0.1], [-0.14, 0.14], [0.02, -0.2], [-0.05, 0.02]] as const) {
+          const spot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), new THREE.MeshBasicMaterial({ color: '#fff6ea' }))
+          spot.position.set(dx, 0.26 + 0.7 * Math.sqrt(Math.max(0, 0.36 * 0.36 - dx * dx - dz * dz)) + 0.01, dz)
+          g.add(spot)
+        }
         obj = g
         this.scene.add(obj)
         this.props.set(key, obj)
@@ -363,7 +408,7 @@ export class ArenaScene {
       live.add(key)
       let obj = this.props.get(key)
       if (!obj) {
-        obj = place(box(0.5, 0.2, 0.2, glow('#ff8ad1', 1.6)), 0, 0.8, 0)
+        obj = place(box(0.6, 0.22, 0.22, glow('#ff6fc0', 0.9)), 0, 0.8, 0)
         this.scene.add(obj)
         this.props.set(key, obj)
       }
@@ -374,7 +419,7 @@ export class ArenaScene {
       live.add(key)
       let obj = this.props.get(key)
       if (!obj) {
-        obj = place(box(0.5, 0.5, 0.5, glow('#b58cff', 2.0)), 0, 0.7, 0)
+        obj = place(box(0.55, 0.55, 0.55, glow('#9b6bff', 0.9)), 0, 0.7, 0)
         this.scene.add(obj)
         this.props.set(key, obj)
       }

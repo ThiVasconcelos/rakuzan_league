@@ -42,7 +42,8 @@ const (
 	PullTime = 0.35
 	PullMin  = 0.3
 
-	DashTime     = 0.25 // seconds, invulnerable
+	DashTime     = 0.18 // seconds, invulnerable (the user, 2026-12-07: "tá muito longo")
+	DashSettle   = 0.4  // seconds after a dash before a throw or a slash ("só pra ninguém dar dash e cortar rapidão")
 	DashSpeed    = 2.5  // × PlayerSpeed
 	DashCooldown = 1.0  // the user, 2026-12-07: "reduzir pela metade, tá muito grande"
 
@@ -97,7 +98,7 @@ var Maps = []Map{
 		Pillars: []Pillar{{-4.5, 0, 1, 1}, {4.5, 0, 1, 1}},
 		Holes: []Pillar{
 			{-9.5, 4.5, 3, 3}, {9.5, 4.5, 3, 3}, {-9.5, -4.5, 3, 3}, {9.5, -4.5, 3, 3},
-			{0, 0, 3, 2.4}, // a dash (3.75 m) clears it from the edge
+			{0, 0, 2.2, 2.4}, // a dash (2.7 m) clears it from the edge
 		},
 		Spawns: [][2]float64{{-8, 0}, {8, 0}, {0, -4.6}, {0, 4.6}},
 	},
@@ -153,6 +154,7 @@ type Player struct {
 	Holding  bool // has the boomerang in hand
 	Kills    int
 	dash     float64 // seconds of dash left
+	settle   float64 // seconds after a dash in which no throw or slash goes
 	cooldown float64 // seconds until the next dash
 	slash    float64 // seconds the slash arc still shows
 	kb       float64 // seconds of a shove left
@@ -168,8 +170,8 @@ type Player struct {
 	Specials  int
 	specialCd float64
 	spin      float64 // Garen: seconds left spinning
-	boost     float64 // Kai'Sa: seconds left at BoostSpeed
-	ricochet  bool    // Sivir: the next throw bounces for free
+	shield    float64 // Sivir, Kai'Sa: seconds no damage lands
+	stealth   float64 // Kai'Sa: seconds the others do not see her
 }
 
 // Boomerang in flight.
@@ -188,7 +190,15 @@ type Boomerang struct {
 	flight   float64 // seconds since the throw
 	pulled   bool    // coming back by the owner's pull (held), not on its own
 	pull     float64 // seconds the pull has been held
-	ricochet bool    // Sivir's: bounces cost no energy on the way out
+	ricochet bool    // Sivir's, thrown under her shield: bigger, bounces cost no energy on the way out
+}
+
+// radius is the boomerang's: Sivir's shielded throw is bigger.
+func (b *Boomerang) radius() float64 {
+	if b.ricochet {
+		return BoomRadius * BigBoom
+	}
+	return BoomRadius
 }
 
 // DashCooldownLeft is how much of the dash's wait is left, 0–1.
@@ -337,7 +347,7 @@ func (s *Sim) respawnDead(dt float64) {
 		sp := s.Map.Spawn(i)
 		p.X, p.Y, p.Dir = sp[0], sp[1], math.Atan2(-sp[1], -sp[0])
 		p.Alive, p.Holding = true, true
-		p.Specials, p.specialCd, p.spin, p.boost, p.ricochet = SpecialUses, 0, 0, 0, false
+		p.Specials, p.specialCd, p.spin, p.shield, p.stealth = SpecialUses, 0, 0, 0, 0
 		p.dash, p.cooldown, p.kb = 0, 0, 0
 		// The boomerang still flying is theirs again on catch; a lost one
 		// is replaced.
@@ -385,8 +395,10 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 	in := p.input
 	p.cooldown = math.Max(0, p.cooldown-dt)
 	p.slash = math.Max(0, p.slash-dt)
+	p.settle = math.Max(0, p.settle-dt)
 	if in.Dash && p.cooldown == 0 && p.dash == 0 {
 		p.dash = DashTime
+		p.settle = DashTime + DashSettle
 		p.cooldown = DashCooldown
 		if in.MoveX == 0 && in.MoveY == 0 {
 			p.input.MoveX, p.input.MoveY = math.Cos(p.Dir), math.Sin(p.Dir)
@@ -405,9 +417,7 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 	if p.spin > 0 {
 		speed *= SpinSpeed
 	}
-	if p.boost > 0 {
-		speed *= BoostSpeed
-	}
+
 	if mx != 0 || my != 0 {
 		p.X += mx * speed * dt
 		p.Y += my * speed * dt
@@ -480,6 +490,12 @@ func (s *Sim) act(p *Player) {
 	if (in.Dash || in.Slash) && (p.charge > 0 || in.Charge) {
 		p.charge, p.cancel = 0, true
 	}
+	// Kai'Sa shows herself: anything but walking — charging or throwing,
+	// dashing, slashing, pulling — ends the stealth (the user, 2026-12-07:
+	// "em si ela só pode andar"); the shield stays.
+	if p.stealth > 0 && (in.Charge || in.Dash || in.Throw || in.Slash || in.Recall) {
+		p.stealth = 0
+	}
 	switch {
 	case p.cancel:
 		if !in.Charge {
@@ -494,8 +510,8 @@ func (s *Sim) act(p *Player) {
 	if in.Special {
 		s.useSpecial(p)
 	}
-	if p.spin > 0 {
-		return // spinning: no slash, no throw
+	if p.spin > 0 || p.settle > 0 {
+		return // spinning, or just out of a dash: no slash, no throw
 	}
 	if in.Slash {
 		if p.Holding {
@@ -512,9 +528,8 @@ func (s *Sim) act(p *Player) {
 		s.Boomerangs = append(s.Boomerangs, &Boomerang{
 			Owner: p.ID, X: p.X + dx*(PlayerRadius+BoomRadius+0.05), Y: p.Y + dy*(PlayerRadius+BoomRadius+0.05),
 			VX: dx * boomSpeed(power), VY: dy * boomSpeed(power),
-			Energy: power, power: power, ricochet: p.ricochet,
+			Energy: power, power: power, ricochet: p.Champion == ChampSivir && p.shield > 0,
 		})
-		p.ricochet = false
 		s.Events = append(s.Events, Event{Kind: "throw", Player: p.ID})
 	}
 }
@@ -619,7 +634,7 @@ func (s *Sim) moveBoomerangs(dt float64) {
 	// Two boomerangs that meet in the air both drop where they are.
 	for i, b := range s.Boomerangs {
 		for _, c := range s.Boomerangs[i+1:] {
-			if b.Stopped || c.Stopped || math.Hypot(b.X-c.X, b.Y-c.Y) > 2*BoomRadius {
+			if b.Stopped || c.Stopped || math.Hypot(b.X-c.X, b.Y-c.Y) > b.radius()+c.radius() {
 				continue // one on the floor clashes with nothing
 			}
 			for _, x := range []*Boomerang{b, c} {
@@ -634,7 +649,7 @@ func (s *Sim) moveBoomerangs(dt float64) {
 		if b.Stopped {
 			// Lying there: it hurts nobody, flies nowhere, and the owner picks
 			// it up by touch (or recalls it).
-			if owner != nil && owner.Alive && math.Hypot(owner.X-b.X, owner.Y-b.Y) <= PlayerRadius+BoomRadius {
+			if owner != nil && owner.Alive && math.Hypot(owner.X-b.X, owner.Y-b.Y) <= PlayerRadius+b.radius() {
 				owner.Holding = true
 				s.Events = append(s.Events, Event{Kind: "catch", Player: owner.ID})
 				continue
@@ -686,7 +701,7 @@ func (s *Sim) moveBoomerangs(dt float64) {
 			if !q.Alive {
 				continue
 			}
-			if math.Hypot(q.X-b.X, q.Y-b.Y) > PlayerRadius+BoomRadius {
+			if math.Hypot(q.X-b.X, q.Y-b.Y) > PlayerRadius+b.radius() {
 				continue
 			}
 			if q.ID == b.Owner {
@@ -722,6 +737,15 @@ func (s *Sim) moveBoomerangs(dt float64) {
 }
 
 func (s *Sim) eliminate(q *Player, by *Player) {
+	if q.shield > 0 {
+		// Shielded (Sivir's, Kai'Sa's): the blow lands on nothing.
+		ev := Event{Kind: "block", Player: q.ID}
+		if by != nil {
+			ev.By = by.ID
+		}
+		s.Events = append(s.Events, ev)
+		return
+	}
 	q.Alive = false
 	ev := Event{Kind: "kill", Player: q.ID}
 	if by != nil && by != q {

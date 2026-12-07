@@ -329,7 +329,8 @@ func TestChargeCancel(t *testing.T) {
 	if !a.Holding || len(s.Boomerangs) != 0 || a.charge != 0 {
 		t.Fatalf("a cancelled charge threw: holding %v, boomerangs %d, charge %.2f", a.Holding, len(s.Boomerangs), a.charge)
 	}
-	s.SetInput(1, Input{AimX: 1, Throw: true}) // a new tap throws
+	steps(s, int(math.Ceil((DashTime+DashSettle)/Tick))+1) // the dash's settle first
+	s.SetInput(1, Input{AimX: 1, Throw: true})             // a new tap throws
 	s.Step()
 	if a.Holding || len(s.Boomerangs) != 1 {
 		t.Errorf("the next press should throw: holding %v, boomerangs %d", a.Holding, len(s.Boomerangs))
@@ -522,8 +523,8 @@ func TestSpecials(t *testing.T) {
 	s, a, b := pair(ChampKaisa, ChampGaren)
 	s.SetInput(1, Input{Special: true})
 	s.Step()
-	if a.Specials != 1 || a.boost == 0 || !has(s, "special") {
-		t.Fatalf("first use: left %d, boost %.1f, events %v", a.Specials, a.boost, s.Events)
+	if a.Specials != 1 || a.shield == 0 || !has(s, "special") {
+		t.Fatalf("first use: left %d, shield %.1f, events %v", a.Specials, a.shield, s.Events)
 	}
 	s.SetInput(1, Input{Special: true})
 	s.Step()
@@ -596,6 +597,24 @@ func TestSpecials(t *testing.T) {
 	if b.Alive || a.Kills != 1 {
 		t.Errorf("the bolt should kill on its line: alive %v, kills %d", b.Alive, a.Kills)
 	}
+	// Q again mid-flight: the T opens where the bolt is.
+	s, a, b = pair(ChampVelkoz, ChampTeemo)
+	a.X, a.Y, b.X, b.Y = -6, 0, -3, 2.5 // beside the path, early
+	s.SetInput(1, Input{AimX: 1, Special: true})
+	s.Step()
+	steps(s, 5)
+	s.SetInput(1, Input{AimX: 1, Special: true})
+	s.Step()
+	s.Step()
+	if len(s.Bolts) != 2 || a.Specials != 1 {
+		t.Errorf("Q again should split early without spending a use: bolts %d, uses left %d", len(s.Bolts), a.Specials)
+	}
+	for i := 0; i < 40 && b.Alive; i++ {
+		s.Step()
+	}
+	if b.Alive {
+		t.Errorf("the early T should reach the side")
+	}
 	s, a, b = pair(ChampVelkoz, ChampTeemo)
 	a.X, a.Y, b.X, b.Y = -6, 0, 2.3, 3 // on an arm of the T (the split past x = 2)
 	s.SetInput(1, Input{AimX: 1, Special: true})
@@ -607,17 +626,33 @@ func TestSpecials(t *testing.T) {
 		t.Errorf("the T should reach the side: alive %v, kills %d", b.Alive, a.Kills)
 	}
 
-	// Sivir's ricochet: the next throw bounces without losing energy.
+	// Sivir's shield: no blow lands for 3 s, and her throws meanwhile are
+	// bigger and bounce without losing energy.
 	s, a, b = pair(ChampSivir, ChampTeemo)
-	a.X, a.Y, b.X, b.Y = 0, 0, 0, -4
+	a.X, a.Y, b.X, b.Y = 0, 0, 1.2, 0
 	s.SetInput(1, Input{Special: true})
 	s.Step()
+	s.SetInput(2, Input{AimX: -1, Slash: true})
+	s.Step()
+	if !a.Alive || !has(s, "block") {
+		t.Errorf("a slash on the shield should land on nothing: alive %v, events %v", a.Alive, s.Events)
+	}
+	b.X, b.Y = 0, -4
 	fullThrow(s, 1, 1, 0)
+	if bm := s.Boomerangs[0]; !bm.ricochet || bm.radius() <= BoomRadius {
+		t.Errorf("the shielded throw should be the big one: %+v", bm)
+	}
 	for i := 0; i < 60 && !has(s, "bounce"); i++ {
 		s.Step()
 	}
 	if e := s.Boomerangs[0].Energy; e != 1 {
 		t.Errorf("Sivir's bounce cost energy: %.2f", e)
+	}
+	for i := 0; i < int(ShieldTime/Tick)+2; i++ {
+		s.Step()
+	}
+	if a.shield != 0 {
+		t.Errorf("the shield should be over: %.2f", a.shield)
 	}
 
 	// Teemo's shroom: live after a moment, kills whoever steps on it.
@@ -653,17 +688,53 @@ func TestSpecials(t *testing.T) {
 		t.Errorf("the rocket: alive %v, events %v, kills %d", b.Alive, s.Events, a.Kills)
 	}
 
-	// Kai'Sa: faster for a while and the dash back at once.
+	// Kai'Sa: out of sight and shielded for a while; a boomerang passes
+	// through her.
 	s, a, b = pair(ChampKaisa, ChampTeemo)
-	a.X, a.Y, b.X, b.Y = 0, 0, 0, -4
-	s.SetInput(1, Input{MoveX: 1, Dash: true})
-	s.Step()
-	if a.cooldown == 0 {
-		t.Fatalf("the dash should start its cooldown")
-	}
+	a.X, a.Y, b.X, b.Y = -4, 0, 4, 0
 	s.SetInput(1, Input{Special: true})
 	s.Step()
-	if a.cooldown != 0 || a.boost == 0 {
-		t.Errorf("Kai'Sa's special: cooldown %.1f, boost %.1f", a.cooldown, a.boost)
+	if a.stealth == 0 || a.shield == 0 {
+		t.Fatalf("Kai'Sa's special: stealth %.1f, shield %.1f", a.stealth, a.shield)
+	}
+	fullThrow(s, 2, -1, 0)
+	for i := 0; i < 40; i++ {
+		s.Step()
+	}
+	if !a.Alive || a.stealth == 0 {
+		t.Errorf("the shield should stop the boomerang, the stealth hold: alive %v, stealth %.1f", a.Alive, a.stealth)
+	}
+	// Charging a throw (or a dash) shows her again; the shield stays.
+	s.SetInput(1, Input{Charge: true})
+	s.Step()
+	if a.stealth != 0 || a.shield == 0 {
+		t.Errorf("charging should end the stealth alone: stealth %.1f, shield %.1f", a.stealth, a.shield)
+	}
+}
+
+// After a dash, a short settle: no throw and no slash for DashSettle.
+func TestDashSettle(t *testing.T) {
+	s := New([]int64{1, 2})
+	a, b := s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y = 0, 0, 1.2, 0
+	s.SetInput(1, Input{AimX: 1, Dash: true})
+	s.Step()
+	for i := 0; i < int(math.Ceil(DashTime/Tick)); i++ {
+		s.Step()
+	}
+	s.SetInput(1, Input{AimX: 1, Slash: true})
+	s.Step()
+	if has(s, "slash") || !b.Alive {
+		t.Fatalf("a slash right after the dash should not go: events %v, alive %v", s.Events, b.Alive)
+	}
+	for i := 0; i < int(math.Ceil(DashSettle/Tick))+1; i++ {
+		s.Step()
+	}
+	b.X = 1.2 // back within reach after the dash carried a
+	a.X = 0
+	s.SetInput(1, Input{AimX: 1, Slash: true})
+	s.Step()
+	if !has(s, "slash") {
+		t.Errorf("the slash should go once settled: events %v", s.Events)
 	}
 }

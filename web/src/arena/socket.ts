@@ -88,8 +88,8 @@ export interface PlayerState {
   specials: number // uses of the special left
   specialCd?: number // the wait before the next, 0–1
   spin?: boolean // Garen spinning
-  boost?: boolean // Kai'Sa boosted
-  ricochet?: boolean // Sivir's next throw
+  shield?: boolean // no damage lands (Sivir, Kai'Sa)
+  stealth?: boolean // Kai'Sa: hidden from the others; the owner sees herself faded
 }
 
 // What the specials leave behind (docs/arena.md, Specials).
@@ -118,6 +118,7 @@ export interface BoomState {
   y: number
   returning: boolean
   stopped: boolean // on the floor after a clash
+  big?: boolean // Sivir's shielded throw: bigger
 }
 
 export interface ArenaEvent {

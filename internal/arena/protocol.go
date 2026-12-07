@@ -113,8 +113,8 @@ type PlayerState struct {
 	Specials  int     `json:"specials"`
 	SpecialCd float64 `json:"specialCd,omitempty"`
 	Spin      bool    `json:"spin,omitempty"`
-	Boost     bool    `json:"boost,omitempty"`
-	Ricochet  bool    `json:"ricochet,omitempty"` // Sivir's next throw
+	Shield    bool    `json:"shield,omitempty"`  // no damage lands (Sivir, Kai'Sa)
+	Stealth   bool    `json:"stealth,omitempty"` // Kai'Sa: the clients hide her from the others
 }
 
 // BoomState is a boomerang this tick.
@@ -123,7 +123,8 @@ type BoomState struct {
 	X         float64 `json:"x"`
 	Y         float64 `json:"y"`
 	Returning bool    `json:"returning"`
-	Stopped   bool    `json:"stopped"` // lies on the floor after a clash
+	Stopped   bool    `json:"stopped"`
+	Big       bool    `json:"big,omitempty"` // Sivir's shielded throw // lies on the floor after a clash
 }
 
 // StateMsg is one tick.
@@ -172,10 +173,10 @@ func Snapshot(s *Sim) StateMsg {
 	}
 	for _, p := range s.Players {
 		m.Players = append(m.Players, PlayerState{ID: p.ID, X: p.X, Y: p.Y, Dir: p.Dir, Alive: p.Alive, Holding: p.Holding, Dashing: p.dash > 0, Slash: p.slash > 0, Kills: p.Kills, Charge: p.charge / ChargeTime, Cooldown: p.DashCooldownLeft(),
-			Specials: p.Specials, SpecialCd: p.specialCd / SpecialCooldown, Spin: p.spin > 0, Boost: p.boost > 0, Ricochet: p.ricochet})
+			Specials: p.Specials, SpecialCd: p.specialCd / SpecialCooldown, Spin: p.spin > 0, Shield: p.shield > 0, Stealth: p.stealth > 0})
 	}
 	for _, b := range s.Boomerangs {
-		m.Boomerangs = append(m.Boomerangs, BoomState{Owner: b.Owner, X: b.X, Y: b.Y, Returning: b.Returning, Stopped: b.Stopped})
+		m.Boomerangs = append(m.Boomerangs, BoomState{Owner: b.Owner, X: b.X, Y: b.Y, Returning: b.Returning, Stopped: b.Stopped, Big: b.ricochet})
 	}
 	for _, sh := range s.Shrooms {
 		m.Shrooms = append(m.Shrooms, *sh)

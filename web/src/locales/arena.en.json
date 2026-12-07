@@ -156,8 +156,8 @@
       "does": "his Q: a straight bolt that splits into a T at the end of its path."
     },
     "Sivir": {
-      "name": "Ricochet",
-      "does": "the next throw bounces without spending momentum."
+      "name": "Shield",
+      "does": "a 3 s shield that blocks all damage; meanwhile her boomerang goes out bigger and bounces without losing momentum."
     },
     "Teemo": {
       "name": "Shroom",
@@ -168,8 +168,8 @@
       "does": "a straight rocket that blows in a 1.5 m radius when it hits anything."
     },
     "Kaisa": {
-      "name": "Supercharge",
-      "does": "2 s much faster and the dash back at once."
+      "name": "Stealth",
+      "does": "vanishes from the others for 3 s (you see yourself faded) and no damage lands; walking only: throwing, slashing, pulling or dashing reveals you, the shield stays."
     }
   }
 }
