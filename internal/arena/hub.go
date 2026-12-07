@@ -715,13 +715,14 @@ func entrants(party []*Client) []bets.Entrant {
 // (a training room pays nothing).
 func (h *Hub) ended(room *Room, winner int64, draw bool) {
 	var won int64
-	if !room.training {
+	paid := !room.training && !room.open // the temple, like training, has no money
+	if paid {
 		var err error
 		if won, err = h.bank.Settle(h.ctx, entrants(room.players), winner, room.kills(), room.started, h.now()); err != nil {
 			h.log.Error("arena prize not paid", "room", room.id, "winner", winner, "err", err)
 		}
 	}
-	if !room.training {
+	if paid {
 		h.refreshRanking()
 		for _, p := range room.players {
 			h.refreshBalance(p)
