@@ -142,9 +142,11 @@ export class ArenaScene {
     this.scene.add(place(box(width, 0.2, height, floor), 0, -0.1, 0))
     if (!pit && !docks) {
       // The alley's worn path, a cross of planks.
+      // Its top sits under the puppets' floor rings and shadows (0.015 and
+      // 0.02), which it used to cover (the user, 2026-12-07).
       const lane = new THREE.MeshLambertMaterial({ color: '#5b4c30' })
-      this.scene.add(place(box(width, 0.02, 1.2, lane), 0, 0.011, 0))
-      this.scene.add(place(box(1.2, 0.02, height, lane), 0, 0.011, 0))
+      this.scene.add(place(box(width, 0.02, 1.2, lane), 0, -0.004, 0))
+      this.scene.add(place(box(1.2, 0.02, height, lane), 0, -0.004, 0))
     }
 
     // Walls: low stone, so the camera sees over them.
