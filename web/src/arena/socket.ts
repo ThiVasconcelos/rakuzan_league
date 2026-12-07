@@ -126,6 +126,7 @@ export interface ShroomState {
   owner: number
   x: number
   y: number
+  fresh?: boolean // just planted: in everyone's sight for a second
 }
 export interface RocketState {
   id: number

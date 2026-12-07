@@ -861,6 +861,14 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
   const stick = useRef<[number, number]>([0, 0]) // the touch move stick
   const holding = useRef(false)
 
+  // The viewer (whose shrooms show, who hides from whom): kept in a ref
+  // so a rebuilt scene (a start re-sent: the temple, a new icon) starts
+  // with it instead of seeing everything (the user, 2026-12-07: "consigo
+  // ver seu shield enquanto invi").
+  const viewer = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    viewer.current = playing ? mine : undefined
+  }, [playing, mine])
   useEffect(() => {
     if (!host.current) return
     let scene: ArenaScene
@@ -870,6 +878,7 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
       console.error(err)
       return
     }
+    scene.viewer = viewer.current
     sceneRef.current = scene
     return () => {
       scene.dispose()
@@ -954,7 +963,7 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
   // A player sees their own shrooms alone; a watcher sees them all.
   useEffect(() => {
     if (sceneRef.current) sceneRef.current.viewer = playing ? mine : undefined
-  }, [sceneRef, playing, mine])
+  }, [sceneRef, playing, mine, start])
   const me = state?.players.find((p) => p.id === mine)
   const champion = start.players.find((p) => p.id === mine)?.champion ?? 'Garen'
   const inHand = !!me?.holding

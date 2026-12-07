@@ -367,8 +367,10 @@ unlimited as in training; the dead are back at a spawn after
      has stepped off it (the user, 2026-12-07: "se o Teemo passar no
      próprio cogumelo ele também morre"): no kill for anyone.
      Nothing disarms it, and **the other players do not see it** (the
-     user): the state carries every shroom, the client draws only the
-     viewer's own while they play; watchers see them all. Drawn as a
+     user) past its first second: the state carries every shroom with a
+     `fresh` flag for `ShroomShow` (1 s) after planting, the client draws
+     the viewer's own and the fresh ones while they play; watchers see
+     them all. Drawn as a
      mushroom: pale stem, red cap, white spots. **Her passive** (the
      user, 2026-12-07): standing still for 1 s hides her from the others
      like Kai'Sa's stealth (faded to herself); a step, a dash, a shove or

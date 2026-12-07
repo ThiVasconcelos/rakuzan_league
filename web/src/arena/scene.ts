@@ -378,12 +378,14 @@ export class ArenaScene {
       }
       // A shield: the bubble breathes. Stealth: gone for the others, faded
       // for the one who cast it (the user, 2026-12-07).
-      puppet.shield.visible = !!p.shield
-      if (p.shield) puppet.shield.scale.setScalar(1 + 0.05 * Math.sin(now / 120))
       const stealthy = !!p.stealth
       const mine = this.viewer === p.id
       puppet.group.visible = p.alive && (!stealthy || mine || this.viewer === undefined)
       const alpha = stealthy ? (mine ? 0.35 : 0) : 1
+      // The bubble goes with the body: never a shield floating where an
+      // unseen Kai'Sa stands (the user, 2026-12-07).
+      puppet.shield.visible = !!p.shield && alpha > 0
+      if (p.shield) puppet.shield.scale.setScalar(1 + 0.05 * Math.sin(now / 120))
       for (const m of puppet.fading) m.opacity = alpha * (m === puppet.icon.material && p.dashing ? 0.45 : 1)
       if (!stealthy && !p.dashing) puppet.icon.material.opacity = 1
       puppet.slash.rotation.z = p.dir - Math.PI * 0.45
@@ -436,8 +438,9 @@ export class ArenaScene {
   private drawProps(next: StateMsg, now: number) {
     const live = new Set<string>()
     for (const m of next.shrooms ?? []) {
-      // A shroom is Teemo's secret: a playing viewer sees only their own.
-      if (this.viewer !== undefined && m.owner !== this.viewer) continue
+      // A shroom is Teemo's secret: a playing viewer sees only their own,
+      // except in its first second, when everyone sees it planted.
+      if (this.viewer !== undefined && m.owner !== this.viewer && !m.fresh) continue
       const key = `shroom-${m.id}`
       live.add(key)
       let obj = this.props.get(key)

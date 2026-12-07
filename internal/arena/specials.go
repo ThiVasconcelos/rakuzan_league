@@ -56,10 +56,14 @@ type Shroom struct {
 	Owner    int64   `json:"owner"`
 	X        float64 `json:"x"`
 	Y        float64 `json:"y"`
+	Fresh    bool    `json:"fresh,omitempty"` // just planted: everyone sees it for ShroomShow (the user, 2026-12-07)
 	life     float64 // seconds left
 	arm      float64 // seconds before it is live
 	ownerOff bool    // the owner has stepped off it: from then on it is hers to spring too
 }
+
+// ShroomShow is how long a planted shroom stays in everyone's sight.
+const ShroomShow = 1.0
 
 // Rocket is Jinx's, flying straight until it hits something or runs out.
 type Rocket struct {
@@ -163,7 +167,7 @@ func (s *Sim) useSpecial(p *Player) {
 		p.shield = ShieldTime
 	case ChampTeemo:
 		s.nextID++
-		s.Shrooms = append(s.Shrooms, &Shroom{ID: s.nextID, Owner: p.ID, X: p.X, Y: p.Y, life: ShroomLife, arm: ShroomArm})
+		s.Shrooms = append(s.Shrooms, &Shroom{ID: s.nextID, Owner: p.ID, X: p.X, Y: p.Y, Fresh: true, life: ShroomLife, arm: ShroomArm})
 	case ChampJinx:
 		s.nextID++
 		dx, dy := math.Cos(p.Dir), math.Sin(p.Dir)
@@ -275,6 +279,7 @@ func (s *Sim) tickShrooms(dt float64) {
 	for _, m := range s.Shrooms {
 		m.life -= dt
 		m.arm = math.Max(0, m.arm-dt)
+		m.Fresh = ShroomLife-m.life < ShroomShow
 		if m.life <= 0 {
 			continue
 		}
