@@ -1132,3 +1132,24 @@ func TestCanNoLoop(t *testing.T) {
 		t.Errorf("the boomerang never came home: %+v", s.Boomerangs)
 	}
 }
+
+// TestRecallOverPillars: a boomerang called back with a pillar between it
+// and its owner flies home over the pillar; one lying against a wall comes
+// home on a second click.
+func TestRecallOverPillars(t *testing.T) {
+	s := New([]int64{1, 2})
+	a := s.Players[0]
+	s.Players[1].X, s.Players[1].Y = 9, -5
+	a.X, a.Y = -7, 2.6 // the crate at (-5, 2.6) between a and the wall
+	b := &Boomerang{Owner: 1, X: -2, Y: 2.6, Stopped: true}
+	s.Boomerangs = append(s.Boomerangs, b)
+	a.Holding = false
+	s.SetInput(1, Input{Recall: true})
+	s.Step()
+	for i := 0; i < 90 && !a.Holding; i++ {
+		s.Step()
+	}
+	if !a.Holding {
+		t.Fatalf("the boomerang never came home over the crate: %+v", b)
+	}
+}

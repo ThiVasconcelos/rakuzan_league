@@ -286,10 +286,12 @@ unlimited as in training; the dead are back at a spawn after
   boomerang where it was when let go; walking or not): the pull starts
   at 30% speed and reaches full speed in 0.35 s, and the boomerang keeps
   coming until it is back in hand; stopped against something on the way,
-  another click calls it again; the boomerang flies at up to 11.3 m/s
+  another click calls it again; called back, it **flies home over
+  pillars and walls** (bouncing off a pillar in the way, it wore out
+  and dropped); the boomerang flies at up to 11.3 m/s
   (+15% the same day); **Space (or Shift) dashes** (the user,
   2026-12-07: "o dash no espaço"; **0.18 s** (shortened the same day,
-  "tá muito longo"), 2.5× speed, invulnerable, **1 s cooldown**, and
+  "tá muito longo"), 2.5× speed, invulnerable, **2 s cooldown** (1 s until the user doubled it, 2026-12-07), and
   **0.4 s after it no throw or slash goes** ("só pra ninguém dar dash e
   cortar rapidão") — halved the same day, "tá muito grande"; the HUD shows a
   bar emptying while it recharges and "Dash pronto" after, from

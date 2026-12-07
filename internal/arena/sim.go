@@ -21,7 +21,7 @@ const (
 
 	BoomRadius = 0.3
 	BoomSpeed  = 11.3 // m/s at full energy (half as much at none); 14, then 9.8 ("reduz 30%"), then +15% (the players, 2026-12-07)
-	BoomFlight = 2.2 // seconds out, at a full charge, before it turns back
+	BoomFlight = 2.2  // seconds out, at a full charge, before it turns back
 
 	// The throw charges while the button is held (the user, 2026-12-07:
 	// "dá pra carregar o boomerang e soltar mais fraco ou mais forte"):
@@ -45,7 +45,7 @@ const (
 	DashTime     = 0.18 // seconds, invulnerable (the user, 2026-12-07: "tá muito longo")
 	DashSettle   = 0.4  // seconds after a dash before a throw or a slash ("só pra ninguém dar dash e cortar rapidão")
 	DashSpeed    = 2.5  // × PlayerSpeed
-	DashCooldown = 1.0  // the user, 2026-12-07: "reduzir pela metade, tá muito grande"
+	DashCooldown = 2.0  // 2 s once more (the user, 2026-12-07: "dobra o cd do dash"; 1 s before, halved earlier that day)
 
 	SlashRadius   = 1.2
 	SlashTime     = 0.25 // the arc shows, and the guard holds, this long
@@ -837,9 +837,11 @@ func (s *Sim) act(p *Player) {
 		}
 		switch {
 		case pulling:
-			if !b.pulled {
+			if !b.pulled || b.Stopped {
+				// A new call (a first click, or one on a boomerang lying where
+				// it fell): a fresh flight home, full energy.
 				b.pulled, b.pull = true, 0
-				b.Energy = 1 // a fresh flight home
+				b.Energy = 1
 			}
 			b.Returning, b.Stopped = true, false
 			b.pull = math.Min(PullTime, b.pull+Tick)
@@ -1045,8 +1047,13 @@ func (s *Sim) moveBoomerangs(dt float64) {
 		}
 		b.X += b.VX * dt
 		b.Y += b.VY * dt
-		// Bounces: walls and pillars reflect it (a returning one flies
-		// straight home, pillars aside).
+		// A called-back boomerang flies home over everything (the players,
+		// 2026-12-07: a click must bring it back; bouncing off a pillar in
+		// the way, it wore out and dropped against the wall).
+		if b.pulled && b.Returning {
+			goto hits
+		}
+		// Bounces: walls and pillars reflect it.
 		if b.X < -s.HalfW+BoomRadius || b.X > s.HalfW-BoomRadius {
 			b.X = clamp(b.X, -s.HalfW+BoomRadius, s.HalfW-BoomRadius)
 			b.VX = -b.VX
@@ -1066,6 +1073,7 @@ func (s *Sim) moveBoomerangs(dt float64) {
 			kept = append(kept, b) // it just fell: it hurts nobody from here on
 			continue
 		}
+	hits:
 		// Hits: anyone but the owner, unless dashing. The owner catches it
 		// on touch once it is coming back.
 		caught := false
