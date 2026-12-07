@@ -111,7 +111,10 @@ is never money (docs/tavern.md, the rules there apply).
 1. Rooms (≤10), queues of 2, the prize and Kleptomancy, the 30 Hz loop with movement,
    throw/recall, slash, dash, circular collisions and the clock; the page
    with lobby, fixed-camera arena, icons, input and spectating.
-2. Queues of 3 and 4, and "the first that fits".
+2. Queues of 3 and 4, and "the first that fits"; a **ranking of the
+   players** in the lobby — wins, losses and kills this season (the user,
+   2026-12-06), which needs the kills kept per player in `arena_matches`
+   (a column or a JSON of per-player kills, a migration).
 3. The six champions' specials (Garen, Vel'Koz, Sivir, Teemo, Jinx,
    Kai'Sa) as the user listed them.
 4. Power-ups (explosive, triple, speed, teleport, shield).
