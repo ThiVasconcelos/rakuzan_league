@@ -163,7 +163,7 @@
     },
     "Teemo": {
       "name": "Shroom",
-      "does": "plants a shroom, invisible to the others, where you stand; whoever steps on it within 10 s is out. Passive: still for 2 s, she vanishes from the others; any action reveals her."
+      "does": "plants a shroom, invisible to the others, where you stand; whoever steps on it within 10 s is out. Passive: still for 1 s, she vanishes from the others; any action reveals her."
     },
     "Jinx": {
       "name": "Rocket",

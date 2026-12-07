@@ -163,7 +163,7 @@
     },
     "Teemo": {
       "name": "Cogumelo",
-      "does": "planta um cogumelo invisível para os outros onde está; quem pisar em 10 s é eliminado. Passiva: parada por 2 s, ela some da vista dos outros; qualquer ação revela."
+      "does": "planta um cogumelo invisível para os outros onde está; quem pisar em 10 s é eliminado. Passiva: parada por 1 s, ela some da vista dos outros; qualquer ação revela."
     },
     "Jinx": {
       "name": "Foguete",
