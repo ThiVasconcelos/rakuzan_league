@@ -20,7 +20,8 @@ import (
 // OddsRules are the odds' tunables.
 type OddsRules struct {
 	// Scale: strength points that make one side ten times as likely
-	// (Elo-like on the 0–99 grade): with 20, a 10-point edge is ~76%.
+	// (Elo-like on the 0–99 grade): with 30, a 10-point edge is ~68%
+	// (20 until 2026-12-07: ~76%, too steep for an amateur league).
 	Scale float64 `json:"scale"`
 	// MarginPercent is the house's cut on the fair odds.
 	MarginPercent int64 `json:"marginPercent"`
@@ -33,7 +34,7 @@ type OddsRules struct {
 }
 
 func DefaultOddsRules() OddsRules {
-	return OddsRules{Scale: 20, MarginPercent: 5, CrowdPercent: 30, Min: 115, Max: 600}
+	return OddsRules{Scale: 30, MarginPercent: 5, CrowdPercent: 30, Min: 115, Max: 600}
 }
 
 // Odds of a series' two sides, team A then team B, in hundredths.

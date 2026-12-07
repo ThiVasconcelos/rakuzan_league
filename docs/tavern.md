@@ -176,13 +176,17 @@ Movement is point to point (click or arrow keys), not free WASD.
 - **Payout: house odds** (decided 2026-12-07; the user: with pari-mutuel
   "se todo mundo apostar em 1, ninguém ganha nada"; before, winners
   shared the losing pool). Each side shows **odds** (`bets.OddsRules`,
-  `odds.go`): the fair price from the teams' **strength** — the mean card
-  number of each roster (`cards.TeamStrengths`: the championship Nota
-  Rakuzan, an admin's provisional grade, or — until there is championship
-  data — a temporary grade that is the mean of the ranked radar's axes,
-  used for the odds and never shown, the user 2026-12-07; a team with no
-  number counts as even) on an
-  Elo-like scale (`Scale` 20: a 10-point edge ≈ 76%), less the house's
+  `odds.go`): the fair price from the teams' **strength** — the **median**
+  card number of each roster's **starters** (`cards.TeamStrengths`: the
+  championship Nota Rakuzan once computed — 3+ championship games at the
+  position — else a temporary grade that is the mean of the ranked
+  radar's axes, used for the odds and never shown; **never an admin's
+  provisional grade** — the user, 2026-12-07: "vamos usar as rankeds e,
+  caso tenha histórico do camp, os dados do camp", "não usa as notas
+  provisórias do admin"; each number held to 50–85 so one player cannot
+  carry or sink a team; a team with fewer than 3 numbers counts as even) on an
+  Elo-like scale (`Scale` 30: a 10-point edge ≈ 68%; 20 and the plain
+  mean until the review of 2026-12-07), less the house's
   `MarginPercent` (5), **nudged by the crowd** (`CrowdPercent` 30: a side
   everyone backs pays 15% less, one nobody backs 15% more; the bettor's
   own earlier bet is left out), bounded `Min` 1.15 – `Max` 6.00, rounded

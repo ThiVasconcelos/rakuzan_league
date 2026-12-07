@@ -1486,12 +1486,12 @@ func TestOdds(t *testing.T) {
 	if got := r.Odds(nil, nil, 0, 0); got != (bets.Odds{190, 190}) {
 		t.Errorf("even: %v", got)
 	}
-	a, b := 70.0, 60.0 // a 10-point edge: ~76% for A
-	if got := r.Odds(&a, &b, 0, 0); got != (bets.Odds{125, 395}) {
-		t.Errorf("favourite: %v, want {125 395}", got)
+	a, b := 70.0, 60.0 // a 10-point edge: ~68% for A (Scale 30)
+	if got := r.Odds(&a, &b, 0, 0); got != (bets.Odds{139, 300}) {
+		t.Errorf("favourite: %v, want {139 300}", got)
 	}
-	if got := r.Odds(&a, &b, 10, 0); got[0] != 115 || got[1] != 455 {
-		t.Errorf("crowd on A: %v, want A at the floor 1.15, B longer (4.55)", got)
+	if got := r.Odds(&a, &b, 10, 0); got[0] != 118 || got[1] != 345 {
+		t.Errorf("crowd on A: %v, want A shorter (1.18), B longer (3.45)", got)
 	}
 	big := 99.0
 	small := 1.0
@@ -1509,18 +1509,18 @@ func TestOdds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := table.Series[0].Sides; got[0].Odds != 125 || got[1].Odds != 395 {
-		t.Fatalf("odds shown = %+v, want 1.25 and 3.95", got)
+	if got := table.Series[0].Sides; got[0].Odds != 139 || got[1].Odds != 300 {
+		t.Fatalf("odds shown = %+v, want 1.39 and 3.00", got)
 	}
 	f.bet("Koba", series, "MDP", 100, round1Tue)
 	f.result(series, &league.Result{ScoreA: 0, ScoreB: 2})
 	f.sync(round1Sun)
-	if got := f.flows(series, bets.KindPayout); got["Koba"] != 395 {
-		t.Errorf("Koba's payout = %v, want 395 (100 × 3.95)", got)
+	if got := f.flows(series, bets.KindPayout); got["Koba"] != 300 {
+		t.Errorf("Koba's payout = %v, want 300 (100 × 3.00)", got)
 	}
 	mine, _ := f.e.Bets(t.Context(), f.player("Koba"))
-	if len(mine) != 1 || mine[0].Odds != 395 || mine[0].Returned != 395 {
-		t.Errorf("Koba's bet = %+v, want odds 395 returned 395", mine)
+	if len(mine) != 1 || mine[0].Odds != 300 || mine[0].Returned != 300 {
+		t.Errorf("Koba's bet = %+v, want odds 300 returned 300", mine)
 	}
 	f.checkConservation()
 }
