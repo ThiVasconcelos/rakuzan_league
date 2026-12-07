@@ -7,6 +7,7 @@ import { formatNumber } from '../format'
 import { Icon } from '../components/Icon'
 import { championIcon } from '../players/card'
 import { JOIN_PATH, TAVERN_PATH } from '../routes'
+import { useTavernSeat } from '../tavern/access'
 import { ArenaScene, champColor } from './scene'
 import {
   type ArenaEvent,
@@ -294,6 +295,43 @@ interface LobbyProps {
 
 const KEYS = ['move', 'aim', 'throw', 'recall', 'slash', 'dash', 'bounce'] as const
 
+// No seat (docs/tavern.md, Access): register when the tavern is closed,
+// ask under approval, wait while pending; a rejected guest only watches.
+// The socket seats a guest on its own when the tavern is open.
+function SeatNotice() {
+  const { t } = useTranslation('arena')
+  const { access, busy, failed, request } = useTavernSeat()
+  const mode = access?.mode ?? 'closed'
+  const status = access?.status ?? 'none'
+  const key = status === 'rejected' ? 'rejected' : status === 'pending' ? 'pending' : mode === 'approval' ? 'ask' : 'register'
+  return (
+    <div className="notice notice--warning arena__register" role="group" aria-label={t(`gate.${key}Title`)}>
+      <strong className="notice__title">{t(`gate.${key}Title`)}</strong>
+      <p>{t(`gate.${key}`)}</p>
+      {key === 'register' && (
+        <Link className="btn btn--primary btn--sm" to={JOIN_PATH}>
+          {t('gate.registerButton')}
+        </Link>
+      )}
+      {key === 'ask' && (
+        <button className="btn btn--primary btn--sm" type="button" disabled={busy} onClick={() => void request()}>
+          {t('gate.askButton')}
+        </button>
+      )}
+      {key === 'pending' && (
+        <button className="btn btn--ghost btn--sm" type="button" onClick={() => location.reload()}>
+          {t('gate.pendingButton')}
+        </button>
+      )}
+      {failed && (
+        <p className="panel-status panel-status--error" role="alert">
+          {t('errors.internal')}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, onWatch, onTrain }: LobbyProps) {
   const { t, i18n } = useTranslation('arena')
   const n = (value: number) => formatNumber(value, i18n.language)
@@ -325,15 +363,7 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
   return (
     <div className="arena__lobby">
       <p className="arena__lead">{t('lead', { prize: n(money.prize) })}</p>
-      {!lobby.me && (
-        <div className="notice notice--warning arena__register" role="group" aria-label={t('gate.registerTitle')}>
-          <strong className="notice__title">{t('gate.registerTitle')}</strong>
-          <p>{t('gate.watchOnly')}</p>
-          <Link className="btn btn--primary btn--sm" to={JOIN_PATH}>
-            {t('gate.register')}
-          </Link>
-        </div>
-      )}
+      {!lobby.me && <SeatNotice />}
       {lobby.me && !desktop && <p className="notice notice--warning">{t('gate.desktop')}</p>}
 
       <div className="arena__grid">

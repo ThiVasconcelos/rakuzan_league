@@ -126,8 +126,9 @@ func (o *op) takesBets(st league.Stage, s league.Series) error {
 }
 
 // loadParticipants reads the season's participants: the players with an
-// approved roster entry, then the approved free agents, who have no team
-// (team 0 in the query). A free agent a team signed is on its roster.
+// approved roster entry, then the approved free agents and the approved
+// tavern guests (docs/tavern.md, Access), who have no team (team 0 in
+// the query). A free agent a team signed is on its roster.
 func (o *op) loadParticipants() error {
 	rows, err := o.tx.QueryContext(o.ctx, `
 		SELECT r.player_id, r.team_id
@@ -135,6 +136,8 @@ func (o *op) loadParticipants() error {
 		WHERE t.season_id = ?1 AND r.status = 'approved'
 		UNION
 		SELECT player_id, 0 FROM free_agents WHERE season_id = ?1 AND status = 'approved'
+		UNION
+		SELECT player_id, 0 FROM tavern_guests WHERE season_id = ?1 AND status = 'approved'
 		ORDER BY 1, 2`, o.season.ID)
 	if err != nil {
 		return fmt.Errorf("load participants: %w", err)

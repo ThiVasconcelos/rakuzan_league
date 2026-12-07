@@ -18,7 +18,11 @@ is never money (docs/tavern.md, the rules there apply).
   user with no league player sees, in the lobby, a warning notice with a
   "Registrar na liga" button to `/participar` instead of the queue (Mike,
   2026-12-06: an admin typing the nick is not enough, the player has to
-  register the account; "aparecer uma msg e um botão redirecionando").
+  register the account; "aparecer uma msg e um botão redirecionando") —
+  when the tavern is closed; under approval the notice asks for a seat
+  (then says it is pending), and when the tavern is open the socket seats
+  a guest on its own (docs/tavern.md, Access). A seat is the linked player
+  or the approved guest; a rejected guest only watches.
 - Route: `/beco-escuro-do-perigo/taverna-do-kraken/gnar-fu` (hidden like
   the tavern, never in the nav). Lazy chunk `web/src/arena`.
 - Playing needs a signed-in participant (docs/tavern.md → Access): the

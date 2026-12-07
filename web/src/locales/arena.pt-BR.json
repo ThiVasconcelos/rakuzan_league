@@ -6,13 +6,21 @@
   "lead": "Uma arena, um bumerangue por cabeça, um acerto elimina. Entrar na fila é de graça; quem sobrar ganha {{prize}} Krakens.",
   "gate": {
     "signedOut": "Entre com o Discord para entrar na arena.",
-    "watchOnly": "Sua conta do Discord não está ligada a um jogador da liga, então dá para assistir, não para jogar. Registre sua conta do LoL para entrar na fila (um admin ter colocado seu nick não basta: o registro é seu).",
     "desktop": "Jogar é só no computador, com mouse e teclado. Daqui você assiste.",
     "offline": "A arena está desligada agora.",
     "lost": "A conexão com a arena caiu.",
     "retry": "Reconectar",
     "registerTitle": "Você ainda não está na liga",
-    "register": "Registrar na liga"
+    "register": "Sua conta do Discord não está ligada a um jogador da liga, então dá para assistir, não para jogar. Registre sua conta do LoL para entrar na fila (um admin ter colocado seu nick não basta: o registro é seu).",
+    "registerButton": "Registrar na liga",
+    "askTitle": "Peça um lugar na taverna",
+    "ask": "A taverna recebe convidados: peça um lugar e um admin libera. Liberado, você entra na fila como todo mundo.",
+    "askButton": "Pedir um lugar",
+    "pendingTitle": "Pedido enviado",
+    "pending": "Seu pedido está com os admins. Quando liberarem, a fila abre para você.",
+    "pendingButton": "Ver se já liberou",
+    "rejectedTitle": "Só assistindo",
+    "rejected": "Os admins não liberaram seu lugar na taverna desta vez. Daqui você assiste."
   },
   "lobby": {
     "champion": "Seu ícone",

@@ -160,6 +160,22 @@ export interface TicketHolder {
   guaranteed: boolean
 }
 
+// The tavern's access (docs/tavern.md, Access): the mode a root admin set
+// and the season's guests, the pending ones first.
+export type TavernMode = 'closed' | 'approval' | 'open'
+export interface TavernGuest {
+  playerId: number
+  userId: number
+  name: string // the Discord name
+  nickname: string
+  status: 'pending' | 'approved' | 'rejected'
+  createdAt: string
+}
+export interface TavernAccessBoard {
+  mode: TavernMode
+  guests: TavernGuest[]
+}
+
 export interface TicketBoard {
   open: boolean
   tickets: TicketHolder[]
@@ -214,6 +230,7 @@ const CODES = [
   'application_not_found',
   'player_not_found',
   'not_pending',
+  'guest_not_found',
   'player_linked',
   'not_linked',
   'user_linked',
@@ -288,6 +305,9 @@ export const admin = {
   audit: () => call<{ entries: AuditEntry[] }>('GET', '/api/admin/audit').then((r) => r.entries),
   // The tavern's lucky tickets with their holders, and the sale's state.
   tickets: () => call<TicketBoard>('GET', '/api/admin/tavern/tickets'),
+  tavernAccess: () => call<TavernAccessBoard>('GET', '/api/admin/tavern/access'),
+  setTavernAccess: (mode: TavernMode) => call<void>('PUT', '/api/admin/tavern/access', { mode }), // root admins only
+  decideGuest: (playerId: number, approved: boolean) => call<void>('PUT', `/api/admin/tavern/guests/${playerId}`, { approved }),
   setTicketSale: (open: boolean) => call<{ open: boolean; pending: number }>('PUT', '/api/admin/tavern/tickets', { open }),
   decide: (kind: DecisionKind, id: number, verb: Verb) => call<void>('POST', `/api/admin/${kind}/${id}/${verb}`),
   decideProposal: (teamId: number, playerId: number, verb: Verb) =>

@@ -7,6 +7,7 @@ import { rememberSignInPage, SIGN_IN_URL } from '../../auth/useMe'
 import { Icon } from '../../components/Icon'
 import { formatDateTime, formatNumber } from '../../format'
 import { JOIN_PATH } from '../../routes'
+import { useTavernSeat } from '../access'
 import { type ErrorCode, errorOf, type Notification, type Outcome, type Table, type TableState, takeAlms, takeLoan } from './api'
 import { type Fixtures, fixturesOf, useFixtureName } from './fixtures'
 import { Leaderboard } from './Leaderboard'
@@ -74,14 +75,7 @@ function Gate({ code, retry }: { code: ErrorCode; retry: () => void }) {
         </div>
       )
     case 'not_participant':
-      return (
-        <div className="bet-screen__gate">
-          <p>{t('gate.notParticipant')}</p>
-          <Link className="btn btn--primary" to={JOIN_PATH}>
-            {t('gate.join')}
-          </Link>
-        </div>
-      )
+      return <SeatGate retry={retry} />
     case 'auth_disabled':
     case 'season_not_found':
       return (
@@ -92,6 +86,68 @@ function Gate({ code, retry }: { code: ErrorCode; retry: () => void }) {
     default:
       return <Failed message={t(`errors.${code}`)} retry={retry} />
   }
+}
+
+// No seat yet (docs/tavern.md, Access): the way in depends on the mode —
+// closed: join the league; approval: ask, then wait; open: sit (the table
+// seats on its own; only a rejected guest lands here).
+function SeatGate({ retry }: { retry: () => void }) {
+  const { t } = useTranslation('tavern')
+  const { access, busy, failed, request } = useTavernSeat()
+  const mode = access?.mode ?? 'closed'
+  const status = access?.status ?? 'none'
+  if (status === 'rejected')
+    return (
+      <div className="bet-screen__gate">
+        <p>{t('gate.rejected')}</p>
+      </div>
+    )
+  if (status === 'pending')
+    return (
+      <div className="bet-screen__gate">
+        <p role="status">{t('gate.pending')}</p>
+        <button className="btn btn--ghost btn--sm" type="button" onClick={retry}>
+          {t('gate.check')}
+        </button>
+      </div>
+    )
+  if (mode === 'approval')
+    return (
+      <div className="bet-screen__gate">
+        <p>{t('gate.askToSit')}</p>
+        <button className="btn btn--primary" type="button" disabled={busy} onClick={() => void request()}>
+          {t('gate.ask')}
+        </button>
+        {failed && (
+          <p className="panel-status panel-status--error" role="alert">
+            {t('errors.internal')}
+          </p>
+        )}
+        <p className="bet-screen__aside">
+          {t('gate.orJoin')}{' '}
+          <Link className="text-link" to={JOIN_PATH}>
+            {t('gate.join')}
+          </Link>
+        </p>
+      </div>
+    )
+  if (mode === 'open')
+    return (
+      <div className="bet-screen__gate">
+        <p>{t('gate.openSeat')}</p>
+        <button className="btn btn--primary" type="button" disabled={busy} onClick={() => void request().then(retry)}>
+          {t('gate.sit')}
+        </button>
+      </div>
+    )
+  return (
+    <div className="bet-screen__gate">
+      <p>{t('gate.notParticipant')}</p>
+      <Link className="btn btn--primary" to={JOIN_PATH}>
+        {t('gate.join')}
+      </Link>
+    </div>
+  )
 }
 
 function Failed({ message, retry }: { message: string; retry: () => void }) {

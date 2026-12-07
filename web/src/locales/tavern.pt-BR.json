@@ -101,7 +101,15 @@
     "signedOut": "Só jogador da liga senta na mesa do Garen. Entre com o Discord para pegar seu lugar.",
     "notParticipant": "O Garen só joga com quem é da liga: sua conta do Discord precisa estar ligada a um jogador do elenco de um time nesta temporada, ou a um free agent aprovado por um admin. Reivindique seu jogador, ou se inscreva como free agent e espere a aprovação.",
     "notYet": "Ainda não está na liga?",
-    "join": "Entrar na liga"
+    "join": "Entrar na liga",
+    "askToSit": "A taverna recebe convidados: peça um lugar na mesa e um admin libera. Enquanto isso, quem é da liga entra direto.",
+    "ask": "Pedir um lugar na mesa",
+    "orJoin": "Ou entre na liga de vez:",
+    "pending": "Seu pedido está com os admins. Quando liberarem, a mesa abre para você.",
+    "check": "Ver se já liberou",
+    "rejected": "Os admins não liberaram seu lugar na mesa desta vez.",
+    "openSeat": "A taverna está aberta a quem entrou com o Discord. Senta aí.",
+    "sit": "Sentar na mesa"
   },
   "wallet": {
     "balance": "Saldo",
@@ -340,7 +348,8 @@
     "invalid_number": "Número fora da faixa.",
     "number_taken": "Esse número já tem dono. Tenta outro.",
     "internal": "O sistema bugou. Tente de novo.",
-    "network": "O sistema não respondeu. Tente de novo."
+    "network": "O sistema não respondeu. Tente de novo.",
+    "tavern_closed": "A taverna não está recebendo convidados."
   },
   "fallback": {
     "note": "A caminhada pelo beco é só no computador, com WebGL. Daqui você vai direto para a mesa."

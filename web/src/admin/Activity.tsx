@@ -72,6 +72,9 @@ const ACTIONS = [
   'team.remove',
   'team.withdraw',
   'roster.release',
+  'tavern.tickets', // admin.go: the tavern
+  'tavern.access',
+  'tavern.guest',
 ] as const
 
 const isAction = (action: string): action is (typeof ACTIONS)[number] => ACTIONS.some((a) => a === action)

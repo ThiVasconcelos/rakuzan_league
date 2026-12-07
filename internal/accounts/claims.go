@@ -418,7 +418,10 @@ func linkUser(ctx context.Context, tx *sql.Tx, userID, playerID int64) error {
 	if err != nil {
 		return err
 	}
-	return changed(res, ErrPlayerLinked)
+	if err := changed(res, ErrPlayerLinked); err != nil {
+		return err
+	}
+	return absorbGuest(ctx, tx, userID, playerID) // a tavern guest keeps their wallet
 }
 
 // Link links the user to a player of the season by an admin's hand, with no

@@ -20,18 +20,44 @@ Decided on 2026-12-04. Items marked *(proposed)* still need a confirmation.
 - Hidden route, not in the nav — something like
   `/beco-escuro-do-perigo/taverna-do-kraken/nada-ilegal` *(wording
   proposed)*.
-- **Who sits at the table** (decided 2026-12-05): a user signed in with
-  Discord and linked to a player (docs/league_rules.md, Linking a Discord
-  account to a player) who either
+- **Who sits at the table** (decided 2026-12-05; modes added 2026-12-07,
+  the user: "deixar jogar qualquer pessoa que logar com o Discord, mas só
+  se o admin raiz ativar a flag"): a user signed in with Discord and
+  linked to a player (docs/league_rules.md, Linking a Discord account to
+  a player) who either
   - is on a team's approved roster this season, substitutes included — a
     team whose application an admin approved before the championship
     started is rostered, so its players are in; or
   - is an approved free agent of the season (docs/league_rules.md, Player
-    registration).
+    registration);
 
-  Everyone else — signed out, signed in but linked to no player, a free
-  agent or a proposed player still waiting for an admin, a rejected one —
-  gets `not_participant`.
+  plus, by the season's **access mode** (`tavern_access`, migration
+  0026; a root admin sets it in the panel's Taverna tab, audit
+  `tavern.access`; closed until set):
+  - `closed` — the two above only;
+  - `approval` — a signed-in user with no league player asks for a seat
+    (`POST /api/tavern/access`) and waits; any admin approves or rejects
+    them in the same tab (audit `tavern.guest`);
+  - `open` — anyone signed in with Discord sits on first contact (their
+    first table or arena socket).
+
+  A **guest** gets a player row of their own (`players.guest = 1`, the
+  Discord name as nickname, numbered when taken; never on a roster or the
+  free agent board, never listed on the players pages) and a
+  `tavern_guests` row with the status, so the ledger, bets, spins,
+  tickets and the arena keep one key. Guests are participants like free
+  agents: the starting balance, every rule, no own team. A rejected
+  guest's rows stay and they are out of the table; the mode going back
+  to `closed` leaves approved guests seated. When a guest later links a
+  league player (a claim, a free agent approval, an admin's link), their
+  tavern rows move to that player and the guest row goes — one wallet per
+  person; a grant the player already had wins. `GET /api/me` reports
+  `tavern: {mode, status}` (`status`: `player`, `guest`, `pending`,
+  `rejected`, `none`), so the gates know what to offer.
+
+  Everyone else — signed out, signed in but linked to no player and not a
+  seated guest, a free agent or a proposed player still waiting for an
+  admin, a rejected one — gets `not_participant`.
 - Free agents play by the same rules: the starting balance, a bet on every
   series, Sivir's fines. With no team of their own, the own-team rule
   never binds them: they back either side.
@@ -271,7 +297,8 @@ rules live in `bets.SlotRules`; every value is adjustable.
 1. The proposed values above.
 
 Answered: signed-in users who are not participants do not walk in to
-watch either — the tavern is for participants only (Access, 2026-12-05).
+watch either — the tavern is for participants only (Access, 2026-12-05);
+since 2026-12-07 the access mode lets guests in (Access).
 
 ## Engine
 
@@ -383,6 +410,10 @@ windows close and fines land on time without visitors.
 | `GET /api/admin/tavern/tickets` (admin) | 200 `{open, tickets: [{number, playerId, nickname, guaranteed}]}`, by number: the list for the draw |
 | `POST /api/tavern/tickets/free` `{number}` | 200 the table: the free ticket with the number chosen (1000–9999); 409 `no_free_ticket` (never played, the sale never opened, or already picked), 400 `invalid_number`, 409 `number_taken` |
 | `PUT /api/admin/tavern/tickets` `{open}` (admin) | 200 `{open, pending}`: opens or closes the sale; `pending` counts the players whose free ticket's number is still theirs to pick (audit `tavern.tickets`) |
+| `POST /api/tavern/access` (signed in) | 200 `{mode, status}`: asks for a guest seat (Access) — `guest` at once when open, `pending` under approval, unchanged when already asked; 409 `tavern_closed` when closed |
+| `GET /api/admin/tavern/access` (admin) | 200 `{mode, guests: [{playerId, userId, name, nickname, status, createdAt}]}`, the pending ones first |
+| `PUT /api/admin/tavern/access` `{mode}` (root admin) | 204: `closed`, `approval` or `open` (audit `tavern.access`); 400 `invalid_body`, 403 for other admins |
+| `PUT /api/admin/tavern/guests/{playerId}` `{approved}` (admin) | 204: approves or rejects a guest, any time (audit `tavern.guest`); 404 `guest_not_found` |
 | `POST /api/tavern/slot` `{coins}` (1–3; an empty body plays one) | 200 the spin (`bets.Spin`: `reels` (three symbol names), `prize` (`jackpot`, `big`, `mid`, `refund`, `rengar`, `lose`, `tax`, `sivir`, `pair-<symbol>`, `none`), `coins`, `cost`, `delta`, `credit`, `free`, `bonus`, `bonusLeft`, `jackpot` (the pool after it), `balance`, `at`), not the table — the screen patches the table from it; 400 `invalid_coins`; 409 `broke` (no Krakens for a paid spin), 429 `slow_down` (one spin a second) |
 
 The table (`bets.Table`):

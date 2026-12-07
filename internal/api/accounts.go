@@ -34,6 +34,8 @@ var accountErrors = []struct {
 	{accounts.ErrPlayerLinked, http.StatusConflict, "player_linked"},
 	{accounts.ErrNotLinked, http.StatusConflict, "not_linked"},
 	{accounts.ErrUserLinked, http.StatusConflict, "user_linked"},
+	{accounts.ErrTavernClosed, http.StatusConflict, "tavern_closed"},
+	{accounts.ErrGuestNotFound, http.StatusNotFound, "guest_not_found"},
 	{accounts.ErrUserNotFound, http.StatusNotFound, "user_not_found"},
 	{accounts.ErrClaimPending, http.StatusConflict, "claim_pending"},
 	{accounts.ErrNoRiotAccount, http.StatusConflict, "no_riot_account"},

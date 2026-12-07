@@ -16,6 +16,7 @@ import {
   getSeason,
   type Loadable,
   type Member,
+  type TavernAccessBoard,
   type TicketBoard,
   type Queue as QueueData,
   type Roster,
@@ -57,12 +58,12 @@ export default function AdminPage() {
   const { t } = useTranslation('admin')
   return (
     <PanelPage>
-      {(me) => (me.roles.includes('admin') ? <AdminPanel me={me.user.id} /> : <Refused message={t('gate.notAdmin')} />)}
+      {(me) => (me.roles.includes('admin') ? <AdminPanel me={me.user.id} root={me.roles.includes('root')} /> : <Refused message={t('gate.notAdmin')} />)}
     </PanelPage>
   )
 }
 
-function AdminPanel({ me }: { me: number }) {
+function AdminPanel({ me, root }: { me: number; root: boolean }) {
   const { t } = useTranslation('admin')
   const [params, setParams] = useSearchParams()
   const tab = TAB_KEYS.find((k) => TABS[k] === params.get('aba')) ?? 'queue'
@@ -73,6 +74,7 @@ function AdminPanel({ me }: { me: number }) {
   const [audit, reloadAudit] = useLoad(admin.audit, tab === 'activity')
   const [members, reloadMembers] = useLoad(admin.members, tab === 'admins')
   const [tickets, reloadTickets] = useLoad(admin.tickets, tab === 'tavern')
+  const [access, reloadAccess] = useLoad(admin.tavernAccess, tab === 'tavern')
   const [tournament, reloadTournament] = useLoad(admin.tournament, tab === 'series' || tab === 'test')
 
   const pending =
@@ -109,7 +111,7 @@ function AdminPanel({ me }: { me: number }) {
         <AdminTab
           tab={tab}
           season={season.value}
-          load={{ queue, rosters, audit, members, tournament, tickets }}
+          load={{ queue, rosters, audit, members, tournament, tickets, access }}
           reload={{
             season: reloadSeason,
             queue: reloadQueue,
@@ -118,9 +120,11 @@ function AdminPanel({ me }: { me: number }) {
             members: reloadMembers,
             tournament: reloadTournament,
             tickets: reloadTickets,
+            access: reloadAccess,
           }}
           openSeries={Number(params.get('serie')) || undefined}
           me={me}
+          root={root}
         />
       )}
     </>
@@ -134,6 +138,7 @@ type Loads = {
   members: Loadable<Member[]>
   tournament: Loadable<Tournament>
   tickets: Loadable<TicketBoard>
+  access: Loadable<TavernAccessBoard>
 }
 
 interface TabProps {
@@ -143,9 +148,10 @@ interface TabProps {
   reload: Record<keyof Loads | 'season', () => Promise<void>>
   openSeries?: number
   me: number // the viewer's user id
+  root: boolean // a root admin: the only ones who set the tavern's access mode
 }
 
-function AdminTab({ tab, season, load, reload, openSeries, me }: TabProps) {
+function AdminTab({ tab, season, load, reload, openSeries, me, root }: TabProps) {
   const { t } = useTranslation('admin')
   const teams = useMemo(() => new Map(season.teams.map((team) => [team.id, team])), [season.teams])
   const seriesLink = (id: number) => `${ADMIN_PATH}?aba=${TABS.series}&serie=${id}`
@@ -194,8 +200,9 @@ function AdminTab({ tab, season, load, reload, openSeries, me }: TabProps) {
 
   if (tab === 'tavern') {
     if (load.tickets.status === 'error') return <LoadError code={load.tickets.code} retry={reload.tickets} />
-    if (load.tickets.status === 'loading') return <Loading />
-    return <TavernAdmin board={load.tickets.value} reload={reload.tickets} />
+    if (load.access.status === 'error') return <LoadError code={load.access.code} retry={reload.access} />
+    if (load.tickets.status === 'loading' || load.access.status === 'loading') return <Loading />
+    return <TavernAdmin board={load.tickets.value} reload={reload.tickets} access={load.access.value} reloadAccess={reload.access} root={root} />
   }
 
   if (tab === 'admins') {

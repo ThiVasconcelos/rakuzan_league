@@ -99,9 +99,17 @@
   },
   "gate": {
     "signedOut": "Only league players sit at Garen's table. Sign in with Discord to take your seat.",
-    "notParticipant": "Garen only deals with league players: your Discord account must be linked to a player on a team's roster this season, or to a free agent an admin approved. Claim your player, or sign up as a free agent and wait for the approval.",
+    "notParticipant": "Garen only plays with the league's own: your Discord account must be linked to a player on a team's roster this season, or to a free agent an admin approved. Claim your player, or register as a free agent and wait for the approval.",
     "notYet": "Not in the league yet?",
-    "join": "Join the league"
+    "join": "Join the league",
+    "askToSit": "The tavern takes guests: ask for a seat at the table and an admin lets you in. Meanwhile, league players walk right in.",
+    "ask": "Ask for a seat",
+    "orJoin": "Or join the league for good:",
+    "pending": "Your request is with the admins. Once they let you in, the table opens for you.",
+    "check": "Check again",
+    "rejected": "The admins did not let you in this time.",
+    "openSeat": "The tavern is open to anyone signed in with Discord. Have a seat.",
+    "sit": "Sit at the table"
   },
   "wallet": {
     "balance": "Balance",
@@ -340,7 +348,8 @@
     "invalid_number": "Number out of range.",
     "number_taken": "Someone holds that number. Try another.",
     "internal": "The system glitched. Try again.",
-    "network": "The system didn't answer. Try again."
+    "network": "The system didn't answer. Try again.",
+    "tavern_closed": "The tavern takes no guests right now."
   },
   "fallback": {
     "note": "The walk through the alley needs a desktop browser with WebGL. From here you go straight to the table."

@@ -35,8 +35,9 @@ func (s *server) arenaSocket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	seat := arena.Seat{}
-	if player, err := s.accounts.LinkedPlayer(r.Context(), u.ID); err != nil {
-		s.fail(w, "load linked player", err)
+	// The linked player or the guest seat (docs/tavern.md, Access).
+	if player, _, err := s.accounts.TavernPlayer(r.Context(), u.ID, u.Name, true); err != nil {
+		s.fail(w, "load tavern player", err)
 		return
 	} else if player != nil {
 		seat = arena.Seat{ID: player.ID, Nickname: player.Nickname}

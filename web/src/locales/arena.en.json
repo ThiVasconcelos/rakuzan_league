@@ -6,13 +6,21 @@
   "lead": "One arena, one boomerang each, one hit eliminates. Queuing is free; the last one standing wins {{prize}} Krakens.",
   "gate": {
     "signedOut": "Sign in with Discord to enter the arena.",
-    "watchOnly": "Your Discord account is not linked to a league player, so you can watch, not play. Register your LoL account to queue (an admin adding your nick is not enough: the registration is yours).",
     "desktop": "Playing needs a desktop with a mouse and keyboard. From here you watch.",
     "offline": "The arena is off right now.",
     "lost": "The connection to the arena dropped.",
     "retry": "Reconnect",
     "registerTitle": "You are not in the league yet",
-    "register": "Register in the league"
+    "register": "Your Discord account is not linked to a league player, so you can watch, not play. Register your LoL account to queue (an admin adding your nick is not enough: the registration is yours).",
+    "registerButton": "Register in the league",
+    "askTitle": "Ask for a seat at the tavern",
+    "ask": "The tavern takes guests: ask for a seat and an admin lets you in. Once in, you queue like everyone else.",
+    "askButton": "Ask for a seat",
+    "pendingTitle": "Request sent",
+    "pending": "Your request is with the admins. Once they let you in, the queue opens for you.",
+    "pendingButton": "Check again",
+    "rejectedTitle": "Watching only",
+    "rejected": "The admins did not let you into the tavern this time. You can watch from here."
   },
   "lobby": {
     "champion": "Your icon",

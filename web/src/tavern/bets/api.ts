@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiClient } from '../../api'
+import type { Me } from '../../auth/useMe'
 
 // Shapes of the tavern API — mirror internal/bets (docs/tavern.md, API).
 // Teams and series are ids: the season (GET /api/season) names them.
@@ -195,6 +196,7 @@ const CODES = [
   'slow_down',
   'invalid_coins',
   'sale_closed',
+  'tavern_closed',
   'invalid_tickets',
   'numbers_out',
   'no_free_ticket',
@@ -217,6 +219,13 @@ export const buyTickets = (count: number) => call<Table>('POST', '/api/tavern/ti
 export const pickFreeTicket = (number: number) => call<Table>('POST', '/api/tavern/tickets/free', { number })
 // One pull of the slot machine's lever with coins in: the spin, not the table.
 export const spinSlot = (coins: number) => call<Spin>('POST', '/api/tavern/slot', { coins })
+
+// The season's access mode and the viewer's seat (docs/tavern.md, Access).
+export type TavernAccess = Me['tavern']
+
+// Asks for a guest seat: seated at once when the tavern is open, pending
+// an admin under approval; 409 tavern_closed otherwise.
+export const requestSeat = () => call<TavernAccess>('POST', '/api/tavern/access')
 
 // The table after a spin: the spin says what it changed (the wallet, the
 // machine, the player's row among the rich), so no second request (which

@@ -120,6 +120,9 @@ type meView struct {
 	Presides *int64 `json:"presides"`
 	// Settings are the linked player's choices; null without a player.
 	Settings *meSettings `json:"settings"`
+	// Tavern is the season's access mode and the user's seat status
+	// (docs/tavern.md, Access).
+	Tavern accounts.TavernAccess `json:"tavern"`
 }
 
 // meSettings is what the player chose: PUT /api/me/settings takes the same
@@ -149,6 +152,10 @@ func (s *server) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view := meView{User: u, Roles: u.Roles}
+	if _, view.Tavern, err = s.accounts.TavernPlayer(r.Context(), u.ID, u.Name, false); err != nil {
+		s.fail(w, "load tavern access", err)
+		return
+	}
 	if player != nil {
 		view.Player = &mePlayer{PlayerRef: *player, Slug: league.Slug(player.Nickname)}
 		shares, err := s.accounts.SharesTeammates(r.Context(), u.ID)

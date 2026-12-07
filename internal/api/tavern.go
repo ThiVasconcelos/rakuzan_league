@@ -56,6 +56,7 @@ func (s *server) tavernRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/tavern/slot", s.requireParticipant(s.tavernSlot))
 	mux.HandleFunc("POST /api/tavern/tickets", s.requireParticipant(s.tavernTickets))
 	mux.HandleFunc("POST /api/tavern/tickets/free", s.requireParticipant(s.tavernFreeTicket))
+	mux.HandleFunc("POST /api/tavern/access", s.requireUser(s.tavernRequestSeat))
 }
 
 // participantHandler is a tavern handler: playerID is the player the
@@ -68,16 +69,27 @@ type participantHandler func(w http.ResponseWriter, r *http.Request, playerID in
 func (s *server) requireParticipant(next participantHandler) http.HandlerFunc {
 	return s.requireUser(func(w http.ResponseWriter, r *http.Request) {
 		u, _ := auth.UserFrom(r.Context())
-		player, err := s.accounts.LinkedPlayer(r.Context(), u.ID)
+		// The linked player, or the guest seat (made on the spot when the
+		// tavern is open; docs/tavern.md, Access).
+		player, _, err := s.accounts.TavernPlayer(r.Context(), u.ID, u.Name, true)
 		switch {
 		case err != nil:
-			s.fail(w, "load linked player", err)
+			s.fail(w, "load tavern player", err)
 		case player == nil:
 			writeError(w, http.StatusForbidden, codeNotParticipant)
 		default:
 			next(w, r, player.ID)
 		}
 	})
+}
+
+// tavernRequestSeat asks for a guest seat (docs/tavern.md, Access): 200
+// {mode, status} — seated at once when open, pending when approval is
+// needed; 409 tavern_closed when the tavern takes no guests.
+func (s *server) tavernRequestSeat(w http.ResponseWriter, r *http.Request) {
+	u, _ := auth.UserFrom(r.Context())
+	access, err := s.accounts.RequestSeat(r.Context(), u.ID, u.Name)
+	s.writeAccounts(w, http.StatusOK, access, err)
 }
 
 // tavernTable returns the player's table and marks their notifications

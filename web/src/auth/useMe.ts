@@ -11,6 +11,9 @@ export interface Me {
   player: { id: number; slug: string; nickname: string; riotId: string | null } | null
   presides: number | null // the team the user presides: the president panel
   settings: { sharesTeammates: boolean } | null // the linked player's choices (PUT /api/me/settings)
+  // The tavern's access mode this season and the viewer's seat
+  // (docs/tavern.md, Access): player (linked), guest, pending, rejected, none.
+  tavern: { mode: 'closed' | 'approval' | 'open'; status: 'player' | 'guest' | 'pending' | 'rejected' | 'none' }
 }
 
 export type MeState =

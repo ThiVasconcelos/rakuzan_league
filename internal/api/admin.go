@@ -173,6 +173,9 @@ func (s *server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/admin/audit", s.requireAdmin(s.adminAudit))
 	mux.HandleFunc("GET /api/admin/tavern/tickets", s.requireAdmin(s.adminTickets))
 	mux.HandleFunc("PUT /api/admin/tavern/tickets", s.requireAdmin(s.adminTicketSale))
+	mux.HandleFunc("GET /api/admin/tavern/access", s.requireAdmin(s.adminTavernAccess))
+	mux.HandleFunc("PUT /api/admin/tavern/access", s.requireRoot(s.adminSetTavernAccess)) // the root admins only
+	mux.HandleFunc("PUT /api/admin/tavern/guests/{id}", s.requireAdmin(s.adminDecideGuest))
 
 	// Decisions on the queue, by method expression: s.accounts is read per
 	// request.
@@ -311,6 +314,60 @@ func (s *server) adminTicketSale(w http.ResponseWriter, r *http.Request) {
 		s.audit(r, "tavern.tickets", "tavern", map[string]any{"open": body.Open, "pending": pending})
 	}
 	s.writePanel(w, http.StatusOK, map[string]any{"open": body.Open, "pending": pending}, err)
+}
+
+// adminTavernAccess is the tavern's access mode and its guests
+// (docs/tavern.md, Access): {mode, guests: [{playerId, userId, name,
+// nickname, status, createdAt}]}, the pending ones first.
+func (s *server) adminTavernAccess(w http.ResponseWriter, r *http.Request) {
+	mode, err := s.accounts.AccessMode(r.Context())
+	var guests []accounts.Guest
+	if err == nil {
+		guests, err = s.accounts.Guests(r.Context())
+	}
+	s.writePanel(w, http.StatusOK, map[string]any{"mode": mode, "guests": guests}, err)
+}
+
+// adminSetTavernAccess sets the mode, {"mode": "closed"|"approval"|"open"};
+// root admins only (the user, 2026-12-07).
+func (s *server) adminSetTavernAccess(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Mode accounts.AccessMode `json:"mode"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	switch body.Mode {
+	case accounts.AccessClosed, accounts.AccessApproval, accounts.AccessOpen:
+	default:
+		writeError(w, http.StatusBadRequest, codeInvalidBody)
+		return
+	}
+	err := s.accounts.SetAccessMode(r.Context(), body.Mode)
+	if err == nil {
+		s.audit(r, "tavern.access", "tavern", map[string]any{"mode": body.Mode})
+	}
+	s.writePanel(w, http.StatusNoContent, nil, err)
+}
+
+// adminDecideGuest approves or rejects a guest by their player id,
+// {"approved": true}; 404 guest_not_found.
+func (s *server) adminDecideGuest(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id", codeInvalidPlayerID)
+	if !ok {
+		return
+	}
+	var body struct {
+		Approved bool `json:"approved"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	err := s.accounts.DecideGuest(r.Context(), id, body.Approved)
+	if err == nil {
+		s.audit(r, "tavern.guest", fmt.Sprintf("player:%d", id), map[string]any{"approved": body.Approved})
+	}
+	s.writePanel(w, http.StatusNoContent, nil, err)
 }
 
 // adminSchedule sets a series' agreed time, {"scheduledAt": "2026-12-09T23:00:00Z"},

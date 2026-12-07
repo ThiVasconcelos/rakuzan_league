@@ -245,9 +245,10 @@ func TestSignIn(t *testing.T) {
 			"avatarUrl": "https://cdn.discordapp.com/avatars/" + nellyID + "/8342729096ea3675442027381ff50dfe.png?size=128",
 		},
 		"roles":    []any{},
-		"player":   nil, // linked by a claim: accounts_test.go
-		"presides": nil, // a team's president: admin_test.go
-		"settings": nil, // the linked player's choices: accounts_test.go
+		"player":   nil,                                                // linked by a claim: accounts_test.go
+		"presides": nil,                                                // a team's president: admin_test.go
+		"settings": nil,                                                // the linked player's choices: accounts_test.go
+		"tavern":   map[string]any{"mode": "closed", "status": "none"}, // docs/tavern.md, Access: tavern_test.go
 	}
 	if status != http.StatusOK || !jsonEqual(body, want) {
 		t.Errorf("GET /api/me = %d %v, want 200 %v", status, body, want)
