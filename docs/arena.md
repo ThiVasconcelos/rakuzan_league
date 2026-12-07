@@ -119,9 +119,9 @@ opens it, `leave` closes it; the `start` and `end` messages carry
 - Controls: WASD or arrows (8 directions), the mouse aims, left click
   throws — and, with the hand empty, **recalls** (the user, 2026-12-06:
   "o botão de jogar é o mesmo que puxa"); the middle button recalls
-  too — and **the recall is held, standing still** (the user,
-  2026-12-07, "como no Boomerang Fu": a move input, a dash or a shove
-  cancels the pull like a release): the
+  too — and **the recall is held** (the user, 2026-12-07; a
+  still-only pull was tried and dropped the same day: "vão reclamar de
+  ter que parar, fica meio travado" — walking pulls too): the
   pull starts at 30% speed and reaches full speed in 0.35 s ("relativamente
   rápido, o game dura só 60 s"); let go before the boomerang is back and
   it stops where it is, grey, until pulled again or picked up; a

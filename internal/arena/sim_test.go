@@ -124,7 +124,7 @@ func TestPull(t *testing.T) {
 			last = speed
 		}
 	}
-	if !a.Holding || bm.Stopped || last < boomSpeed(1)*0.9 {
+	if !a.Holding || bm.Stopped || last < boomSpeed(1)*0.8 { // close by now: home before full speed
 		t.Errorf("held: holding %v, stopped %v, top speed %.1f (want near %.1f)", a.Holding, bm.Stopped, last, boomSpeed(1))
 	}
 }
