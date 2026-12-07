@@ -297,7 +297,15 @@ func TestHubTraining(t *testing.T) {
 					held = 0
 				}
 				steady := 4-math.Mod(m["t"].(float64), 4) > flight+0.3
-				clear := lineClear(me["x"].(float64), me["y"].(float64), aim)
+				// The alley's trash cans block a throw too (trash.go).
+				var cans []Pillar
+				if cs, _ := m["cans"].([]any); cs != nil {
+					for _, c := range cs {
+						cm := c.(map[string]any)
+						cans = append(cans, Pillar{cm["x"].(float64), cm["y"].(float64), CanRadius * 2, CanRadius * 2})
+					}
+				}
+				clear := lineClear(me["x"].(float64), me["y"].(float64), aim, cans)
 				throw := held >= 25 && steady && clear && !thrown
 				if throw {
 					thrown = true
@@ -356,11 +364,11 @@ func TestHubTraining(t *testing.T) {
 }
 
 // lineClear: no pillar on the straight line from (x, y) along aim.
-func lineClear(x, y float64, aim [2]float64) bool {
+func lineClear(x, y float64, aim [2]float64, extra []Pillar) bool {
 	l := math.Hypot(aim[0], aim[1])
 	for d := 0.0; d <= l; d += 0.2 {
 		px, py := x+aim[0]/l*d, y+aim[1]/l*d
-		for _, p := range Pillars {
+		for _, p := range append(append([]Pillar{}, Pillars...), extra...) {
 			if math.Abs(px-p.X) < p.W/2+BoomRadius+0.1 && math.Abs(py-p.Y) < p.H/2+BoomRadius+0.1 {
 				return false
 			}

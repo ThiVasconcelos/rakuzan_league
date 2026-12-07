@@ -86,8 +86,9 @@ type Blast struct {
 	Owner int64   `json:"owner"`
 	X     float64 `json:"x"`
 	Y     float64 `json:"y"`
-	R     float64 `json:"r"`    // metres
-	Burn  bool    `json:"burn"` // the flash is over: flames on the ground
+	R     float64 `json:"r"`              // metres
+	Burn  bool    `json:"burn"`           // the flash is over: flames on the ground
+	Void  bool    `json:"void,omitempty"` // a rift's burst: purple, no fire (hazards.go)
 	left  float64 // seconds still there
 }
 
@@ -109,7 +110,7 @@ func (s *Sim) tickBlasts(dt float64) {
 		if b.left <= 0 {
 			continue
 		}
-		b.Burn = b.left <= BurnTime
+		b.Burn = !b.Void && b.left <= BurnTime
 		if b.Burn {
 			owner := s.player(b.Owner)
 			for _, q := range s.Players {
@@ -228,6 +229,7 @@ func (s *Sim) spinTouch(p *Player) {
 	if s.crabNear(p.X, p.Y, SlashRadius) {
 		s.hitCrab(p.ID, p.X, p.Y)
 	}
+	s.hitTrash(p, SlashRadius)
 	s.parry(p, SlashRadius)
 }
 

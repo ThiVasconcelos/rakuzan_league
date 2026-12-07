@@ -78,6 +78,12 @@ type Map struct {
 	Spawns [][2]float64 `json:"-"`
 	// Cage, on a wall, is where the colosseum's crab comes out (crab.go).
 	Cage *[2]float64 `json:"cage,omitempty"`
+	// Trash is how many cans the map scatters at the start (trash.go).
+	Trash int `json:"-"`
+	// Rifts: the map gets void rifts; Gates: the crossings that flood with
+	// lava (hazards.go).
+	Rifts bool     `json:"-"`
+	Gates []Pillar `json:"-"`
 }
 
 // Maps, the two of milestone 1b (the user, 2026-12-07: "melhora o
@@ -93,12 +99,14 @@ var Maps = []Map{
 			{0, 4.6, 3, 0.8}, {0, -4.6, 3, 0.8},
 		},
 		Spawns: [][2]float64{{-9, 0}, {9, 0}, {-3.5, -4.8}, {3.5, 4.8}}, // the side spawns sat inside the tables until 2026-12-07
+		Trash:  TrashCans,                                               // the cans and their banana peels (trash.go)
 	},
 	{
 		// Vel'Koz's pit: the corners are gone, a chasm opens in the middle,
 		// two shards to hide behind. A punch sends people over the edge.
 		Name: "Poço do Vel'Koz", Width: 22, Height: 12,
 		Pillars: []Pillar{{-4.5, 0, 1, 1}, {4.5, 0, 1, 1}},
+		Rifts:   true, // void rifts (hazards.go)
 		Holes: []Pillar{
 			{-9.5, 4.5, 3, 3}, {9.5, 4.5, 3, 3}, {-9.5, -4.5, 3, 3}, {9.5, -4.5, 3, 3},
 			{0, 0, 2.2, 2.4}, // a dash (2.7 m) clears it from the edge
@@ -167,6 +175,8 @@ var Maps = []Map{
 			{0, -6.75, 2.4, 2.5}, {0, -2.25, 2.4, 1.5}, {0, 2.25, 2.4, 1.5}, {0, 6.75, 2.4, 2.5}, // and along
 		},
 		Spawns: [][2]float64{{-12, -5.5}, {12, 5.5}, {-12, 5.5}, {12, -5.5}},
+		// The four rock crossings between the islands flood in turn (hazards.go).
+		Gates: []Pillar{{-7.5, 0, 3, 2.4}, {7.5, 0, 3, 2.4}, {0, -4.25, 2.4, 2.5}, {0, 4.25, 2.4, 2.5}},
 	},
 	{
 		// Bilgewater's tidewater shrine (the user, 2026-12-07: "a da água,
@@ -362,6 +372,10 @@ type Player struct {
 	kb       float64 // seconds of a shove left
 	kbX, kbY float64 // the shove's direction (unit)
 	pushedBy int64   // who shoved last: a fall soon after is their kill
+	slip     float64 // seconds of a banana slip left (trash.go): a slide with no cover
+	slipX    float64 // the slip's direction (unit)
+	slipY    float64
+	slow     float64 // seconds of the slowness after a slip
 	pushedAt float64 // seconds left for that credit
 	charge   float64 // seconds the throw has charged
 	cancel   bool    // the charge was cancelled: the release throws nothing
@@ -418,12 +432,12 @@ func boomSpeed(energy float64) float64 { return BoomSpeed * (0.5 + 0.5*energy) }
 
 // Event is something the clients show: a kill, a throw, a catch, a slash.
 type Event struct {
-	Kind   string `json:"kind"` // kill, fall, throw, catch, slash, punch, block, clash, bounce, drop, respawn, sudden, end, special, bolt, shroom, boom, crab, crabhit, crabboom
+	Kind   string `json:"kind"` // kill, fall, throw, catch, slash, punch, block, clash, bounce, drop, respawn, sudden, end, special, bolt, shroom, boom, crab, crabhit, crabboom, can, fling, slip, rift, riftboom, gate
 	Player int64  `json:"player,omitempty"`
 	By     int64  `json:"by,omitempty"` // the killer
 	// Cause of a kill, for the clients' death effects (the user,
 	// 2026-12-07: "quando cai ou bate em algo que mata, deixa mais vivo"):
-	// slash, spin, boomerang, fire, bolt, zone.
+	// slash, spin, boomerang, fire, bolt, zone, void (a rift's burst).
 	Cause string `json:"cause,omitempty"`
 }
 
@@ -432,6 +446,12 @@ type Sim struct {
 	Map        *Map
 	rails      []Pillar // the bridges' hand rails, walls to players alone (Map.Rails)
 	Crab       *Crab    // the colosseum's crab, when out (crab.go)
+	Cans       []*Can   // the alley's trash cans (trash.go)
+	Peels      []*Peel  // the banana peels on the floor
+	Rifts      []*Rift  // void rifts waiting to burst (hazards.go)
+	Gates      []*Gate  // the forge's crossings and their state
+	riftIn     float64  // seconds since the last rift
+	gateIn     float64  // seconds since the last crossing closed
 	crabIn     float64  // seconds the cage has been shut
 	seed       uint64   // the sim's own dice (rand01), deterministic per sim
 	Players    []*Player
@@ -495,6 +515,11 @@ func New(ids []int64) *Sim { return NewOn(&Maps[0], ids) }
 // NewOn starts a match on a map.
 func NewOn(m *Map, ids []int64) *Sim {
 	s := &Sim{Map: m, Phase: PhasePlay, HalfW: m.Width / 2, HalfH: m.Height / 2, rails: m.Rails()}
+	s.placeCans()
+	for _, g := range m.Gates {
+		s.nextID++
+		s.Gates = append(s.Gates, &Gate{ID: s.nextID, X: g.X, Y: g.Y, W: g.W, H: g.H, Phase: "open"})
+	}
 	for i, id := range ids {
 		sp := m.Spawn(i)
 		s.Players = append(s.Players, &Player{ID: id, X: sp[0], Y: sp[1], Dir: math.Atan2(-sp[1], -sp[0]), Alive: true, Holding: true, Specials: SpecialUses})
@@ -600,6 +625,8 @@ func (s *Sim) Step() {
 	s.moveBoomerangs(dt)
 	s.tickSpecials(dt)
 	s.tickCrab(dt)
+	s.tickTrash(dt)
+	s.tickHazards(dt)
 	if s.Training {
 		s.respawnDead(dt)
 		return
@@ -730,6 +757,18 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 		speed *= DashSpeed
 		p.dash = math.Max(0, p.dash-dt)
 	}
+	// A banana slip: the slide takes over the feet; then the slowness.
+	if p.slip > 0 {
+		step := math.Min(dt, p.slip)
+		p.X += p.slipX * SlipDist / SlipTime * step
+		p.Y += p.slipY * SlipDist / SlipTime * step
+		p.slip -= step
+		mx, my = 0, 0
+	}
+	if p.slow > 0 {
+		speed *= SlowFactor
+		p.slow = math.Max(0, p.slow-dt)
+	}
 	if p.spin > 0 {
 		speed *= SpinSpeed
 	}
@@ -757,6 +796,9 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 	p.pushedAt = math.Max(0, p.pushedAt-dt)
 	for _, pl := range s.Map.Pillars {
 		pushOut(&p.X, &p.Y, PlayerRadius, pl)
+	}
+	for _, c := range s.Cans {
+		pushOut(&p.X, &p.Y, PlayerRadius, canBox(c))
 	}
 	for _, rail := range s.rails {
 		railBlock(p, x0, y0, rail)
@@ -884,6 +926,7 @@ func (s *Sim) slash(p *Player) {
 	if s.crabNear(p.X, p.Y, SlashRadius) {
 		s.hitCrab(p.ID, p.X, p.Y)
 	}
+	s.hitTrash(p, SlashRadius)
 	s.parry(p, SlashRadius)
 	p.slash, p.slashCd = SlashTime, SlashCooldown
 	s.Events = append(s.Events, Event{Kind: "slash", Player: p.ID})
@@ -910,6 +953,7 @@ func (s *Sim) punch(p *Player) {
 	if s.crabNear(p.X, p.Y, PunchRadius) {
 		s.hitCrab(p.ID, p.X, p.Y)
 	}
+	s.hitTrash(p, PunchRadius)
 	p.slash, p.slashCd = SlashTime, SlashCooldown
 	s.Events = append(s.Events, Event{Kind: "punch", Player: p.ID})
 }
@@ -1087,7 +1131,7 @@ func (s *Sim) eliminate(q *Player, by *Player, cause string) {
 // kill; walked in, nobody's.
 func (s *Sim) fall() {
 	for _, p := range s.Players {
-		if !p.Alive || p.dash > 0 || !s.Map.InHole(p.X, p.Y) {
+		if !p.Alive || p.dash > 0 || !s.inHole(p.X, p.Y) {
 			continue
 		}
 		var by *Player

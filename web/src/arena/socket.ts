@@ -121,6 +121,8 @@ export interface PlayerState {
   spin?: boolean // Garen spinning
   shield?: boolean // no damage lands (Sivir, Kai'Sa)
   stealth?: boolean // Kai'Sa: hidden from the others; the owner sees herself faded
+  slipping?: boolean // on a banana peel
+  slow?: boolean // the slowness after a slip
 }
 
 // What the specials leave behind (docs/arena.md, Specials).
@@ -154,6 +156,7 @@ export interface BlastState {
   y: number
   r: number
   burn: boolean // the flash is over: flames on the ground
+  void?: boolean // a rift's burst: purple, no fire
 }
 export interface BoltState {
   id: number
@@ -193,9 +196,15 @@ export interface ArenaEvent {
     | 'crab'
     | 'crabhit'
     | 'crabboom'
+    | 'can'
+    | 'fling'
+    | 'slip'
+    | 'rift'
+    | 'riftboom'
+    | 'gate'
   player?: number
   by?: number
-  cause?: 'slash' | 'spin' | 'boomerang' | 'fire' | 'bolt' | 'zone' // of a kill: the death effect
+  cause?: 'slash' | 'spin' | 'boomerang' | 'fire' | 'bolt' | 'zone' | 'void' // of a kill: the death effect
 }
 
 export interface StateMsg {
@@ -212,6 +221,10 @@ export interface StateMsg {
   bolts?: BoltState[]
   blasts?: BlastState[] // explosions, drawn for a moment
   crab?: CrabState // the colosseum's crab, when out
+  cans?: { id: number; x: number; y: number }[] // the alley's trash cans
+  peels?: { id: number; x: number; y: number }[] // banana peels on the floor
+  rifts?: { id: number; x: number; y: number; r: number; left: number }[] // void rifts about to burst
+  gates?: { id: number; x: number; y: number; w: number; h: number; phase: 'open' | 'warn' | 'closed'; left?: number }[] // the forge's crossings
   events?: ArenaEvent[]
 }
 

@@ -13,12 +13,12 @@ import "math"
 // ground burns as after Jinx's rocket. Then the cage waits CrabEvery again.
 
 const (
-	CrabEvery  = 15.0 // seconds between the cage opening and the next crab after a blast
-	CrabFuse   = 2.0  // seconds from the hit to the blast
-	CrabRadius = 0.5  // metres, its shell
-	CrabSpeed  = 1.6  // m/s, wandering
-	CrabBlast  = 1.8  // metres: the blast's reach (the fire burns 80% of it)
-	CrabPush   = 3.0  // metres a hit throws it
+	CrabEvery  = 5.0 // seconds between the cage opening and the next crab after a blast (15 at first; the user: "a cada 5 s")
+	CrabFuse   = 1.0 // seconds from the hit to the blast (2 at first: "reduz pela metade")
+	CrabRadius = 0.5 // metres, its shell
+	CrabSpeed  = 1.6 // m/s, wandering
+	CrabBlast  = 1.8 // metres: the blast's reach (the fire burns 80% of it)
+	CrabPush   = 3.0 // metres a hit throws it
 )
 
 // Crab is the creature on the state.

@@ -139,8 +139,10 @@ type PlayerState struct {
 	Specials  int     `json:"specials"`
 	SpecialCd float64 `json:"specialCd,omitempty"`
 	Spin      bool    `json:"spin,omitempty"`
-	Shield    bool    `json:"shield,omitempty"`  // no damage lands (Sivir, Kai'Sa)
-	Stealth   bool    `json:"stealth,omitempty"` // Kai'Sa: the clients hide her from the others
+	Shield    bool    `json:"shield,omitempty"`   // no damage lands (Sivir, Kai'Sa)
+	Stealth   bool    `json:"stealth,omitempty"`  // Kai'Sa: the clients hide her from the others
+	Slipping  bool    `json:"slipping,omitempty"` // on a banana peel (trash.go)
+	Slow      bool    `json:"slow,omitempty"`     // the slowness after a slip
 }
 
 // BoomState is a boomerang this tick.
@@ -168,6 +170,10 @@ type StateMsg struct {
 	Bolts      []Bolt        `json:"bolts,omitempty"`
 	Blasts     []Blast       `json:"blasts,omitempty"` // explosions, drawn for a moment
 	Crab       *Crab         `json:"crab,omitempty"`   // the colosseum's crab, when out (crab.go)
+	Cans       []Can         `json:"cans,omitempty"`   // the alley's trash cans (trash.go)
+	Rifts      []Rift        `json:"rifts,omitempty"`  // void rifts about to burst (hazards.go)
+	Gates      []Gate        `json:"gates,omitempty"`  // the forge's crossings
+	Peels      []Peel        `json:"peels,omitempty"`  // banana peels on the floor
 	Events     []Event       `json:"events,omitempty"`
 }
 
@@ -201,7 +207,7 @@ func Snapshot(s *Sim) StateMsg {
 	}
 	for _, p := range s.Players {
 		m.Players = append(m.Players, PlayerState{ID: p.ID, X: p.X, Y: p.Y, Dir: p.Dir, Alive: p.Alive, Holding: p.Holding, Dashing: p.dash > 0, Slash: p.slash > 0, Kills: p.Kills, Charge: p.charge / ChargeTime, Cooldown: p.DashCooldownLeft(),
-			Specials: p.Specials, SpecialCd: p.specialCd / SpecialCooldown, Spin: p.spin > 0, Shield: p.shield > 0, Stealth: p.Hidden()})
+			Specials: p.Specials, SpecialCd: p.specialCd / SpecialCooldown, Spin: p.spin > 0, Shield: p.shield > 0, Stealth: p.Hidden(), Slipping: p.slip > 0, Slow: p.slow > 0})
 	}
 	for _, b := range s.Boomerangs {
 		m.Boomerangs = append(m.Boomerangs, BoomState{Owner: b.Owner, X: b.X, Y: b.Y, Returning: b.Returning, Stopped: b.Stopped, Big: b.ricochet})
@@ -217,6 +223,18 @@ func Snapshot(s *Sim) StateMsg {
 	}
 	for _, b := range s.Blasts {
 		m.Blasts = append(m.Blasts, *b)
+	}
+	for _, c := range s.Cans {
+		m.Cans = append(m.Cans, *c)
+	}
+	for _, r := range s.Rifts {
+		m.Rifts = append(m.Rifts, *r)
+	}
+	for _, g := range s.Gates {
+		m.Gates = append(m.Gates, *g)
+	}
+	for _, pe := range s.Peels {
+		m.Peels = append(m.Peels, *pe)
 	}
 	if s.Crab != nil {
 		c := *s.Crab

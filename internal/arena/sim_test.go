@@ -1017,3 +1017,97 @@ func TestCrab(t *testing.T) {
 		t.Error("the alley has no cage")
 	}
 }
+
+// TestTrash: the alley scatters three cans clear of everything; a slash
+// on a can drops a peel; a slash on the peel flings it; stepping on a
+// peel slips (a slide, then slowness) and the peel is gone.
+func TestTrash(t *testing.T) {
+	s := New([]int64{1, 2})
+	if len(s.Cans) != TrashCans {
+		t.Fatalf("cans %d, want %d", len(s.Cans), TrashCans)
+	}
+	for _, c := range s.Cans {
+		if s.Map.InHole(c.X, c.Y) || math.Abs(c.X) > s.Map.Width/2-1 || math.Abs(c.Y) > s.Map.Height/2-1 {
+			t.Errorf("a can off the floor: %+v", c)
+		}
+	}
+	a, b := s.Players[0], s.Players[1]
+	c := s.Cans[0]
+	c.X, c.Y = -6, -4.5 // a known spot, clear of the pillars
+	b.X, b.Y = 9, 5     // out of the way
+	a.X, a.Y = c.X-1, c.Y
+	s.SetInput(1, Input{Slash: true})
+	s.Step()
+	if len(s.Peels) != 1 {
+		t.Fatalf("a slash on the can should drop a peel: %d", len(s.Peels))
+	}
+	steps(s, int(FlingTime/Tick)+2)
+	pe := s.Peels[0]
+	// A slash on the peel: it flies away from the slasher.
+	a.X, a.Y = pe.X-0.8, pe.Y
+	x0 := pe.X
+	steps(s, int(SlashCooldown/Tick)+1)
+	s.SetInput(1, Input{Slash: true})
+	s.Step()
+	steps(s, int(FlingTime/Tick)+2)
+	if len(s.Peels) != 1 || pe.X < x0+1 {
+		t.Errorf("the peel should fly: x %.2f from %.2f, peels %d", pe.X, x0, len(s.Peels))
+	}
+	// Walking onto it: a slip, slowness, the peel gone.
+	a.X, a.Y = pe.X-1.2, pe.Y
+	for i := 0; i < 30 && a.slip == 0; i++ {
+		s.SetInput(1, Input{MoveX: 1})
+		s.Step()
+	}
+	if a.slip == 0 || a.slow == 0 || len(s.Peels) != 0 {
+		t.Errorf("stepping on the peel: slip %.2f, slow %.2f, peels %d", a.slip, a.slow, len(s.Peels))
+	}
+	if n := len(NewOn(&Maps[1], []int64{1, 2}).Cans); n != 0 {
+		t.Errorf("the pit has no trash, got %d cans", n)
+	}
+}
+
+// TestHazards: the pit's rift marks a spot, bursts RiftWarn later and
+// takes whoever stands in it; the forge closes a crossing in turn — warned,
+// then lava that drops whoever is on it — and opens it again.
+func TestHazards(t *testing.T) {
+	s := NewOn(MapNamed("Poço do Vel'Koz"), []int64{1, 2})
+	a, b := s.Players[0], s.Players[1]
+	steps(s, int(RiftEvery/Tick)+2)
+	if len(s.Rifts) != 1 {
+		t.Fatalf("rifts %d, want 1", len(s.Rifts))
+	}
+	r := s.Rifts[0]
+	a.X, a.Y = r.X, r.Y
+	b.X, b.Y = r.X+r.R+2, r.Y
+	steps(s, int(RiftWarn/Tick)+2)
+	if a.Alive || !b.Alive || len(s.Rifts) != 0 || len(s.Blasts) != 1 || !s.Blasts[0].Void {
+		t.Errorf("the burst: a alive %v, b alive %v, rifts %d, blasts %+v", a.Alive, b.Alive, len(s.Rifts), s.Blasts)
+	}
+
+	f := NewOn(MapNamed("Forja do Ornn"), []int64{1, 2, 3})
+	if len(f.Gates) != 4 {
+		t.Fatalf("gates %d", len(f.Gates))
+	}
+	steps(f, int(GateEvery/Tick)+2)
+	var g *Gate
+	for _, x := range f.Gates {
+		if x.Phase == "warn" {
+			g = x
+		}
+	}
+	if g == nil {
+		t.Fatal("no crossing warned")
+	}
+	p := f.Players[0]
+	p.X, p.Y = g.X, g.Y
+	f.Players[1].X, f.Players[2].X = 12, -12
+	steps(f, int(GateWarn/Tick)+2)
+	if g.Phase != "closed" || p.Alive {
+		t.Errorf("the closed crossing: phase %s, player alive %v", g.Phase, p.Alive)
+	}
+	steps(f, int(GateClosed/Tick)+2)
+	if g.Phase != "open" {
+		t.Errorf("the crossing should open again: %s", g.Phase)
+	}
+}

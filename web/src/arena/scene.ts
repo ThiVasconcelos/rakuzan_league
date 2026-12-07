@@ -584,6 +584,11 @@ export class ArenaScene {
       } else {
         puppet.group.rotation.y = 0
       }
+      // A banana slip: the puppet keels back; slowed after, its ring blinks yellow.
+      puppet.group.rotation.z = p.slipping ? -0.6 : 0
+      const ringMat = puppet.ring.material as THREE.MeshBasicMaterial
+      if (p.slow) ringMat.color.set(Math.floor(now / 150) % 2 ? '#ffe066' : '#ffffff')
+      else ringMat.color.copy(puppet.color)
       // A shield: the bubble breathes. Stealth: gone for the others, faded
       // for the one who cast it (the user, 2026-12-07).
       const stealthy = !!p.stealth
@@ -721,6 +726,87 @@ export class ArenaScene {
         if (this.motion) obj.position.y = 0.04 * Math.abs(Math.sin(now / 160))
       }
     }
+    // The alley's trash cans: a dark drum with a lighter lid and a dent.
+    for (const c of next.cans ?? []) {
+      const key = `can-${c.id}`
+      live.add(key)
+      if (!this.props.get(key)) {
+        const g = new THREE.Group()
+        g.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.4, 0.95, 10), new THREE.MeshLambertMaterial({ color: '#4a4f52' })), 0, 0.475, 0))
+        g.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.1, 10), new THREE.MeshLambertMaterial({ color: '#6a7074' })), 0, 1.0, 0))
+        g.add(place(box(0.5, 0.06, 0.08, new THREE.MeshLambertMaterial({ color: '#2a2e30' })), 0, 0.55, 0.42))
+        g.position.set(c.x, 0, -c.y)
+        this.scene.add(g)
+        this.props.set(key, g)
+        this.shade(g.children[0] as THREE.Mesh, { X: c.x, Y: c.y, W: 0.9, H: 0.9 }, 1.05)
+      }
+    }
+    // Banana peels: three yellow strips splayed on the floor.
+    for (const pe of next.peels ?? []) {
+      const key = `peel-${pe.id}`
+      live.add(key)
+      let obj = this.props.get(key)
+      if (!obj) {
+        const g = new THREE.Group()
+        const yellow = new THREE.MeshLambertMaterial({ color: '#f2d64b' })
+        for (const [a, l] of [[0, 0.5], [2.2, 0.42], [-2.2, 0.42]] as const) g.add(place(box(l, 0.05, 0.14, yellow), Math.cos(a) * l * 0.4, 0.03, -Math.sin(a) * l * 0.4, a))
+        g.add(place(box(0.16, 0.08, 0.16, new THREE.MeshLambertMaterial({ color: '#8a6a1a' })), 0, 0.04, 0))
+        this.scene.add(g)
+        this.props.set(key, g)
+        obj = g
+      }
+      obj.position.set(pe.x, 0, -pe.y)
+    }
+    // Void rifts: a purple ring on the floor that tightens as the burst nears.
+    for (const r of next.rifts ?? []) {
+      const key = `rift-${r.id}`
+      live.add(key)
+      let obj = this.props.get(key)
+      if (!obj) {
+        const g = new THREE.Group()
+        const ring = new THREE.Mesh(new THREE.RingGeometry(r.r - 0.12, r.r, 28), new THREE.MeshBasicMaterial({ color: '#b58cff', transparent: true, opacity: 0.9, side: THREE.DoubleSide }))
+        ring.rotation.x = -Math.PI / 2
+        ring.position.y = 0.02
+        const core = new THREE.Mesh(new THREE.CircleGeometry(r.r, 28), new THREE.MeshBasicMaterial({ color: '#4a2a8a', transparent: true, opacity: 0.25 }))
+        core.rotation.x = -Math.PI / 2
+        core.position.y = 0.016
+        core.name = 'core'
+        g.add(ring, core)
+        this.scene.add(g)
+        this.props.set(key, g)
+        obj = g
+      }
+      obj.position.set(r.x, 0, -r.y)
+      const k = 1 - Math.max(0, r.left) / 3
+      const core = obj.getObjectByName('core') as THREE.Mesh
+      ;(core.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.6 * k
+      if (this.motion) obj.rotation.y = now / 400
+    }
+    // The forge's crossings: a glowing rim while warned, lava while closed.
+    for (const g of next.gates ?? []) {
+      if (g.phase === 'open') continue
+      const key = `gate-${g.id}`
+      live.add(key)
+      let obj = this.props.get(key)
+      if (!obj) {
+        const grp = new THREE.Group()
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(g.w + 0.2, 0.04, g.h + 0.2), new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, opacity: 0.8 }))
+        rim.position.y = 0.02
+        rim.name = 'rim'
+        const lava = place(box(g.w, 0.3, g.h, glow('#e0441a', 1.3)), 0, -0.05, 0)
+        lava.name = 'lava'
+        grp.add(rim, lava)
+        grp.position.set(g.x, 0, -g.y)
+        this.scene.add(grp)
+        this.props.set(key, grp)
+        obj = grp
+      }
+      const rim = obj.getObjectByName('rim') as THREE.Mesh
+      const lava = obj.getObjectByName('lava') as THREE.Mesh
+      rim.visible = g.phase === 'warn'
+      lava.visible = g.phase === 'closed'
+      ;(rim.material as THREE.MeshBasicMaterial).opacity = 0.4 + 0.5 * Math.abs(Math.sin(now / 120))
+    }
     for (const r of next.rockets ?? []) {
       const key = `rocket-${r.id}`
       live.add(key)
@@ -781,6 +867,10 @@ export class ArenaScene {
       obj.position.set(b.x, 0, -b.y)
       const flash = obj.getObjectByName('flash')!
       const fire = obj.getObjectByName('fire')!
+      if (b.void && !obj.userData.tinted) {
+        obj.userData.tinted = true
+        for (const child of flash.children) ((child as THREE.Mesh).material as THREE.MeshBasicMaterial).color.set('#b58cff')
+      }
       const age = Math.min(1, (now - (obj.userData.born as number)) / 450)
       flash.visible = !b.burn
       flash.position.y = 0.5

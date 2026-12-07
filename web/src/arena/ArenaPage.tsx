@@ -141,6 +141,10 @@ function Arena() {
           return t('match.events.crabhit', { by: name(e.by) })
         case 'crabboom':
           return t('match.events.crabboom')
+        case 'slip':
+          return t('match.events.slip', { name: name(e.player) })
+        case 'gate':
+          return t('match.events.gate')
         case 'bolt':
           return ''
         case 'sudden':

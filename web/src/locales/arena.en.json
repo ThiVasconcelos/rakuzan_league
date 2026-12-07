@@ -129,7 +129,9 @@
       "special": "{{name}} used the special",
       "crab": "The crab is out of its cage!",
       "crabhit": "{{by}} armed the crab's C4",
-      "crabboom": "The crab's C4 went off!"
+      "crabboom": "The crab's C4 went off!",
+      "slip": "{{name}} slipped on a banana peel",
+      "gate": "Lava closed a crossing!"
     },
     "training": "TRAINING",
     "dummy": "Dummy",

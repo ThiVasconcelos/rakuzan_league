@@ -129,7 +129,9 @@
       "special": "{{name}} usou o especial",
       "crab": "O caranguejo saiu da jaula!",
       "crabhit": "{{by}} armou o C4 do caranguejo",
-      "crabboom": "O C4 do caranguejo explodiu!"
+      "crabboom": "O C4 do caranguejo explodiu!",
+      "slip": "{{name}} escorregou na casca de banana",
+      "gate": "A lava fechou uma passagem!"
     },
     "training": "TREINO",
     "dummy": "Boneco",

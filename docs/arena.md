@@ -186,10 +186,26 @@ unlimited as in training; the dead are back at a spawn after
   - **Beco do Kraken** — the alley behind the tavern, 20 × 12 m: cobbles
     with a cross of planks, four crates at the corners of the cross and
     two long tables across the lanes; spawns at the ends (±9) and
-    beside the tables (±3.5, ±4.8).
+    beside the tables (±3.5, ±4.8). **Trash cans and banana peels**
+    (`trash.go`; the user, 2026-12-07): `TrashCans` (3) cans land at
+    random spots off the lanes each match (`Map.Trash`); a hit on a can
+    — a boomerang in flight (which bounces off), a slash, a punch, a spin
+    — knocks a peel out of it (one per `CanEvery` 2 s, at most `MaxPeels`
+    6 on the floor); a slash or a punch on a peel **flings** it 4 m;
+    stepping on one **slips** — a 2.5 m slide in 0.25 s with none of a
+    dash's cover (a blade or a hole still kills) — then **2 s at half
+    speed**; a dash hops a peel; the peel is gone. State: `cans`,
+    `peels`, `slipping`/`slow` on the player; events `can`, `fling`,
+    `slip`.
   - **Poço do Vel'Koz** — 22 × 12 m of void-purple stone: the four
     corners are gone (3 × 3 m holes), a 2.2 × 2.4 m chasm opens in the
     middle (a dash clears it), two shards to hide behind; spawns at ±8 and ±4.6.
+    **Void rifts** (`hazards.go`; the user, 2026-12-07: "tipo o E do
+    Vel'Koz"): every `RiftEvery` (8 s) a purple circle marks a random
+    spot on the floor, `RiftRadius` (three times a player's hitbox,
+    1.5 m) wide; `RiftWarn` (3 s) later it **bursts**: whoever stands in
+    it dies (cause `void`; a dash saves) and a purple flash shows (a
+    `blast` with `void: true`, no fire). State `rifts` `{x, y, r, left}`.
   - **Cais de Sentina** — Bilgewater's docks, 36 × 20 m, twice the
     alley, **the map of every match of three or four** (the user,
     2026-12-07: "um mapa 2x maior para o x3 e x4, mais bonitinho, com
@@ -209,11 +225,12 @@ unlimited as in training; the dead are back at a spawn after
     middle, two rubble heaps, **four spike pits** around the centre, and
     **the crab's cage** in the top wall (`Map.Cage`; `crab.go`; the user,
     2026-12-07: "um bicho que sai da jaula da parede a cada 15 s", the
-    Rift Scuttler with a C4 strapped on). Every `CrabEvery` (15 s) a
+    Rift Scuttler with a C4 strapped on). Every `CrabEvery` (5 s; 15 at
+    first) a
     crab crawls out and wanders the sand (never into a pit). **Any hit**
     — a boomerang in flight (which bounces off), a slash, a punch, a spin
     — **arms the C4** and throws the crab `CrabPush` (3 m) away; armed, it
-    freezes and ticks `CrabFuse` (2 s), then **blows**: everyone within
+    freezes and ticks `CrabFuse` (1 s; 2 at first), then **blows**: everyone within
     `CrabBlast` (1.8 m) dies as the hitter's kills (the hitter too, if
     near), and the ground burns like a rocket's. The state carries
     `crab` `{id, x, y, dir, armed, fuse}`; events `crab`, `crabhit`
@@ -223,7 +240,12 @@ unlimited as in training; the dead are back at a spawn after
   - **Forja do Ornn** — 28 × 16 m, for groups: four basalt islands on a
     **cross of lava**, a rock crossing on each arm, the anvil's platform
     where they meet, a brazier (fire and light) on each island; spawns
-    at the corners.
+    at the corners. **Lava gates** (`hazards.go`; the user: "fica
+    fechando as passagens aleatoriamente"): every `GateEvery` (6 s) one
+    of the four crossings (`Map.Gates`) **glows** for `GateWarn` (1.5 s),
+    then is **lava** for `GateClosed` (4 s) — whoever is on it falls as
+    into any hole — and opens again. State `gates` `{x, y, w, h, phase,
+    left}`; event `gate` when one closes.
   - **Águas de Sentina** — 26 × 16 m, Bilgewater: a **river** fills the
     middle; a stone platform in it with a **well** at its heart and a
     spectral green lantern at each corner; two plank bridges from the
