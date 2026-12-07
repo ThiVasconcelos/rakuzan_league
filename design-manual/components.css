@@ -2185,10 +2185,14 @@ dialog.ballot:not([open]) {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  width: 100%;
   min-width: 0;
 }
 
+/* A long nickname truncates and the radar keeps its place (the user,
+   2026-12-07: "nick muito grande tá tirando o gráfico"). */
 .mini-card__title .mini-card__name {
+  flex: 1 1 auto;
   min-width: 0;
 }
 

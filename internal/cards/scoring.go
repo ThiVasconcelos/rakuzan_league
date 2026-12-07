@@ -136,8 +136,14 @@ func assemble(pos league.Position, games int, aggs []*aggregate, r rules) *AxisS
 }
 
 // appliesAt reports whether some metric of a scores at the lane p; any
-// axis applies where p is no lane.
+// axis applies where p is no lane (the overall role, every lane together).
+// Farming does not apply at support (the user, 2026-12-07: "quando a role
+// for sup não mostra farm, só no overall"): a support's card leaves the
+// axis empty, not_applicable; the overall role still scores it.
 func (a Axis) appliesAt(p league.Position) bool {
+	if a == Farming && p == "support" {
+		return false
+	}
 	return laneIndex(p) < 0 || slices.ContainsFunc(Metrics, func(m Metric) bool { return m.Axis == a && m.ScoredAt(p) })
 }
 

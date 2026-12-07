@@ -609,7 +609,7 @@ the radar label shows beside the score.
 
 - `min` = `timePlayed / 60` in a Riot game, the game's duration / 60 in a
   typed scoreboard. A missing `c.` key is unknown, never 0.
-- **Support and farming:** a support's farming axis is shown (the user, 2026-12-05, reversing the earlier rule: "no caso do sup pode deixar farm, não tira não, só mostra mesmo, tem problema não ser baixo"), scored on the mid/top CS/min knots — low by nature; it has no weight in the support's Nota. Support CS at 10 is still not scored. (`not_applicable` stays a missing reason for future use; farming no longer returns it.)
+- **Support and farming:** at the support position the farming axis is **not applicable** — empty on the radar, `missing: not_applicable` (the user, 2026-12-07: "quando a role for sup não mostra farm, só no overall"; it showed, on the mid/top CS/min knots, from 2026-12-05 until then). The overall role (every lane together) still scores it. It has no weight in the support's Nota. Support CS at 10 is not scored.
 - **Gold is its own axis** (the user, 2026-12-05): gold/min, standard,
   for every position, 99 at 460/505/470/535/350 (top/jungle/mid/bot/
   support). Farming is CS/min only.

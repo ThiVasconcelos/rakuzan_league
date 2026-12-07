@@ -499,18 +499,19 @@ func TestRankedAxes(t *testing.T) {
 					t.Errorf("damage %+v, precision missing %q", s.Values[Damage], s.Missing[Precision])
 				}
 			}},
-		// Support farming shows too, on the mid/top knots (the user, 2026-12-05).
-		{"support: farming scores on the mid knots, gold scores, no CS at 10", rows(20, "support", every(20)), "support", func(t *testing.T, s *AxisSeries) {
+		// Support farming is left out at support (the user, 2026-12-07; shown
+		// from 2026-12-05 until then); the overall role still scores it.
+		{"support: no farming, gold scores, no CS at 10", rows(20, "support", every(20)), "support", func(t *testing.T, s *AxisSeries) {
 			f, g, e := s.Values[Farming], s.Values[Gold], s.Values[EarlyGame].Metrics
-			if f == nil || len(f.Metrics) != 1 || f.Metrics[0].Key != "csPerMin" {
-				t.Errorf("farming %+v, missing %q", f, s.Missing[Farming])
+			if f != nil || s.Missing[Farming] != MissingNotApplicable {
+				t.Errorf("farming %+v, missing %q; want none, not_applicable", f, s.Missing[Farming])
 			}
 			if g == nil || len(g.Metrics) != 1 || g.Metrics[0].Key != "goldPerMin" || len(e) != 2 || e[0].Key != "maxCsLead" {
 				t.Errorf("gold %+v, early game %+v", g, e)
 			}
 		}},
-		{"support with too few games: farming waits like the rest", rows(5, "support", every(20)), "support", func(t *testing.T, s *AxisSeries) {
-			if s.Missing[Farming] != MissingNotEnoughGames || s.Missing[Gold] != MissingNotEnoughGames {
+		{"support with too few games: gold waits, farming does not apply", rows(5, "support", every(20)), "support", func(t *testing.T, s *AxisSeries) {
+			if s.Missing[Farming] != MissingNotApplicable || s.Missing[Gold] != MissingNotEnoughGames {
 				t.Errorf("missing %v", s.Missing)
 			}
 		}},
