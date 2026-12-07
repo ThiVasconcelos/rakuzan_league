@@ -1728,7 +1728,8 @@ the scene at Garen's table — a native modal `<dialog>`, so it is real,
 readable HTML, never part of the 3D render. Styles: `web/src/tavern/tavern.css`.
 While the tavern's walk is off it is **persistent**: no close button and
 no Esc; the footer's ghost button is "Voltar ao site" instead of
-"Fechar".
+"Fechar"; it opens non-modal (`show()`, `.system-window--free`: fixed,
+centred below the corner's exit link, which stays clickable).
 
 - **The arena's call** (docs/arena.md; the user, 2026-12-07: "uma CTA
   mais chamativa, ganha 10 Krakens, propaganda pesada"): a marquee card

@@ -119,6 +119,17 @@
     inset 0 0 var(--space-10) color-mix(in srgb, var(--color-accent) var(--tint-subtle), transparent);
 }
 
+/* The persistent window, shown non-modal: centred by hand below the
+   corner's exit link, which stays clickable. */
+.system-window--free {
+  position: fixed;
+  inset: calc(var(--space-6) + var(--space-10)) 0 var(--space-4);
+  z-index: 5;
+  height: fit-content;
+  max-height: calc(100dvh - var(--space-10) - var(--space-10));
+  margin: auto;
+}
+
 .system-window::backdrop {
   background: transparent;
 }

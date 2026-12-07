@@ -46,16 +46,20 @@ export function SystemWindow({ open, onClose, tab, note, skip, persistent, state
     const el = dialog.current
     if (!el) return
     if (open && !el.open) {
-      el.showModal()
+      // A persistent window is not modal: the page behind stays live, so
+      // the corner's "Voltar ao site" works with it open (the user,
+      // 2026-12-07). Otherwise a real modal, focus trapped inside.
+      if (persistent) el.show()
+      else el.showModal()
       title.current?.focus()
     }
     if (!open && el.open) el.close()
-  }, [open])
+  }, [open, persistent])
 
   return (
     <dialog
       ref={dialog}
-      className="system-window"
+      className={persistent ? 'system-window system-window--free' : 'system-window'}
       aria-labelledby={titleId}
       onClose={onClose}
       onCancel={(e) => {
