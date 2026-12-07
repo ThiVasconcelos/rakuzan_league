@@ -12,6 +12,9 @@ import {
   playerPath,
   LEAGUE_TAB,
   RECORDS_TAB,
+  ROLE_PARAM,
+  roleOfParam,
+  roleParam,
   ROLES_TAB,
   roleAnchor,
   roleList,
@@ -60,6 +63,7 @@ export default function PlayersPage() {
   const comparing = params.has(COMPARE_PARAM)
   const [compareA, compareB] = (params.get(COMPARE_PARAM) ?? '').split(',').map((v) => (/^\d+$/.test(v) ? Number(v) : null))
   const compareView = params.get(COMPARE_VIEW_PARAM) === 'campeonato' ? 'league' : 'ranked'
+  const compareRole = comparing ? roleOfParam(params.get(ROLE_PARAM)) : ''
   const list = state.status === 'ready' ? state.value : undefined
   const players = list?.players
   const found = useMemo(() => matching(players ?? [], query), [players, query])
@@ -111,6 +115,7 @@ export default function PlayersPage() {
     const next = new URLSearchParams(params)
     next.delete(COMPARE_PARAM)
     next.delete(COMPARE_VIEW_PARAM)
+    next.delete(ROLE_PARAM)
     setParams(next)
   }
 
@@ -169,10 +174,11 @@ export default function PlayersPage() {
         a={compareA ?? null}
         b={compareB ?? null}
         view={compareView}
+        role={compareRole}
         onPick={pickCompare}
         onView={(v) => setParam(COMPARE_VIEW_PARAM, v === 'league' ? 'campeonato' : '', true)}
+        onRole={(r) => setParam(ROLE_PARAM, r ? roleParam(r) : '', true)}
         onClose={closeCompare}
-        onOpen={open}
       />
     )
   } else if (!players) {

@@ -488,9 +488,18 @@ gradient from the left on `--color-surface-1`, two card backs tilted ∓10°
 in `--font-display-md` uppercase over a muted `--font-label` line, and a
 gold pill "VS" at the right; the whole tile is one button (the global
 gold focus ring). **The view**: the title and a ghost "Fechar
-comparação"; the two pickers (native selects) and the Ranked /
-Championship segmented control in one wrapping row; the two mini cards
-with a gold "VS" between them (max 640 px); then the radar (with
+comparação"; two **slots** with a gold "VS" between them (surface-1,
+radius-lg; the active one ringed in gold; a 56 px thumbnail, the name in
+`--font-display-md` as a link, the team muted, a ghost "Trocar"; empty: a
+dashed 48 px "+" and "Escolher o jogador 1"; below 600 px the slot stacks,
+centred); the **picker** under them (gold-rimmed panel: the gold
+uppercase prompt, a search field, the team badges as a filter — 55%
+opacity until pressed, gold ring when pressed — and a grid of 84 px
+thumbnail buttons: a 44 px champion icon ringed in the team's colour, the
+nickname, a gold "1"/"2" badge on the chosen); the **role switch**: seven
+equal tiles in a surface-1 frame (★ for main, the role icons, a caption
+under each; pressed = a gold tint and a gold icon; four per row below
+480 px) beside the Ranked / Championship segmented control; then the radar (with
 `--space-6` side padding: two scores per label) and the table side by
 side from lg, stacked below it. In the table the higher number of a row
 is `--color-text` bold, the other muted; a muted note under both.

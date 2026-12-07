@@ -32,19 +32,27 @@ docs/league_rules.md (Player cards); its look: design-manual (Player card).
   reduced motion).
 - Search by nickname or Riot ID filters both tabs as you type.
 
-### Compare — `?comparar=<id>,<id>[&visao=campeonato]`
+### Compare — `?comparar=<id>,<id>[&visao=campeonato][&funcao=geral|top|…]`
 
 The user, 2026-12-07 (a player's feedback): "um CTA para comparar
 cartinhas, no topo". A wide call right under the page's title ("Comparar
 cartinhas", two card backs and a VS badge) opens the comparison in place
 of the tabs; the state is in the URL, so a link shares it and Back walks
-it (`web/src/players/Compare.tsx`). Two pickers (every player, grouped by
-team in standings order, free agents last; the other side's player is
-disabled), a Ranked / Championship switch, both mini cards with a VS
-between them (each opens its player), one radar with both players
+it (`web/src/players/Compare.tsx`). Two **slots** with a VS between them
+(each shows the chosen player's thumbnail, name as a link to their page,
+team, and "Trocar"); the active slot is filled by tapping a **thumbnail**
+(the main champion's icon ringed in the team's colour, the nickname) in
+a picker with a name search and a **team filter** (the team badges, "Todos"
+and free agents; the user, 2026-12-07: "escolher pela miniatura",
+"filtro por logo do time"); after one pick the picker moves to the empty
+slot and closes once both are filled. Then the **role switch** (seven
+icon tiles: each one's main role ★, Geral = every role together, or one
+lane — `GET /api/players/{id}?position=`; "escolher a role que quer
+comparar ou se é overall"), a Ranked / Championship switch, one radar
+with both players
 (player one in the first series' colour with circles, player two in the
 second's with squares; neither drawn behind the other; each label shows
-"A·B"), and a table: Solo/Duo rank as text, the Nota Rakuzan, the
+"A·B"), and a table: the role each was measured at, Solo/Duo rank as text, the Nota Rakuzan, the
 view's games, and the nine axes, the higher number of each row in bold.
 No new API: the list and each player's `GET /api/players/{id}` (the
 card's `axes.ranked` / `axes.league`, `ranks.solo`). Neutral wording only

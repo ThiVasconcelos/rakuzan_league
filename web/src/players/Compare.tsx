@@ -1,63 +1,96 @@
-import type { MouseEvent } from 'react'
+import { type CSSProperties, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AXES, AXIS_KIND, type PlayersList, type Profile, useProfile, type View } from './api'
-import { playerPath, rankLabel } from './card'
+import { Link } from 'react-router'
+import { TeamTag } from '../components/TeamTag'
+import { AXES, AXIS_KIND, LANES, type PlayersList, type PlayerSummary, type Profile, useProfile, type View } from './api'
+import { ALL_ROLE, championIcon, playerPath, rankLabel, type Role } from './card'
 import { ErrorState } from './ErrorState'
-import { MiniCard } from './MiniCard'
 import { Radar, type RadarAxis, type RadarSeries } from './Radar'
+import { RoleIcon } from './RoleIcon'
 
 // Comparing two cards (docs/players.md, Compare; the user, 2026-12-07: "um
-// CTA para comparar cartinhas, no topo"): two pickers, the view (ranked or
-// championship), both mini cards, one radar with both players, and the
-// axes side by side. Neutral: the higher number is marked, nobody is
-// called worse; the scores are each card's own, against fixed references.
+// CTA para comparar cartinhas, no topo", then "escolher a role que quer
+// comparar ou se é overall", "escolher pela miniatura da cartinha", "um
+// seletor com boa UI/UX", "filtro por logo do time"): two slots filled by
+// tapping thumbnails (filtered by team or by name), the role (each one's
+// main, every role together, or one lane), the view (ranked or
+// championship), one radar with both players, and the numbers side by
+// side. Neutral: the higher number is marked, nobody is called worse.
 
 export const COMPARE_PARAM = 'comparar' // "12,14": the two players' ids
 export const COMPARE_VIEW_PARAM = 'visao' // "campeonato" for the league view
+// The role rides on the player page's own param (funcao: a lane or "geral").
+
+type Side = 'a' | 'b'
+const FREE = -1 // the team filter's "free agents"
 
 interface Props {
   list: PlayersList
   a: number | null
   b: number | null
   view: View
-  onPick: (side: 'a' | 'b', id: number | null) => void
+  role: Role | '' // '' : each player's main role
+  onPick: (side: Side, id: number | null) => void
   onView: (view: View) => void
+  onRole: (role: Role | '') => void
   onClose: () => void
-  onOpen: (event: MouseEvent<HTMLAnchorElement>, to: string) => void
 }
 
-export function Compare({ list, a, b, view, onPick, onView, onClose, onOpen }: Props) {
-  const { t } = useTranslation('players')
-  const free = list.players.filter((p) => !p.team)
-  const picker = (side: 'a' | 'b', value: number | null, other: number | null) => (
-    <label className="field compare__pick">
-      <span className="field__label">{t(side === 'a' ? 'compare.first' : 'compare.second')}</span>
-      <select className="input" value={value ?? ''} onChange={(e) => onPick(side, e.target.value ? Number(e.target.value) : null)}>
-        <option value="">{t('compare.choose')}</option>
-        {list.teams.map((team) => {
-          const members = list.players.filter((p) => p.team?.id === team.id)
-          return members.length === 0 ? null : (
-            <optgroup key={team.id} label={team.name}>
-              {members.map((p) => (
-                <option key={p.id} value={p.id} disabled={p.id === other}>
-                  {p.nickname}
-                </option>
-              ))}
-            </optgroup>
-          )
-        })}
-        {free.length > 0 && (
-          <optgroup label={t('tabs.freeAgents')}>
-            {free.map((p) => (
-              <option key={p.id} value={p.id} disabled={p.id === other}>
-                {p.nickname}
-              </option>
-            ))}
-          </optgroup>
-        )}
-      </select>
-    </label>
+const ROLES: (Role | '')[] = ['', ALL_ROLE, ...LANES]
+
+export function Compare({ list, a, b, view, role, onPick, onView, onRole, onClose }: Props) {
+  const { t } = useTranslation(['players', 'translation'])
+  // The slot the next tapped thumbnail fills; none once both are chosen.
+  const [picking, setPicking] = useState<Side | null>(() => (a === null ? 'a' : b === null ? 'b' : null))
+  const [search, setSearch] = useState('')
+  const [team, setTeam] = useState<number | null>(null) // a team id, FREE, or every player
+  const chosen = { a, b }
+  const other = (side: Side): Side => (side === 'a' ? 'b' : 'a')
+  const sideName = (side: Side) => t(side === 'a' ? 'compare.first' : 'compare.second')
+  const pick = (id: number) => {
+    const side = picking ?? (a === null ? 'a' : 'b')
+    if (chosen[other(side)] === id) return
+    onPick(side, id)
+    setSearch('')
+    setPicking(chosen[other(side)] === null ? other(side) : null)
+  }
+  const query = search.trim().toLowerCase()
+  const teams = list.teams.filter((tm) => list.players.some((p) => p.team?.id === tm.id))
+  const hasFree = list.players.some((p) => !p.team)
+  const shown = list.players.filter(
+    (p) =>
+      (team === null || (team === FREE ? !p.team : p.team?.id === team)) &&
+      (!query || p.nickname.toLowerCase().includes(query) || p.riotId?.toLowerCase().includes(query)),
   )
+
+  const slot = (side: Side) => {
+    const player = list.players.find((p) => p.id === chosen[side])
+    return (
+      <div className="compare__slot" data-active={picking === side || undefined}>
+        {player ? (
+          <>
+            <Thumb player={player} big />
+            <span className="compare__slot-text">
+              <Link className="compare__slot-name" to={playerPath(player)}>
+                {player.nickname}
+              </Link>
+              <span className="compare__slot-team">{player.team?.name ?? t('tabs.freeAgents')}</span>
+              <button className="btn btn--ghost btn--sm" type="button" aria-pressed={picking === side} onClick={() => setPicking(picking === side ? null : side)}>
+                {t('compare.change')}
+              </button>
+            </span>
+          </>
+        ) : (
+          <button className="compare__slot-empty" type="button" aria-pressed={picking === side} onClick={() => setPicking(side)}>
+            <span className="compare__slot-plus" aria-hidden="true">
+              +
+            </span>
+            {t('compare.chooseSide', { side: sideName(side) })}
+          </button>
+        )}
+      </div>
+    )
+  }
 
   return (
     <section className="compare" aria-labelledby="compare-title">
@@ -69,9 +102,91 @@ export function Compare({ list, a, b, view, onPick, onView, onClose, onOpen }: P
           {t('compare.close')}
         </button>
       </header>
+
+      <div className="compare__slots">
+        {slot('a')}
+        <span className="compare__vs" aria-hidden="true">
+          VS
+        </span>
+        {slot('b')}
+      </div>
+
+      {picking && (
+        <div className="compare__picker" role="group" aria-labelledby="compare-picker-title">
+          <div className="compare__picker-head">
+            <p id="compare-picker-title" className="compare__picker-title">
+              {t('compare.pickTitle', { side: sideName(picking) })}
+            </p>
+            <label className="field compare__search">
+              <span className="sr-only">{t('search.label')}</span>
+              <input
+                className="input"
+                type="search"
+                value={search}
+                placeholder={t('search.placeholder')}
+                autoComplete="off"
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+          </div>
+          <div className="compare__teams" role="group" aria-label={t('compare.teamLabel')}>
+            <button type="button" className="compare__team compare__team--all" aria-pressed={team === null} onClick={() => setTeam(null)}>
+              {t('compare.allTeams')}
+            </button>
+            {teams.map((tm) => (
+              <button key={tm.id} type="button" className="compare__team" aria-pressed={team === tm.id} aria-label={tm.name} onClick={() => setTeam(team === tm.id ? null : tm.id)}>
+                <TeamTag team={tm} />
+              </button>
+            ))}
+            {hasFree && (
+              <button type="button" className="compare__team compare__team--all" aria-pressed={team === FREE} onClick={() => setTeam(team === FREE ? null : FREE)}>
+                {t('tabs.freeAgents')}
+              </button>
+            )}
+          </div>
+          <ul className="compare__thumbs">
+            {shown.map((p) => {
+              const on = p.id === a ? '1' : p.id === b ? '2' : undefined
+              return (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    className="compare__thumb"
+                    aria-pressed={chosen[picking] === p.id}
+                    disabled={chosen[other(picking)] === p.id}
+                    onClick={() => pick(p.id)}
+                  >
+                    <Thumb player={p} />
+                    <span className="compare__thumb-name">{p.nickname}</span>
+                    {on && (
+                      <span className="compare__thumb-badge" aria-hidden="true">
+                        {on}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          {shown.length === 0 && <p className="compare__hint">{t('search.empty', { query: search })}</p>}
+        </div>
+      )}
+
       <div className="compare__controls">
-        {picker('a', a, b)}
-        {picker('b', b, a)}
+        <div className="compare__roles" role="group" aria-label={t('compare.roleLabel')}>
+          {ROLES.map((r) => (
+            <button key={r || 'main'} type="button" className="compare__role" aria-pressed={role === r} onClick={() => onRole(r)}>
+              {r === '' ? (
+                <span className="compare__role-star" aria-hidden="true">
+                  ★
+                </span>
+              ) : (
+                <RoleIcon role={r} />
+              )}
+              <span>{r === '' ? t('compare.mainRole') : t(`position.${r}`, { ns: 'translation' })}</span>
+            </button>
+          ))}
+        </div>
         <div className="segmented" role="group" aria-label={t('compare.viewLabel')}>
           <button type="button" className="segmented__option" aria-pressed={view === 'ranked'} onClick={() => onView('ranked')}>
             {t('compare.ranked')}
@@ -81,28 +196,44 @@ export function Compare({ list, a, b, view, onPick, onView, onClose, onOpen }: P
           </button>
         </div>
       </div>
-      {a !== null && b !== null ? (
-        <Both list={list} a={a} b={b} view={view} onOpen={onOpen} />
-      ) : (
-        <p className="compare__hint">{t('compare.hint')}</p>
-      )}
+
+      {a !== null && b !== null ? <Both list={list} a={a} b={b} view={view} role={role} /> : <p className="compare__hint">{t('compare.hint')}</p>}
     </section>
   )
 }
 
-function Both({ list, a, b, view, onOpen }: { list: PlayersList; a: number; b: number; view: View; onOpen: Props['onOpen'] }) {
+// A player's thumbnail: the main champion's square icon (the role's when
+// it has one) ringed in the team's colour; initials with no champion.
+function Thumb({ player, big }: { player: PlayerSummary; big?: boolean }) {
+  const champion = player.role?.champion ?? player.mainChampion
+  return (
+    <span
+      className={big ? 'compare__face compare__face--big' : 'compare__face'}
+      style={{ '--team': player.team?.color ?? 'var(--color-text-muted)' } as CSSProperties}
+      aria-hidden="true"
+    >
+      {champion ? <img src={championIcon(champion.id)} alt="" loading="lazy" /> : <span>{player.nickname.slice(0, 2).toUpperCase()}</span>}
+    </span>
+  )
+}
+
+function Both({ list, a, b, view, role }: { list: PlayersList; a: number; b: number; view: View; role: Role | '' }) {
   const { t } = useTranslation(['players', 'translation'])
-  const [pa, retryA] = useProfile(a)
-  const [pb, retryB] = useProfile(b)
+  const [pa, retryA] = useProfile(a, role)
+  const [pb, retryB] = useProfile(b, role)
   const sa = list.players.find((p) => p.id === a)
   const sb = list.players.find((p) => p.id === b)
   if (!sa || !sb) return <p className="compare__hint">{t('compare.hint')}</p>
   if (pa.status === 'error') return <ErrorState code={pa.code} retry={retryA} />
   if (pb.status === 'error') return <ErrorState code={pb.code} retry={retryB} />
-  const ready = pa.status === 'ready' && pb.status === 'ready'
-  const profiles: [Profile | null, Profile | null] = [ready ? pa.value : null, ready ? pb.value : null]
-  const seriesOf = (p: Profile | null) => p?.card.axes[view] ?? null
-  const [xa, xb] = [seriesOf(profiles[0]), seriesOf(profiles[1])]
+  if (pa.status !== 'ready' || pb.status !== 'ready')
+    return (
+      <div className="compare__loading skeleton" role="status">
+        <span className="sr-only">{t('state.loading', { ns: 'translation' })}</span>
+      </div>
+    )
+  const profiles: [Profile, Profile] = [pa.value, pb.value]
+  const [xa, xb] = [profiles[0].card.axes[view], profiles[1].card.axes[view]]
   // Player one takes the first series slot (circles), player two the second
   // (squares): identity by marker as well as colour (Radar).
   const series: RadarSeries[] = []
@@ -119,9 +250,7 @@ function Both({ list, a, b, view, onOpen }: { list: PlayersList; a: number; b: n
       label: (
         <>
           <span className="radar__label-name">{name}</span>
-          <span className="radar__label-score">
-            {`${show(va)}·${show(vb)}`}
-          </span>
+          <span className="radar__label-score">{`${show(va)}·${show(vb)}`}</span>
         </>
       ),
       tip: (
@@ -132,81 +261,69 @@ function Both({ list, a, b, view, onOpen }: { list: PlayersList; a: number; b: n
     }
   })
   const best = (x: number | null | undefined, y: number | null | undefined) => (x != null && y != null && x > y ? 'compare__best' : undefined)
-  const rank = (p: Profile | null) => {
-    const r = p?.ranks.solo
-    return r ? rankLabel(t, r) : t('rank.unranked')
-  }
-  const nota = (p: Profile | null) => p?.card.overall.value ?? null
+  const rank = (p: Profile) => (p.ranks.solo ? rankLabel(t, p.ranks.solo) : t('rank.unranked'))
+  // Where each series was measured: the role the API answered at.
+  const where = (x: typeof xa) => (x ? t(`position.${x.position ?? 'all'}`, { ns: 'translation' }) : t('stat.missing'))
   const rows: { key: string; name: string; va: number | null | undefined; vb: number | null | undefined }[] = [
-    { key: 'nota', name: t('overall.label'), va: nota(profiles[0]), vb: nota(profiles[1]) },
+    { key: 'nota', name: t('overall.label'), va: profiles[0].card.overall.value, vb: profiles[1].card.overall.value },
     { key: 'games', name: t('compare.games'), va: xa?.games ?? 0, vb: xb?.games ?? 0 },
     ...AXES.map((axis) => ({ key: axis, name: t(`axis.${axis}`), va: xa?.values[axis]?.score, vb: xb?.values[axis]?.score })),
   ]
+  const roleNote =
+    role === '' ? t('compare.mainNote') : role === ALL_ROLE ? t('compare.allNote') : t('compare.laneNote', { role: t(`position.${role}`, { ns: 'translation' }) })
 
   return (
-    <>
-      <ul className="compare__cards">
-        <li>
-          <MiniCard player={sa} to={playerPath(sa)} onOpen={onOpen} />
-        </li>
-        <li className="compare__vs" aria-hidden="true">
-          VS
-        </li>
-        <li>
-          <MiniCard player={sb} to={playerPath(sb)} onOpen={onOpen} />
-        </li>
-      </ul>
-      {!ready ? (
-        <div className="compare__loading skeleton" role="status">
-          <span className="sr-only">{t('state.loading', { ns: 'translation' })}</span>
-        </div>
+    <div className="compare__body">
+      {series.length > 0 ? (
+        <Radar
+          axes={axes}
+          series={series}
+          focus="ranked"
+          even
+          shown
+          replay={`${a}-${b}-${view}-${role}`}
+          caption={t('compare.caption', { a: sa.nickname, b: sb.nickname })}
+          heading={t('radar.attribute')}
+          empty={t('radar.notEnough')}
+          small={t('radar.smallKey')}
+        />
       ) : (
-        <div className="compare__body">
-          {series.length > 0 ? (
-            <Radar
-              axes={axes}
-              series={series}
-              focus="ranked"
-              even
-              shown
-              replay={`${a}-${b}-${view}`}
-              caption={t('compare.caption', { a: sa.nickname, b: sb.nickname })}
-              heading={t('radar.attribute')}
-              empty={t('radar.notEnough')}
-              small={t('radar.smallKey')}
-            />
-          ) : (
-            <p className="compare__hint">{t(view === 'league' ? 'compare.noLeague' : 'compare.noRanked')}</p>
-          )}
-          <div className="table-scroll">
-            <table className="compare__table">
-              <caption className="sr-only">{t('compare.caption', { a: sa.nickname, b: sb.nickname })}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{t('radar.attribute')}</th>
-                  <th scope="col">{sa.nickname}</th>
-                  <th scope="col">{sb.nickname}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th scope="row">{t('compare.solo')}</th>
-                  <td>{rank(profiles[0])}</td>
-                  <td>{rank(profiles[1])}</td>
-                </tr>
-                {rows.map((r) => (
-                  <tr key={r.key}>
-                    <th scope="row">{r.name}</th>
-                    <td className={best(r.va, r.vb)}>{show(r.va)}</td>
-                    <td className={best(r.vb, r.va)}>{show(r.vb)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="compare__note">{t(view === 'league' ? 'compare.leagueNote' : 'compare.rankedNote')}</p>
-        </div>
+        <p className="compare__hint">{t(view === 'league' ? 'compare.noLeague' : 'compare.noRanked')}</p>
       )}
-    </>
+      <div className="table-scroll">
+        <table className="compare__table">
+          <caption className="sr-only">{t('compare.caption', { a: sa.nickname, b: sb.nickname })}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('radar.attribute')}</th>
+              <th scope="col">{sa.nickname}</th>
+              <th scope="col">{sb.nickname}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">{t('compare.role')}</th>
+              <td>{where(xa)}</td>
+              <td>{where(xb)}</td>
+            </tr>
+            <tr>
+              <th scope="row">{t('compare.solo')}</th>
+              <td>{rank(profiles[0])}</td>
+              <td>{rank(profiles[1])}</td>
+            </tr>
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <th scope="row">{r.name}</th>
+                <td className={best(r.va, r.vb)}>{show(r.va)}</td>
+                <td className={best(r.vb, r.va)}>{show(r.vb)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="compare__note">
+        {roleNote} {t(view === 'league' ? 'compare.leagueNote' : 'compare.rankedNote')}
+      </p>
+    </div>
   )
 }

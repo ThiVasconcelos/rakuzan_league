@@ -1224,29 +1224,35 @@ test('shows more games page by page', async ({ page, request }) => {
 })
 
 // Comparing two cards (docs/players.md, Compare): the call on top opens
-// it, two pickers fill it, the radar names both players, and Back closes it.
+// it, thumbnails fill the two slots (filtered by team), the role and the
+// view switch, the radar names both players, and the close button closes it.
 test('compares two cards', async ({ page }, info) => {
   await page.goto('/jogadores')
   await expect(page.getByRole('button', { name: /Comparar cartinhas/ })).toBeVisible()
   if (process.env.SHOTS) await page.screenshot({ path: `../tmp/shots/compare-cta-${info.project.name}.png` })
   await page.getByRole('button', { name: /Comparar cartinhas/ }).click()
   await expect(page.getByRole('heading', { name: 'Comparar cartinhas' })).toBeVisible()
-  await expect(page.getByText('Escolha dois jogadores')).toBeVisible()
-  await page.getByLabel('Primeiro jogador').selectOption({ label: 'Pitbull' })
-  await page.getByLabel('Segundo jogador').selectOption({ label: 'Bigode' })
+  const picker = page.getByRole('group', { name: /Toque na carta do jogador 1/ })
+  await picker.getByRole('button', { name: 'Geralmente é Noob' }).click()
+  if (process.env.SHOTS) await page.screenshot({ path: `../tmp/shots/compare-pick-${info.project.name}.png`, fullPage: true })
+  await picker.getByRole('button', { name: 'Pitbull' }).click()
+  await page.getByRole('group', { name: /Toque na carta do jogador 2/ }).getByRole('button', { name: 'Todos' }).click()
+  await page.getByRole('group', { name: /Toque na carta do jogador 2/ }).getByRole('button', { name: 'Bigode' }).click()
   await expect(page).toHaveURL(/comparar=\d+%2C\d+|comparar=\d+,\d+/)
   const table = page.locator('.compare__table')
   await expect(table.getByRole('columnheader', { name: 'Pitbull' })).toBeVisible()
   await expect(table.getByRole('columnheader', { name: 'Bigode' })).toBeVisible()
   await expect(page.locator('.radar .legend__item')).toHaveCount(2)
+  await page.getByRole('group', { name: 'Qual função comparar' }).getByRole('button', { name: 'Geral' }).click()
+  await expect(page).toHaveURL(/funcao=geral/)
   await page.getByRole('button', { name: 'Campeonato', exact: true }).click()
   await expect(page).toHaveURL(/visao=campeonato/)
-  await page.waitForTimeout(300)
-  if (process.env.SHOTS) await page.screenshot({ path: `../tmp/shots/compare-${info.project.name}.png`, fullPage: true })
   expect(await overflow(page)).toBeLessThanOrEqual(0)
   await page.getByRole('button', { name: 'Ranqueadas', exact: true }).click()
+  await page.getByRole('group', { name: 'Qual função comparar' }).getByRole('button', { name: 'Principal' }).click()
   await page.waitForTimeout(1200) // the radar grows from the centre
   if (process.env.SHOTS) await page.screenshot({ path: `../tmp/shots/compare-ranked-${info.project.name}.png`, fullPage: true })
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
   await page.getByRole('button', { name: 'Fechar comparação' }).click()
   await expect(page.getByRole('button', { name: /Comparar cartinhas/ })).toBeVisible()
 })
