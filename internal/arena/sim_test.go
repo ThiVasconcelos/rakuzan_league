@@ -100,10 +100,11 @@ func TestPull(t *testing.T) {
 	if !bm.Returning || bm.VX >= 0 || math.Abs(bm.VX) > boomSpeed(1)*0.5 {
 		t.Fatalf("first pull tick: returning %v, vx %.1f (want slow, toward a)", bm.Returning, bm.VX)
 	}
+	// A click is enough: let go, it keeps coming (the players, 2026-12-07).
 	s.SetInput(1, Input{})
 	s.Step()
-	if !bm.Stopped || bm.VX != 0 {
-		t.Fatalf("let go: stopped %v, vx %.1f", bm.Stopped, bm.VX)
+	if bm.Stopped || !bm.pulled || bm.VX >= 0 {
+		t.Fatalf("let go: stopped %v, pulled %v, vx %.1f; want it still coming", bm.Stopped, bm.pulled, bm.VX)
 	}
 	// Walking while holding the button pulls all the same.
 	s.SetInput(1, Input{Recall: true, MoveY: 1})

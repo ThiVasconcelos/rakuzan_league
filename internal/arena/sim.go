@@ -20,7 +20,7 @@ const (
 	PlayerSpeed  = 6.0 // m/s
 
 	BoomRadius = 0.3
-	BoomSpeed  = 9.8 // m/s at full energy (half as much at none); 14 until 2026-12-07 ("tá muito rápido, reduz 30%")
+	BoomSpeed  = 11.3 // m/s at full energy (half as much at none); 14, then 9.8 ("reduz 30%"), then +15% (the players, 2026-12-07)
 	BoomFlight = 2.2 // seconds out, at a full charge, before it turns back
 
 	// The throw charges while the button is held (the user, 2026-12-07:
@@ -824,11 +824,12 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 // never a throw that turned into one.
 func (s *Sim) act(p *Player) {
 	in := p.input
-	// The pull: held, the boomerang comes home gaining speed, walking or
-	// not (the user, 2026-12-07, after trying a still-only pull: "vão
-	// reclamar de ter que parar, fica meio travado"); let go before it is
-	// back and it stops where it is. The throw button is the recall when
-	// the hand is empty: the client sends it as the pull.
+	// The recall: one click and the boomerang comes home gaining speed,
+	// walking or not, until it is back in hand; stopped against something
+	// on the way, another click calls it again (the players, 2026-12-07:
+	// "segurar para voltar tá ruim, só clicar"; it was a hold until then,
+	// stopping where it was when let go). The throw button is the recall
+	// when the hand is empty: the client sends it as the pull.
 	pulling := in.Recall
 	for _, b := range s.Boomerangs {
 		if b.Owner != p.ID {
@@ -842,8 +843,8 @@ func (s *Sim) act(p *Player) {
 			}
 			b.Returning, b.Stopped = true, false
 			b.pull = math.Min(PullTime, b.pull+Tick)
-		case b.pulled:
-			b.VX, b.VY, b.Stopped, b.Returning, b.pulled, b.pull = 0, 0, true, false, false, 0
+		case b.pulled && !b.Stopped:
+			b.pull = math.Min(PullTime, b.pull+Tick) // let go: it keeps coming
 		}
 	}
 	// The throw charges while held; released (or never held), it resets.

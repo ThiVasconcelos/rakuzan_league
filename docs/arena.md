@@ -167,7 +167,7 @@ unlimited as in training; the dead are back at a spawn after
 - Everyone is the same: the champion picked in the lobby is the circular
   icon on the billboard (Data Dragon's square cut round) and the
   boomerang's colour. Same hitbox (radius 0.4 m), same speed (6 m/s), same
-  boomerang (radius 0.3 m, 9.8 m/s — 14 until the user's 30% cut of 2026-12-07). The hitbox is the ring drawn on the
+  boomerang (radius 0.3 m, 11.3 m/s — 14, then 9.8 after the user's 30% cut, then +15% for the players, all on 2026-12-07). The hitbox is the ring drawn on the
   floor (radius 0.5 m; the icon is 1 m wide, the same), so what looks hit
   is hit (the user, 2026-12-07: "melhorar o hitbox"). Specials come in
   milestone 3, power-ups in milestone 4.
@@ -281,14 +281,13 @@ unlimited as in training; the dead are back at a spawn after
 - Controls: WASD or arrows (8 directions), the mouse aims, left click
   throws — and, with the hand empty, **recalls** (the user, 2026-12-06:
   "o botão de jogar é o mesmo que puxa"); the middle button recalls
-  too — and **the recall is held** (the user, 2026-12-07; a
-  still-only pull was tried and dropped the same day: "vão reclamar de
-  ter que parar, fica meio travado" — walking pulls too): the
-  pull starts at 30% speed and reaches full speed in 0.35 s ("relativamente
-  rápido, o game dura só 60 s"); let go before the boomerang is back and
-  it stops where it is, grey, until pulled again or picked up; a
-  boomerang coming home on its own (after its flight) is not stopped by
-  a release unless it was pulled; **Space (or Shift) dashes** (the user,
+  too — and **the recall is a click** (the players, 2026-12-07: "segurar
+  para voltar tá ruim, só clicar"; a hold until then, which stopped the
+  boomerang where it was when let go; walking or not): the pull starts
+  at 30% speed and reaches full speed in 0.35 s, and the boomerang keeps
+  coming until it is back in hand; stopped against something on the way,
+  another click calls it again; the boomerang flies at up to 11.3 m/s
+  (+15% the same day); **Space (or Shift) dashes** (the user,
   2026-12-07: "o dash no espaço"; **0.18 s** (shortened the same day,
   "tá muito longo"), 2.5× speed, invulnerable, **1 s cooldown**, and
   **0.4 s after it no throw or slash goes** ("só pra ninguém dar dash e
@@ -316,7 +315,7 @@ unlimited as in training; the dead are back at a spawn after
   button held with the boomerang in hand charges for up to 0.6 s (the
   ring swells, the boomerang in hand rises and spins); released, it
   throws at a power from 0.5 (a tap) to 1 (full). The power is the
-  boomerang's **energy**: speed 4.9–9.8 m/s with it, and it flies out
+  boomerang's **energy**: speed 5.65–11.3 m/s with it, and it flies out
   2.2 s × power before turning home on its own. A dash or a slash while
   charging cancels it ("para cancelar é com dash ou com corte"): the
   dash or slash happens, the release throws nothing.

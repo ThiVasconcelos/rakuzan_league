@@ -67,7 +67,7 @@
       },
       "recall": {
         "key": "Left click / Middle button",
-        "does": "With no boomerang in hand, hold to pull (walking or not): it gathers speed and comes. Let go before it is back and it stops where it is."
+        "does": "Empty-handed, one click calls it back to your hand; if it gets stuck on the way, click again."
       },
       "slash": {
         "key": "Right click / F",
@@ -138,7 +138,7 @@
     "trainingQueued": "You are in the queue: when it fills, the match calls you here.",
     "holding": "Boomerang in hand",
     "thrown": "Boomerang out",
-    "thrownHint": "Boomerang out — hold the click to recall",
+    "thrownHint": "Boomerang out — click to call it back",
     "charging": "Charging the throw…",
     "fastLane": "fast lane (WebRTC)",
     "dashReady": "Dash ready (Space)",
@@ -190,7 +190,7 @@
   "touch": {
     "label": "Touch controls",
     "move": "Move",
-    "aim": "Aim and throw (hold to charge, release to throw; empty-handed, pull)",
+    "aim": "Aim and throw (hold to charge, release to throw; empty-handed, tap to call it back)",
     "dash": "Dash",
     "slash": "Slash",
     "special": "Q",
