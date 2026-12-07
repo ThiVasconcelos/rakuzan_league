@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
+import { ARENA_PATH } from '../routes'
 import { BetScreen, type Tab, type TableProps } from './bets/BetScreen'
 
 interface Props extends TableProps {
@@ -43,6 +45,10 @@ export function SystemWindow({ open, onClose, tab, note, skip, state, show, retr
       </h2>
       <p className="system-window__lead">{t('system.greeting')}</p>
       {note && <p className="system-window__note">{note}</p>}
+      {/* Gnar Fu (docs/arena.md): the arena is its own page. */}
+      <Link className="btn btn--ghost btn--sm system-window__arena" to={ARENA_PATH}>
+        {t('arena.play')} <span className="system-window__arena-shout">{t('arena.shout')}</span>
+      </Link>
 
       {open && <BetScreen state={state} show={show} retry={retry} tab={tab} />}
 

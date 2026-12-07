@@ -1,5 +1,7 @@
 // Hidden on purpose: never linked from the nav (docs/tavern.md).
 export const TAVERN_PATH = '/beco-escuro-do-perigo/taverna-do-kraken/nada-ilegal'
+// Gnar Fu, the arena (docs/arena.md): reached from the tavern only.
+export const ARENA_PATH = '/beco-escuro-do-perigo/taverna-do-kraken/gnar-fu'
 
 // docs/players.md
 export const PLAYERS_PATH = '/jogadores'

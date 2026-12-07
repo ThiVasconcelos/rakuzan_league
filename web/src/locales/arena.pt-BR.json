@@ -1,0 +1,62 @@
+{
+  "title": "Gnar Fu",
+  "shout": "Shubba!",
+  "tag": "Arena",
+  "back": "Voltar à taverna",
+  "lead": "Uma arena, um bumerangue por cabeça, um acerto elimina. Entrar na fila é de graça; quem sobrar ganha {{prize}} Krakens.",
+  "gate": {
+    "signedOut": "Entre com o Discord para entrar na arena.",
+    "watchOnly": "Sua conta não está ligada a um jogador da liga: dá para assistir, não para jogar.",
+    "desktop": "Jogar é só no computador, com mouse e teclado. Daqui você assiste.",
+    "offline": "A arena está desligada agora.",
+    "lost": "A conexão com a arena caiu.",
+    "retry": "Reconectar"
+  },
+  "lobby": {
+    "champion": "Seu ícone",
+    "queue": "Fila de {{size}}",
+    "join": "Entrar na fila",
+    "klepto": "Cleptomancia: {{stake}} por {{prize}}",
+    "kleptoHint": "Cleptomancia, como a runa: você aposta {{stake}} Krakens na entrada. Ganhou, leva {{prize}}; perdeu, perde os {{stake}}. Sem ela, a vitória vale {{free}}.",
+    "leave": "Sair da fila",
+    "waiting_zero": "Ninguém esperando.",
+    "waiting_one": "{{count}} esperando: {{names}}.",
+    "waiting_other": "{{count}} esperando: {{names}}.",
+    "youWait": "Você está na fila. A partida começa quando ela encher.",
+    "rooms": "Salas rolando",
+    "noRooms": "Nenhuma partida agora.",
+    "room": "Sala {{id}}",
+    "left": "{{s}} s",
+    "sudden": "morte súbita",
+    "watch": "Assistir",
+    "stopWatching": "Parar de assistir",
+    "controls": "Controles",
+    "controlsList": "WASD ou setas andam. O mouse mira. Clique esquerdo arremessa (ou corta, se alguém estiver perto). Clique direito ou Espaço puxa o bumerangue. Shift dá o dash (invencível por um instante)."
+  },
+  "match": {
+    "left": "{{s}}",
+    "sudden": "MORTE SÚBITA",
+    "kills": "{{n}} abates",
+    "dead": "Eliminado",
+    "watching": "Assistindo a sala {{id}}",
+    "you": "você",
+    "win": "{{name}} ganhou {{n}} Krakens!",
+    "youWin": "Você ganhou {{n}} Krakens!",
+    "draw": "Empate. Ninguém leva nada; a Cleptomancia devolve a aposta.",
+    "again": "Voltar ao lobby",
+    "events": {
+      "kill": "{{by}} eliminou {{name}}",
+      "zone": "{{name}} ficou fora da zona",
+      "sudden": "Morte súbita! A zona está fechando."
+    }
+  },
+  "errors": {
+    "arena_full": "Todas as salas estão cheias. Tente daqui a pouco.",
+    "broke": "Você não tem {{stake}} Krakens para a Cleptomancia.",
+    "not_participant": "Só jogador da liga joga; você pode assistir.",
+    "in_match": "Você já está numa partida ou numa fila.",
+    "invalid_queue": "Essa fila não existe.",
+    "room_not_found": "Essa sala já acabou.",
+    "internal": "A arena bugou. Tente de novo."
+  }
+}

@@ -1,0 +1,460 @@
+// Package arena is Gnar Fu (docs/arena.md): a small multiplayer arena in
+// the tavern where every player has one boomerang and one hit eliminates.
+// This file is the simulation alone — deterministic, no clock, no
+// network — so the rules are plain Go tests.
+package arena
+
+import (
+	"math"
+)
+
+// The map (docs/arena.md, The game): a rectangle centred on the origin,
+// with four pillars. Metres.
+const (
+	Width  = 16.0
+	Height = 10.0
+	Tick   = 1.0 / 30 // seconds per step
+
+	PlayerRadius = 0.4
+	PlayerSpeed  = 6.0 // m/s
+
+	BoomRadius = 0.3
+	BoomSpeed  = 14.0 // m/s
+	BoomFlight = 2.2  // seconds out before it turns back on its own
+
+	DashTime     = 0.25 // seconds, invulnerable
+	DashSpeed    = 2.5  // × PlayerSpeed
+	DashCooldown = 2.0
+
+	SlashRadius = 1.2
+	SlashTime   = 0.15 // the arc shows this long
+
+	MatchTime  = 60.0
+	SuddenTime = 15.0 // sudden death: the walls close in to half
+	SuddenMin  = 0.5  // of the arena, at the end of sudden death
+)
+
+// Pillar is an axis-aligned block.
+type Pillar struct{ X, Y, W, H float64 }
+
+// Pillars of the one map, symmetric.
+var Pillars = []Pillar{
+	{-4, 2.2, 1.2, 1.2}, {4, 2.2, 1.2, 1.2}, {-4, -2.2, 1.2, 1.2}, {4, -2.2, 1.2, 1.2},
+}
+
+// Spawns for up to four players: the ends, then the sides, facing the
+// centre; the first two see each other past the pillars.
+var Spawns = [][2]float64{{-7, 0}, {7, 0}, {0, -4}, {0, 4}}
+
+// Phase of the match.
+type Phase string
+
+const (
+	PhasePlay   Phase = "play"
+	PhaseSudden Phase = "sudden"
+	PhaseOver   Phase = "over"
+)
+
+// Input is what a player holds and presses this tick: move and aim as
+// unit-ish vectors, the buttons as "pressed since the last tick".
+type Input struct {
+	MoveX, MoveY float64
+	AimX, AimY   float64
+	Throw        bool
+	Recall       bool
+	Dash         bool
+}
+
+// Player is one of the match.
+type Player struct {
+	ID       int64
+	X, Y     float64
+	Dir      float64 // facing, radians
+	Alive    bool
+	Holding  bool // has the boomerang in hand
+	Kills    int
+	dash     float64 // seconds of dash left
+	cooldown float64 // seconds until the next dash
+	slash    float64 // seconds the slash arc still shows
+	input    Input
+}
+
+// Boomerang in flight.
+type Boomerang struct {
+	Owner     int64
+	X, Y      float64
+	VX, VY    float64
+	Returning bool
+	flight    float64 // seconds since the throw
+}
+
+// Event is something the clients show: a kill, a throw, a catch, a slash.
+type Event struct {
+	Kind   string `json:"kind"` // kill, throw, catch, slash, bounce, sudden, end
+	Player int64  `json:"player,omitempty"`
+	By     int64  `json:"by,omitempty"` // the killer
+}
+
+// Sim is a match's whole state.
+type Sim struct {
+	Players    []*Player
+	Boomerangs []*Boomerang
+	Time       float64 // seconds since the start
+	Phase      Phase
+	Winner     int64 // 0 while playing, and on a draw
+	Draw       bool
+	Events     []Event // this step's; cleared by Step
+	// Sudden death shrinks the playable half-extents.
+	HalfW, HalfH float64
+}
+
+// New starts a match with the players at their spawns.
+func New(ids []int64) *Sim {
+	s := &Sim{Phase: PhasePlay, HalfW: Width / 2, HalfH: Height / 2}
+	for i, id := range ids {
+		sp := Spawns[i%len(Spawns)]
+		s.Players = append(s.Players, &Player{ID: id, X: sp[0], Y: sp[1], Dir: math.Atan2(-sp[1], -sp[0]), Alive: true, Holding: true})
+	}
+	return s
+}
+
+// SetInput records a player's input for the next step. Buttons latch
+// until the step consumes them, so a press between ticks is never lost.
+func (s *Sim) SetInput(id int64, in Input) {
+	p := s.player(id)
+	if p == nil {
+		return
+	}
+	in.Throw = in.Throw || p.input.Throw
+	in.Recall = in.Recall || p.input.Recall
+	in.Dash = in.Dash || p.input.Dash
+	p.input = in
+}
+
+// Kill eliminates a player from outside the rules (a disconnect).
+func (s *Sim) Kill(id int64) {
+	if p := s.player(id); p != nil && p.Alive {
+		p.Alive = false
+		s.Events = append(s.Events, Event{Kind: "kill", Player: id})
+	}
+}
+
+func (s *Sim) player(id int64) *Player {
+	for _, p := range s.Players {
+		if p.ID == id {
+			return p
+		}
+	}
+	return nil
+}
+
+// Step advances the match by one tick.
+func (s *Sim) Step() {
+	s.Events = s.Events[:0]
+	if s.Phase == PhaseOver {
+		return
+	}
+	dt := Tick
+	s.Time += dt
+	for _, p := range s.Players {
+		if p.Alive {
+			s.movePlayer(p, dt)
+		}
+	}
+	for _, p := range s.Players {
+		if p.Alive {
+			s.act(p)
+		}
+		p.input.Throw, p.input.Recall, p.input.Dash = false, false, false
+	}
+	s.moveBoomerangs(dt)
+	s.shrink()
+	s.judge()
+}
+
+func (s *Sim) movePlayer(p *Player, dt float64) {
+	in := p.input
+	p.cooldown = math.Max(0, p.cooldown-dt)
+	p.slash = math.Max(0, p.slash-dt)
+	if in.Dash && p.cooldown == 0 && p.dash == 0 {
+		p.dash = DashTime
+		p.cooldown = DashCooldown
+		if in.MoveX == 0 && in.MoveY == 0 {
+			p.input.MoveX, p.input.MoveY = math.Cos(p.Dir), math.Sin(p.Dir)
+			in = p.input
+		}
+	}
+	mx, my := in.MoveX, in.MoveY
+	if l := math.Hypot(mx, my); l > 1 {
+		mx, my = mx/l, my/l
+	}
+	speed := PlayerSpeed
+	if p.dash > 0 {
+		speed *= DashSpeed
+		p.dash = math.Max(0, p.dash-dt)
+	}
+	if mx != 0 || my != 0 {
+		p.X += mx * speed * dt
+		p.Y += my * speed * dt
+	}
+	if in.AimX != 0 || in.AimY != 0 {
+		p.Dir = math.Atan2(in.AimY, in.AimX)
+	} else if mx != 0 || my != 0 {
+		p.Dir = math.Atan2(my, mx)
+	}
+	// Walls and pillars push the player back out. The walls are the
+	// arena's: sudden death's closing zone kills, it does not push.
+	p.X = clamp(p.X, -Width/2+PlayerRadius, Width/2-PlayerRadius)
+	p.Y = clamp(p.Y, -Height/2+PlayerRadius, Height/2-PlayerRadius)
+	for _, pl := range Pillars {
+		pushOut(&p.X, &p.Y, PlayerRadius, pl)
+	}
+	// Players never overlap: the later one is pushed off the earlier.
+	for _, q := range s.Players {
+		if q == p || !q.Alive {
+			continue
+		}
+		dx, dy := p.X-q.X, p.Y-q.Y
+		d := math.Hypot(dx, dy)
+		if d > 0 && d < 2*PlayerRadius {
+			p.X += dx / d * (2*PlayerRadius - d)
+			p.Y += dy / d * (2*PlayerRadius - d)
+		}
+	}
+}
+
+// act handles the buttons: a throw (or a slash, when someone is close),
+// the recall, and the dash's invulnerability is in movePlayer.
+func (s *Sim) act(p *Player) {
+	in := p.input
+	if in.Recall {
+		for _, b := range s.Boomerangs {
+			if b.Owner == p.ID && !b.Returning {
+				b.Returning = true
+			}
+		}
+	}
+	if !in.Throw || !p.Holding {
+		return
+	}
+	// Slash: an enemy within reach dies, and projectiles near are knocked
+	// back toward where they came from.
+	slashed := false
+	for _, q := range s.Players {
+		if q == p || !q.Alive {
+			continue
+		}
+		if math.Hypot(q.X-p.X, q.Y-p.Y) <= SlashRadius+PlayerRadius {
+			slashed = true
+			if q.dash == 0 {
+				s.eliminate(q, p)
+			}
+		}
+	}
+	for _, b := range s.Boomerangs {
+		if b.Owner != p.ID && math.Hypot(b.X-p.X, b.Y-p.Y) <= SlashRadius+BoomRadius {
+			slashed = true
+			b.VX, b.VY = -b.VX, -b.VY
+			b.Returning = false
+			b.flight = 0
+		}
+	}
+	if slashed {
+		p.slash = SlashTime
+		s.Events = append(s.Events, Event{Kind: "slash", Player: p.ID})
+		return
+	}
+	dx, dy := math.Cos(p.Dir), math.Sin(p.Dir)
+	p.Holding = false
+	s.Boomerangs = append(s.Boomerangs, &Boomerang{
+		Owner: p.ID, X: p.X + dx*(PlayerRadius+BoomRadius+0.05), Y: p.Y + dy*(PlayerRadius+BoomRadius+0.05),
+		VX: dx * BoomSpeed, VY: dy * BoomSpeed,
+	})
+	s.Events = append(s.Events, Event{Kind: "throw", Player: p.ID})
+}
+
+func (s *Sim) moveBoomerangs(dt float64) {
+	kept := s.Boomerangs[:0]
+	for _, b := range s.Boomerangs {
+		owner := s.player(b.Owner)
+		b.flight += dt
+		if !b.Returning && b.flight >= BoomFlight {
+			b.Returning = true
+		}
+		if b.Returning && owner != nil && owner.Alive {
+			dx, dy := owner.X-b.X, owner.Y-b.Y
+			if d := math.Hypot(dx, dy); d > 0 {
+				b.VX, b.VY = dx/d*BoomSpeed, dy/d*BoomSpeed
+			}
+		}
+		b.X += b.VX * dt
+		b.Y += b.VY * dt
+		// Bounces: walls and pillars reflect it (a returning one flies
+		// straight home, pillars aside).
+		if b.X < -s.HalfW+BoomRadius || b.X > s.HalfW-BoomRadius {
+			b.X = clamp(b.X, -s.HalfW+BoomRadius, s.HalfW-BoomRadius)
+			b.VX = -b.VX
+			s.Events = append(s.Events, Event{Kind: "bounce", Player: b.Owner})
+		}
+		if b.Y < -s.HalfH+BoomRadius || b.Y > s.HalfH-BoomRadius {
+			b.Y = clamp(b.Y, -s.HalfH+BoomRadius, s.HalfH-BoomRadius)
+			b.VY = -b.VY
+			s.Events = append(s.Events, Event{Kind: "bounce", Player: b.Owner})
+		}
+		for _, pl := range Pillars {
+			if bounceOff(b, pl) {
+				s.Events = append(s.Events, Event{Kind: "bounce", Player: b.Owner})
+			}
+		}
+		// Hits: anyone but the owner, unless dashing. The owner catches it
+		// on touch once it is coming back.
+		caught := false
+		for _, q := range s.Players {
+			if !q.Alive {
+				continue
+			}
+			if math.Hypot(q.X-b.X, q.Y-b.Y) > PlayerRadius+BoomRadius {
+				continue
+			}
+			if q.ID == b.Owner {
+				if b.Returning || b.flight > 0.2 {
+					q.Holding = true
+					caught = true
+					s.Events = append(s.Events, Event{Kind: "catch", Player: q.ID})
+				}
+				continue
+			}
+			if q.dash == 0 {
+				s.eliminate(q, owner)
+			}
+		}
+		if caught {
+			continue
+		}
+		if owner == nil || !owner.Alive {
+			// An orphan flies on until it has been out long enough, then vanishes.
+			if b.flight > BoomFlight*2 {
+				continue
+			}
+		}
+		kept = append(kept, b)
+	}
+	s.Boomerangs = kept
+}
+
+func (s *Sim) eliminate(q *Player, by *Player) {
+	q.Alive = false
+	ev := Event{Kind: "kill", Player: q.ID}
+	if by != nil && by != q {
+		by.Kills++
+		ev.By = by.ID
+	}
+	s.Events = append(s.Events, ev)
+}
+
+// shrink closes the zone in during sudden death; whoever is outside dies
+// (the clients draw the zone's edge closing over the floor).
+func (s *Sim) shrink() {
+	if s.Phase != PhaseSudden {
+		return
+	}
+	k := math.Min(1, (s.Time-MatchTime)/SuddenTime)
+	f := 1 - (1-SuddenMin)*k
+	s.HalfW, s.HalfH = Width/2*f, Height/2*f
+	for _, p := range s.Players {
+		if p.Alive && (math.Abs(p.X) > s.HalfW || math.Abs(p.Y) > s.HalfH) {
+			s.eliminate(p, nil)
+		}
+	}
+}
+
+// judge ends the match: the last one alive; at the bell the most kills,
+// a tie into sudden death; after it, still a tie is a draw.
+func (s *Sim) judge() {
+	alive := 0
+	var last *Player
+	for _, p := range s.Players {
+		if p.Alive {
+			alive++
+			last = p
+		}
+	}
+	end := func(winner int64) {
+		s.Phase = PhaseOver
+		s.Winner = winner
+		s.Draw = winner == 0
+		s.Events = append(s.Events, Event{Kind: "end", Player: winner})
+	}
+	if alive == 1 {
+		end(last.ID)
+		return
+	}
+	if alive == 0 {
+		end(0)
+		return
+	}
+	if s.Phase == PhasePlay && s.Time >= MatchTime {
+		if w := s.mostKills(); w != 0 {
+			end(w)
+			return
+		}
+		s.Phase = PhaseSudden
+		s.Events = append(s.Events, Event{Kind: "sudden"})
+	}
+	if s.Phase == PhaseSudden && s.Time >= MatchTime+SuddenTime {
+		end(s.mostKills())
+	}
+}
+
+// mostKills is the one alive player with the most kills, or 0 on a tie.
+func (s *Sim) mostKills() int64 {
+	best, winner, tie := -1, int64(0), false
+	for _, p := range s.Players {
+		if !p.Alive {
+			continue
+		}
+		switch {
+		case p.Kills > best:
+			best, winner, tie = p.Kills, p.ID, false
+		case p.Kills == best:
+			tie = true
+		}
+	}
+	if tie {
+		return 0
+	}
+	return winner
+}
+
+func clamp(v, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, v)) }
+
+// pushOut moves a circle out of a pillar it overlaps, along the shortest axis.
+func pushOut(x, y *float64, r float64, p Pillar) {
+	hw, hh := p.W/2+r, p.H/2+r
+	dx, dy := *x-p.X, *y-p.Y
+	if math.Abs(dx) >= hw || math.Abs(dy) >= hh {
+		return
+	}
+	if hw-math.Abs(dx) < hh-math.Abs(dy) {
+		*x = p.X + math.Copysign(hw, dx)
+	} else {
+		*y = p.Y + math.Copysign(hh, dy)
+	}
+}
+
+// bounceOff reflects a boomerang off a pillar it entered.
+func bounceOff(b *Boomerang, p Pillar) bool {
+	hw, hh := p.W/2+BoomRadius, p.H/2+BoomRadius
+	dx, dy := b.X-p.X, b.Y-p.Y
+	if math.Abs(dx) >= hw || math.Abs(dy) >= hh {
+		return false
+	}
+	if hw-math.Abs(dx) < hh-math.Abs(dy) {
+		b.X = p.X + math.Copysign(hw, dx)
+		b.VX = -b.VX
+	} else {
+		b.Y = p.Y + math.Copysign(hh, dy)
+		b.VY = -b.VY
+	}
+	return true
+}

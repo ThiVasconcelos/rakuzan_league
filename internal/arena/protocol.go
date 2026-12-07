@@ -1,0 +1,143 @@
+package arena
+
+// The messages over the socket (docs/arena.md, Architecture): JSON, one
+// object per frame, `type` first.
+
+// ClientMsg is anything a client sends.
+type ClientMsg struct {
+	Type     string     `json:"type"` // hello, queue, leave, watch, input
+	Champion string     `json:"champion,omitempty"`
+	Size     int        `json:"size,omitempty"`
+	Klepto   bool       `json:"klepto,omitempty"` // queue with Kleptomancy: a stake for a bigger prize
+	Room     int        `json:"room,omitempty"`
+	Seq      int        `json:"seq,omitempty"`
+	Move     [2]float64 `json:"move,omitempty"`
+	Aim      [2]float64 `json:"aim,omitempty"`
+	Throw    bool       `json:"throw,omitempty"`
+	Recall   bool       `json:"recall,omitempty"`
+	Dash     bool       `json:"dash,omitempty"`
+}
+
+// Seat is a player as the lobby and the rooms name them.
+type Seat struct {
+	ID       int64  `json:"id"`
+	Nickname string `json:"nickname"`
+	Champion string `json:"champion"`
+	Klepto   bool   `json:"klepto"` // entered with Kleptomancy
+}
+
+// RoomInfo is a running room, for the lobby.
+type RoomInfo struct {
+	ID      int    `json:"id"`
+	Players []Seat `json:"players"`
+	Left    int    `json:"left"` // seconds
+	Phase   Phase  `json:"phase"`
+}
+
+// QueueInfo is who waits for a match of this size.
+type QueueInfo struct {
+	Size    int    `json:"size"`
+	Waiting []Seat `json:"waiting"`
+}
+
+// LobbyMsg is the lobby, sent to everyone outside a match whenever it
+// changes and once a second while rooms run.
+type LobbyMsg struct {
+	Type   string      `json:"type"`
+	Rooms  []RoomInfo  `json:"rooms"`
+	Queues []QueueInfo `json:"queues"`
+	Me     *Seat       `json:"me,omitempty"` // nil: watching only (no linked player)
+	Queued int         `json:"queued"`       // the size the client waits in, 0: none
+	Money  Money       `json:"money"`        // the prizes and the stake
+}
+
+// Money is the arena's numbers for the screen (bets.ArenaRules).
+type Money struct {
+	Prize       int64 `json:"prize"`
+	KleptoStake int64 `json:"kleptoStake"`
+	KleptoPrize int64 `json:"kleptoPrize"`
+}
+
+// StartMsg opens a match for its players and watchers.
+type StartMsg struct {
+	Type     string   `json:"type"`
+	Room     int      `json:"room"`
+	Players  []Seat   `json:"players"`
+	Watching bool     `json:"watching"`
+	Width    float64  `json:"width"`
+	Height   float64  `json:"height"`
+	Pillars  []Pillar `json:"pillars"`
+}
+
+// PlayerState is a player this tick.
+type PlayerState struct {
+	ID      int64   `json:"id"`
+	X       float64 `json:"x"`
+	Y       float64 `json:"y"`
+	Dir     float64 `json:"dir"`
+	Alive   bool    `json:"alive"`
+	Holding bool    `json:"holding"`
+	Dashing bool    `json:"dashing"`
+	Slash   bool    `json:"slash"`
+	Kills   int     `json:"kills"`
+}
+
+// BoomState is a boomerang this tick.
+type BoomState struct {
+	Owner     int64   `json:"owner"`
+	X         float64 `json:"x"`
+	Y         float64 `json:"y"`
+	Returning bool    `json:"returning"`
+}
+
+// StateMsg is one tick.
+type StateMsg struct {
+	Type       string        `json:"type"`
+	T          float64       `json:"t"`
+	Left       float64       `json:"left"` // seconds in the phase
+	Phase      Phase         `json:"phase"`
+	HalfW      float64       `json:"halfW"`
+	HalfH      float64       `json:"halfH"`
+	Players    []PlayerState `json:"players"`
+	Boomerangs []BoomState   `json:"boomerangs"`
+	Events     []Event       `json:"events,omitempty"`
+}
+
+// EndMsg closes a match.
+type EndMsg struct {
+	Type   string `json:"type"`
+	Room   int    `json:"room"`
+	Winner int64  `json:"winner"` // 0: a draw
+	Won    int64  `json:"won"`    // what the winner got
+	Draw   bool   `json:"draw"`
+}
+
+// ErrorMsg is a refusal, by code.
+type ErrorMsg struct {
+	Type string `json:"type"`
+	Code string `json:"code"`
+}
+
+// Snapshot renders the simulation for the clients.
+func Snapshot(s *Sim) StateMsg {
+	m := StateMsg{Type: "state", T: s.Time, Phase: s.Phase, HalfW: s.HalfW, HalfH: s.HalfH, Players: make([]PlayerState, 0, len(s.Players)), Boomerangs: []BoomState{}}
+	switch s.Phase {
+	case PhasePlay:
+		m.Left = MatchTime - s.Time
+	case PhaseSudden:
+		m.Left = MatchTime + SuddenTime - s.Time
+	}
+	if m.Left < 0 {
+		m.Left = 0
+	}
+	for _, p := range s.Players {
+		m.Players = append(m.Players, PlayerState{ID: p.ID, X: p.X, Y: p.Y, Dir: p.Dir, Alive: p.Alive, Holding: p.Holding, Dashing: p.dash > 0, Slash: p.slash > 0, Kills: p.Kills})
+	}
+	for _, b := range s.Boomerangs {
+		m.Boomerangs = append(m.Boomerangs, BoomState{Owner: b.Owner, X: b.X, Y: b.Y, Returning: b.Returning})
+	}
+	if len(s.Events) > 0 {
+		m.Events = append([]Event(nil), s.Events...)
+	}
+	return m
+}

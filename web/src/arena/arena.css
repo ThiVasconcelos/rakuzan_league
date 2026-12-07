@@ -1,0 +1,326 @@
+/* Gnar Fu (docs/arena.md; design-manual → Arena): the lobby as a page,
+   the match as a fixed stage with the HUD over the pixel canvas. */
+
+.arena {
+  display: grid;
+  gap: var(--space-6);
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding: var(--space-6) var(--gutter) var(--space-14);
+}
+
+.arena__head {
+  display: grid;
+  gap: var(--space-1);
+  position: relative;
+}
+
+.arena__tag {
+  color: var(--color-accent);
+  font: var(--font-caption);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.arena__title {
+  font: var(--font-display-lg);
+}
+
+.arena__shout {
+  color: var(--color-gold);
+  font: var(--font-title-sm);
+}
+
+.arena__back {
+  justify-self: start;
+  margin-top: var(--space-2);
+}
+
+.arena__gate {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  color: var(--color-text-soft);
+}
+
+.arena__lobby {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.arena__lead {
+  color: var(--color-text-soft);
+  font: var(--font-body-lg);
+}
+
+.arena__section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.arena__section-title {
+  color: var(--color-accent);
+  font: var(--font-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.arena__aside {
+  color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+/* The icons: round champion squares, the picked one ringed in its colour. */
+.arena__icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.arena__icon {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 3px solid transparent;
+  border-radius: 50%;
+  background: var(--color-surface-2);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.arena__icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.arena__icon[aria-pressed="true"] {
+  border-color: var(--champ);
+  box-shadow: 0 0 var(--space-3) color-mix(in srgb, var(--champ) 60%, transparent);
+}
+
+.arena__queue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.arena__queue .arena__aside {
+  flex-basis: 100%;
+}
+
+.arena__klepto {
+  gap: var(--space-2);
+}
+
+.arena__klepto img,
+.arena__klepto-mark {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  vertical-align: -4px;
+}
+
+.arena__klepto-mark {
+  margin-left: var(--space-1);
+}
+
+.arena__rooms {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.arena__room {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-1);
+}
+
+.arena__room-name {
+  font: var(--font-caption);
+}
+
+.arena__room-players {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.arena__room-player {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font: var(--font-small);
+}
+
+.arena__room-player > img:first-child {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+.arena__room-left {
+  color: var(--color-text-muted);
+  font: var(--font-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The match: the stage fills the viewport; the canvas scales by pixels. */
+.arena--match {
+  position: fixed;
+  inset: 0;
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+  background: var(--color-bg);
+}
+
+.arena__stage {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  user-select: none;
+}
+
+.arena__stage canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.arena__hud {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--gutter);
+  left: var(--gutter);
+  display: grid;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.arena__clock {
+  justify-self: center;
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--color-nav-bg);
+  color: var(--color-text);
+  font: var(--font-caption);
+  letter-spacing: 0.08em;
+}
+
+.arena__clock[data-sudden] {
+  color: var(--color-danger);
+}
+
+.arena__clock-value {
+  font: var(--font-score);
+  font-variant-numeric: tabular-nums;
+}
+
+.arena__scores {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.arena__score {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-left: 3px solid var(--champ);
+  border-radius: var(--radius-sm);
+  background: var(--color-nav-bg);
+  font: var(--font-small);
+}
+
+.arena__score[data-dead] {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.arena__score img:first-child {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+.arena__score-kills {
+  color: var(--color-gold);
+  font: var(--font-caption);
+}
+
+.arena__feed {
+  justify-self: center;
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-soft);
+  font: var(--font-small);
+  text-align: center;
+}
+
+.arena__watching {
+  justify-self: center;
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.arena__stop {
+  position: absolute;
+  bottom: var(--space-4);
+  left: var(--gutter);
+  background: var(--color-nav-bg);
+}
+
+/* The end: a card over the stage. */
+.arena__end {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  width: min(90vw, 480px);
+  padding: var(--space-6);
+  border: 1px solid color-mix(in srgb, var(--color-gold) var(--tint-bold), transparent);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-1);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.arena__end-title {
+  color: var(--color-gold);
+  font: var(--font-display-md);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arena__end {
+    animation: arena-end var(--duration-slow) var(--ease-out);
+  }
+}
+
+@keyframes arena-end {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.9);
+  }
+}

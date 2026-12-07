@@ -17,6 +17,10 @@ import './tavern.css'
 const DESKTOP = '(min-width: 768px) and (pointer: fine)'
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
 const FIRST_STOPS: readonly StopId[] = ['mouth', 'inside']
+// The room's walk (bar, floor, machine, table) is off until the character
+// models improve (the user, 2026-12-06): through the door, the system
+// window opens at once, as on a phone. The code stays for when it is on.
+const INTERIOR = false
 
 // Who is at each stop, to talk to; how many lines each has (talk.<who>.N).
 const COMPANY: Partial<Record<StopId, readonly Who[]>> = {
@@ -83,10 +87,10 @@ function Walk({ onFail, table }: { onFail: () => void; table: TableHandle }) {
           setStop(id)
           setMoving(false)
           setSaid(null)
-          if (id === 'table') {
+          if (id === 'table' || (id === 'inside' && !INTERIOR)) {
             writeFlag('walked', true)
             setTab('bets')
-            setSystemOpen(true)
+            if (id === 'table') setSystemOpen(true)
           }
         },
         onLost: onFail,
@@ -124,6 +128,7 @@ function Walk({ onFail, table }: { onFail: () => void; table: TableHandle }) {
       await world.current.robbery()
       setMoving(false)
     }
+    if (!INTERIOR) setSystemOpen(true)
   }
 
   const knock = async () => {
@@ -153,7 +158,7 @@ function Walk({ onFail, table }: { onFail: () => void; table: TableHandle }) {
     if (busy || !world.current) return
     if (stop === 'door') {
       if (door === 'closed') void knock()
-    } else if (stop === 'table') {
+    } else if (stop === 'table' || (stop === 'inside' && !INTERIOR)) {
       open('bets')
     } else if (world.current.walk(1)) {
       setMoving(true)
@@ -236,7 +241,9 @@ function Walk({ onFail, table }: { onFail: () => void; table: TableHandle }) {
   })
 
   const caption = door !== 'closed' ? t(`door.${door}`) : (said ?? t(`stops.${stop}`))
-  const company = door === 'closed' ? (COMPANY[stop] ?? []) : []
+  const company = door === 'closed' && INTERIOR ? (COMPANY[stop] ?? []) : []
+  // Inside with the room off: only the window's button, no walking.
+  const atTable = stop === 'table' || (stop === 'inside' && !INTERIOR)
 
   return (
     <main className="tavern">
@@ -251,7 +258,7 @@ function Walk({ onFail, table }: { onFail: () => void; table: TableHandle }) {
           {caption}
         </p>
         {(door === 'ask' || door === 'wrong') && <Slot wrong={door === 'wrong'} onAnswer={answer} />}
-        {(company.length > 0 || stop === 'machine') && (
+        {(company.length > 0 || (stop === 'machine' && INTERIOR)) && (
           <div className="tavern__talk" role="group" aria-label={t('talk.label')}>
             {company.map((who) => (
               <button key={who} className="btn btn--ghost btn--sm" type="button" disabled={busy} onClick={() => talk(who)}>
@@ -286,14 +293,16 @@ function Walk({ onFail, table }: { onFail: () => void; table: TableHandle }) {
           </div>
         )}
         <div className="tavern__actions">
-          <button className="btn btn--ghost btn--sm" type="button" onClick={back} disabled={busy || (door === 'closed' && FIRST_STOPS.includes(stop))}>
-            {t('walk.back')}
-          </button>
+          {!atTable && (
+            <button className="btn btn--ghost btn--sm" type="button" onClick={back} disabled={busy || (door === 'closed' && FIRST_STOPS.includes(stop))}>
+              {t('walk.back')}
+            </button>
+          )}
           {stop === 'door' ? (
             <button className="btn btn--primary btn--sm" type="button" onClick={forward} disabled={busy || door !== 'closed'}>
               {t('door.knock')}
             </button>
-          ) : stop === 'table' ? (
+          ) : atTable ? (
             <button className="btn btn--primary btn--sm" type="button" onClick={forward} disabled={busy}>
               {t('system.reopen')}
             </button>

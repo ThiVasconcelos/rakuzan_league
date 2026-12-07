@@ -20,7 +20,7 @@ func TestPlayers(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	handler := New(conn, slog.New(slog.DiscardHandler), auth.Config{}, nil, time.Time{}, nil)
+	handler := New(conn, slog.New(slog.DiscardHandler), auth.Config{}, nil, time.Time{}, nil, nil)
 	get := func(path string, wantStatus int, body any) {
 		t.Helper()
 		rec := httptest.NewRecorder()

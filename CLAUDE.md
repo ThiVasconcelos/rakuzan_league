@@ -57,6 +57,7 @@ Path-scoped rules in `.claude/rules/` load with the files they cover.
 - [docs/auth.md](docs/auth.md) — sign-in, sessions, roles, accounts API, CSRF rules.
 - [docs/deploy.md](docs/deploy.md) — VM, deploys, rollbacks, backups.
 - [docs/tavern.md](docs/tavern.md) — the betting satire.
+- [docs/arena.md](docs/arena.md) — Gnar Fu, the arena minigame.
 - [design-manual/README.md](design-manual/README.md) — visual rules and components.
 - [docs/style_guide/regex.md](docs/style_guide/regex.md) — regex guide.
 

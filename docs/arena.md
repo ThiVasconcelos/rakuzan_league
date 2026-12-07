@@ -1,0 +1,121 @@
+# Gnar Fu — the arena
+
+A multiplayer minigame inside the Kraken's tavern (docs/tavern.md), in
+the style of Boomerang Fu with League of Legends dressing: a few players
+in a small arena, one boomerang each, one hit eliminates. Decided by the
+user on 2026-12-06 ("vamos de arena"; "começar simples sem as skills
+únicas"; "apenas 1 mapa de início"). It costs Krakens, pays Krakens, and
+is never money (docs/tavern.md, the rules there apply).
+
+## Access
+
+- From the tavern's system window: a "Jogar Gnar Fu — Shubba!" button
+  under Garen's greeting leads to the arena page (the room's walk is off
+  for now, docs/tavern.md → The walk, so the window is where everything
+  is). Phones can watch, not play (no touch controls yet).
+- Route: `/beco-escuro-do-perigo/taverna-do-kraken/gnar-fu` (hidden like
+  the tavern, never in the nav). Lazy chunk `web/src/arena`.
+- Playing needs a signed-in participant (docs/tavern.md → Access): the
+  linked player's id and nickname are the identity in the room. Anyone
+  signed in may watch.
+
+## Rooms and queues
+
+- Up to `ARENA_ROOMS` rooms at once (10 on the 1 OCPU / 6 GB VM); a full
+  house refuses new queues with `arena_full`.
+- Milestone 1: queues of 2. Milestone 2 adds 3, 4 and "the first that
+  fits".
+- The lobby lists the running rooms (players, time left) with a Watch
+  button, and who is waiting in each queue (a Kleptomancy icon beside
+  those who staked).
+- **The queue is free and the winner gets 10 Krakens** from the house
+  (`bets.Rules.Arena.Prize`; the user, 2026-12-06: "para entrar na fila é
+  de graça, o vencedor ganha 10"). **Kleptomancy** (named after the rune,
+  its icon from Data Dragon's perk images): a player may queue with a
+  **stake of 25** (`KleptoStake`, taken when the match starts, never for
+  waiting); winning pays **50** (`KleptoPrize`) instead of 10, losing
+  loses the 25, a draw gives it back. The ledger rows are `arena_entry`
+  (−25, the stake) and `arena_pot` (+10 or +50 to the winner, +25 back on
+  a draw); the prizes are the house's, created (docs/tavern.md, Engine).
+  A player without 25 cannot queue with Kleptomancy (`broke`).
+- Every match is recorded in `arena_matches` (players, winner, what they
+  won, when).
+- A match lasts **60 s**: the last one alive wins; at the bell, the most
+  eliminations; a tie goes to **sudden death**, 15 s with a zone closing
+  in to half the arena (standing outside it kills; the walls stay); still
+  tied, a draw.
+- A player who disconnects stays in the match as a sitting duck for 5 s,
+  then is eliminated. A room whose players all left ends as a draw.
+
+## The game
+
+- Arena: one map for now — a 16 × 10 m rectangle with four pillars, in
+  the Summoner's Rift's palette, low-poly with pixel textures
+  (`NearestFilter`). Fixed isometric camera; no camera movement.
+- Everyone is the same: the champion picked in the lobby is the circular
+  icon on the billboard (Data Dragon's square cut round) and the
+  boomerang's colour. Same hitbox (radius 0.4 m), same speed (6 m/s), same
+  boomerang (radius 0.3 m, 14 m/s). Specials come in milestone 3,
+  power-ups in milestone 4.
+- Controls: WASD or arrows (8 directions), the mouse aims, left click
+  throws, right click or Space recalls the boomerang in a straight line,
+  Shift dashes (0.25 s, 2.5× speed, invulnerable, 2 s cooldown). Holding
+  the boomerang, a left click near someone is a **slash** (radius 1.2 m,
+  0.15 s): it eliminates and knocks projectiles back.
+- The boomerang flies 2.2 s out and comes back on its own, bouncing off
+  walls and pillars; it hits anyone but its owner, out or back; the owner
+  catches it on touch once it is coming back. One hit eliminates. A
+  dashing player is not hit.
+
+## Architecture
+
+- `internal/arena`: `sim.go` the deterministic 2D simulation (no network,
+  `go test` covers bounces, slash, dash, catches, the clock, sudden death),
+  `room.go` one goroutine per room with a 30 Hz ticker, `hub.go` rooms,
+  queues, the lobby and the money (through `bets.Engine`), `protocol.go`
+  the messages.
+- WebSocket: `github.com/coder/websocket` — Go 1.26's standard library has
+  no WebSocket (checked: `net/http` has none; `x/net/websocket` is frozen),
+  and the RFC 6455 framing, masking, pings and close handshake are not
+  worth hand-rolling. It is pure Go with no dependencies of its own.
+- `GET /api/arena/ws`: the session cookie identifies the user; the
+  `Origin` must be the site's. Messages are JSON, one object per frame.
+
+  Client → server:
+  | `type` | fields |
+  |---|---|
+  | `hello` | `{champion}` — the icon chosen |
+  | `queue` | `{size, klepto}` (2 in milestone 1) — join a queue, with Kleptomancy or not (the stake is taken when the match starts) |
+  | `leave` | leave the queue |
+  | `watch` | `{room}` — spectate |
+  | `input` | `{seq, move: [x, y], aim: [x, y], throw, recall, dash}` — held keys as -1/0/1 and buttons as booleans, sent at most 30×/s |
+
+  Server → client:
+  | `type` | fields |
+  |---|---|
+  | `lobby` | `{rooms: [{id, players: [{id, nickname, champion, klepto}], left, phase}], queues: [{size, waiting: [...]}], me, queued, money: {prize, kleptoStake, kleptoPrize}}` |
+  | `start` | `{room, players, watching, width, height, pillars}` — the match the client is in (or watches) |
+  | `state` | one per tick: `{t, left, phase, players: [{id, x, y, dir, alive, holding, dashing, kills}], boomerangs: [{owner, x, y, dir, returning}]}` |
+  | `event` | `{kind: kill|throw|catch|slash|end, ...}` |
+  | `end` | `{room, winner, won, draw}` |
+  | `error` | `{code}` — `arena_full`, `broke`, `not_participant`, `in_match`, `invalid_queue`, `room_not_found` |
+
+- The client renders at 60 FPS interpolating between the last two states
+  (one tick behind); its own player is predicted for movement only.
+- The database is touched twice per match: the stakes when it starts and
+  the prize when it ends (one transaction each, `bets.Engine.Charge` and
+  `Settle`). Everything else is memory.
+
+## Milestones
+
+1. Rooms (≤10), queues of 2, the prize and Kleptomancy, the 30 Hz loop with movement,
+   throw/recall, slash, dash, circular collisions and the clock; the page
+   with lobby, fixed-camera arena, icons, input and spectating.
+2. Queues of 3 and 4, and "the first that fits".
+3. The six champions' specials (Garen, Vel'Koz, Sivir, Teemo, Jinx,
+   Kai'Sa) as the user listed them.
+4. Power-ups (explosive, triple, speed, teleport, shield).
+
+Repo rules apply: standard library first (the one dependency is argued
+above), i18n pt-BR/en, the design manual, append-only migrations, no e2e
+for the tavern (the rules get Go tests).

@@ -342,5 +342,9 @@
   },
   "fallback": {
     "note": "The walk through the alley needs a desktop browser with WebGL. From here you go straight to the table."
+  },
+  "arena": {
+    "play": "Play Gnar Fu",
+    "shout": "Shubba!"
   }
 }

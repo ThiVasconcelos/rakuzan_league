@@ -35,6 +35,8 @@ const (
 	KindSlotLoss      Kind = "slot_loss"      // what a spin took (Teemo, Kai'Sa, Garen's tax, Sivir)
 	KindJackpot       Kind = "jackpot"        // the pool: fed by every spin, emptied by a hit; never the alley pot
 	KindTicket        Kind = "ticket"         // lucky tickets bought (the cost)
+	KindArenaEntry    Kind = "arena_entry"    // Gnar Fu: a Kleptomancy stake (docs/arena.md)
+	KindArenaPot      Kind = "arena_pot"      // Gnar Fu: the winner's prize, or a stake back on a draw
 )
 
 var (

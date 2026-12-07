@@ -226,7 +226,8 @@ func (f *fixture) flows(series int64, kind bets.Kind) map[string]int64 {
 func (f *fixture) checkConservation() {
 	f.t.Helper()
 	in := f.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind IN ('grant', 'alms', 'loan', 'slot_win')`)
-	spent := -f.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind IN ('slot_spin', 'slot_loss', 'ticket')`)
+	spent := -f.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind IN ('slot_spin', 'slot_loss', 'ticket', 'arena_entry')`)
+	in += f.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind = 'arena_pot'`)
 	repaid := -f.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind = 'loan_repayment'`)
 	open := f.scalar(`
 		SELECT COALESCE(SUM(b.stake), 0) FROM bets b

@@ -1,0 +1,62 @@
+{
+  "title": "Gnar Fu",
+  "shout": "Shubba!",
+  "tag": "Arena",
+  "back": "Back to the tavern",
+  "lead": "One arena, one boomerang each, one hit eliminates. Queuing is free; the last one standing wins {{prize}} Krakens.",
+  "gate": {
+    "signedOut": "Sign in with Discord to enter the arena.",
+    "watchOnly": "Your account is not linked to a league player: you can watch, not play.",
+    "desktop": "Playing needs a desktop with a mouse and keyboard. From here you watch.",
+    "offline": "The arena is off right now.",
+    "lost": "The connection to the arena dropped.",
+    "retry": "Reconnect"
+  },
+  "lobby": {
+    "champion": "Your icon",
+    "queue": "Queue of {{size}}",
+    "join": "Join the queue",
+    "klepto": "Kleptomancy: {{stake}} for {{prize}}",
+    "kleptoHint": "Kleptomancy, like the rune: you stake {{stake}} Krakens on entry. Win and take {{prize}}; lose and lose the {{stake}}. Without it, a win pays {{free}}.",
+    "leave": "Leave the queue",
+    "waiting_zero": "Nobody waiting.",
+    "waiting_one": "{{count}} waiting: {{names}}.",
+    "waiting_other": "{{count}} waiting: {{names}}.",
+    "youWait": "You are in the queue. The match starts when it fills.",
+    "rooms": "Rooms running",
+    "noRooms": "No match right now.",
+    "room": "Room {{id}}",
+    "left": "{{s}} s",
+    "sudden": "sudden death",
+    "watch": "Watch",
+    "stopWatching": "Stop watching",
+    "controls": "Controls",
+    "controlsList": "WASD or arrows move. The mouse aims. Left click throws (or slashes, when someone is close). Right click or Space recalls the boomerang. Shift dashes (invulnerable for an instant)."
+  },
+  "match": {
+    "left": "{{s}}",
+    "sudden": "SUDDEN DEATH",
+    "kills": "{{n}} kills",
+    "dead": "Eliminated",
+    "watching": "Watching room {{id}}",
+    "you": "you",
+    "win": "{{name}} won {{n}} Krakens!",
+    "youWin": "You won {{n}} Krakens!",
+    "draw": "A draw. Nobody wins anything; Kleptomancy gives the stake back.",
+    "again": "Back to the lobby",
+    "events": {
+      "kill": "{{by}} eliminated {{name}}",
+      "zone": "{{name}} stood outside the zone",
+      "sudden": "Sudden death! The zone is closing."
+    }
+  },
+  "errors": {
+    "arena_full": "Every room is full. Try again in a bit.",
+    "broke": "You do not have {{stake}} Krakens for Kleptomancy.",
+    "not_participant": "Only league players play; you can watch.",
+    "in_match": "You are already in a match or a queue.",
+    "invalid_queue": "No such queue.",
+    "room_not_found": "That room is over.",
+    "internal": "The arena broke. Try again."
+  }
+}

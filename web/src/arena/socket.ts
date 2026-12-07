@@ -1,0 +1,146 @@
+// Gnar Fu's socket (docs/arena.md, Architecture): one WebSocket to
+// /api/arena/ws, JSON frames both ways, the messages typed here. The page
+// owns the connection; this module only speaks the protocol.
+
+export type Phase = 'play' | 'sudden' | 'over'
+
+export interface Seat {
+  id: number
+  nickname: string
+  champion: string
+  klepto: boolean
+}
+
+export interface RoomInfo {
+  id: number
+  players: Seat[]
+  left: number
+  phase: Phase
+}
+
+export interface Money {
+  prize: number
+  kleptoStake: number
+  kleptoPrize: number
+}
+
+export interface LobbyMsg {
+  type: 'lobby'
+  rooms: RoomInfo[]
+  queues: { size: number; waiting: Seat[] }[]
+  me?: Seat
+  queued: number
+  money: Money
+}
+
+export interface Pillar {
+  X: number
+  Y: number
+  W: number
+  H: number
+}
+
+export interface StartMsg {
+  type: 'start'
+  room: number
+  players: Seat[]
+  watching: boolean
+  width: number
+  height: number
+  pillars: Pillar[]
+}
+
+export interface PlayerState {
+  id: number
+  x: number
+  y: number
+  dir: number
+  alive: boolean
+  holding: boolean
+  dashing: boolean
+  slash: boolean
+  kills: number
+}
+
+export interface BoomState {
+  owner: number
+  x: number
+  y: number
+  returning: boolean
+}
+
+export interface ArenaEvent {
+  kind: 'kill' | 'throw' | 'catch' | 'slash' | 'bounce' | 'sudden' | 'end'
+  player?: number
+  by?: number
+}
+
+export interface StateMsg {
+  type: 'state'
+  t: number
+  left: number
+  phase: Phase
+  halfW: number
+  halfH: number
+  players: PlayerState[]
+  boomerangs: BoomState[]
+  events?: ArenaEvent[]
+}
+
+export interface EndMsg {
+  type: 'end'
+  room: number
+  winner: number
+  won: number
+  draw: boolean
+}
+
+export interface ErrorMsg {
+  type: 'error'
+  code: string
+}
+
+export type ServerMsg = LobbyMsg | StartMsg | StateMsg | EndMsg | ErrorMsg
+
+export interface InputMsg {
+  type: 'input'
+  seq: number
+  move: [number, number]
+  aim: [number, number]
+  throw?: boolean
+  recall?: boolean
+  dash?: boolean
+}
+
+export type ClientMsg =
+  | { type: 'hello'; champion: string }
+  | { type: 'queue'; size: number; klepto: boolean }
+  | { type: 'leave' }
+  | { type: 'watch'; room: number }
+  | InputMsg
+
+export const ERROR_CODES = ['arena_full', 'broke', 'not_participant', 'in_match', 'invalid_queue', 'room_not_found', 'internal'] as const
+export type ErrorCode = (typeof ERROR_CODES)[number]
+
+export const errorCode = (code: string): ErrorCode => ERROR_CODES.find((c) => c === code) ?? 'internal'
+
+// Opens the socket; the handlers run on the page. The caller closes it.
+export function connect(handlers: { onMessage: (m: ServerMsg) => void; onClose: (clean: boolean) => void }): WebSocket {
+  const url = new URL('/api/arena/ws', location.href)
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+  const ws = new WebSocket(url)
+  ws.onmessage = (event) => {
+    try {
+      handlers.onMessage(JSON.parse(String(event.data)) as ServerMsg)
+    } catch {
+      // A frame that is not JSON is dropped.
+    }
+  }
+  ws.onclose = (event) => handlers.onClose(event.code === 1000)
+  ws.onerror = () => {}
+  return ws
+}
+
+export function send(ws: WebSocket | null, m: ClientMsg) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m))
+}

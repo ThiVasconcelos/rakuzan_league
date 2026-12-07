@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/accounts"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/arena"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/auth"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/bets"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/ingest"
@@ -41,6 +42,7 @@ type server struct {
 	refreshes  refreshGuard        // one admin refresh at a time, a cooldown per player (admin.go)
 	bets       *bets.Engine        // the tavern
 	tournament *tournament.Service // tournament codes and test games
+	arena      *arena.Hub          // Gnar Fu's rooms; nil: no arena (tests without one)
 }
 
 // New returns the API handler. Discord sign-in is on when signIn has a
@@ -49,8 +51,9 @@ type server struct {
 // client. tourney runs the tournament codes and test games; nil: codes
 // off, test games without matches.
 func New(db *sql.DB, log *slog.Logger, signIn auth.Config, client *riot.Client, rankedSince time.Time,
-	tourney *tournament.Service) http.Handler {
+	tourney *tournament.Service, hub *arena.Hub) http.Handler {
 	s := newServer(db, log, signIn)
+	s.arena = hub
 	if client != nil {
 		s.accounts = accounts.New(db, client)
 		s.ingest = ingest.New(db, client, log, rankedSince)
@@ -90,6 +93,7 @@ func newServer(db *sql.DB, log *slog.Logger, signIn auth.Config) *server {
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.health)
+	s.arenaRoutes(mux) // arena.go
 	mux.HandleFunc("GET /api/season", s.season)
 	mux.HandleFunc("GET /api/players/{id}/card", s.playerCard)    // cards.go
 	mux.HandleFunc("GET /api/auth/discord/login", s.discordLogin) // auth.go

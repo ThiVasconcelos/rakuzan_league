@@ -1,0 +1,199 @@
+package arena
+
+import (
+	"math"
+	"testing"
+)
+
+func steps(s *Sim, n int) {
+	for i := 0; i < n; i++ {
+		s.Step()
+	}
+}
+
+func has(s *Sim, kind string) bool {
+	for _, e := range s.Events {
+		if e.Kind == kind {
+			return true
+		}
+	}
+	return false
+}
+
+// A throw across open ground hits and eliminates; the thrower wins.
+func TestThrowKills(t *testing.T) {
+	s := New([]int64{1, 2})
+	a, b := s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y = -3, 0, 3, 0
+	s.SetInput(1, Input{AimX: 1, Throw: true})
+	s.Step()
+	if a.Holding || len(s.Boomerangs) != 1 || !has(s, "throw") {
+		t.Fatalf("after the throw: holding %v, boomerangs %d, events %v", a.Holding, len(s.Boomerangs), s.Events)
+	}
+	for i := 0; i < 60 && s.Phase != PhaseOver; i++ {
+		s.Step()
+	}
+	if b.Alive || s.Winner != 1 || a.Kills != 1 {
+		t.Errorf("target alive %v, winner %d, kills %d", b.Alive, s.Winner, a.Kills)
+	}
+}
+
+// The boomerang bounces off the wall and comes back on its own; the
+// owner catches it.
+func TestBounceAndCatch(t *testing.T) {
+	s := New([]int64{1, 2})
+	a := s.Players[0]
+	a.X, a.Y = 0, 0
+	s.Players[1].X, s.Players[1].Y = 0, -4 // out of the way
+	s.SetInput(1, Input{AimX: 0, AimY: 1, Throw: true})
+	s.Step()
+	bounced, caught := false, false
+	for i := 0; i < 120; i++ {
+		s.Step()
+		if has(s, "bounce") {
+			bounced = true
+		}
+		if has(s, "catch") {
+			caught = true
+			break
+		}
+	}
+	if !bounced || !caught || !a.Holding || len(s.Boomerangs) != 0 {
+		t.Errorf("bounced %v, caught %v, holding %v, boomerangs %d", bounced, caught, a.Holding, len(s.Boomerangs))
+	}
+}
+
+// Recall turns the boomerang back at once.
+func TestRecall(t *testing.T) {
+	s := New([]int64{1, 2})
+	s.Players[0].X, s.Players[0].Y = -6, 0
+	s.Players[1].X, s.Players[1].Y = 0, -4
+	s.SetInput(1, Input{AimX: 1, Throw: true})
+	steps(s, 5)
+	s.SetInput(1, Input{Recall: true})
+	s.Step()
+	if !s.Boomerangs[0].Returning || s.Boomerangs[0].VX >= 0 {
+		t.Errorf("after recall: returning %v, vx %.1f", s.Boomerangs[0].Returning, s.Boomerangs[0].VX)
+	}
+}
+
+// Holding the boomerang, a click near an enemy is a slash that kills.
+func TestSlash(t *testing.T) {
+	s := New([]int64{1, 2})
+	a, b := s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y = 0, 0, 1.2, 0
+	s.SetInput(1, Input{AimX: 1, Throw: true})
+	s.Step()
+	if b.Alive || !a.Holding || !has(s, "slash") || len(s.Boomerangs) != 0 {
+		t.Errorf("slash: target alive %v, holding %v, events %v, boomerangs %d", b.Alive, a.Holding, s.Events, len(s.Boomerangs))
+	}
+}
+
+// A slash knocks an incoming boomerang back the way it came.
+func TestSlashParries(t *testing.T) {
+	s := New([]int64{1, 2})
+	a, b := s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y = -4, 0, 4, 0
+	s.SetInput(2, Input{AimX: -1, Throw: true})
+	s.Step()
+	// Wait until the boomerang is within slash reach of a, then slash.
+	for i := 0; i < 60; i++ {
+		bm := s.Boomerangs[0]
+		if math.Hypot(bm.X-a.X, bm.Y-a.Y) <= SlashRadius+BoomRadius {
+			break
+		}
+		s.Step()
+	}
+	s.SetInput(1, Input{AimX: 1, Throw: true})
+	s.Step()
+	if !a.Alive || !has(s, "slash") || s.Boomerangs[0].VX <= 0 {
+		t.Errorf("parry: alive %v, events %v, vx %.1f", a.Alive, s.Events, s.Boomerangs[0].VX)
+	}
+}
+
+// Dashing through a boomerang: invulnerable, and the dash moves faster.
+func TestDash(t *testing.T) {
+	s := New([]int64{1, 2})
+	a, b := s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y = -2, 0, 4, 0
+	s.SetInput(2, Input{AimX: -1, Throw: true})
+	s.Step()
+	for i := 0; i < 60; i++ {
+		bm := s.Boomerangs[0]
+		if bm.X-a.X < 1.6 { // the next step would not hit yet (0.47 m a tick, 0.7 m to touch)
+			break
+		}
+		s.Step()
+	}
+	before := a.X
+	s.SetInput(1, Input{MoveX: 1, Dash: true})
+	s.Step()
+	if a.X-before < PlayerSpeed*Tick*2 {
+		t.Errorf("dash moved %.2f, want more than a run's %.2f", a.X-before, PlayerSpeed*Tick)
+	}
+	for i := 0; i < 6; i++ {
+		s.SetInput(1, Input{MoveX: 1})
+		s.Step()
+	}
+	if !a.Alive {
+		t.Errorf("the dash should pass through the boomerang")
+	}
+	if a.cooldown <= 0 {
+		t.Errorf("no cooldown after the dash")
+	}
+}
+
+// Nobody dies: at the bell the most kills wins; with no kills, sudden
+// death closes the walls, and whoever stands outside dies.
+func TestClockAndSuddenDeath(t *testing.T) {
+	s := New([]int64{1, 2})
+	s.Players[0].X, s.Players[0].Y = -7, 0
+	s.Players[1].X, s.Players[1].Y = 0, 0
+	n := int(MatchTime/Tick) + 1
+	steps(s, n)
+	if s.Phase != PhaseSudden {
+		t.Fatalf("phase after the bell = %s, want sudden death", s.Phase)
+	}
+	// The player by the wall stands still and dies as the zone closes in;
+	// the one in the middle wins.
+	for i := 0; i < int(SuddenTime/Tick)+2 && s.Phase != PhaseOver; i++ {
+		s.Step()
+	}
+	if s.Phase != PhaseOver || s.Winner != 2 {
+		t.Errorf("after sudden death: phase %s, winner %d; want player 2", s.Phase, s.Winner)
+	}
+}
+
+// Both in the middle, no kills: sudden death ends in a draw.
+func TestDraw(t *testing.T) {
+	s := New([]int64{1, 2})
+	s.Players[0].X, s.Players[0].Y = -1, 0
+	s.Players[1].X, s.Players[1].Y = 1, 0
+	steps(s, int((MatchTime+SuddenTime)/Tick)+3)
+	if s.Phase != PhaseOver || !s.Draw || s.Winner != 0 {
+		t.Errorf("phase %s, draw %v, winner %d; want a draw", s.Phase, s.Draw, s.Winner)
+	}
+}
+
+// Walls and pillars keep players inside and out.
+func TestCollisions(t *testing.T) {
+	s := New([]int64{1, 2})
+	a := s.Players[0]
+	a.X, a.Y = -6, 2.2
+	for i := 0; i < 60; i++ {
+		s.SetInput(1, Input{MoveX: 1})
+		s.Step()
+	}
+	// Running right along y = 2.2 stops at the first pillar's face.
+	if a.X > -4-0.6-PlayerRadius+0.01 {
+		t.Errorf("walked into the pillar: x = %.2f", a.X)
+	}
+	a.X, a.Y = 7, 4
+	for i := 0; i < 30; i++ {
+		s.SetInput(1, Input{MoveX: 1, MoveY: 1})
+		s.Step()
+	}
+	if a.X > Width/2-PlayerRadius+1e-9 || a.Y > Height/2-PlayerRadius+1e-9 {
+		t.Errorf("left the arena: %.2f, %.2f", a.X, a.Y)
+	}
+}

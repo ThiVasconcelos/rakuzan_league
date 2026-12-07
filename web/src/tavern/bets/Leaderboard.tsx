@@ -49,6 +49,7 @@ export function Leaderboard({ table }: { table: Table }) {
                       </span>
                     )}
                     {row.playerId === mine && <span className="chip chip--accent">{t('rich.you')}</span>}
+                    {row.balance === 0 && <span className="chip chip--warning">{t('wallet.broke')}</span>}
                   </span>
                 </th>
                 <td className="bet-rich__balance">{n(row.balance)}</td>

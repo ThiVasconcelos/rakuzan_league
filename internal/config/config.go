@@ -23,6 +23,7 @@ type Config struct {
 	IngestInterval time.Duration       // between serve's Riot collection passes; 0: none
 	Tournament     riot.TournamentMode // tournament codes; off without RiotAPIKey too
 	Auth           auth.Config         // Discord sign-in; off without a client ID
+	ArenaRooms     int                 // Gnar Fu rooms at once; 0 turns the arena off
 }
 
 // Load reads .env when present — without overriding variables already set —
@@ -55,6 +56,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	rooms, err := strconv.Atoi(getenv("ARENA_ROOMS", "10"))
+	if err != nil || rooms < 0 {
+		return Config{}, fmt.Errorf("ARENA_ROOMS %q: want a whole number", getenv("ARENA_ROOMS", "10"))
+	}
 	return Config{
 		HTTPAddr:       getenv("HTTP_ADDR", "127.0.0.1:8080"),
 		DatabasePath:   getenv("DATABASE_PATH", "data/league.db"),
@@ -63,6 +68,7 @@ func Load() (Config, error) {
 		IngestInterval: interval,
 		Tournament:     tournament,
 		Auth:           signIn,
+		ArenaRooms:     rooms,
 	}, nil
 }
 

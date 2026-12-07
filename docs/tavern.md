@@ -60,6 +60,12 @@ Movement is point to point (click or arrow keys), not free WASD.
    - Samira — hands out alms to the broke;
    - Sivir — steals from those who did not bet;
    - Garen at the table.
+   **The room's walk is off for now** (the user, 2026-12-06: "tirar o
+   interior da taverna e fazer só a UI… desativar por enquanto que não
+   melhoramos os modelos"): `INTERIOR = false` in `Tavern.tsx` — through
+   the door, Sivir's robbery plays if due, then the system window opens
+   at once, as on a phone; the walk's stops, company and cabinet stay in
+   the code for when the models improve. What follows describes them.
    Each stop has **company to talk to** (the user, 2026-12-06: better flow
    and choices inside the bar, no free movement): a "Talk to X" button per
    regular shows one of their lines (random, `talk.<who>.N`) and the model

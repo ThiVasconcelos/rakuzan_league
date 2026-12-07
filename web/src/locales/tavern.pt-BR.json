@@ -342,5 +342,9 @@
   },
   "fallback": {
     "note": "A caminhada pelo beco é só no computador, com WebGL. Daqui você vai direto para a mesa."
+  },
+  "arena": {
+    "play": "Jogar Gnar Fu",
+    "shout": "Shubba!"
   }
 }

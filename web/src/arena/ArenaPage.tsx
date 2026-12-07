@@ -1,0 +1,518 @@
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
+import { DiscordMark } from '../auth/DiscordMark'
+import { rememberSignInPage, SIGN_IN_URL, useMe } from '../auth/useMe'
+import { formatNumber } from '../format'
+import { championIcon } from '../players/card'
+import { TAVERN_PATH } from '../routes'
+import { ArenaScene, champColor } from './scene'
+import {
+  type ArenaEvent,
+  connect,
+  type EndMsg,
+  errorCode,
+  type ErrorCode,
+  type LobbyMsg,
+  send,
+  type ServerMsg,
+  type StartMsg,
+  type StateMsg,
+} from './socket'
+import './arena.css'
+
+// Gnar Fu (docs/arena.md): the lobby (your icon, the queue, the rooms to
+// watch), then the match — the scene with a HUD over it — and the end.
+
+const CHAMPIONS = ['Garen', 'Velkoz', 'Sivir', 'Teemo', 'Jinx', 'Kaisa'] as const
+const DESKTOP = '(min-width: 768px) and (pointer: fine)'
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
+const KLEPTO_ICON = 'https://ddragon.leagueoflegends.com/cdn/img/perk-images/Styles/Inspiration/Kleptomancy/Kleptomancy.png'
+const INPUT_HZ = 30
+
+function useMedia(query: string) {
+  return useSyncExternalStore(
+    (onChange) => {
+      const media = matchMedia(query)
+      media.addEventListener('change', onChange)
+      return () => media.removeEventListener('change', onChange)
+    },
+    () => matchMedia(query).matches,
+  )
+}
+
+type Screen =
+  | { kind: 'connecting' }
+  | { kind: 'lost' }
+  | { kind: 'lobby'; lobby: LobbyMsg }
+  | { kind: 'match'; start: StartMsg; lobby: LobbyMsg | null }
+  | { kind: 'end'; start: StartMsg; end: EndMsg; lobby: LobbyMsg | null }
+
+export default function ArenaPage() {
+  const { t } = useTranslation('arena')
+  const [me] = useMe()
+  if (me.status === 'loading') return <Shell>{null}</Shell>
+  if (me.status === 'signedOut')
+    return (
+      <Shell>
+        <div className="arena__gate">
+          <p>{t('gate.signedOut')}</p>
+          <a className="btn btn--primary" href={SIGN_IN_URL} onClick={rememberSignInPage}>
+            <DiscordMark />
+            {t('signIn', { ns: 'auth' })}
+          </a>
+        </div>
+      </Shell>
+    )
+  return <Arena />
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation('arena')
+  return (
+    <main className="arena">
+      <header className="arena__head">
+        <p className="arena__tag">{t('tag')}</p>
+        <h1 className="arena__title">
+          {t('title')} <span className="arena__shout">{t('shout')}</span>
+        </h1>
+        <Link className="btn btn--ghost btn--sm arena__back" to={TAVERN_PATH}>
+          {t('back')}
+        </Link>
+      </header>
+      {children}
+    </main>
+  )
+}
+
+function Arena() {
+  const { t, i18n } = useTranslation('arena')
+  const n = (value: number) => formatNumber(value, i18n.language)
+  const desktop = useMedia(DESKTOP)
+  const motion = !useMedia(REDUCED_MOTION)
+  const ws = useRef<WebSocket | null>(null)
+  const [screen, setScreen] = useState<Screen>({ kind: 'connecting' })
+  const [error, setError] = useState<ErrorCode | null>(null)
+  const [champion, setChampion] = useState<string>(() => {
+    try {
+      return localStorage.getItem('arena.champion') ?? CHAMPIONS[0]
+    } catch {
+      return CHAMPIONS[0]
+    }
+  })
+  const [attempt, setAttempt] = useState(0)
+  const lobbyRef = useRef<LobbyMsg | null>(null)
+  const sceneRef = useRef<ArenaScene | null>(null)
+  const [state, setState] = useState<StateMsg | null>(null)
+  const [feed, setFeed] = useState<string[]>([])
+  const names = useRef(new Map<number, string>())
+
+  // A feed line for an event, by the players' names.
+  const line = useCallback(
+    (e: ArenaEvent): string => {
+      const name = (id?: number) => (id ? (names.current.get(id) ?? '') : '')
+      switch (e.kind) {
+        case 'kill':
+          return e.by ? t('match.events.kill', { by: name(e.by), name: name(e.player) }) : t('match.events.zone', { name: name(e.player) })
+        case 'sudden':
+          return t('match.events.sudden')
+        default:
+          return ''
+      }
+    },
+    [t],
+  )
+
+  // The socket lives as long as the page; a drop shows the lost screen.
+  useEffect(() => {
+    const socket = connect({
+      onMessage: (m: ServerMsg) => {
+        switch (m.type) {
+          case 'lobby':
+            lobbyRef.current = m
+            setScreen((s) => (s.kind === 'match' || s.kind === 'end' ? { ...s, lobby: m } : { kind: 'lobby', lobby: m }))
+            break
+          case 'start':
+            names.current = new Map(m.players.map((p) => [p.id, p.nickname]))
+            setFeed([])
+            setState(null)
+            setScreen({ kind: 'match', start: m, lobby: lobbyRef.current })
+            break
+          case 'state':
+            sceneRef.current?.push(m)
+            setState(m)
+            if (m.events) setFeed((f) => [...m.events!.map((e) => line(e)).filter(Boolean), ...f].slice(0, 4))
+            break
+          case 'end':
+            setScreen((s) => (s.kind === 'match' ? { kind: 'end', start: s.start, end: m, lobby: s.lobby } : s))
+            break
+          case 'error':
+            setError(errorCode(m.code))
+            break
+        }
+      },
+      onClose: () => setScreen({ kind: 'lost' }),
+    })
+    socket.onopen = () => send(socket, { type: 'hello', champion })
+    ws.current = socket
+    return () => {
+      ws.current = null
+      socket.close(1000)
+    }
+    // The champion is sent on open; changes go through pickChampion.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt, line])
+
+  const retry = () => {
+    setScreen({ kind: 'connecting' })
+    setAttempt((a) => a + 1)
+  }
+
+  const pickChampion = (c: string) => {
+    setChampion(c)
+    try {
+      localStorage.setItem('arena.champion', c)
+    } catch {
+      // Not remembered; it only lasts this visit.
+    }
+    send(ws.current, { type: 'hello', champion: c })
+  }
+
+  const queue = (klepto: boolean) => {
+    setError(null)
+    send(ws.current, { type: 'queue', size: 2, klepto })
+  }
+  const leave = () => send(ws.current, { type: 'leave' })
+  const watch = (room: number) => {
+    setError(null)
+    send(ws.current, { type: 'watch', room })
+  }
+  const backToLobby = () => {
+    send(ws.current, { type: 'leave' })
+    const lobby = lobbyRef.current
+    setScreen(lobby ? { kind: 'lobby', lobby } : { kind: 'connecting' })
+  }
+
+  if (screen.kind === 'connecting')
+    return (
+      <Shell>
+        <p className="status-screen" role="status">
+          {t('gate.offline')}
+        </p>
+      </Shell>
+    )
+  if (screen.kind === 'lost')
+    return (
+      <Shell>
+        <div className="arena__gate">
+          <p role="alert">{t('gate.lost')}</p>
+          <button className="btn btn--primary" type="button" onClick={retry}>
+            {t('gate.retry')}
+          </button>
+        </div>
+      </Shell>
+    )
+  if (screen.kind === 'lobby')
+    return (
+      <Shell>
+        <Lobby
+          lobby={screen.lobby}
+          champion={champion}
+          desktop={desktop}
+          error={error}
+          onChampion={pickChampion}
+          onQueue={queue}
+          onLeave={leave}
+          onWatch={watch}
+        />
+      </Shell>
+    )
+
+  const start = screen.start
+  const mine = screen.lobby?.me?.id
+  const playing = !start.watching && mine !== undefined && start.players.some((p) => p.id === mine)
+  return (
+    <main className="arena arena--match">
+      <Match
+        start={start}
+        state={state}
+        motion={motion}
+        playing={playing && desktop}
+        mine={mine}
+        feed={feed}
+        sceneRef={sceneRef}
+        sendInput={(m) => send(ws.current, m)}
+        n={n}
+      />
+      {screen.kind === 'end' && (
+        <div className="arena__end" role="dialog" aria-labelledby="arena-end-title">
+          <h2 id="arena-end-title" className="arena__end-title">
+            {screen.end.draw
+              ? t('match.draw')
+              : screen.end.winner === mine
+                ? t('match.youWin', { n: n(screen.end.won) })
+                : t('match.win', { name: start.players.find((p) => p.id === screen.end.winner)?.nickname ?? '', n: n(screen.end.won) })}
+          </h2>
+          <button className="btn btn--primary" type="button" onClick={backToLobby}>
+            {t('match.again')}
+          </button>
+        </div>
+      )}
+      {start.watching && (
+        <button className="btn btn--ghost btn--sm arena__stop" type="button" onClick={backToLobby}>
+          {t('lobby.stopWatching')}
+        </button>
+      )}
+    </main>
+  )
+}
+
+interface LobbyProps {
+  lobby: LobbyMsg
+  champion: string
+  desktop: boolean
+  error: ErrorCode | null
+  onChampion: (c: string) => void
+  onQueue: (klepto: boolean) => void
+  onLeave: () => void
+  onWatch: (room: number) => void
+}
+
+function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, onWatch }: LobbyProps) {
+  const { t, i18n } = useTranslation('arena')
+  const n = (value: number) => formatNumber(value, i18n.language)
+  const canPlay = !!lobby.me && desktop
+  const queue = lobby.queues[0]
+  const waiting = queue?.waiting ?? []
+  return (
+    <div className="arena__lobby">
+      <p className="arena__lead">{t('lead', { prize: n(lobby.money.prize) })}</p>
+      {!lobby.me && <p className="notice notice--warning">{t('gate.watchOnly')}</p>}
+      {lobby.me && !desktop && <p className="notice notice--warning">{t('gate.desktop')}</p>}
+
+      {canPlay && (
+        <section className="arena__section" aria-labelledby="arena-icon-title">
+          <h2 id="arena-icon-title" className="arena__section-title">
+            {t('lobby.champion')}
+          </h2>
+          <div className="arena__icons" role="group" aria-label={t('lobby.champion')}>
+            {CHAMPIONS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                className="arena__icon"
+                aria-pressed={champion === c}
+                style={{ '--champ': champColor(c) } as React.CSSProperties}
+                onClick={() => onChampion(c)}
+                aria-label={c}
+              >
+                <img src={championIcon(c)} alt="" loading="lazy" />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="arena__section" aria-labelledby="arena-queue-title">
+        <h2 id="arena-queue-title" className="arena__section-title">
+          {t('lobby.queue', { size: queue?.size ?? 2 })}
+        </h2>
+        <p className="arena__aside">
+          {t('lobby.waiting', { count: waiting.length, names: waiting.map((w) => w.nickname + (w.klepto ? ' ✦' : '')).join(', ') })}
+        </p>
+        {canPlay &&
+          (lobby.queued ? (
+            <>
+              <p className="arena__aside">{t('lobby.youWait')}</p>
+              <button className="btn btn--ghost btn--sm" type="button" onClick={onLeave}>
+                {t('lobby.leave')}
+              </button>
+            </>
+          ) : (
+            <div className="arena__queue">
+              <button className="btn btn--primary" type="button" onClick={() => onQueue(false)}>
+                {t('lobby.join')}
+              </button>
+              <button className="btn btn--ghost arena__klepto" type="button" onClick={() => onQueue(true)}>
+                <img src={KLEPTO_ICON} alt="" />
+                {t('lobby.klepto', { stake: n(lobby.money.kleptoStake), prize: n(lobby.money.kleptoPrize) })}
+              </button>
+              <p className="arena__aside">{t('lobby.kleptoHint', { stake: n(lobby.money.kleptoStake), prize: n(lobby.money.kleptoPrize), free: n(lobby.money.prize) })}</p>
+            </div>
+          ))}
+        {error && (
+          <p className="panel-status panel-status--error" role="alert">
+            {t(`errors.${error}`, { stake: n(lobby.money.kleptoStake) })}
+          </p>
+        )}
+      </section>
+
+      <section className="arena__section" aria-labelledby="arena-rooms-title">
+        <h2 id="arena-rooms-title" className="arena__section-title">
+          {t('lobby.rooms')}
+        </h2>
+        {lobby.rooms.length === 0 ? (
+          <p className="arena__aside">{t('lobby.noRooms')}</p>
+        ) : (
+          <ul className="arena__rooms">
+            {lobby.rooms.map((room) => (
+              <li key={room.id} className="arena__room">
+                <span className="arena__room-name">{t('lobby.room', { id: room.id })}</span>
+                <span className="arena__room-players">
+                  {room.players.map((p) => (
+                    <span key={p.id} className="arena__room-player">
+                      <img src={championIcon(p.champion)} alt="" />
+                      {p.nickname}
+                      {p.klepto && <img className="arena__klepto-mark" src={KLEPTO_ICON} alt="Kleptomancy" />}
+                    </span>
+                  ))}
+                </span>
+                <span className="arena__room-left">{room.phase === 'sudden' ? t('lobby.sudden') : t('lobby.left', { s: room.left })}</span>
+                <button className="btn btn--ghost btn--sm" type="button" onClick={() => onWatch(room.id)}>
+                  {t('lobby.watch')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="arena__section" aria-labelledby="arena-controls-title">
+        <h2 id="arena-controls-title" className="arena__section-title">
+          {t('lobby.controls')}
+        </h2>
+        <p className="arena__aside">{t('lobby.controlsList')}</p>
+      </section>
+    </div>
+  )
+}
+
+interface MatchProps {
+  start: StartMsg
+  state: StateMsg | null
+  motion: boolean
+  playing: boolean
+  mine: number | undefined
+  feed: string[]
+  sceneRef: React.MutableRefObject<ArenaScene | null>
+  sendInput: (m: { type: 'input'; seq: number; move: [number, number]; aim: [number, number]; throw?: boolean; recall?: boolean; dash?: boolean }) => void
+  n: (v: number) => string
+}
+
+// The scene and the HUD; the input loop runs here while playing.
+function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput, n }: MatchProps) {
+  const { t } = useTranslation('arena')
+  const host = useRef<HTMLDivElement>(null)
+  const keys = useRef(new Set<string>())
+  const aim = useRef<[number, number]>([1, 0])
+  const pressed = useRef({ throw: false, recall: false, dash: false })
+
+  useEffect(() => {
+    if (!host.current) return
+    let scene: ArenaScene
+    try {
+      scene = new ArenaScene(host.current, start, motion)
+    } catch (err) {
+      console.error(err)
+      return
+    }
+    sceneRef.current = scene
+    return () => {
+      scene.dispose()
+      sceneRef.current = null
+    }
+  }, [start, motion, sceneRef])
+
+  // Input: keys held, the mouse aiming from the player's position, the
+  // buttons as presses; sent 30 times a second while playing.
+  const onPointer = useCallback(
+    (event: React.PointerEvent) => {
+      const scene = sceneRef.current
+      if (!scene || mine === undefined) return
+      const at = scene.pick(event.clientX, event.clientY)
+      const me = scene.positionOf(mine)
+      if (at && me) aim.current = [at[0] - me[0], at[1] - me[1]]
+    },
+    [sceneRef, mine],
+  )
+  useEffect(() => {
+    if (!playing) return
+    const down = (e: KeyboardEvent) => {
+      if (e.repeat) return
+      keys.current.add(e.key.toLowerCase())
+      if (e.key === ' ') {
+        pressed.current.recall = true
+        e.preventDefault()
+      }
+      if (e.key === 'Shift') pressed.current.dash = true
+    }
+    const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase())
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    let seq = 0
+    const timer = window.setInterval(() => {
+      const k = keys.current
+      const move: [number, number] = [
+        (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0),
+        (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0),
+      ]
+      const p = pressed.current
+      sendInput({ type: 'input', seq: ++seq, move, aim: aim.current, throw: p.throw || undefined, recall: p.recall || undefined, dash: p.dash || undefined })
+      pressed.current = { throw: false, recall: false, dash: false }
+    }, 1000 / INPUT_HZ)
+    return () => {
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+      window.clearInterval(timer)
+    }
+  }, [playing, sendInput])
+
+  const me = state?.players.find((p) => p.id === mine)
+  const left = Math.ceil(state?.left ?? 60)
+  return (
+    <div
+      className="arena__stage"
+      ref={host}
+      onPointerMove={onPointer}
+      onPointerDown={(e) => {
+        if (!playing) return
+        onPointer(e)
+        if (e.button === 0) pressed.current.throw = true
+        if (e.button === 2) pressed.current.recall = true
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <div className="arena__hud" aria-live="polite">
+        <div className="arena__clock" data-sudden={state?.phase === 'sudden' || undefined}>
+          {state?.phase === 'sudden' ? t('match.sudden') : null} <span className="arena__clock-value">{t('match.left', { s: left })}</span>
+        </div>
+        <ul className="arena__scores">
+          {start.players.map((p) => {
+            const ps = state?.players.find((q) => q.id === p.id)
+            return (
+              <li key={p.id} className="arena__score" data-dead={ps && !ps.alive ? '' : undefined} style={{ '--champ': champColor(p.champion) } as React.CSSProperties}>
+                <img src={championIcon(p.champion)} alt="" />
+                <span>
+                  {p.nickname}
+                  {p.id === mine && ` (${t('match.you')})`}
+                  {p.klepto && <img className="arena__klepto-mark" src={KLEPTO_ICON} alt="Kleptomancy" />}
+                </span>
+                <span className="arena__score-kills">{ps && !ps.alive ? t('match.dead') : t('match.kills', { n: n(ps?.kills ?? 0) })}</span>
+              </li>
+            )
+          })}
+        </ul>
+        {feed.length > 0 && (
+          <ul className="arena__feed">
+            {feed.map((f, i) => (
+              <li key={`${i}-${f}`}>{f}</li>
+            ))}
+          </ul>
+        )}
+        {start.watching && <p className="arena__watching">{t('match.watching', { id: start.room })}</p>}
+        {me && !me.alive && <p className="arena__watching">{t('match.dead')}</p>}
+      </div>
+    </div>
+  )
+}
+

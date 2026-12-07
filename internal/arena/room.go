@@ -1,0 +1,152 @@
+package arena
+
+import (
+	"context"
+	"sync"
+	"time"
+)
+
+// Room is one match: its players, its watchers, the simulation, and the
+// goroutine that steps it at 30 Hz and sends every tick to everyone.
+type Room struct {
+	id      int
+	hub     *Hub
+	players []*Client
+	started time.Time
+
+	mu       sync.Mutex
+	sim      *Sim
+	inputs   map[int64]Input
+	watchers map[*Client]struct{}
+	dropped  map[int64]time.Time // when a player's socket went, for the grace
+}
+
+func newRoom(h *Hub, id int, players []*Client) *Room {
+	ids := make([]int64, len(players))
+	for i, p := range players {
+		ids[i] = p.ID
+	}
+	return &Room{id: id, hub: h, players: players, started: h.now(), sim: New(ids),
+		inputs: map[int64]Input{}, watchers: map[*Client]struct{}{}, dropped: map[int64]time.Time{}}
+}
+
+func (r *Room) seats() []Seat {
+	out := make([]Seat, len(r.players))
+	for i, p := range r.players {
+		out[i] = p.Seat
+	}
+	return out
+}
+
+func (r *Room) startMsg(watching bool) StartMsg {
+	return StartMsg{Type: "start", Room: r.id, Players: r.seats(), Watching: watching, Width: Width, Height: Height, Pillars: Pillars}
+}
+
+// info is the lobby's view (called under the hub's lock; the sim's clock
+// is read under the room's).
+func (r *Room) info() RoomInfo {
+	r.mu.Lock()
+	left := MatchTime - r.sim.Time
+	if r.sim.Phase == PhaseSudden {
+		left = MatchTime + SuddenTime - r.sim.Time
+	}
+	phase := r.sim.Phase
+	r.mu.Unlock()
+	if left < 0 {
+		left = 0
+	}
+	return RoomInfo{ID: r.id, Players: r.seats(), Left: int(left), Phase: phase}
+}
+
+func (r *Room) input(player int64, in Input) {
+	r.mu.Lock()
+	prev := r.inputs[player]
+	in.Throw = in.Throw || prev.Throw
+	in.Recall = in.Recall || prev.Recall
+	in.Dash = in.Dash || prev.Dash
+	r.inputs[player] = in
+	r.mu.Unlock()
+}
+
+func (r *Room) watch(c *Client) {
+	r.mu.Lock()
+	r.watchers[c] = struct{}{}
+	r.mu.Unlock()
+	c.Send(r.startMsg(true))
+}
+
+func (r *Room) unwatch(c *Client) {
+	r.mu.Lock()
+	delete(r.watchers, c)
+	r.mu.Unlock()
+}
+
+func (r *Room) isWatcher(c *Client) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, ok := r.watchers[c]
+	return ok
+}
+
+// leave: a watcher is forgotten; a player gets the grace, then dies.
+func (r *Room) leave(c *Client) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.watchers[c]; ok {
+		delete(r.watchers, c)
+		return
+	}
+	r.dropped[c.ID] = r.hub.now()
+}
+
+// run is the room's life: the countdown, the ticks, the end.
+func (r *Room) run(ctx context.Context) {
+	for _, p := range r.players {
+		p.Send(r.startMsg(false))
+	}
+	ticker := time.NewTicker(time.Second / 30) // Tick
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			r.finish(0, true)
+			return
+		case <-ticker.C:
+		}
+		r.mu.Lock()
+		now := r.hub.now()
+		for id, at := range r.dropped {
+			if now.Sub(at) >= DisconnectGrace {
+				r.sim.Kill(id)
+				delete(r.dropped, id)
+			}
+		}
+		for id, in := range r.inputs {
+			r.sim.SetInput(id, in)
+			r.inputs[id] = Input{MoveX: in.MoveX, MoveY: in.MoveY, AimX: in.AimX, AimY: in.AimY}
+		}
+		r.sim.Step()
+		state := Snapshot(r.sim)
+		over := r.sim.Phase == PhaseOver
+		winner, draw := r.sim.Winner, r.sim.Draw
+		watchers := make([]*Client, 0, len(r.watchers))
+		for w := range r.watchers {
+			watchers = append(watchers, w)
+		}
+		r.mu.Unlock()
+		for _, p := range r.players {
+			p.Send(state)
+		}
+		for _, w := range watchers {
+			w.Send(state)
+		}
+		if over {
+			r.finish(winner, draw)
+			return
+		}
+	}
+}
+
+func (r *Room) finish(winner int64, draw bool) {
+	r.hub.ended(r, winner, draw)
+}

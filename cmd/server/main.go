@@ -30,6 +30,7 @@ import (
 	_ "time/tzdata" // season timezones must load on hosts without tzdata
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/api"
+	"github.com/ThiVasconcelos/rakuzan_league/internal/arena"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/bets"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/cards"
 	"github.com/ThiVasconcelos/rakuzan_league/internal/config"
@@ -204,9 +205,14 @@ func serve(ctx context.Context, cfg config.Config, conn *sql.DB, logger *slog.Lo
 		logger.Info("discord sign-in on", "public_url", cfg.Auth.PublicURL, "admins", len(cfg.Auth.Admins))
 	}
 
+	var hub *arena.Hub
+	if cfg.ArenaRooms > 0 {
+		hub = arena.NewHub(ctx, tavern, bets.DefaultRules().Arena, cfg.ArenaRooms, logger)
+		logger.Info("arena on", "rooms", cfg.ArenaRooms)
+	}
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           api.New(conn, logger, cfg.Auth, client, cfg.RankedSince, tourney),
+		Handler:           api.New(conn, logger, cfg.Auth, client, cfg.RankedSince, tourney, hub),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

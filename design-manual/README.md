@@ -226,6 +226,7 @@ standings chips open with their icon, then the label — never one alone.
 | Tavern wallet | Broke | `warning` | — |
 | Tavern rich | Baron of Bilgewater (the only richest) | `gold` | `flag` |
 | Tavern rich | You (the viewer's row) | `accent` | — |
+| Tavern rich | Broke (a balance of zero; the user, 2026-12-06) | `warning` | — |
 | Game list | Win | `success` | `check` |
 | Game list | Loss | neutral | `cross` |
 | Code game | In a series game ("Game 2") | `success` | `check` |
@@ -1610,12 +1611,41 @@ returns.
   page; an approved one also a ghost button to the board (a signed one
   has left it).
 
+### Arena (Gnar Fu)
+
+docs/arena.md. Styles: `web/src/arena/arena.css`. Two screens.
+
+- **Lobby:** a page in the container: the `Arena` caption, the title with
+  "Shubba!" in gold `--font-title-sm`, a ghost `sm` back link; the lead
+  (free queue, the prize); a `warning` notice when the viewer can only
+  watch (no linked player, or a phone). Sections with accent caps
+  titles: the icon picker (56px round champion squares, the picked one
+  ringed and glowing in the champion's colour, `aria-pressed`); the
+  queue — who waits, a primary "Join the queue" and a ghost
+  "Kleptomancy: 25 for 50" with the rune's icon (Data Dragon perk image)
+  and its one-line explanation, or the leave button while waiting, and
+  the error status line; the rooms running as `.arena__room` cards
+  (name, the players with their icons and a Kleptomancy mark, the clock,
+  a ghost Watch); the controls in a paragraph.
+- **Match:** a fixed stage with the pixel canvas (the tavern's shader, a
+  Rift palette) under a HUD that takes no pointer events: the clock in a
+  pill (red "SUDDEN DEATH" in sudden death), one score tile per player
+  (icon, name, kills or "Eliminated", a left border in their colour,
+  struck through when dead), a four-line event feed, "Watching room N"
+  for spectators and a ghost "Stop watching" at the bottom left. The end
+  is a card over the stage: the winner's line in gold display type and a
+  primary "Back to the lobby"; it scales in under no-preference only.
+- Colours per champion live in `scene.ts` (`champColor`) and feed the
+  rings, the boomerangs and the `--champ` custom property of the tiles.
+
 ### System window
 
 The tavern's bet screen (docs/tavern.md): an isekai "system window" over
 the scene at Garen's table — a native modal `<dialog>`, so it is real,
 readable HTML, never part of the 3D render. Styles: `web/src/tavern/tavern.css`.
 
+- **The arena's door:** a ghost `sm` "Jogar Gnar Fu — Shubba!" link
+  under the greeting (docs/arena.md).
 - **Frame:** translucent (`--color-backdrop` under an accent tint), an
   accent border and an accent glow — the one place that glows, an
   exception to "no shadows". `[ System ]` tag in mono caps, the title in

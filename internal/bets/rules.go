@@ -18,6 +18,14 @@ type Rules struct {
 	LoansPerSeason  int         `json:"loansPerSeason"`
 	Slot            SlotRules   `json:"slot"`   // the slot machine
 	Ticket          TicketRules `json:"ticket"` // the lucky tickets
+	Arena           ArenaRules  `json:"arena"`  // Gnar Fu
+}
+
+// ArenaRules are the arena's money (docs/arena.md): the queue is free.
+type ArenaRules struct {
+	Prize       int64 `json:"prize"`       // to the winner, from the house
+	KleptoStake int64 `json:"kleptoStake"` // Kleptomancy: staked when the match starts
+	KleptoPrize int64 `json:"kleptoPrize"` // Kleptomancy: to the winner instead of Prize
 }
 
 func DefaultRules() Rules {
@@ -31,6 +39,7 @@ func DefaultRules() Rules {
 		LoansPerSeason:  1,
 		Slot:            DefaultSlotRules(),
 		Ticket:          DefaultTicketRules(),
+		Arena:           ArenaRules{Prize: 10, KleptoStake: 25, KleptoPrize: 50},
 	}
 }
 
