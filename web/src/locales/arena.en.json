@@ -19,7 +19,9 @@
     "pending": "Your request is with the admins. Once they let you in, the queue opens for you.",
     "pendingButton": "Check again",
     "rejectedTitle": "Watching only",
-    "rejected": "The admins did not let you into the tavern this time. You can watch from here."
+    "rejected": "The admins did not let you into the tavern this time. You can watch from here.",
+    "replaced": "You queued on another device or browser. The arena seats one per player.",
+    "takeBack": "Play from here"
   },
   "lobby": {
     "champion": "Your icon",
@@ -150,7 +152,9 @@
     "invalid_queue": "No such queue.",
     "room_not_found": "That room is over.",
     "internal": "The arena broke. Try again.",
-    "declined": "You did not accept the match: out of the queue."
+    "declined": "You did not accept the match: out of the queue.",
+    "elsewhere": "You are in a match on another device or browser. Finish it there first.",
+    "replaced": "Another device of yours took the seat."
   },
   "specials": {
     "Garen": {

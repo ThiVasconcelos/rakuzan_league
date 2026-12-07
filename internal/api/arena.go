@@ -63,6 +63,8 @@ func (s *server) arenaSocket(w http.ResponseWriter, r *http.Request) {
 			select {
 			case <-ctx.Done():
 				return
+			case <-client.Done(): // kicked: another device took the seat
+				return
 			case raw := <-client.Out():
 				wctx, done := context.WithTimeout(ctx, arenaWriteWait)
 				err := conn.Write(wctx, websocket.MessageText, raw)

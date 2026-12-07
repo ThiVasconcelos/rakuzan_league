@@ -90,6 +90,13 @@ is never money (docs/tavern.md, the rules there apply).
   eliminations; a tie goes to **sudden death**, 15 s with a zone closing
   in to half the arena (standing outside it kills; the walls stay); still
   tied, a draw.
+- **One seat per player** (the user, 2026-12-07: "um player não pode dar
+  fila em diferentes dispositivos/navegadores"): a player may hold any
+  number of sockets to watch, but a `queue` or `train` claims the seat —
+  every other socket of that player is told `replaced`, dropped from its
+  queue, training or watch, and closed (the page offers "Play from
+  here"); if one of them is **playing a running match**, the claim is
+  refused instead (`elsewhere`), until that match ends.
 - A player who disconnects stays in the match as a sitting duck for 5 s,
   then is eliminated. A room whose players all left ends as a draw.
 

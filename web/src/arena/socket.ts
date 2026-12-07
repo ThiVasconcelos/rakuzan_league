@@ -206,7 +206,7 @@ export type ClientMsg =
   | { type: 'rtc'; sdp?: string } // the fast lane: asked for, then the answer (rtc.ts)
   | InputMsg
 
-export const ERROR_CODES = ['arena_full', 'broke', 'not_participant', 'in_match', 'invalid_queue', 'room_not_found', 'declined', 'internal'] as const
+export const ERROR_CODES = ['arena_full', 'broke', 'not_participant', 'in_match', 'invalid_queue', 'room_not_found', 'declined', 'elsewhere', 'replaced', 'internal'] as const
 export type ErrorCode = (typeof ERROR_CODES)[number]
 
 export const errorCode = (code: string): ErrorCode => ERROR_CODES.find((c) => c === code) ?? 'internal'

@@ -19,7 +19,9 @@
     "pending": "Seu pedido está com os admins. Quando liberarem, a fila abre para você.",
     "pendingButton": "Ver se já liberou",
     "rejectedTitle": "Só assistindo",
-    "rejected": "Os admins não liberaram seu lugar na taverna desta vez. Daqui você assiste."
+    "rejected": "Os admins não liberaram seu lugar na taverna desta vez. Daqui você assiste.",
+    "replaced": "Você entrou na fila em outro aparelho ou navegador. A arena só aceita um por jogador.",
+    "takeBack": "Jogar daqui"
   },
   "lobby": {
     "champion": "Seu ícone",
@@ -150,7 +152,9 @@
     "invalid_queue": "Essa fila não existe.",
     "room_not_found": "Essa sala já acabou.",
     "internal": "A arena bugou. Tente de novo.",
-    "declined": "Você não aceitou a partida: saiu da fila."
+    "declined": "Você não aceitou a partida: saiu da fila.",
+    "elsewhere": "Você está numa partida em outro aparelho ou navegador. Termine lá primeiro.",
+    "replaced": "Outro aparelho seu tomou o lugar."
   },
   "specials": {
     "Garen": {

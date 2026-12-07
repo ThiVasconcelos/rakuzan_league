@@ -29,6 +29,7 @@ type Bank interface {
 var (
 	ErrFull           = errors.New("arena: every room is busy")
 	ErrInMatch        = errors.New("arena: already in a match or a queue")
+	ErrElsewhere      = errors.New("arena: the player is in a match on another device")
 	ErrNotParticipant = errors.New("arena: watching only")
 	ErrBadSize        = errors.New("arena: no such queue")
 	ErrNoRoom         = errors.New("arena: no such room")
@@ -58,6 +59,8 @@ type Client struct {
 	found        *proposal // the match found, waiting for every accept
 	queuedBefore int       // the queue a found match took the client from
 	gone         bool
+	done         chan struct{} // closed when the hub kicks the client (a twin took the seat)
+	kickOnce     sync.Once
 	// Balance is the player's Krakens, read when they connect and after
 	// each match they played (docs/arena.md, milestone 2).
 	Balance int64
@@ -174,13 +177,49 @@ func (h *Hub) refreshBalance(c *Client) {
 
 // Connect seats a socket: seat.ID 0 means a watcher (no linked player).
 func (h *Hub) Connect(seat Seat) *Client {
-	c := &Client{Seat: seat, hub: h, send: make(chan []byte, sendBuffer)}
+	c := &Client{Seat: seat, hub: h, send: make(chan []byte, sendBuffer), done: make(chan struct{})}
 	h.mu.Lock()
 	h.clients[c] = struct{}{}
 	h.mu.Unlock()
 	h.refreshBalance(c)
 	h.sendLobby(c)
 	return c
+}
+
+// Done closes when the hub kicked the client: the socket should close.
+func (c *Client) Done() <-chan struct{} { return c.done }
+
+func (c *Client) kick() { c.kickOnce.Do(func() { close(c.done) }) }
+
+// claim makes c the player's one seat before a queue or a training
+// (the user, 2026-12-07: "um player não pode dar fila em diferentes
+// dispositivos/navegadores"): another socket of the same player playing
+// a running match refuses c (ErrElsewhere); any other is told
+// `replaced`, dropped and closed.
+func (h *Hub) claim(c *Client) error {
+	h.mu.Lock()
+	if c.gone { // kicked already: its socket is closing
+		h.mu.Unlock()
+		return ErrElsewhere
+	}
+	var twins []*Client
+	for o := range h.clients {
+		if o == c || o.ID != c.ID {
+			continue
+		}
+		if o.room != nil && !o.room.training && !o.room.isWatcher(o) {
+			h.mu.Unlock()
+			return ErrElsewhere
+		}
+		twins = append(twins, o)
+	}
+	h.mu.Unlock()
+	for _, o := range twins {
+		o.Send(ErrorMsg{Type: "error", Code: "replaced"})
+		h.Disconnect(o)
+		o.kick()
+	}
+	return nil
 }
 
 // Disconnect drops the socket: out of its queue at once, out of its room
@@ -266,6 +305,8 @@ func codeOf(err error) string {
 		return "arena_full"
 	case errors.Is(err, ErrInMatch):
 		return "in_match"
+	case errors.Is(err, ErrElsewhere):
+		return "elsewhere"
 	case errors.Is(err, ErrNotParticipant):
 		return "not_participant"
 	case errors.Is(err, ErrBadSize):
@@ -296,6 +337,9 @@ func (h *Hub) Queue(c *Client, size int, klepto, rengar bool) error {
 	}
 	if !ok {
 		return ErrBadSize
+	}
+	if err := h.claim(c); err != nil {
+		return err
 	}
 	h.mu.Lock()
 	// Training does not count as a match: one may queue from it.
@@ -470,6 +514,9 @@ func (h *Hub) fillLocked() []*Client {
 func (h *Hub) Train(c *Client) error {
 	if c.ID == 0 {
 		return ErrNotParticipant
+	}
+	if err := h.claim(c); err != nil {
+		return err
 	}
 	h.mu.Lock()
 	if c.room != nil && !c.room.isWatcher(c) {

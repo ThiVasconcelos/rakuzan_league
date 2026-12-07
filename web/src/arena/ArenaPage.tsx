@@ -54,6 +54,7 @@ function useMedia(query: string) {
 type Screen =
   | { kind: 'connecting' }
   | { kind: 'lost' }
+  | { kind: 'replaced' } // another device of the same player took the seat
   | { kind: 'lobby'; lobby: LobbyMsg }
   | { kind: 'match'; start: StartMsg; lobby: LobbyMsg | null }
   | { kind: 'end'; start: StartMsg; end: EndMsg; lobby: LobbyMsg | null }
@@ -107,6 +108,7 @@ function Arena() {
   const [screen, setScreen] = useState<Screen>({ kind: 'connecting' })
   const [error, setError] = useState<ErrorCode | null>(null)
   const [found, setFound] = useState<{ msg: FoundMsg; at: number; accepted: boolean } | null>(null) // the ready check
+  const replaced = useRef(false) // the seat went to another device: the close that follows is not a loss
   const [champion, setChampion] = useState<string>(() => {
     try {
       return localStorage.getItem('arena.champion') ?? CHAMPIONS[0]
@@ -176,11 +178,18 @@ function Arena() {
             setScreen((s) => (s.kind === 'match' && !m.training ? { kind: 'end', start: s.start, end: m, lobby: s.lobby } : s.kind === 'match' && m.training && lobbyRef.current ? { kind: 'lobby', lobby: lobbyRef.current } : s))
             break
           case 'error':
+            if (m.code === 'replaced') {
+              // The seat went to another device: this socket is being
+              // closed by the server; no "lost" screen for that.
+              replaced.current = true
+              setScreen({ kind: 'replaced' })
+              break
+            }
             setError(errorCode(m.code))
             break
         }
     }
-    const socket = connect({ onMessage, onClose: () => setScreen({ kind: 'lost' }) })
+    const socket = connect({ onMessage, onClose: () => setScreen((s) => (replaced.current ? s : { kind: 'lost' })) })
     socket.onopen = () => {
       send(socket, { type: 'hello', champion })
       lane.current = openFastLane(socket, onMessage, setFast) // the match's fast lane (docs/arena.md)
@@ -197,6 +206,7 @@ function Arena() {
   }, [attempt, line])
 
   const retry = () => {
+    replaced.current = false
     setScreen({ kind: 'connecting' })
     setAttempt((a) => a + 1)
   }
@@ -251,13 +261,13 @@ function Arena() {
         </p>
       </Shell>
     )
-  if (screen.kind === 'lost')
+  if (screen.kind === 'lost' || screen.kind === 'replaced')
     return (
       <Shell>
         <div className="arena__gate">
-          <p role="alert">{t('gate.lost')}</p>
+          <p role="alert">{screen.kind === 'replaced' ? t('gate.replaced') : t('gate.lost')}</p>
           <button className="btn btn--primary" type="button" onClick={retry}>
-            {t('gate.retry')}
+            {screen.kind === 'replaced' ? t('gate.takeBack') : t('gate.retry')}
           </button>
         </div>
       </Shell>

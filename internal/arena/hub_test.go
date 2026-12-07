@@ -3,6 +3,7 @@ package arena
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"math"
 	"sync"
@@ -520,5 +521,44 @@ func TestHubQueueStays(t *testing.T) {
 	h.mu.Unlock()
 	if watching {
 		t.Error("C still watches the first room")
+	}
+}
+
+// TestHubOneSeat: the same player on two sockets. A queue from the second
+// drops the first (told `replaced`); while the first plays a running
+// match, the second is refused (`elsewhere`).
+func TestHubOneSeat(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	h := NewHub(ctx, &fakeMoney{}, rules, 10, slog.New(slog.DiscardHandler))
+	h.AcceptTime = 0
+	h.PickMap = func(int) *Map { return &Maps[0] }
+	phone := h.Connect(Seat{ID: 1, Nickname: "A"})
+	_ = h.Queue(phone, 3, false, false)
+	desk := h.Connect(Seat{ID: 1, Nickname: "A"}) // connected after: an idle twin is left alone until it queues
+	if err := h.Queue(desk, 2, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if e := read(t, phone, "error", time.Second); e["code"] != "replaced" {
+		t.Errorf("the phone's error = %v, want replaced", e)
+	}
+	select {
+	case <-phone.Done():
+	default:
+		t.Error("the phone should be kicked")
+	}
+	if phone.queued != 0 || desk.queued != 2 {
+		t.Errorf("queued: phone %d (want 0), desk %d (want 2)", phone.queued, desk.queued)
+	}
+	// The desk plays; a new phone socket cannot queue nor train.
+	b := h.Connect(Seat{ID: 2, Nickname: "B"})
+	_ = h.Queue(b, 2, false, false)
+	read(t, desk, "start", time.Second)
+	phone2 := h.Connect(Seat{ID: 1, Nickname: "A"})
+	if err := h.Queue(phone2, 2, false, false); !errors.Is(err, ErrElsewhere) {
+		t.Errorf("queue while playing elsewhere = %v, want ErrElsewhere", err)
+	}
+	if err := h.Train(phone2); !errors.Is(err, ErrElsewhere) {
+		t.Errorf("train while playing elsewhere = %v, want ErrElsewhere", err)
 	}
 }
