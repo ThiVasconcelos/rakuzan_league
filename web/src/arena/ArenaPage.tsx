@@ -392,6 +392,19 @@ function TrainingPanel({
 }) {
   const { t } = useTranslation('arena')
   const [open, setOpen] = useState(false)
+  // The switches are the panel's own copy: the server echoes the dummy's
+  // options only on a new start (an icon or map change), so a bare toggle
+  // showed no tick (the user, 2026-12-07: "o botão funciona mas não muda").
+  const [opts, setOpts] = useState(dummy)
+  const [echoed, setEchoed] = useState(dummy)
+  if (dummy !== echoed) {
+    setEchoed(dummy)
+    setOpts(dummy)
+  }
+  const change = (d: DummyOpts) => {
+    setOpts(d)
+    onDummy(d)
+  }
   const picker = (value: string, onPick: (c: string) => void, label: string) => (
     <div className="arena__icons arena__icons--small" role="group" aria-label={label}>
       {CHAMPIONS.map((c) => (
@@ -411,7 +424,7 @@ function TrainingPanel({
           {maps.length > 0 && (
             <label className="field">
               <span className="arena__training-label">{t('training.map')}</span>
-              <select className="input" value={dummy.map ?? ''} onChange={(e) => onDummy({ ...dummy, map: e.target.value })}>
+              <select className="input" value={opts.map ?? ''} onChange={(e) => change({ ...opts, map: e.target.value })}>
                 {maps.map((m) => (
                   <option key={m} value={m}>
                     {m}
@@ -423,13 +436,13 @@ function TrainingPanel({
           <p className="arena__training-label">{t('training.me')}</p>
           {picker(champion, onChampion, t('training.me'))}
           <p className="arena__training-label">{t('training.dummy')}</p>
-          {picker(dummy.champion, (c) => onDummy({ ...dummy, champion: c }), t('training.dummy'))}
+          {picker(opts.champion, (c) => change({ ...opts, champion: c }), t('training.dummy'))}
           <label className="arena__training-check">
-            <input type="checkbox" checked={dummy.throws} onChange={(e) => onDummy({ ...dummy, throws: e.target.checked })} />
+            <input type="checkbox" checked={opts.throws} onChange={(e) => change({ ...opts, throws: e.target.checked })} />
             {t('training.throws')}
           </label>
           <label className="arena__training-check">
-            <input type="checkbox" checked={dummy.special} onChange={(e) => onDummy({ ...dummy, special: e.target.checked })} />
+            <input type="checkbox" checked={opts.special} onChange={(e) => change({ ...opts, special: e.target.checked })} />
             {t('training.special')}
           </label>
         </div>
