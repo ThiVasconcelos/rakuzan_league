@@ -158,9 +158,24 @@ curl -sI https://rakuzanleague.site            # from anywhere: TLS, headers
   `sudo iptables -t nat -S DOCKER`. Starting that project's containers
   takes port 80 from Caddy.
 
+## Known debt
+
+Accepted for now (the user, 2026-12-07: "deixa como débito técnico caso o
+projeto amadureça"):
+
+- **A deploy cuts Gnar Fu matches short.** `deploy.sh` restarts the
+  service at once: a running match dies, and its settlement runs on the
+  server's context, so the prize is not paid (`context canceled` in the
+  log). The fix when it matters: settle on a context of its own, and on
+  SIGTERM stop taking queues and wait up to ~90 s for the rooms to end
+  before exiting (`TimeoutStopSec` in `rakuzan.service` to match).
+- **Backups stay manual** (below): no timer on the VM, no copy off it.
+- **No uptime alert**: nothing tells anyone the site is down.
+
 ## Backups
 
-Manual, from the dev machine, whenever wanted (decided 2026-12-05):
+Manual, from the dev machine, whenever wanted (decided 2026-12-05, kept
+2026-12-07):
 
 ```
 deploy/backup.sh    # → backups/league-<UTC time>.db, ignored by git
