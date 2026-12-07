@@ -17,10 +17,25 @@ import (
 
 var ErrArenaPlayers = errors.New("bets: an arena match needs two players or more")
 
-// Entrant is a player in a match and how they entered.
+// Entrant is a player in a match and how they entered: with Kleptomancy
+// (a stake for a bigger prize), with Rengar's passive (a stake for a
+// bounty per kill), both, or free.
 type Entrant struct {
 	Player int64
 	Klepto bool
+	Rengar bool
+}
+
+// stake is what the entrant pays as the match starts.
+func (r ArenaRules) stake(en Entrant) int64 {
+	var s int64
+	if en.Klepto {
+		s += r.KleptoStake
+	}
+	if en.Rengar {
+		s += r.RengarStake
+	}
+	return s
 }
 
 // Charge takes the Kleptomancy stakes as the match starts: all or none
@@ -31,12 +46,12 @@ func (e *Engine) Charge(ctx context.Context, entrants []Entrant, now time.Time) 
 		return ErrArenaPlayers
 	}
 	return e.run(ctx, now, func(o *op) error {
-		stake := o.rules.Arena.KleptoStake
 		for _, en := range entrants {
 			if _, ok := o.participant(en.Player); !ok {
 				return ErrNotParticipant
 			}
-			if !en.Klepto {
+			stake := o.rules.Arena.stake(en)
+			if stake == 0 {
 				continue
 			}
 			balance, err := o.balance(en.Player)
@@ -48,11 +63,10 @@ func (e *Engine) Charge(ctx context.Context, entrants []Entrant, now time.Time) 
 			}
 		}
 		for _, en := range entrants {
-			if !en.Klepto {
-				continue
-			}
-			if _, err := o.add(entry{player: en.Player, kind: KindArenaEntry, amount: -stake}); err != nil {
-				return err
+			if stake := o.rules.Arena.stake(en); stake > 0 {
+				if _, err := o.add(entry{player: en.Player, kind: KindArenaEntry, amount: -stake}); err != nil {
+					return err
+				}
 			}
 		}
 		return nil
@@ -60,9 +74,11 @@ func (e *Engine) Charge(ctx context.Context, entrants []Entrant, now time.Time) 
 }
 
 // Settle ends a match: the winner gets Prize, or KleptoPrize with
-// Kleptomancy; a draw (winner 0) gives every stake back. It returns what
-// the winner got and records the match.
-func (e *Engine) Settle(ctx context.Context, entrants []Entrant, winner int64, startedAt, now time.Time) (int64, error) {
+// Kleptomancy; a draw (winner 0) gives the Kleptomancy stakes back.
+// Rengar's passive pays RengarKill per kill (kills by player) to whoever
+// entered with it, won or lost; its stake is never refunded. It returns
+// what the winner got (the bounty included) and records the match.
+func (e *Engine) Settle(ctx context.Context, entrants []Entrant, winner int64, kills map[int64]int, startedAt, now time.Time) (int64, error) {
 	if len(entrants) < 2 {
 		return 0, ErrArenaPlayers
 	}
@@ -70,17 +86,24 @@ func (e *Engine) Settle(ctx context.Context, entrants []Entrant, winner int64, s
 	err := e.run(ctx, now, func(o *op) error {
 		ar := o.rules.Arena
 		for _, en := range entrants {
+			var got int64
 			switch {
 			case winner == 0 && en.Klepto:
-				if _, err := o.add(entry{player: en.Player, kind: KindArenaPot, amount: ar.KleptoStake}); err != nil {
-					return err
-				}
+				got = ar.KleptoStake // the stake back
 			case en.Player == winner:
-				won = ar.Prize
+				got = ar.Prize
 				if en.Klepto {
-					won = ar.KleptoPrize
+					got = ar.KleptoPrize
 				}
-				if _, err := o.add(entry{player: en.Player, kind: KindArenaPot, amount: won}); err != nil {
+			}
+			if en.Rengar {
+				got += ar.RengarKill * int64(kills[en.Player])
+			}
+			if en.Player == winner {
+				won = got
+			}
+			if got > 0 {
+				if _, err := o.add(entry{player: en.Player, kind: KindArenaPot, amount: got}); err != nil {
 					return err
 				}
 			}

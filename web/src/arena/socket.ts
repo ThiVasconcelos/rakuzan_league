@@ -9,6 +9,7 @@ export interface Seat {
   nickname: string
   champion: string
   klepto: boolean
+  rengar: boolean // entered with Rengar's passive: a bounty per kill
 }
 
 export interface RoomInfo {
@@ -22,6 +23,8 @@ export interface Money {
   prize: number
   kleptoStake: number
   kleptoPrize: number
+  rengarStake: number
+  rengarKill: number
 }
 
 export interface LobbyMsg {
@@ -113,14 +116,14 @@ export interface InputMsg {
   aim: [number, number]
   throw?: boolean
   charge?: boolean // the throw button held
-  recall?: boolean
+  recall?: boolean // held: the pull lasts as long
   dash?: boolean
   slash?: boolean
 }
 
 export type ClientMsg =
   | { type: 'hello'; champion: string }
-  | { type: 'queue'; size: number; klepto: boolean }
+  | { type: 'queue'; size: number; klepto: boolean; rengar: boolean }
   | { type: 'leave' }
   | { type: 'train' }
   | { type: 'watch'; room: number }

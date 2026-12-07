@@ -227,6 +227,18 @@
   box-shadow: inset 0 0 0 3px var(--color-surface-1);
 }
 
+/* Rengar's passive: a checkbox tile under the two ways in. */
+.arena__mode-mark--check {
+  border-radius: var(--radius-sm);
+}
+
+.arena__mode:has(.arena__mode-input:checked) .arena__mode-mark--check {
+  box-shadow: none;
+  background:
+    linear-gradient(var(--color-surface-1), var(--color-surface-1)) center / 6px 2px no-repeat,
+    var(--color-accent);
+}
+
 .arena__join {
   justify-self: stretch;
   font: var(--font-score);

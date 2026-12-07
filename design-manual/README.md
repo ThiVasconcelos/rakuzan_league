@@ -1638,8 +1638,11 @@ docs/arena.md. Styles: `web/src/arena/arena.css`. Two screens.
     (`.arena__mode`, the `.bet-side` pattern — the radio fills the tile,
     picked: accent border and tint, a check mark): "Free" (the win pays
     10) and "Kleptomancy" with the rune's icon (stake 25, the win pays
-    50, a loss costs the 25); the big primary "Join the queue" (full width
-    on phones); the **queue slots** — one round seat per place in the
+    50, a loss costs the 25); under them a checkbox tile of the same
+    shape (a square mark) for "Rengar's passive" with Rengar's champion
+    icon (stake 10, 15 per kill, stacks with either); the big primary
+    "Join the queue" — "for N" with the stakes summed (full width on
+    phones); the **queue slots** — one round seat per place in the
     queue, a champion icon in it when taken, a dashed empty one otherwise,
     with "N of 2 waiting" beside them. While queued: a pulsing dot and
     "Looking for an opponent…" (`role="status"`), the slots, a primary

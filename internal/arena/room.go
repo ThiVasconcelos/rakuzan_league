@@ -85,11 +85,21 @@ func (r *Room) info() RoomInfo {
 	return RoomInfo{ID: r.id, Players: r.seats(), Left: int(left), Phase: phase}
 }
 
+// kills is each player's count at the end, for the bounties.
+func (r *Room) kills() map[int64]int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := map[int64]int{}
+	for _, p := range r.sim.Players {
+		out[p.ID] = p.Kills
+	}
+	return out
+}
+
 func (r *Room) input(player int64, in Input) {
 	r.mu.Lock()
 	prev := r.inputs[player]
 	in.Throw = in.Throw || prev.Throw
-	in.Recall = in.Recall || prev.Recall
 	in.Dash = in.Dash || prev.Dash
 	in.Slash = in.Slash || prev.Slash
 	r.inputs[player] = in
@@ -157,7 +167,7 @@ func (r *Room) run(ctx context.Context) {
 		}
 		for id, in := range r.inputs {
 			r.sim.SetInput(id, in)
-			r.inputs[id] = Input{MoveX: in.MoveX, MoveY: in.MoveY, AimX: in.AimX, AimY: in.AimY, Charge: in.Charge} // levels stay, presses are spent
+			r.inputs[id] = Input{MoveX: in.MoveX, MoveY: in.MoveY, AimX: in.AimX, AimY: in.AimY, Charge: in.Charge, Recall: in.Recall} // levels stay, presses are spent
 		}
 		r.sim.Step()
 		state := Snapshot(r.sim)

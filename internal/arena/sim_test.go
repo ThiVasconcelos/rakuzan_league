@@ -86,6 +86,41 @@ func TestRecall(t *testing.T) {
 	}
 }
 
+// The pull is held: it starts slow and gains speed; let go, the boomerang
+// stops where it is; held again, it comes.
+func TestPull(t *testing.T) {
+	s := New([]int64{1, 2})
+	a := s.Players[0]
+	a.X, a.Y, s.Players[1].X, s.Players[1].Y = -6, 0, 0, -4
+	fullThrow(s, 1, 1, 0)
+	steps(s, 5)
+	s.SetInput(1, Input{Recall: true})
+	s.Step()
+	bm := s.Boomerangs[0]
+	if !bm.Returning || bm.VX >= 0 || math.Abs(bm.VX) > boomSpeed(1)*0.5 {
+		t.Fatalf("first pull tick: returning %v, vx %.1f (want slow, toward a)", bm.Returning, bm.VX)
+	}
+	s.SetInput(1, Input{})
+	s.Step()
+	if !bm.Stopped || bm.VX != 0 {
+		t.Fatalf("let go: stopped %v, vx %.1f", bm.Stopped, bm.VX)
+	}
+	// Held again: it gains speed tick by tick until it is home.
+	last := 0.0
+	for i := 0; i < 60 && !a.Holding; i++ {
+		s.SetInput(1, Input{Recall: true})
+		s.Step()
+		if speed := math.Hypot(bm.VX, bm.VY); speed+1e-9 < last {
+			t.Fatalf("the pull slowed down: %.2f after %.2f", speed, last)
+		} else {
+			last = speed
+		}
+	}
+	if !a.Holding || bm.Stopped || last < boomSpeed(1)*0.9 {
+		t.Errorf("held: holding %v, stopped %v, top speed %.1f (want near %.1f)", a.Holding, bm.Stopped, last, boomSpeed(1))
+	}
+}
+
 // Holding the boomerang, the slash button kills an enemy within reach
 // and keeps the boomerang; a throw near an enemy is still a throw.
 func TestSlash(t *testing.T) {
@@ -236,8 +271,8 @@ func TestChargeAndDrop(t *testing.T) {
 		t.Errorf("a fallen boomerang hurt: alive %v, boomerangs %d", b.Alive, len(s.Boomerangs))
 	}
 	b.X, b.Y = 0, -4
-	s.SetInput(1, Input{Recall: true})
 	for i := 0; i < 60 && !a.Holding; i++ {
+		s.SetInput(1, Input{Recall: true}) // held: a pull let go stops
 		s.Step()
 	}
 	if !a.Holding {
@@ -401,8 +436,8 @@ func TestClash(t *testing.T) {
 	if !a.Alive || !b.Alive || len(s.Boomerangs) != 2 || a.Holding || b.Holding {
 		t.Errorf("after the clash: alive %v %v, boomerangs %d, holding %v %v", a.Alive, b.Alive, len(s.Boomerangs), a.Holding, b.Holding)
 	}
-	s.SetInput(1, Input{Recall: true})
 	for i := 0; i < 60 && !a.Holding; i++ {
+		s.SetInput(1, Input{Recall: true}) // held: a pull let go stops
 		s.Step()
 	}
 	if !a.Holding || b.Holding {

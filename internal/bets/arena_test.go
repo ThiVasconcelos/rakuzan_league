@@ -29,7 +29,7 @@ func TestArenaMoney(t *testing.T) {
 	if got := f.wallet("Koba").Balance; got != 300 {
 		t.Errorf("Koba charged for a free queue: %d", got)
 	}
-	if won, err := f.e.Settle(t.Context(), free, koba, now, now.Add(time.Minute)); err != nil || won != 10 {
+	if won, err := f.e.Settle(t.Context(), free, koba, nil, now, now.Add(time.Minute)); err != nil || won != 10 {
 		t.Fatalf("free win: %d, %v; want 10", won, err)
 	}
 	if got := f.wallet("Koba").Balance; got != 310 {
@@ -43,7 +43,7 @@ func TestArenaMoney(t *testing.T) {
 	if got := f.wallet("Koba").Balance; got != 285 {
 		t.Errorf("Koba after staking: %d, want 285", got)
 	}
-	if won, err := f.e.Settle(t.Context(), mixed, koba, now, now.Add(3*time.Minute)); err != nil || won != 50 {
+	if won, err := f.e.Settle(t.Context(), mixed, koba, nil, now, now.Add(3*time.Minute)); err != nil || won != 50 {
 		t.Fatalf("klepto win: %d, %v; want 50", won, err)
 	}
 	if got := f.wallet("Koba").Balance; got != 335 {
@@ -51,7 +51,7 @@ func TestArenaMoney(t *testing.T) {
 	}
 	// Koba stakes and loses: the 25 are gone; Leo gets the free 10.
 	_ = f.e.Charge(t.Context(), mixed, now.Add(4*time.Minute))
-	if won, err := f.e.Settle(t.Context(), mixed, leo, now, now.Add(5*time.Minute)); err != nil || won != 10 {
+	if won, err := f.e.Settle(t.Context(), mixed, leo, nil, now, now.Add(5*time.Minute)); err != nil || won != 10 {
 		t.Fatalf("Leo's free win: %d, %v; want 10", won, err)
 	}
 	if k, l := f.wallet("Koba").Balance, f.wallet("Leo").Balance; k != 310 || l != 310 {
@@ -59,7 +59,7 @@ func TestArenaMoney(t *testing.T) {
 	}
 	// A draw gives the stake back.
 	_ = f.e.Charge(t.Context(), mixed, now.Add(6*time.Minute))
-	if won, err := f.e.Settle(t.Context(), mixed, 0, now, now.Add(7*time.Minute)); err != nil || won != 0 {
+	if won, err := f.e.Settle(t.Context(), mixed, 0, nil, now, now.Add(7*time.Minute)); err != nil || won != 0 {
 		t.Fatalf("draw: %d, %v; want 0", won, err)
 	}
 	if got := f.wallet("Koba").Balance; got != 310 {
@@ -78,4 +78,35 @@ func TestArenaMoney(t *testing.T) {
 		t.Errorf("matches recorded = %d, want 4", n)
 	}
 	f.checkConservation()
+}
+
+// TestArenaRengar: Rengar's passive stakes 10 and pays 15 per kill to
+// whoever took it, winner or not, never the stake back; it stacks with
+// Kleptomancy (35 in, 50 + 15 out on a win with a kill).
+func TestArenaRengar(t *testing.T) {
+	f := newFixture(t)
+	koba, leo := f.player("Koba"), f.player("Leo")
+	now := at(2026, time.December, 8, 12)
+	hunt := []bets.Entrant{{Player: koba, Klepto: true, Rengar: true}, {Player: leo, Rengar: true}}
+	if err := f.e.Charge(t.Context(), hunt, now); err != nil {
+		t.Fatal(err)
+	}
+	if k, l := f.wallet("Koba").Balance, f.wallet("Leo").Balance; k != 265 || l != 290 {
+		t.Fatalf("after the stakes: Koba %d, Leo %d; want 265, 290", k, l)
+	}
+	if won, err := f.e.Settle(t.Context(), hunt, koba, map[int64]int{koba: 1}, now, now.Add(time.Minute)); err != nil || won != 65 {
+		t.Fatalf("klepto + rengar win with a kill: %d, %v; want 65", won, err)
+	}
+	if k, l := f.wallet("Koba").Balance, f.wallet("Leo").Balance; k != 330 || l != 290 {
+		t.Errorf("after the win: Koba %d, Leo %d; want 330, 290", k, l)
+	}
+	// A draw with Leo's kill: Koba's Kleptomancy stake comes back, the
+	// Rengar stakes do not, Leo's kill pays 15.
+	_ = f.e.Charge(t.Context(), hunt, now.Add(2*time.Minute))
+	if won, err := f.e.Settle(t.Context(), hunt, 0, map[int64]int{leo: 1}, now, now.Add(3*time.Minute)); err != nil || won != 0 {
+		t.Fatalf("draw: %d, %v; want 0", won, err)
+	}
+	if k, l := f.wallet("Koba").Balance, f.wallet("Leo").Balance; k != 320 || l != 295 {
+		t.Errorf("after the draw: Koba %d, Leo %d; want 320, 295", k, l)
+	}
 }

@@ -48,6 +48,15 @@ is never money (docs/tavern.md, the rules there apply).
   (−25, the stake) and `arena_pot` (+10 or +50 to the winner, +25 back on
   a draw); the prizes are the house's, created (docs/tavern.md, Engine).
   A player without 25 cannot queue with Kleptomancy (`broke`).
+- **Rengar's passive** (the user, 2026-12-07: "aposta 10 de gold, cada
+  kill paga 15 e vc pode ir de Cleptomancia tb"): on top of free or
+  Kleptomancy, a **stake of 10** (`RengarStake`, taken at the start with
+  the Kleptomancy stake, all or none) and **15 per kill** (`RengarKill`)
+  to whoever took it, winner or not, paid at the end; the stake is never
+  given back, a draw included. Zone deaths in sudden death are nobody's
+  kill. Ledger rows: `arena_entry` (−10, or −35 with Kleptomancy) and
+  `arena_pot` (the prize plus 15 × kills). The lobby marks those who took
+  it with Rengar's champion icon.
 - Every match is recorded in `arena_matches` (players, winner, what they
   won, when).
 - A match lasts **60 s**: the last one alive wins; at the bell, the most
@@ -80,8 +89,10 @@ opens it, `leave` closes it; the `start` and `end` messages carry
 - Everyone is the same: the champion picked in the lobby is the circular
   icon on the billboard (Data Dragon's square cut round) and the
   boomerang's colour. Same hitbox (radius 0.4 m), same speed (6 m/s), same
-  boomerang (radius 0.3 m, 14 m/s). Specials come in milestone 3,
-  power-ups in milestone 4.
+  boomerang (radius 0.3 m, 14 m/s). The hitbox is the ring drawn on the
+  floor (radius 0.5 m; the icon is 1 m wide, the same), so what looks hit
+  is hit (the user, 2026-12-07: "melhorar o hitbox"). Specials come in
+  milestone 3, power-ups in milestone 4.
 - The lobby (design-manual → Arena, Lobby): the play card with the prize,
   the way in (free or Kleptomancy) as radio tiles, the join button, the
   queue's seats; the icon picker; training; rooms running; the controls
@@ -89,7 +100,12 @@ opens it, `leave` closes it; the `start` and `end` messages carry
 - Controls: WASD or arrows (8 directions), the mouse aims, left click
   throws — and, with the hand empty, **recalls** (the user, 2026-12-06:
   "o botão de jogar é o mesmo que puxa"); Space or the middle button
-  recall too, in a straight line; Shift dashes (0.25 s, 2.5× speed,
+  recall too — and **the recall is held** (the user, 2026-12-07): the
+  pull starts at 30% speed and reaches full speed in 0.35 s ("relativamente
+  rápido, o game dura só 60 s"); let go before the boomerang is back and
+  it stops where it is, grey, until pulled again or picked up; a
+  boomerang coming home on its own (after its flight) is not stopped by
+  a release unless it was pulled; Shift dashes (0.25 s, 2.5× speed,
   invulnerable, 2 s cooldown). **Right click (or F) is the slash** (the
   user, 2026-12-06: "deixa o corte ser um botão fixo", then "botão direito
   é o corte"): with the boomerang in hand it eliminates anyone within
@@ -143,7 +159,7 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   | `type` | fields |
   |---|---|
   | `hello` | `{champion}` — the icon chosen |
-  | `queue` | `{size, klepto}` (2 in milestone 1) — join a queue, with Kleptomancy or not (the stake is taken when the match starts) |
+  | `queue` | `{size, klepto, rengar}` (2 in milestone 1) — join a queue, with Kleptomancy and/or Rengar's passive or free (the stakes are taken when the match starts) |
   | `leave` | leave the queue, stop watching, or close the training room |
   | `train` | open a training room (Training above) |
   | `watch` | `{room}` — spectate |
@@ -152,7 +168,7 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   Server → client:
   | `type` | fields |
   |---|---|
-  | `lobby` | `{rooms: [{id, players: [{id, nickname, champion, klepto}], left, phase}], queues: [{size, waiting: [...]}], me, queued, money: {prize, kleptoStake, kleptoPrize}}` |
+  | `lobby` | `{rooms: [{id, players: [{id, nickname, champion, klepto, rengar}], left, phase}], queues: [{size, waiting: [...]}], me, queued, money: {prize, kleptoStake, kleptoPrize, rengarStake, rengarKill}}` |
   | `start` | `{room, players, watching, width, height, pillars}` — the match the client is in (or watches) |
   | `state` | one per tick: `{t, left, phase, players: [{id, x, y, dir, alive, holding, dashing, slash, kills, charge}], boomerangs: [{owner, x, y, returning, stopped}]}` |
   | `event` | `{kind: kill|throw|catch|slash|end, ...}` |

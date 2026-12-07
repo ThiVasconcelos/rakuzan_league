@@ -18,7 +18,7 @@ import (
 // Bank is what the hub needs from the tavern (bets.Engine implements it).
 type Bank interface {
 	Charge(ctx context.Context, entrants []bets.Entrant, now time.Time) error
-	Settle(ctx context.Context, entrants []bets.Entrant, winner int64, startedAt, now time.Time) (int64, error)
+	Settle(ctx context.Context, entrants []bets.Entrant, winner int64, kills map[int64]int, startedAt, now time.Time) (int64, error)
 }
 
 // Errors the hub answers with, by code over the socket.
@@ -83,7 +83,7 @@ type Hub struct {
 
 // NewHub makes the lobby; ctx stops every room when it ends.
 func NewHub(ctx context.Context, bank Bank, rules bets.ArenaRules, maxRooms int, log *slog.Logger) *Hub {
-	money := Money{Prize: rules.Prize, KleptoStake: rules.KleptoStake, KleptoPrize: rules.KleptoPrize}
+	money := Money{Prize: rules.Prize, KleptoStake: rules.KleptoStake, KleptoPrize: rules.KleptoPrize, RengarStake: rules.RengarStake, RengarKill: rules.RengarKill}
 	h := &Hub{bank: bank, money: money, maxRooms: maxRooms, log: log, now: time.Now,
 		clients: map[*Client]struct{}{}, queues: map[int][]*Client{}, rooms: map[int]*Room{}, ctx: ctx}
 	go h.ticker()
@@ -124,7 +124,7 @@ func (h *Hub) Handle(c *Client, m ClientMsg) {
 		h.mu.Unlock()
 		h.broadcastLobby()
 	case "queue":
-		if err := h.Queue(c, m.Size, m.Klepto); err != nil {
+		if err := h.Queue(c, m.Size, m.Klepto, m.Rengar); err != nil {
 			c.Send(ErrorMsg{Type: "error", Code: codeOf(err)})
 		}
 	case "leave":
@@ -180,9 +180,10 @@ func codeOf(err error) string {
 	return "internal"
 }
 
-// Queue puts the client in the queue of that size, with Kleptomancy or
-// not; a full queue starts a match (the stakes are taken then).
-func (h *Hub) Queue(c *Client, size int, klepto bool) error {
+// Queue puts the client in the queue of that size, with Kleptomancy
+// and/or Rengar's passive or free; a full queue starts a match (the
+// stakes are taken then).
+func (h *Hub) Queue(c *Client, size int, klepto, rengar bool) error {
 	if c.ID == 0 {
 		return ErrNotParticipant
 	}
@@ -211,6 +212,7 @@ func (h *Hub) Queue(c *Client, size int, klepto bool) error {
 	}
 	c.queued = size
 	c.Klepto = klepto
+	c.Rengar = rengar
 	h.queues[size] = append(h.queues[size], c)
 	var party []*Client
 	if len(h.queues[size]) >= size {
@@ -330,7 +332,7 @@ func (h *Hub) dequeueLocked(c *Client) {
 func entrants(party []*Client) []bets.Entrant {
 	out := make([]bets.Entrant, len(party))
 	for i, p := range party {
-		out[i] = bets.Entrant{Player: p.ID, Klepto: p.Klepto}
+		out[i] = bets.Entrant{Player: p.ID, Klepto: p.Klepto, Rengar: p.Rengar}
 	}
 	return out
 }
@@ -341,7 +343,7 @@ func (h *Hub) ended(room *Room, winner int64, draw bool) {
 	var won int64
 	if !room.training {
 		var err error
-		if won, err = h.bank.Settle(h.ctx, entrants(room.players), winner, room.started, h.now()); err != nil {
+		if won, err = h.bank.Settle(h.ctx, entrants(room.players), winner, room.kills(), room.started, h.now()); err != nil {
 			h.log.Error("arena prize not paid", "room", room.id, "winner", winner, "err", err)
 		}
 	}

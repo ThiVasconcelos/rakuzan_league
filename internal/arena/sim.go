@@ -15,7 +15,7 @@ const (
 	Height = 10.0
 	Tick   = 1.0 / 30 // seconds per step
 
-	PlayerRadius = 0.4
+	PlayerRadius = 0.5 // the ring on the floor is the hitbox (the user, 2026-12-07: "melhorar o hitbox")
 	PlayerSpeed  = 6.0 // m/s
 
 	BoomRadius = 0.3
@@ -33,6 +33,13 @@ const (
 	ChargeTime   = 0.6
 	BounceCost   = 0.3
 	BoomDrop     = 0.25
+
+	// The recall is held (the user, 2026-12-07: "pra puxar tem que segurar
+	// e ele começa a ganhar força pra vir; se soltar ele para"): the pull
+	// starts at PullMin of the speed and reaches it in PullTime — quick,
+	// the match lasts a minute; let go, the boomerang stops where it is.
+	PullTime = 0.35
+	PullMin  = 0.3
 
 	DashTime     = 0.25 // seconds, invulnerable
 	DashSpeed    = 2.5  // × PlayerSpeed
@@ -78,7 +85,7 @@ type Input struct {
 	AimX, AimY   float64
 	Throw        bool
 	Charge       bool // the throw button held: the throw charges (a level, not a press)
-	Recall       bool
+	Recall       bool // the recall button held: the pull lasts as long (a level too)
 	Dash         bool
 	Slash        bool // the slash with the boomerang in hand, a punch without
 }
@@ -115,6 +122,8 @@ type Boomerang struct {
 	Energy float64
 	power  float64 // the throw's power, for how long it flies out
 	flight float64 // seconds since the throw
+	pulled bool    // coming back by the owner's pull (held), not on its own
+	pull   float64 // seconds the pull has been held
 }
 
 // boomSpeed is a boomerang's speed at an energy.
@@ -168,7 +177,6 @@ func (s *Sim) SetInput(id int64, in Input) {
 		return
 	}
 	in.Throw = in.Throw || p.input.Throw
-	in.Recall = in.Recall || p.input.Recall
 	in.Dash = in.Dash || p.input.Dash
 	in.Slash = in.Slash || p.input.Slash
 	p.input = in
@@ -347,15 +355,23 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 // never a throw that turned into one.
 func (s *Sim) act(p *Player) {
 	in := p.input
-	// The throw button recalls when the hand is empty (the user,
-	// 2026-12-06: "o botão de jogar é o mesmo que puxa ele de volta").
-	if in.Recall || (in.Throw && !p.Holding) {
-		for _, b := range s.Boomerangs {
-			if b.Owner == p.ID && !b.Returning {
-				b.Returning = true
-				b.Stopped = false
-				b.Energy = 1 // the pull gives it a fresh flight home
+	// The pull: held, the boomerang comes home gaining speed; let go
+	// before it is back, it stops where it is. (The throw button is the
+	// recall when the hand is empty: the client sends it as the pull.)
+	for _, b := range s.Boomerangs {
+		if b.Owner != p.ID {
+			continue
+		}
+		switch {
+		case in.Recall:
+			if !b.pulled {
+				b.pulled, b.pull = true, 0
+				b.Energy = 1 // a fresh flight home
 			}
+			b.Returning, b.Stopped = true, false
+			b.pull = math.Min(PullTime, b.pull+Tick)
+		case b.pulled:
+			b.VX, b.VY, b.Stopped, b.Returning, b.pulled, b.pull = 0, 0, true, false, false, 0
 		}
 	}
 	// The throw charges while held; released (or never held), it resets.
@@ -509,9 +525,13 @@ func (s *Sim) moveBoomerangs(dt float64) {
 			b.Returning = true
 		}
 		if b.Returning && owner != nil && owner.Alive {
+			speed := boomSpeed(b.Energy)
+			if b.pulled {
+				speed *= PullMin + (1-PullMin)*b.pull/PullTime
+			}
 			dx, dy := owner.X-b.X, owner.Y-b.Y
 			if d := math.Hypot(dx, dy); d > 0 {
-				b.VX, b.VY = dx/d*boomSpeed(b.Energy), dy/d*boomSpeed(b.Energy)
+				b.VX, b.VY = dx/d*speed, dy/d*speed
 			}
 		}
 		b.X += b.VX * dt

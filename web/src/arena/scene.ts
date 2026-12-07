@@ -174,9 +174,9 @@ export class ArenaScene {
     const color = new THREE.Color(champColor(seat.champion))
     const group = new THREE.Group()
     const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: roundIcon(seat.champion, color), transparent: true }))
-    icon.scale.setScalar(1.1)
+    icon.scale.setScalar(1.0) // the hitbox's width (PlayerRadius 0.5)
     icon.position.y = 0.9
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 20), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true }))
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.58, 24), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true }))
     ring.rotation.x = -Math.PI / 2
     ring.position.y = 0.02
     const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.38, 16), new THREE.MeshBasicMaterial({ color: '#0b0e0a', transparent: true, opacity: 0.5 }))

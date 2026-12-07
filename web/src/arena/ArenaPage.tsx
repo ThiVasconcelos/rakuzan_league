@@ -183,9 +183,9 @@ function Arena() {
     send(ws.current, { type: 'hello', champion: c })
   }
 
-  const queue = (klepto: boolean) => {
+  const queue = (klepto: boolean, rengar: boolean) => {
     setError(null)
-    send(ws.current, { type: 'queue', size: 2, klepto })
+    send(ws.current, { type: 'queue', size: 2, klepto, rengar })
   }
   const leave = () => send(ws.current, { type: 'leave' })
   const train = () => {
@@ -287,7 +287,7 @@ interface LobbyProps {
   desktop: boolean
   error: ErrorCode | null
   onChampion: (c: string) => void
-  onQueue: (klepto: boolean) => void
+  onQueue: (klepto: boolean, rengar: boolean) => void
   onLeave: () => void
   onWatch: (room: number) => void
   onTrain: () => void
@@ -340,6 +340,8 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
   const size = queue?.size ?? 2
   const waiting = queue?.waiting ?? []
   const [klepto, setKlepto] = useState(false) // the way in picked on the play card
+  const [rengar, setRengar] = useState(false) // Rengar's passive on top
+  const stake = (klepto ? lobby.money.kleptoStake : 0) + (rengar ? lobby.money.rengarStake : 0)
   const money = lobby.money
   const slots = (
     <div className="arena__slots">
@@ -356,7 +358,7 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
         })}
       </span>
       <span className="arena__aside">
-        {t('lobby.waiting', { count: waiting.length, size, names: waiting.map((w) => w.nickname + (w.klepto ? ' ✦' : '')).join(', ') })}
+        {t('lobby.waiting', { count: waiting.length, size, names: waiting.map((w) => w.nickname + (w.klepto ? ' ✦' : '') + (w.rengar ? ' 🐾' : '')).join(', ') })}
       </span>
     </div>
   )
@@ -392,8 +394,17 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
                 <span className="arena__mode-mark" aria-hidden="true" />
               </label>
             </fieldset>
-            <button className="btn btn--primary arena__join" type="button" onClick={() => onQueue(klepto)}>
-              {klepto ? t('lobby.joinKlepto', { stake: n(money.kleptoStake) }) : t('lobby.join')}
+            <label className="arena__mode arena__mode--extra">
+              <input className="arena__mode-input" type="checkbox" checked={rengar} onChange={(e) => setRengar(e.target.checked)} />
+              <span className="arena__mode-name">
+                <img src={championIcon('Rengar')} alt="" />
+                {t('lobby.modeRengar')}
+              </span>
+              <span className="arena__mode-hint">{t('lobby.modeRengarHint', { stake: n(money.rengarStake), kill: n(money.rengarKill) })}</span>
+              <span className="arena__mode-mark arena__mode-mark--check" aria-hidden="true" />
+            </label>
+            <button className="btn btn--primary arena__join" type="button" onClick={() => onQueue(klepto, rengar)}>
+              {stake > 0 ? t('lobby.joinStake', { stake: n(stake) }) : t('lobby.join')}
               <Icon name="chevron-right" />
             </button>
           </>
@@ -477,6 +488,7 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
                       <img src={championIcon(p.champion)} alt="" />
                       {p.nickname}
                       {p.klepto && <img className="arena__klepto-mark" src={KLEPTO_ICON} alt="Kleptomancy" />}
+                      {p.rengar && <img className="arena__klepto-mark" src={championIcon('Rengar')} alt="Rengar" />}
                     </span>
                   ))}
                 </span>
@@ -538,7 +550,8 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
   const host = useRef<HTMLDivElement>(null)
   const keys = useRef(new Set<string>())
   const aim = useRef<[number, number]>([1, 0])
-  const pressed = useRef({ throw: false, recall: false, dash: false, slash: false })
+  const pressed = useRef({ throw: false, dash: false, slash: false })
+  const recalling = useRef(false) // the recall held: Space, the middle button, or the left one empty-handed
   const charging = useRef(false) // the left button held with the boomerang in hand
   const holding = useRef(false)
 
@@ -576,20 +589,25 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
       if (e.repeat) return
       keys.current.add(e.key.toLowerCase())
       if (e.key === ' ') {
-        pressed.current.recall = true
+        recalling.current = true
         e.preventDefault()
       }
       if (e.key === 'Shift') pressed.current.dash = true
       if (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'e') pressed.current.slash = true
       if (pressed.current.dash || pressed.current.slash) charging.current = false // cancels the charge
     }
-    const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase())
-    // The left button released anywhere: the charged throw goes.
+    const up = (e: KeyboardEvent) => {
+      keys.current.delete(e.key.toLowerCase())
+      if (e.key === ' ') recalling.current = false
+    }
+    // The left button released anywhere: the charged throw goes; a pull
+    // let go (left empty-handed, or the middle button) stops.
     const release = (e: PointerEvent) => {
       if (e.button === 0 && charging.current) {
         charging.current = false
         pressed.current.throw = true
       }
+      if (e.button === 0 || e.button === 1) recalling.current = false
     }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
@@ -610,11 +628,11 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
         aim: aim.current,
         throw: p.throw || undefined,
         charge: charging.current || undefined,
-        recall: p.recall || undefined,
+        recall: recalling.current || undefined,
         dash: p.dash || undefined,
         slash: p.slash || undefined,
       })
-      pressed.current = { throw: false, recall: false, dash: false, slash: false }
+      pressed.current = { throw: false, dash: false, slash: false }
     }, 1000 / INPUT_HZ)
     return () => {
       window.removeEventListener('keydown', down)
@@ -623,6 +641,7 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
       window.removeEventListener('pointercancel', release)
       window.clearInterval(timer)
       charging.current = false
+      recalling.current = false
     }
   }, [playing, sendInput])
 
@@ -640,12 +659,13 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
       onPointerDown={(e) => {
         if (!playing) return
         onPointer(e)
-        // Left: in hand it charges until released; empty-handed it recalls.
+        // Left: in hand it charges until released; empty-handed it pulls
+        // (held) like the middle button.
         if (e.button === 0) {
           if (holding.current) charging.current = true
-          else pressed.current.throw = true
+          else recalling.current = true
         }
-        if (e.button === 1) pressed.current.recall = true
+        if (e.button === 1) recalling.current = true
         if (e.button === 2) {
           pressed.current.slash = true
           charging.current = false // cancels the charge
@@ -673,6 +693,7 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
                   {p.id < 0 ? t('match.dummy') : p.nickname}
                   {p.id === mine && ` (${t('match.you')})`}
                   {p.klepto && <img className="arena__klepto-mark" src={KLEPTO_ICON} alt="Kleptomancy" />}
+                  {p.rengar && <img className="arena__klepto-mark" src={championIcon('Rengar')} alt="Rengar" />}
                 </span>
                 <span className="arena__score-kills">{ps && !ps.alive ? t('match.dead') : t('match.kills', { n: n(ps?.kills ?? 0) })}</span>
                 {ps?.alive && (

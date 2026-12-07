@@ -49,7 +49,6 @@
     "modeFreeHint": "A vitória vale {{prize}} Krakens da casa.",
     "modeKlepto": "Cleptomancia",
     "modeKleptoHint": "Como a runa: aposta {{stake}} Krakens na entrada. Ganhou, leva {{prize}}; perdeu, perde os {{stake}}.",
-    "joinKlepto": "Entrar na fila por {{stake}}",
     "searching": "Procurando adversário…",
     "live": "Ao vivo",
     "keys": {
@@ -67,7 +66,7 @@
       },
       "recall": {
         "key": "Clique esquerdo / Espaço / Botão do meio",
-        "does": "Sem o bumerangue na mão, puxa ele de volta."
+        "does": "Sem o bumerangue na mão, segure para puxar: ele ganha força e vem; soltou antes de chegar, ele para onde está."
       },
       "slash": {
         "key": "Clique direito / F",
@@ -81,7 +80,10 @@
         "key": "Ricochete",
         "does": "Cada batida na parede gasta impulso; sem impulso o bumerangue cai no chão, cinza e inofensivo, até puxar ou pegar. Dois que se batem caem."
       }
-    }
+    },
+    "modeRengar": "Passiva do Rengar",
+    "modeRengarHint": "Aposta {{stake}} Krakens na entrada e cada abate seu paga {{kill}}, ganhando ou perdendo. Vale junto com a Cleptomancia.",
+    "joinStake": "Entrar na fila por {{stake}}"
   },
   "match": {
     "left": "{{s}}",

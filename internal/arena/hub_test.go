@@ -33,7 +33,7 @@ func (f *fakeMoney) Charge(_ context.Context, entrants []bets.Entrant, _ time.Ti
 	return nil
 }
 
-func (f *fakeMoney) Settle(_ context.Context, entrants []bets.Entrant, winner int64, _, _ time.Time) (int64, error) {
+func (f *fakeMoney) Settle(_ context.Context, entrants []bets.Entrant, winner int64, _ map[int64]int, _, _ time.Time) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	klepto := false
@@ -91,23 +91,23 @@ func TestHubMatch(t *testing.T) {
 		read(t, c, "lobby", time.Second) // the lobby each got on connecting
 	}
 
-	if err := h.Queue(fan, 2, false); err != ErrNotParticipant {
+	if err := h.Queue(fan, 2, false, false); err != ErrNotParticipant {
 		t.Errorf("a watcher queues: %v, want %v", err, ErrNotParticipant)
 	}
-	if err := h.Queue(koba, 3, false); err != ErrBadSize {
+	if err := h.Queue(koba, 3, false, false); err != ErrBadSize {
 		t.Errorf("queue of 3: %v, want %v", err, ErrBadSize)
 	}
-	if err := h.Queue(koba, 2, true); err != nil { // Koba with Kleptomancy
+	if err := h.Queue(koba, 2, true, false); err != nil { // Koba with Kleptomancy
 		t.Fatal(err)
 	}
-	if err := h.Queue(koba, 2, true); err != ErrInMatch {
+	if err := h.Queue(koba, 2, true, false); err != ErrInMatch {
 		t.Errorf("queue twice: %v, want %v", err, ErrInMatch)
 	}
 	lobby := read(t, leo, "lobby", time.Second)
 	if q := lobby["queues"].([]any)[0].(map[string]any); len(q["waiting"].([]any)) != 1 {
 		t.Errorf("Leo's lobby shows %v waiting, want Koba alone", q["waiting"])
 	}
-	if err := h.Queue(leo, 2, false); err != nil {
+	if err := h.Queue(leo, 2, false, false); err != nil {
 		t.Fatal(err)
 	}
 	start := read(t, koba, "start", time.Second)
@@ -147,7 +147,7 @@ func TestHubMatch(t *testing.T) {
 		t.Errorf("rooms still running: %d", h.Rooms())
 	}
 	// Everyone is free again: Koba may queue.
-	if err := h.Queue(koba, 2, false); err != nil {
+	if err := h.Queue(koba, 2, false, false); err != nil {
 		t.Errorf("queue after the match: %v", err)
 	}
 }
@@ -160,15 +160,15 @@ func TestHubBroke(t *testing.T) {
 	h := NewHub(ctx, money, rules, 10, slog.New(slog.DiscardHandler))
 	a := h.Connect(Seat{ID: 1, Nickname: "A"})
 	b := h.Connect(Seat{ID: 2, Nickname: "B"})
-	_ = h.Queue(a, 2, true)
-	_ = h.Queue(b, 2, true)
+	_ = h.Queue(a, 2, true, false)
+	_ = h.Queue(b, 2, true, false)
 	if m := read(t, a, "error", time.Second); m["code"] != "arena_full" {
 		t.Errorf("error = %v", m)
 	}
 	if h.Rooms() != 0 {
 		t.Errorf("a room started although the charge was refused")
 	}
-	if err := h.Queue(a, 2, false); err != nil {
+	if err := h.Queue(a, 2, false, false); err != nil {
 		t.Errorf("A cannot queue again: %v", err)
 	}
 }
@@ -179,11 +179,11 @@ func TestHubFull(t *testing.T) {
 	defer cancel()
 	h := NewHub(ctx, &fakeMoney{}, rules, 1, slog.New(slog.DiscardHandler))
 	a, b := h.Connect(Seat{ID: 1}), h.Connect(Seat{ID: 2})
-	_ = h.Queue(a, 2, false)
-	_ = h.Queue(b, 2, false)
+	_ = h.Queue(a, 2, false, false)
+	_ = h.Queue(b, 2, false, false)
 	read(t, a, "start", time.Second)
 	c := h.Connect(Seat{ID: 3})
-	if err := h.Queue(c, 2, false); err != ErrFull {
+	if err := h.Queue(c, 2, false, false); err != ErrFull {
 		t.Errorf("third player with one room: %v, want %v", err, ErrFull)
 	}
 }
@@ -195,8 +195,8 @@ func TestHubDisconnect(t *testing.T) {
 	money := &fakeMoney{}
 	h := NewHub(ctx, money, rules, 10, slog.New(slog.DiscardHandler))
 	a, b := h.Connect(Seat{ID: 1}), h.Connect(Seat{ID: 2})
-	_ = h.Queue(a, 2, false)
-	_ = h.Queue(b, 2, false)
+	_ = h.Queue(a, 2, false, false)
+	_ = h.Queue(b, 2, false, false)
 	read(t, a, "start", time.Second)
 	// The clock jumps past the grace once b is gone.
 	base := time.Now()
@@ -269,14 +269,17 @@ func TestHubTraining(t *testing.T) {
 				if throw {
 					thrown = true
 				}
+				recall := false
 				if me["holding"] != true {
 					thrown = false
-					// A fallen boomerang (a pillar in the way): the press recalls it.
-					if booms, _ := m["boomerangs"].([]any); len(booms) == 1 && booms[0].(map[string]any)["stopped"] == true {
-						throw = true
+					// A fallen boomerang (a pillar in the way): hold the recall
+					// until it is back in hand (a pull let go stops it).
+					if booms, _ := m["boomerangs"].([]any); len(booms) == 1 {
+						bm := booms[0].(map[string]any)
+						recall = bm["stopped"] == true || bm["returning"] == true
 					}
 				}
-				h.Handle(a, ClientMsg{Type: "input", Aim: aim, Charge: held > 0 && !throw, Throw: throw})
+				h.Handle(a, ClientMsg{Type: "input", Aim: aim, Charge: held > 0 && !throw, Throw: throw, Recall: recall})
 			}
 			if evs, ok := m["events"].([]any); ok {
 				for _, e := range evs {
@@ -294,10 +297,10 @@ func TestHubTraining(t *testing.T) {
 		}
 	}
 	// Queue from training; B fills it: the training ends, the match starts.
-	if err := h.Queue(a, 2, false); err != nil {
+	if err := h.Queue(a, 2, false, false); err != nil {
 		t.Fatalf("queue from training: %v", err)
 	}
-	if err := h.Queue(b, 2, false); err != nil {
+	if err := h.Queue(b, 2, false, false); err != nil {
 		t.Fatal(err)
 	}
 	s2 := read(t, a, "start", 2*time.Second)

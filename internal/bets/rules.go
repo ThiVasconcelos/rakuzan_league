@@ -26,6 +26,11 @@ type ArenaRules struct {
 	Prize       int64 `json:"prize"`       // to the winner, from the house
 	KleptoStake int64 `json:"kleptoStake"` // Kleptomancy: staked when the match starts
 	KleptoPrize int64 `json:"kleptoPrize"` // Kleptomancy: to the winner instead of Prize
+	// Rengar's passive (the user, 2026-12-07: "aposta 10 de gold, cada kill
+	// paga 15 e vc pode ir de Cleptomancia tb"): a stake at the start, a
+	// bounty per kill, never refunded; it stacks with Kleptomancy.
+	RengarStake int64 `json:"rengarStake"`
+	RengarKill  int64 `json:"rengarKill"`
 }
 
 func DefaultRules() Rules {
@@ -39,7 +44,7 @@ func DefaultRules() Rules {
 		LoansPerSeason:  1,
 		Slot:            DefaultSlotRules(),
 		Ticket:          DefaultTicketRules(),
-		Arena:           ArenaRules{Prize: 10, KleptoStake: 25, KleptoPrize: 50},
+		Arena:           ArenaRules{Prize: 10, KleptoStake: 25, KleptoPrize: 50, RengarStake: 10, RengarKill: 15},
 	}
 }
 

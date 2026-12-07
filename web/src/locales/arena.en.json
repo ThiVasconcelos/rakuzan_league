@@ -49,7 +49,6 @@
     "modeFreeHint": "The win pays {{prize}} Krakens from the house.",
     "modeKlepto": "Kleptomancy",
     "modeKleptoHint": "Like the rune: stake {{stake}} Krakens at the door. Win and take {{prize}}; lose and lose the {{stake}}.",
-    "joinKlepto": "Join the queue for {{stake}}",
     "searching": "Looking for an opponent…",
     "live": "Live",
     "keys": {
@@ -67,7 +66,7 @@
       },
       "recall": {
         "key": "Left click / Space / Middle button",
-        "does": "With no boomerang in hand, recalls it."
+        "does": "With no boomerang in hand, hold to pull: it gathers speed and comes; let go before it is back and it stops where it is."
       },
       "slash": {
         "key": "Right click / F",
@@ -81,7 +80,10 @@
         "key": "Bounce",
         "does": "Every wall hit costs momentum; out of it the boomerang drops to the floor, grey and harmless, until recalled or picked up. Two that collide drop."
       }
-    }
+    },
+    "modeRengar": "Rengar's passive",
+    "modeRengarHint": "Stake {{stake}} Krakens at the door and every kill of yours pays {{kill}}, win or lose. Stacks with Kleptomancy.",
+    "joinStake": "Join the queue for {{stake}}"
   },
   "match": {
     "left": "{{s}}",

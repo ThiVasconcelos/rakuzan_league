@@ -9,13 +9,14 @@ type ClientMsg struct {
 	Champion string     `json:"champion,omitempty"`
 	Size     int        `json:"size,omitempty"`
 	Klepto   bool       `json:"klepto,omitempty"` // queue with Kleptomancy: a stake for a bigger prize
+	Rengar   bool       `json:"rengar,omitempty"` // queue with Rengar's passive: a stake for a bounty per kill
 	Room     int        `json:"room,omitempty"`
 	Seq      int        `json:"seq,omitempty"`
 	Move     [2]float64 `json:"move,omitempty"`
 	Aim      [2]float64 `json:"aim,omitempty"`
 	Throw    bool       `json:"throw,omitempty"`
 	Charge   bool       `json:"charge,omitempty"` // the throw button held
-	Recall   bool       `json:"recall,omitempty"`
+	Recall   bool       `json:"recall,omitempty"` // the recall button held: the pull lasts as long
 	Dash     bool       `json:"dash,omitempty"`
 	Slash    bool       `json:"slash,omitempty"`
 }
@@ -26,6 +27,7 @@ type Seat struct {
 	Nickname string `json:"nickname"`
 	Champion string `json:"champion"`
 	Klepto   bool   `json:"klepto"` // entered with Kleptomancy
+	Rengar   bool   `json:"rengar"` // entered with Rengar's passive
 }
 
 // RoomInfo is a running room, for the lobby.
@@ -58,6 +60,8 @@ type Money struct {
 	Prize       int64 `json:"prize"`
 	KleptoStake int64 `json:"kleptoStake"`
 	KleptoPrize int64 `json:"kleptoPrize"`
+	RengarStake int64 `json:"rengarStake"`
+	RengarKill  int64 `json:"rengarKill"`
 }
 
 // StartMsg opens a match for its players and watchers.
