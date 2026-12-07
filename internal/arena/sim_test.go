@@ -836,6 +836,7 @@ func TestTeemoStill(t *testing.T) {
 	if a.Hidden() {
 		t.Errorf("a step should show her")
 	}
+	s.SetInput(1, Input{}) // standing again
 	steps(s, int(math.Ceil(TeemoStill/Tick))+1)
 	if !a.Hidden() {
 		t.Fatalf("still again should hide her")
@@ -844,6 +845,9 @@ func TestTeemoStill(t *testing.T) {
 	s.Step()
 	if a.Hidden() {
 		t.Errorf("a slash should show her")
+	}
+	if a.Specials != TeemoUses || s.Players[1].Specials != SpecialUses {
+		t.Errorf("uses: Teemo %d (want %d), the other %d (want %d)", a.Specials, TeemoUses, s.Players[1].Specials, SpecialUses)
 	}
 	s2 := New([]int64{1, 2})
 	s2.SetChampion(1, ChampGaren)

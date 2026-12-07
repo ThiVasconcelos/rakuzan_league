@@ -8,6 +8,7 @@ import "math"
 // what the state carries (spin, shield, stealth, bolts, shrooms, rockets).
 const (
 	SpecialUses     = 2
+	TeemoUses       = 3 // the user, 2026-12-07: "vamos deixar ele usar 3"
 	SpecialCooldown = 5.0
 
 	SpinTime    = 2.0  // Garen: seconds spinning, killing on touch, deflecting boomerangs
@@ -29,6 +30,14 @@ const (
 	BigBoom     = 1.6  // × BoomRadius for Sivir's shielded throws
 	BlockShove  = 1.2  // metres two slashes that meet throw each other back
 )
+
+// usesFor is how many specials a champion gets a match.
+func usesFor(champion string) int {
+	if champion == ChampTeemo {
+		return TeemoUses
+	}
+	return SpecialUses
+}
 
 // Specials by champion id (web/src/arena: CHAMPIONS).
 const (

@@ -292,6 +292,7 @@ func NewOn(m *Map, ids []int64) *Sim {
 func (s *Sim) SetChampion(id int64, champion string) {
 	if p := s.player(id); p != nil {
 		p.Champion = champion
+		p.Specials = usesFor(champion)
 	}
 }
 
@@ -379,7 +380,7 @@ func (s *Sim) respawnDead(dt float64) {
 		sp := s.Map.Spawn(i)
 		p.X, p.Y, p.Dir = sp[0], sp[1], math.Atan2(-sp[1], -sp[0])
 		p.Alive, p.Holding = true, true
-		p.Specials, p.specialCd, p.spin, p.shield, p.stealth = SpecialUses, 0, 0, 0, 0
+		p.Specials, p.specialCd, p.spin, p.shield, p.stealth = usesFor(p.Champion), 0, 0, 0, 0
 		p.dash, p.cooldown, p.kb = 0, 0, 0
 		// The boomerang still flying is theirs again on catch; a lost one
 		// is replaced.
