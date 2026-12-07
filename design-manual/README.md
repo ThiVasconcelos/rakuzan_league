@@ -522,7 +522,9 @@ Riot account shows the silhouette and the "no Riot account" line instead.
   — no tilt under reduced motion.
 - It carries the same `view-transition-name` as the big card, so opening
   it morphs one into the other (Motion).
-- **Mini radar beside the nickname** (the user, 2026-12-05: "só mostra os
+- **Mini radar before the nickname**, at its left (2026-12-07: a long
+  nickname pushed it out of the card; now the nickname wraps to a second
+  line instead, never cut) (the user, 2026-12-05: "só mostra os
   eixos na cartinha quando tá no tamanho real, não na miniatura … na
   miniatura podemos colocar ele pequeno ao lado do nick … deixe a UI/UX
   boa"): the radar's shape alone, about the nickname's height times two

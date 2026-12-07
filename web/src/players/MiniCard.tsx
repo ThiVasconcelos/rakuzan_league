@@ -69,8 +69,8 @@ export function MiniCard({ player, to, onOpen, byRole }: Props) {
       </div>
       <div className="mini-card__body">
         <span className="mini-card__title">
-          <span className="mini-card__name">{player.nickname}</span>
           {player.radar && <MiniRadar view={player.radar.view} scores={player.radar.scores} summary={strongest(player.radar.scores)} />}
+          <span className="mini-card__name">{player.nickname}</span>
         </span>
         <span className="sr-only">
           {overall.value === null ? t('overall.srNone') : t('overall.sr', { value: overall.value })}

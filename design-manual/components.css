@@ -2180,20 +2180,25 @@ dialog.ballot:not([open]) {
 /* The nickname with the mini radar beside it: the radar's shape alone, in
    the focused series' color, about twice the line's height; hidden where
    the name would lose room (below 360px). */
+/* The radar first, then the nickname (the user, 2026-12-07: "colocar os
+   eixos na mini carta antes do nick, à esquerda"): a long nickname wraps
+   to a second line, never pushes the radar out, never gets cut. */
 .mini-card__title {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: var(--space-2);
   width: 100%;
   min-width: 0;
 }
 
-/* A long nickname truncates and the radar keeps its place (the user,
-   2026-12-07: "nick muito grande tá tirando o gráfico"). */
 .mini-card__title .mini-card__name {
   flex: 1 1 auto;
   min-width: 0;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.1;
 }
 
 .mini-radar {
