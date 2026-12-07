@@ -43,6 +43,7 @@ type server struct {
 	bets       *bets.Engine        // the tavern
 	tournament *tournament.Service // tournament codes and test games
 	arena      *arena.Hub          // Gnar Fu's rooms; nil: no arena (tests without one)
+	rtc        *ArenaRTC           // the match's WebRTC lane; nil: WebSocket only
 }
 
 // New returns the API handler. Discord sign-in is on when signIn has a
@@ -51,9 +52,10 @@ type server struct {
 // client. tourney runs the tournament codes and test games; nil: codes
 // off, test games without matches.
 func New(db *sql.DB, log *slog.Logger, signIn auth.Config, client *riot.Client, rankedSince time.Time,
-	tourney *tournament.Service, hub *arena.Hub) http.Handler {
+	tourney *tournament.Service, hub *arena.Hub, rtc *ArenaRTC) http.Handler {
 	s := newServer(db, log, signIn)
 	s.arena = hub
+	s.rtc = rtc
 	if client != nil {
 		s.accounts = accounts.New(db, client)
 		s.ingest = ingest.New(db, client, log, rankedSince)

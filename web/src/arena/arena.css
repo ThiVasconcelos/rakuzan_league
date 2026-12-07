@@ -596,6 +596,13 @@
   font: var(--font-caption);
 }
 
+/* The fast lane's mark: a muted line under the HUD, right-aligned. */
+.arena__lane {
+  justify-self: end;
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
 .arena__stop {
   position: absolute;
   bottom: var(--space-4);

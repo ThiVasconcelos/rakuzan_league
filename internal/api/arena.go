@@ -74,6 +74,8 @@ func (s *server) arenaSocket(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
+	var peer *rtcPeer // the fast lane, once asked for
+	defer func() { peer.close() }()
 	for {
 		_, raw, err := conn.Read(ctx)
 		if err != nil {
@@ -82,6 +84,26 @@ func (s *server) arenaSocket(w http.ResponseWriter, r *http.Request) {
 		var m arena.ClientMsg
 		if json.Unmarshal(raw, &m) != nil {
 			continue // a bad frame is ignored, not fatal
+		}
+		if m.Type == "rtc" {
+			// Signalling (arena_rtc.go): without an SDP the client asks for
+			// the lane and gets the offer; with one, it is the answer.
+			switch {
+			case s.rtc == nil:
+			case m.SDP == "" && peer == nil:
+				p, sdp, err := s.rtc.offer(ctx, s.arena, client)
+				if err != nil {
+					s.log.Warn("arena rtc offer", "err", err)
+					continue
+				}
+				peer = p
+				client.Send(arena.RTCMsg{Type: "rtc", SDP: sdp})
+			case m.SDP != "" && peer != nil:
+				if err := peer.answer(m.SDP); err != nil {
+					s.log.Warn("arena rtc answer", "err", err)
+				}
+			}
+			continue
 		}
 		s.arena.Handle(client, m)
 	}

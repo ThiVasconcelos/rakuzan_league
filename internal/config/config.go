@@ -24,6 +24,8 @@ type Config struct {
 	Tournament     riot.TournamentMode // tournament codes; off without RiotAPIKey too
 	Auth           auth.Config         // Discord sign-in; off without a client ID
 	ArenaRooms     int                 // Gnar Fu rooms at once; 0 turns the arena off
+	ArenaUDPPort   int                 // the match's WebRTC lane listens here; 0: WebSocket only
+	ArenaPublicIP  string              // the address the lane is reached at behind NAT; empty: the interfaces' own
 }
 
 // Load reads .env when present — without overriding variables already set —
@@ -60,6 +62,10 @@ func Load() (Config, error) {
 	if err != nil || rooms < 0 {
 		return Config{}, fmt.Errorf("ARENA_ROOMS %q: want a whole number", getenv("ARENA_ROOMS", "10"))
 	}
+	udpPort, err := strconv.Atoi(getenv("ARENA_UDP_PORT", "0"))
+	if err != nil || udpPort < 0 || udpPort > 65535 {
+		return Config{}, fmt.Errorf("ARENA_UDP_PORT %q: want a port number, 0 for none", getenv("ARENA_UDP_PORT", "0"))
+	}
 	return Config{
 		HTTPAddr:       getenv("HTTP_ADDR", "127.0.0.1:8080"),
 		DatabasePath:   getenv("DATABASE_PATH", "data/league.db"),
@@ -69,6 +75,8 @@ func Load() (Config, error) {
 		Tournament:     tournament,
 		Auth:           signIn,
 		ArenaRooms:     rooms,
+		ArenaUDPPort:   udpPort,
+		ArenaPublicIP:  os.Getenv("ARENA_PUBLIC_IP"),
 	}, nil
 }
 

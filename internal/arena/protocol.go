@@ -19,6 +19,14 @@ type ClientMsg struct {
 	Recall   bool       `json:"recall,omitempty"` // the recall button held: the pull lasts as long
 	Dash     bool       `json:"dash,omitempty"`
 	Slash    bool       `json:"slash,omitempty"`
+	SDP      string     `json:"sdp,omitempty"` // rtc: the client's answer (the API handles it)
+}
+
+// RTCMsg is the server's offer for the match's fast lane (docs/arena.md,
+// Architecture); the client answers with an `rtc` message carrying its SDP.
+type RTCMsg struct {
+	Type string `json:"type"` // rtc
+	SDP  string `json:"sdp"`
 }
 
 // Seat is a player as the lobby and the rooms name them.

@@ -8,6 +8,7 @@ import { Icon } from '../components/Icon'
 import { championIcon } from '../players/card'
 import { JOIN_PATH, TAVERN_PATH } from '../routes'
 import { useTavernSeat } from '../tavern/access'
+import { type FastLane, openFastLane } from './rtc'
 import { ArenaScene, champColor } from './scene'
 import {
   type ArenaEvent,
@@ -94,6 +95,8 @@ function Arena() {
   const desktop = useMedia(DESKTOP)
   const motion = !useMedia(REDUCED_MOTION)
   const ws = useRef<WebSocket | null>(null)
+  const lane = useRef<FastLane | null>(null) // the match's data channel, once open
+  const [fast, setFast] = useState(false) // the HUD says when the lane carries the match
   const [screen, setScreen] = useState<Screen>({ kind: 'connecting' })
   const [error, setError] = useState<ErrorCode | null>(null)
   const [champion, setChampion] = useState<string>(() => {
@@ -128,8 +131,7 @@ function Arena() {
 
   // The socket lives as long as the page; a drop shows the lost screen.
   useEffect(() => {
-    const socket = connect({
-      onMessage: (m: ServerMsg) => {
+    const onMessage = (m: ServerMsg) => {
         switch (m.type) {
           case 'lobby':
             lobbyRef.current = m
@@ -155,13 +157,17 @@ function Arena() {
             setError(errorCode(m.code))
             break
         }
-      },
-      onClose: () => setScreen({ kind: 'lost' }),
-    })
-    socket.onopen = () => send(socket, { type: 'hello', champion })
+    }
+    const socket = connect({ onMessage, onClose: () => setScreen({ kind: 'lost' }) })
+    socket.onopen = () => {
+      send(socket, { type: 'hello', champion })
+      lane.current = openFastLane(socket, onMessage, setFast) // the match's fast lane (docs/arena.md)
+    }
     ws.current = socket
     return () => {
       ws.current = null
+      lane.current?.close()
+      lane.current = null
       socket.close(1000)
     }
     // The champion is sent on open; changes go through pickChampion.
@@ -198,7 +204,9 @@ function Arena() {
   }
   // One function for the match's input loop: a new one every render would
   // restart the loop's timer before it ever fired.
-  const sendInput = useCallback((m: InputMsg) => send(ws.current, m), [])
+  const sendInput = useCallback((m: InputMsg) => {
+    if (!lane.current?.send(m)) send(ws.current, m)
+  }, [])
   const backToLobby = () => {
     send(ws.current, { type: 'leave' })
     const lobby = lobbyRef.current
@@ -251,6 +259,7 @@ function Arena() {
         state={state}
         motion={motion}
         playing={playing && desktop}
+        fast={fast}
         mine={mine}
         feed={feed}
         sceneRef={sceneRef}
@@ -537,6 +546,7 @@ interface MatchProps {
   state: StateMsg | null
   motion: boolean
   playing: boolean
+  fast: boolean // the WebRTC lane is open
   mine: number | undefined
   feed: string[]
   sceneRef: React.MutableRefObject<ArenaScene | null>
@@ -545,7 +555,7 @@ interface MatchProps {
 }
 
 // The scene and the HUD; the input loop runs here while playing.
-function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput, n }: MatchProps) {
+function Match({ start, state, motion, playing, fast, mine, feed, sceneRef, sendInput, n }: MatchProps) {
   const { t } = useTranslation('arena')
   const host = useRef<HTMLDivElement>(null)
   const keys = useRef(new Set<string>())
@@ -713,6 +723,7 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
           </ul>
         )}
         {start.watching && <p className="arena__watching">{t('match.watching', { id: start.room })}</p>}
+        {fast && <p className="arena__watching arena__lane">{t('match.fastLane')}</p>}
         {me && !me.alive && <p className="arena__watching">{t('match.dead')}</p>}
         {me?.alive && (
           <p className="arena__boom-state" data-held={me.holding || undefined}>

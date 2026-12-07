@@ -107,7 +107,12 @@ export interface ErrorMsg {
   code: string
 }
 
-export type ServerMsg = LobbyMsg | StartMsg | StateMsg | EndMsg | ErrorMsg
+export interface RTCMsg {
+  type: 'rtc'
+  sdp: string // the server's offer; rtc.ts answers
+}
+
+export type ServerMsg = LobbyMsg | StartMsg | StateMsg | EndMsg | ErrorMsg | RTCMsg
 
 export interface InputMsg {
   type: 'input'
@@ -127,6 +132,7 @@ export type ClientMsg =
   | { type: 'leave' }
   | { type: 'train' }
   | { type: 'watch'; room: number }
+  | { type: 'rtc'; sdp?: string } // the fast lane: asked for, then the answer (rtc.ts)
   | InputMsg
 
 export const ERROR_CODES = ['arena_full', 'broke', 'not_participant', 'in_match', 'invalid_queue', 'room_not_found', 'internal'] as const

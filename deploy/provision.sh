@@ -18,6 +18,16 @@ for port in 80 443; do
   grep -qxF -- "$line" /etc/iptables/rules.v4 ||
     sed -i "/^-A INPUT -j REJECT/i $line" /etc/iptables/rules.v4
 done
+# Gnar Fu's match lane (docs/arena.md → Architecture): UDP 3478 for WebRTC,
+# the port /etc/rakuzan/env sets as ARENA_UDP_PORT.
+rule=(-p udp -m udp --dport 3478 -j ACCEPT)
+if ! iptables -C INPUT "${rule[@]}" >/dev/null 2>&1; then
+  reject=$(iptables -L INPUT -n --line-numbers | awk '$2 == "REJECT" { print $1; exit }')
+  iptables -I INPUT "${reject:-1}" "${rule[@]}"
+fi
+line="-A INPUT ${rule[*]}"
+grep -qxF -- "$line" /etc/iptables/rules.v4 ||
+  sed -i "/^-A INPUT -j REJECT/i $line" /etc/iptables/rules.v4
 
 # Caddy from its official apt repository.
 if ! command -v caddy >/dev/null; then

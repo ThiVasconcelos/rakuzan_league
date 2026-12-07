@@ -48,14 +48,38 @@ type Client struct {
 	room   *Room
 	queued int
 	gone   bool
+	fastMu sync.Mutex
+	fast   FastSender // the match's lane when open (docs/arena.md, Architecture)
+}
+
+// FastSender carries a state frame on an unreliable lane (a WebRTC data
+// channel); false: not sent, the socket carries it.
+type FastSender interface {
+	SendFast(raw []byte) bool
+}
+
+// SetFast gives the client its fast lane, or takes it away (nil).
+func (c *Client) SetFast(f FastSender) {
+	c.fastMu.Lock()
+	c.fast = f
+	c.fastMu.Unlock()
 }
 
 // Send queues a message for the socket; a client that cannot keep up
-// loses frames rather than stalling the room.
+// loses frames rather than stalling the room. A state frame takes the
+// fast lane when the client has one.
 func (c *Client) Send(v any) {
 	raw, err := json.Marshal(v)
 	if err != nil {
 		return
+	}
+	if _, ok := v.(StateMsg); ok {
+		c.fastMu.Lock()
+		fast := c.fast
+		c.fastMu.Unlock()
+		if fast != nil && fast.SendFast(raw) {
+			return
+		}
 	}
 	select {
 	case c.send <- raw:
@@ -155,7 +179,7 @@ func (h *Hub) Handle(c *Client, m ClientMsg) {
 		room := c.room
 		h.mu.Unlock()
 		if room != nil {
-			room.input(c.ID, Input{MoveX: m.Move[0], MoveY: m.Move[1], AimX: m.Aim[0], AimY: m.Aim[1], Throw: m.Throw, Charge: m.Charge, Recall: m.Recall, Dash: m.Dash, Slash: m.Slash})
+			room.input(c.ID, m.Seq, Input{MoveX: m.Move[0], MoveY: m.Move[1], AimX: m.Aim[0], AimY: m.Aim[1], Throw: m.Throw, Charge: m.Charge, Recall: m.Recall, Dash: m.Dash, Slash: m.Slash})
 		}
 	}
 }

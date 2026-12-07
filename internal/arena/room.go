@@ -19,6 +19,7 @@ type Room struct {
 	mu       sync.Mutex
 	sim      *Sim
 	inputs   map[int64]Input
+	seqs     map[int64]int // the newest input seen per player: an older one arriving late is dropped
 	watchers map[*Client]struct{}
 	dropped  map[int64]time.Time // when a player's socket went, for the grace
 }
@@ -29,7 +30,7 @@ func newRoom(h *Hub, id int, players []*Client) *Room {
 		ids[i] = p.ID
 	}
 	return &Room{id: id, hub: h, players: players, started: h.now(), sim: New(ids), stopped: make(chan struct{}),
-		inputs: map[int64]Input{}, watchers: map[*Client]struct{}{}, dropped: map[int64]time.Time{}}
+		inputs: map[int64]Input{}, seqs: map[int64]int{}, watchers: map[*Client]struct{}{}, dropped: map[int64]time.Time{}}
 }
 
 // newTraining is a room for one player and the dummy (docs/arena.md,
@@ -96,8 +97,18 @@ func (r *Room) kills() map[int64]int {
 	return out
 }
 
-func (r *Room) input(player int64, in Input) {
+// input records a player's message. seq orders them: the fast lane
+// (docs/arena.md, Architecture) may deliver out of order, and a stale
+// one would undo a newer press; 0 (no seq) always counts.
+func (r *Room) input(player int64, seq int, in Input) {
 	r.mu.Lock()
+	if seq != 0 {
+		if seq <= r.seqs[player] {
+			r.mu.Unlock()
+			return
+		}
+		r.seqs[player] = seq
+	}
 	prev := r.inputs[player]
 	in.Throw = in.Throw || prev.Throw
 	in.Dash = in.Dash || prev.Dash

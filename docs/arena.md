@@ -154,6 +154,28 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   worth hand-rolling. It is pure Go with no dependencies of its own.
 - `GET /api/arena/ws`: the session cookie identifies the user; the
   `Origin` must be the site's. Messages are JSON, one object per frame.
+- **The match's fast lane: WebRTC** (the user, 2026-12-07: "websocket na
+  partida causa engasgos; dentro do game tem que ser outro protocolo").
+  The WebSocket keeps the lobby, the queue, `start` and `end`, and the
+  signalling; the match's `state` frames and `input` messages go over a
+  WebRTC **data channel** `game` — unordered, no retransmits, so a lost
+  packet never holds the next ones back as TCP does. Server:
+  `github.com/pion/webrtc/v4` (`internal/api/arena_rtc.go`), every
+  connection on **one UDP port** (`ARENA_UDP_PORT`, an ICE UDP mux; 0
+  turns the lane off) announced as `ARENA_PUBLIC_IP` behind the cloud's
+  NAT; no STUN or TURN of our own (the client asks Google's public STUN
+  for its own candidate). Flow: after `hello` the client sends `rtc` with
+  no SDP; the server opens the connection and the channel, gathers its
+  candidates and answers `rtc {sdp}` (the offer); the client sets it,
+  gathers for up to 1.5 s and sends `rtc {sdp}` (the answer); once the
+  channel opens, `arena.Client.SetFast` routes state frames to it (a full
+  channel drops the frame, the next is 33 ms away) and inputs arriving on
+  it reach the hub like the socket's. Inputs carry `seq`: the room drops
+  one older than the newest seen (`room.seqs`). Without the lane — no
+  WebRTC in the browser, the UDP port blocked, the channel closed — every
+  message flows over the WebSocket as before: the lane is an upgrade,
+  never a requirement. The client (`web/src/arena/rtc.ts`) sends inputs
+  on the channel while it is open and on the socket otherwise.
 
   Client → server:
   | `type` | fields |
@@ -163,7 +185,8 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   | `leave` | leave the queue, stop watching, or close the training room |
   | `train` | open a training room (Training above) |
   | `watch` | `{room}` — spectate |
-  | `input` | `{seq, move: [x, y], aim: [x, y], throw, charge, recall, dash, slash}` — held keys as -1/0/1, buttons as presses, `charge` the throw button held, sent at most 30×/s |
+  | `input` | `{seq, move: [x, y], aim: [x, y], throw, charge, recall, dash, slash}` — held keys as -1/0/1, buttons as presses, `charge` the throw button held, sent at most 30×/s; over the data channel when open |
+  | `rtc` | `{}` asks for the fast lane; `{sdp}` is the client's answer (above) |
 
   Server → client:
   | `type` | fields |

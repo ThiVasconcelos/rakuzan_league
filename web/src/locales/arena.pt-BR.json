@@ -107,7 +107,8 @@
     "holding": "Bumerangue na mão",
     "thrown": "Bumerangue fora",
     "thrownHint": "Bumerangue fora — clique para puxar",
-    "charging": "Carregando o arremesso…"
+    "charging": "Carregando o arremesso…",
+    "fastLane": "canal rápido (WebRTC)"
   },
   "errors": {
     "arena_full": "Todas as salas estão cheias. Tente daqui a pouco.",

@@ -107,7 +107,8 @@
     "holding": "Boomerang in hand",
     "thrown": "Boomerang out",
     "thrownHint": "Boomerang out — click to recall",
-    "charging": "Charging the throw…"
+    "charging": "Charging the throw…",
+    "fastLane": "fast lane (WebRTC)"
   },
   "errors": {
     "arena_full": "Every room is full. Try again in a bit.",

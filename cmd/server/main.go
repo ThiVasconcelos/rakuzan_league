@@ -207,13 +207,21 @@ func serve(ctx context.Context, cfg config.Config, conn *sql.DB, logger *slog.Lo
 	}
 
 	var hub *arena.Hub
+	var rtc *api.ArenaRTC
 	if cfg.ArenaRooms > 0 {
 		hub = arena.NewHub(ctx, tavern, bets.DefaultRules().Arena, cfg.ArenaRooms, logger)
 		logger.Info("arena on", "rooms", cfg.ArenaRooms)
+		if cfg.ArenaUDPPort != 0 {
+			var err error
+			if rtc, err = api.NewArenaRTC(cfg.ArenaUDPPort, cfg.ArenaPublicIP, logger); err != nil {
+				return err
+			}
+			logger.Info("arena fast lane on", "udp", cfg.ArenaUDPPort, "public_ip", cfg.ArenaPublicIP)
+		}
 	}
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           api.New(conn, logger, cfg.Auth, client, cfg.RankedSince, tourney, hub),
+		Handler:           api.New(conn, logger, cfg.Auth, client, cfg.RankedSince, tourney, hub, rtc),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

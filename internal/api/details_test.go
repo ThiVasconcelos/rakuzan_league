@@ -20,7 +20,7 @@ func TestPlayerDetailsAndGames(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	handler := New(conn, slog.New(slog.DiscardHandler), auth.Config{}, nil, time.Time{}, nil, nil)
+	handler := New(conn, slog.New(slog.DiscardHandler), auth.Config{}, nil, time.Time{}, nil, nil, nil)
 	// Player 1 (mid, AAA) and player 2 (mid, BBB) typed one championship game;
 	// player 3 is linked to a Riot account with no stored game.
 	for _, q := range []string{

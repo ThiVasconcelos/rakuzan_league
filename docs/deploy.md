@@ -125,7 +125,11 @@ curl -sI https://rakuzanleague.site            # from anywhere: TLS, headers
   retries with backoff, and `sudo systemctl restart caddy` retries at once.
 - **OCI Security List** (or NSG) of the VM's subnet: ingress TCP 80 and
   443 from `0.0.0.0/0`. Port 80 carries the ACME HTTP challenge and the
-  HTTPS redirect.
+  HTTPS redirect. **UDP 3478 from `0.0.0.0/0`** for Gnar Fu's match lane
+  (WebRTC, [arena.md](arena.md#architecture)); `provision.sh` opens it in
+  iptables, the security list is set in the console. `/etc/rakuzan/env`
+  then carries `ARENA_UDP_PORT=3478` and `ARENA_PUBLIC_IP=146.235.45.70`
+  (the VM is behind the cloud's NAT: the lane announces this address).
 - **Riot key** (done 2026-12-05, the personal key — a development key
   must never back the public site): `sudoedit /etc/rakuzan/env`, set
   `RIOT_API=…` and `INGEST_INTERVAL=2h`, then
