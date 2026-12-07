@@ -518,8 +518,8 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
         if (!playing) return
         onPointer(e)
         if (e.button === 0) pressed.current.throw = true
-        if (e.button === 1) pressed.current.slash = true
-        if (e.button === 2) pressed.current.recall = true
+        if (e.button === 1) pressed.current.recall = true
+        if (e.button === 2) pressed.current.slash = true
       }}
       onContextMenu={(e) => e.preventDefault()}
     >

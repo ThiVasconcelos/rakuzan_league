@@ -31,7 +31,7 @@
     "watch": "Assistir",
     "stopWatching": "Parar de assistir",
     "controls": "Controles",
-    "controlsList": "WASD ou setas andam. O mouse mira. Clique esquerdo arremessa; sem o bumerangue na mão, o mesmo clique puxa ele de volta (Espaço e botão direito também). F (ou botão do meio) corta com o bumerangue na mão e elimina quem estiver perto; sem ele, é um soco que empurra. Shift dá o dash (invencível por um instante). Dois bumerangues que se batem caem no chão até alguém puxar.",
+    "controlsList": "WASD ou setas andam. O mouse mira. Clique esquerdo arremessa; sem o bumerangue na mão, o mesmo clique puxa ele de volta (Espaço e botão do meio também). Clique direito (ou F) corta: com o bumerangue na mão elimina quem estiver perto e, por um instante, bloqueia cortes e bumerangues; sem ele, é só um soco que empurra. Shift dá o dash (invencível por um instante). Dois bumerangues que se batem caem no chão até alguém puxar.",
     "training": "Treino",
     "trainingHint": "Uma sala só sua com um boneco de teste: ande, arremesse, corte, dê o dash. Sem relógio e sem Krakens; quem morre volta em 2 s.",
     "train": "Treinar",

@@ -74,14 +74,17 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   power-ups in milestone 4.
 - Controls: WASD or arrows (8 directions), the mouse aims, left click
   throws — and, with the hand empty, **recalls** (the user, 2026-12-06:
-  "o botão de jogar é o mesmo que puxa"); right click or Space recall
-  too, in a straight line; Shift dashes (0.25 s, 2.5× speed, invulnerable, 2 s
-  cooldown). **F (or the middle button) is the slash** (the user,
-  2026-12-06: "deixa o corte ser um botão fixo"): with the boomerang in
-  hand it eliminates anyone within 1.2 m and knocks projectiles back;
-  empty-handed it is a **punch** ("um soquinho que joga pra longe"):
-  anyone within 1 m is shoved 2.5 m away, alive, and projectiles are
-  knocked back too.
+  "o botão de jogar é o mesmo que puxa"); Space or the middle button
+  recall too, in a straight line; Shift dashes (0.25 s, 2.5× speed,
+  invulnerable, 2 s cooldown). **Right click (or F) is the slash** (the
+  user, 2026-12-06: "deixa o corte ser um botão fixo", then "botão direito
+  é o corte"): with the boomerang in hand it eliminates anyone within
+  1.2 m, knocks projectiles within reach back, and **guards** while its
+  arc shows (0.25 s): a slash landing on a guarding player is blocked
+  (event `block`), a boomerang reaching one is deflected the way it came.
+  Two who cut at once both block. Empty-handed it is a **punch** ("um
+  soquinho que joga pra longe"): anyone within 1 m is shoved 2.5 m away,
+  alive; it guards nothing.
 - The boomerang flies 2.2 s out and comes back on its own, bouncing off
   walls and pillars; it hits anyone but its owner, out or back; the owner
   catches it on touch once it is coming back. One hit eliminates. A

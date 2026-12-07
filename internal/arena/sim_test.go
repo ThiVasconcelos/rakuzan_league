@@ -140,6 +140,65 @@ func TestSlashParries(t *testing.T) {
 	}
 }
 
+// The slash is a guard while its arc shows: a slash on a guarding player
+// is blocked, a boomerang reaching a guarding player is deflected, and a
+// punch guards nothing.
+func TestGuard(t *testing.T) {
+	// Two slashes at once: both block, both live.
+	s := New([]int64{1, 2})
+	a, b := s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y = 0, 0, 1.2, 0
+	s.SetInput(1, Input{AimX: 1, Slash: true})
+	s.SetInput(2, Input{AimX: -1, Slash: true})
+	s.Step()
+	if !a.Alive || !b.Alive || !has(s, "block") {
+		t.Errorf("mutual slash: alive %v %v, events %v", a.Alive, b.Alive, s.Events)
+	}
+	// A guards (slash into the void), B slashes a tick later: blocked.
+	s = New([]int64{1, 2})
+	a, b = s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y = 0, 0, 3, 0
+	s.SetInput(1, Input{AimX: 1, Slash: true})
+	s.Step()
+	b.X = 1.2
+	s.SetInput(2, Input{AimX: -1, Slash: true})
+	s.Step()
+	if !a.Alive || !has(s, "block") {
+		t.Errorf("guarded slash: alive %v, events %v", a.Alive, s.Events)
+	}
+	// A guards as B's boomerang arrives: deflected, A lives.
+	s = New([]int64{1, 2})
+	a, b = s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y = -4, 0, 4, 0
+	s.SetInput(2, Input{AimX: -1, Throw: true})
+	s.Step()
+	for i := 0; i < 60 && math.Hypot(s.Boomerangs[0].X-a.X, s.Boomerangs[0].Y-a.Y) > SlashRadius+BoomRadius+1; i++ {
+		s.Step()
+	}
+	s.SetInput(1, Input{AimX: 1, Slash: true}) // too far to parry on the press; the guard does it
+	s.Step()
+	for i := 0; i < 6; i++ {
+		s.Step()
+	}
+	if !a.Alive || s.Boomerangs[0].VX <= 0 {
+		t.Errorf("guard vs boomerang: alive %v, vx %.1f, events %v", a.Alive, s.Boomerangs[0].VX, s.Events)
+	}
+	// Empty-handed, the punch guards nothing: the boomerang kills.
+	s = New([]int64{1, 2})
+	a, b = s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y = -4, 0, 4, 0
+	a.Holding = false // empty-handed, with no boomerang of A's about to clash
+	s.SetInput(2, Input{AimX: -1, Throw: true})
+	s.Step()
+	for i := 0; i < 90 && a.Alive; i++ {
+		s.SetInput(1, Input{AimX: 1, Slash: true})
+		s.Step()
+	}
+	if a.Alive {
+		t.Errorf("punching should not block a boomerang: events %v", s.Events)
+	}
+}
+
 // Dashing through a boomerang: invulnerable, and the dash moves faster.
 func TestDash(t *testing.T) {
 	s := New([]int64{1, 2})

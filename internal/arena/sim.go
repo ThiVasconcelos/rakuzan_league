@@ -27,7 +27,7 @@ const (
 	DashCooldown = 2.0
 
 	SlashRadius = 1.2
-	SlashTime   = 0.15 // the arc shows this long
+	SlashTime   = 0.25 // the arc shows, and the guard holds, this long
 
 	PunchRadius = 1.0 // without the boomerang: a shove, no kill
 	PunchPush   = 2.5 // metres the shoved one slides
@@ -100,7 +100,7 @@ type Boomerang struct {
 
 // Event is something the clients show: a kill, a throw, a catch, a slash.
 type Event struct {
-	Kind   string `json:"kind"` // kill, throw, catch, slash, bounce, sudden, end
+	Kind   string `json:"kind"` // kill, throw, catch, slash, punch, block, clash, bounce, respawn, sudden, end
 	Player int64  `json:"player,omitempty"`
 	By     int64  `json:"by,omitempty"` // the killer
 }
@@ -360,9 +360,14 @@ func (s *Sim) slash(p *Player) {
 		if q == p || !q.Alive {
 			continue
 		}
-		if math.Hypot(q.X-p.X, q.Y-p.Y) <= SlashRadius+PlayerRadius && q.dash == 0 {
-			s.eliminate(q, p)
+		if math.Hypot(q.X-p.X, q.Y-p.Y) > SlashRadius+PlayerRadius || q.dash > 0 {
+			continue
 		}
+		if s.guarding(q) {
+			s.Events = append(s.Events, Event{Kind: "block", Player: q.ID, By: p.ID})
+			continue
+		}
+		s.eliminate(q, p)
 	}
 	s.parry(p, SlashRadius)
 	p.slash = SlashTime
@@ -370,8 +375,8 @@ func (s *Sim) slash(p *Player) {
 }
 
 // punch, empty-handed: an enemy within reach is shoved away (the user:
-// "um soquinho que joga pra longe"), no kill; projectiles near are
-// knocked back too.
+// "um soquinho que joga pra longe"), no kill and no guard ("se não tem
+// só empurra o outro").
 func (s *Sim) punch(p *Player) {
 	for _, q := range s.Players {
 		if q == p || !q.Alive {
@@ -386,7 +391,6 @@ func (s *Sim) punch(p *Player) {
 			q.kb, q.kbX, q.kbY = PunchTime, dx/d, dy/d
 		}
 	}
-	s.parry(p, PunchRadius)
 	p.slash = SlashTime
 	s.Events = append(s.Events, Event{Kind: "punch", Player: p.ID})
 }
@@ -394,12 +398,24 @@ func (s *Sim) punch(p *Player) {
 // parry knocks others' boomerangs within reach back the way they came.
 func (s *Sim) parry(p *Player, radius float64) {
 	for _, b := range s.Boomerangs {
-		if b.Owner != p.ID && math.Hypot(b.X-p.X, b.Y-p.Y) <= radius+BoomRadius {
-			b.VX, b.VY = -b.VX, -b.VY
-			b.Returning = false
-			b.flight = 0
+		if b.Owner != p.ID && !b.Stopped && math.Hypot(b.X-p.X, b.Y-p.Y) <= radius+BoomRadius {
+			s.deflect(b)
 		}
 	}
+}
+
+func (s *Sim) deflect(b *Boomerang) {
+	b.VX, b.VY = -b.VX, -b.VY
+	b.Returning = false
+	b.flight = 0
+}
+
+// guarding: the slash, with the boomerang in hand, is a guard while its
+// arc shows (the user, 2026-12-06: "se tem na mão ... bloqueia um ataque
+// ou boomerang"). A slash pressed this same tick counts, so two players
+// who cut at once both block.
+func (s *Sim) guarding(q *Player) bool {
+	return q.Holding && (q.slash > 0 || q.input.Slash)
 }
 
 func (s *Sim) moveBoomerangs(dt float64) {
@@ -476,9 +492,15 @@ func (s *Sim) moveBoomerangs(dt float64) {
 				}
 				continue
 			}
-			if q.dash == 0 {
-				s.eliminate(q, owner)
+			if q.dash > 0 {
+				continue
 			}
+			if s.guarding(q) {
+				s.deflect(b)
+				s.Events = append(s.Events, Event{Kind: "block", Player: q.ID, By: b.Owner})
+				continue
+			}
+			s.eliminate(q, owner)
 		}
 		if caught {
 			continue

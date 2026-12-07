@@ -31,7 +31,7 @@
     "watch": "Watch",
     "stopWatching": "Stop watching",
     "controls": "Controls",
-    "controlsList": "WASD or arrows move. The mouse aims. Left click throws; with no boomerang in hand, the same click recalls it (Space and right click too). F (or the middle button) slashes with the boomerang in hand, eliminating whoever is close; without it, a punch that shoves. Shift dashes (invulnerable for an instant). Two boomerangs that collide drop to the floor until recalled.",
+    "controlsList": "WASD or arrows move. The mouse aims. Left click throws; with no boomerang in hand, the same click recalls it (Space and the middle button too). Right click (or F) slashes: with the boomerang in hand it eliminates whoever is close and, for an instant, blocks slashes and boomerangs; without it, just a punch that shoves. Shift dashes (invulnerable for an instant). Two boomerangs that collide drop to the floor until recalled.",
     "training": "Training",
     "trainingHint": "A room of your own with a test dummy: move, throw, slash, dash. No clock, no Krakens; whoever dies is back in 2 s.",
     "train": "Train",

@@ -72,7 +72,7 @@ export interface BoomState {
 }
 
 export interface ArenaEvent {
-  kind: 'kill' | 'throw' | 'catch' | 'slash' | 'punch' | 'bounce' | 'sudden' | 'end' | 'respawn' | 'clash'
+  kind: 'kill' | 'throw' | 'catch' | 'slash' | 'punch' | 'block' | 'bounce' | 'sudden' | 'end' | 'respawn' | 'clash'
   player?: number
   by?: number
 }
