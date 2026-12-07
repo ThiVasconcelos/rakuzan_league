@@ -987,6 +987,12 @@ func (s *Sim) guarding(q *Player) bool {
 
 // wear is a bounce: the angle reflects (done by the caller) but the
 // energy drops; out of energy, the boomerang falls where it is.
+// lieDown stops a boomerang where it is, grey, until called or picked up.
+func (s *Sim) lieDown(b *Boomerang) {
+	b.VX, b.VY, b.Stopped, b.Returning = 0, 0, true, false
+	s.Events = append(s.Events, Event{Kind: "drop", Player: b.Owner})
+}
+
 func (s *Sim) wear(b *Boomerang) {
 	s.Events = append(s.Events, Event{Kind: "bounce", Player: b.Owner})
 	if b.ricochet && !b.Returning {
@@ -1047,33 +1053,44 @@ func (s *Sim) moveBoomerangs(dt float64) {
 		}
 		b.X += b.VX * dt
 		b.Y += b.VY * dt
-		// A called-back boomerang flies home over everything (the players,
-		// 2026-12-07: a click must bring it back; bouncing off a pillar in
-		// the way, it wore out and dropped against the wall).
-		if b.pulled && b.Returning {
-			goto hits
-		}
-		// Bounces: walls and pillars reflect it.
+		// Bounces: walls and pillars reflect it on the way out. On the way
+		// home it stops against them and lies there (the user, 2026-12-07:
+		// "na volta é para travar nas paredes"): bounced, it steered back
+		// into the obstacle every tick, wore out and juddered. Another
+		// click calls it again from where it lies.
+		home := b.Returning
+		hit := false
 		if b.X < -s.HalfW+BoomRadius || b.X > s.HalfW-BoomRadius {
 			b.X = clamp(b.X, -s.HalfW+BoomRadius, s.HalfW-BoomRadius)
 			b.VX = -b.VX
-			s.wear(b)
+			hit = true
+			if !home {
+				s.wear(b)
+			}
 		}
 		if b.Y < -s.HalfH+BoomRadius || b.Y > s.HalfH-BoomRadius {
 			b.Y = clamp(b.Y, -s.HalfH+BoomRadius, s.HalfH-BoomRadius)
 			b.VY = -b.VY
-			s.wear(b)
+			hit = true
+			if !home {
+				s.wear(b)
+			}
 		}
 		for _, pl := range s.Map.Pillars {
 			if bounceOff(b, pl) {
-				s.wear(b)
+				hit = true
+				if !home {
+					s.wear(b)
+				}
 			}
+		}
+		if home && hit {
+			s.lieDown(b)
 		}
 		if b.Stopped {
 			kept = append(kept, b) // it just fell: it hurts nobody from here on
 			continue
 		}
-	hits:
 		// Hits: anyone but the owner, unless dashing. The owner catches it
 		// on touch once it is coming back.
 		caught := false

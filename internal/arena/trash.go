@@ -94,17 +94,24 @@ func (s *Sim) tickTrash(dt float64) {
 	for _, c := range s.Cans {
 		c.cd = math.Max(0, c.cd-dt)
 		for _, b := range s.Boomerangs {
-			// A returning boomerang flies home over the cans, as past the
-			// pillars: bounced, it would steer back into the can every tick
-			// (the user, 2026-12-07: "fica travado indo e voltando no lixo").
-			if b.Stopped || b.Returning || math.Hypot(b.X-c.X, b.Y-c.Y) > BoomRadius+CanRadius {
+			if b.Stopped || math.Hypot(b.X-c.X, b.Y-c.Y) > BoomRadius+CanRadius {
 				continue
 			}
-			if sp := math.Hypot(b.VX, b.VY); sp > 0 {
+			sp := math.Hypot(b.VX, b.VY)
+			if sp > 0 {
 				s.dropPeel(c, b.VX/sp, b.VY/sp)
 			}
-			s.deflect(b)
-			b.X, b.Y = c.X-b.VX/math.Max(1e-9, math.Hypot(b.VX, b.VY))*(BoomRadius+CanRadius+0.05), c.Y-b.VY/math.Max(1e-9, math.Hypot(b.VX, b.VY))*(BoomRadius+CanRadius+0.05)
+			// Out of the can on the side it came from (it was put on the far
+			// side, which sent it straight back in: the user, 2026-12-07,
+			// "fica travado indo e voltando no lixo").
+			if sp > 0 {
+				b.X, b.Y = c.X-b.VX/sp*(BoomRadius+CanRadius+0.05), c.Y-b.VY/sp*(BoomRadius+CanRadius+0.05)
+			}
+			if b.Returning {
+				s.lieDown(b) // on the way home it stops against the can, as against a wall
+			} else {
+				s.deflect(b)
+			}
 		}
 	}
 	for _, pe := range s.Peels {
