@@ -75,19 +75,17 @@ export function SpecialPreview({ champion }: { champion: string }) {
         </svg>
       )
     case 'Velkoz':
-      // The bolt flies out, splits into a T, and the T's arm takes someone
-      // standing beside the line.
+      // The bolt flies out and, where it ends, the two arms open sideways:
+      // a bar across the line (the user, 2026-12-07: "é para ser | e não
+      // T depois que sai o disparo horizontal"; no icon, no victim).
       return (
         <svg className="arena__preview" viewBox={view} aria-hidden="true">
-          {defs}
-          <Hero x={24} y={40} champion={champion} clip={clip} />
-          <Victim x={112} y={14} className="arena__preview-victim arena__preview-victim--velkoz" />
+          <Puppet x={24} y={40} color={color} />
           <g className="arena__preview-bolt">
-            <rect x="38" y="37" width="30" height="6" rx="3" fill={color} />
+            <rect x="34" y="37" width="30" height="6" rx="3" fill={color} />
           </g>
           <g className="arena__preview-split">
             <rect x="109" y="8" width="6" height="64" rx="3" fill={color} />
-            <rect x="109" y="37" width="40" height="6" rx="3" fill={color} />
           </g>
         </svg>
       )

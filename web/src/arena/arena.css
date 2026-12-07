@@ -459,8 +459,7 @@
   opacity: 0;
 }
 
-.arena__preview-victim--garen,
-.arena__preview-victim--velkoz {
+.arena__preview-victim--garen {
   transform: rotate(80deg);
   opacity: 0.2;
 }
@@ -506,10 +505,6 @@
 
   .arena__preview-victim--garen {
     animation: arena-pv-victim-garen 2.8s ease-in-out infinite;
-  }
-
-  .arena__preview-victim--velkoz {
-    animation: arena-pv-victim-velkoz 2.4s ease-in-out infinite;
   }
 
   .arena__preview-boom--big {
@@ -612,25 +607,6 @@
   }
 }
 
-/* A victim beside Vel'Koz's line keels over when the T opens. */
-@keyframes arena-pv-victim-velkoz {
-  0%,
-  48% {
-    transform: rotate(0deg);
-    opacity: 1;
-  }
-
-  60% {
-    transform: rotate(80deg);
-    opacity: 1;
-  }
-
-  85%,
-  100% {
-    transform: rotate(80deg);
-    opacity: 0;
-  }
-}
 
 @keyframes arena-pv-bigboom {
   0%,
