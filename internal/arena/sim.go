@@ -47,8 +47,9 @@ const (
 	DashSpeed    = 2.5  // × PlayerSpeed
 	DashCooldown = 1.0  // the user, 2026-12-07: "reduzir pela metade, tá muito grande"
 
-	SlashRadius = 1.2
-	SlashTime   = 0.25 // the arc shows, and the guard holds, this long
+	SlashRadius   = 1.2
+	SlashTime     = 0.25 // the arc shows, and the guard holds, this long
+	SlashCooldown = 1.0  // seconds between two right-button hits, slash or punch (the user, 2026-12-07: "tipo 1s")
 
 	PunchRadius = 1.0 // without the boomerang: a shove, no kill
 	PunchPush   = 2.5 // metres the shoved one slides
@@ -181,6 +182,7 @@ type Player struct {
 	settle   float64 // seconds after a dash in which no throw or slash goes
 	cooldown float64 // seconds until the next dash
 	slash    float64 // seconds the slash arc still shows
+	slashCd  float64 // seconds before the next slash or punch
 	kb       float64 // seconds of a shove left
 	kbX, kbY float64 // the shove's direction (unit)
 	pushedBy int64   // who shoved last: a fall soon after is their kill
@@ -428,6 +430,7 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 	in := p.input
 	p.cooldown = math.Max(0, p.cooldown-dt)
 	p.slash = math.Max(0, p.slash-dt)
+	p.slashCd = math.Max(0, p.slashCd-dt)
 	p.settle = math.Max(0, p.settle-dt)
 	if in.Dash && p.cooldown == 0 && p.dash == 0 {
 		p.dash = DashTime
@@ -554,7 +557,7 @@ func (s *Sim) act(p *Player) {
 	if p.spin > 0 || p.settle > 0 {
 		return // spinning, or just out of a dash: no slash, no throw
 	}
-	if in.Slash {
+	if in.Slash && p.slashCd == 0 {
 		if p.Holding {
 			s.slash(p)
 		} else {
@@ -603,7 +606,7 @@ func (s *Sim) slash(p *Player) {
 		s.eliminate(q, p)
 	}
 	s.parry(p, SlashRadius)
-	p.slash = SlashTime
+	p.slash, p.slashCd = SlashTime, SlashCooldown
 	s.Events = append(s.Events, Event{Kind: "slash", Player: p.ID})
 }
 
@@ -625,7 +628,7 @@ func (s *Sim) punch(p *Player) {
 			q.pushedBy, q.pushedAt = p.ID, PunchTime+0.4 // over the edge soon after: the puncher's kill
 		}
 	}
-	p.slash = SlashTime
+	p.slash, p.slashCd = SlashTime, SlashCooldown
 	s.Events = append(s.Events, Event{Kind: "punch", Player: p.ID})
 }
 

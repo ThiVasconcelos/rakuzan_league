@@ -246,7 +246,7 @@ func TestSlotQueue(t *testing.T) {
 	week3 := at(2026, time.December, 22, 12)
 	var hits []bets.Spin
 	for i := 0; len(hits) < 3 && i < 20000; i++ {
-		if i%200 == 0 {
+		if i%50 == 0 { // the taxes take a fifth of the pile at MAX: top it up often
 			f.exec(`INSERT INTO ledger (player_id, season_id, kind, amount, created_at) VALUES (?, 1, 'alms', 100000, ?)`, koba, week3.Add(time.Duration(i)*time.Second-time.Second).UTC().Format(time.RFC3339))
 		}
 		s, err := f.e.SpinSlot(t.Context(), koba, 3, week3.Add(time.Duration(i)*time.Second))
