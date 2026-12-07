@@ -71,7 +71,10 @@ function Walk({ onFail, table }: { onFail: () => void; table: TableHandle }) {
   const [stop, setStop] = useState<StopId>('mouth')
   const [moving, setMoving] = useState(false)
   const [door, setDoor] = useState<DoorState>('closed')
-  const [systemOpen, setSystemOpen] = useState(false)
+  // Skip on: the window starts open (the user, 2026-12-07: "se o cara tá
+  // com skip, quando entra no endereço vai direto pra aí" — with the walk
+  // off, the inside stop alone never opened it, so it came up closed).
+  const [systemOpen, setSystemOpen] = useState(() => readFlag('walked') && readFlag('skip'))
   const [tab, setTab] = useState<Tab>('bets')
   const [skip, setSkip] = useState(() => readFlag('skip'))
   // A line someone just said, shown in place of the stop's caption.
