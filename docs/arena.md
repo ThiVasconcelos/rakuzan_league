@@ -345,7 +345,8 @@ unlimited as in training; the dead are back at a spawn after
    proposed and the user corrected Garen's (2026-12-07):
    - **Garen — Spin:** 2 s spinning at 80% speed, no throw, slash or
      dash meanwhile (the dash: the user's nerf of 2026-12-07); whoever touches the blade (1.2 m) dies unless dashing or
-     guarding; every boomerang within reach is deflected; a slash on the
+     guarding — a **shielded** one (Sivir's, Kai'Sa's) is thrown 2 m
+     clear instead (`SpinToss`; the user, 2026-12-07); every boomerang within reach is deflected; a slash on the
      spinner throws the slasher 1.5 m back ("que corta enquanto o Garen
      gira joga ele para longe um pouco").
    - **Vel'Koz — Plasma Fission** (his Q, the user: "sai reto e depois
