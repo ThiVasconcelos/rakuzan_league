@@ -696,7 +696,7 @@
     "match_not_rift": "Essa partida não foi no Summoner's Rift.",
     "refresh_busy": "Outra atualização está em andamento. Espere ela terminar.",
     "refresh_cooldown": "Esse jogador foi atualizado há pouco. Espere alguns minutos: o resto chega na coleta automática.",
-    "invalid_grade": "A nota provisória vai de 55 a 99.",
+    "invalid_grade": "A nota provisória vai de 0 a 99.",
     "invalid_amount": "O ajuste precisa ser diferente de zero.",
     "guest_not_found": "Esse convidado não existe."
   },
@@ -866,7 +866,7 @@
   "tools": {
     "grade": "Nota provisória",
     "gradeOf": "Nota provisória de {{nickname}}",
-    "gradeHint": "De 55 a 99. Aparece como Nota Rakuzan na carta só enquanto {{nickname}} não tem jogo do campeonato.",
+    "gradeHint": "De 0 a 99. Aparece como Nota Rakuzan na carta só enquanto {{nickname}} não tem jogo do campeonato.",
     "gradeSave": "Salvar nota",
     "gradeRemove": "Remover nota",
     "gradeSaved": "Nota provisória de {{nickname}}: {{grade}}.",

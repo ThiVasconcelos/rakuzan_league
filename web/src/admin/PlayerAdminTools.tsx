@@ -9,7 +9,7 @@ import { ActionStatus } from './Panel'
 // Admin hands on a player (docs/league_rules.md, Card images and grades):
 // the provisional Nota Rakuzan, and Krakens given or taken with a reason.
 
-const GRADE_MIN = 55
+const GRADE_MIN = 0 // league.GradeMin (0–99 since 2026-12-07)
 const GRADE_MAX = 99
 
 export function PlayerAdminTools({ player, onSaved }: { player: RosterPlayer; onSaved: () => Promise<void> }) {

@@ -268,8 +268,9 @@ URL with the image's version — only when there is one.
 
 **Provisional grade** (the user, 2026-12-06: "os admins no elenco colocar
 nota provisória Rakuzan, só aparece enquanto não tem jogo do camp"): an
-admin sets a Nota Rakuzan by hand for a roster player, 55–99 (the Nota's
-range), from the Rosters tab under the player's row. The card — the big
+admin sets a Nota Rakuzan by hand for a roster player, **0–99** (the user,
+2026-12-07: wider than the computed Nota's 55–99; table `player_grades`,
+migration 0029), from the Rosters tab under the player's row. The card — the big
 one and the mini card — shows it as the Nota, tagged "Provisória", **only
 while the player has no championship game this season**; the first game
 replaces it with the computed Nota (`cards.Overall` with status `admin`,

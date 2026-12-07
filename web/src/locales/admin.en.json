@@ -696,7 +696,7 @@
     "match_not_rift": "That match was not on Summoner's Rift.",
     "refresh_busy": "Another refresh is running. Wait for it to finish.",
     "refresh_cooldown": "This player was refreshed a moment ago. Wait a few minutes: the rest comes with the automatic collection.",
-    "invalid_grade": "A provisional rating is 55 to 99.",
+    "invalid_grade": "A provisional grade runs from 0 to 99.",
     "invalid_amount": "The adjustment must not be zero.",
     "guest_not_found": "That guest does not exist."
   },
@@ -866,7 +866,7 @@
   "tools": {
     "grade": "Provisional rating",
     "gradeOf": "{{nickname}}'s provisional rating",
-    "gradeHint": "55 to 99. Shown as the Rakuzan rating on the card only while {{nickname}} has no championship game.",
+    "gradeHint": "From 0 to 99. It shows as the Nota Rakuzan on the card only while {{nickname}} has no championship game.",
     "gradeSave": "Save rating",
     "gradeRemove": "Remove rating",
     "gradeSaved": "{{nickname}}'s provisional rating: {{grade}}.",
