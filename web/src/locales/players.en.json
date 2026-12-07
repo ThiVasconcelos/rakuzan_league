@@ -645,7 +645,7 @@
     "president": "President",
     "noRiotId": "No Riot ID registered yet. The team’s president registers it, an admin approves it, and the card fills in from ranked games.",
     "notCollected": "Riot ID registered: the card fills in once the Riot data collection finds the account.",
-    "ranked": "Ranked",
+    "ranked": "Ranked this season",
     "record": "{{wins}}W {{losses}}L · {{rate}} win rate",
     "champions": "Champions ({{total}})",
     "showAll": "Show all ({{total}})",
@@ -661,7 +661,8 @@
     "notEnough": "Attributes show from {{min}} games.",
     "claimQuestion": "Is this you?",
     "claimNote": "Link your Discord account to this player and get your card.",
-    "claim": "Claim this player"
+    "claim": "Claim this player",
+    "rankedNote": "Each queue's wins and losses this season, counted by Riot: Solo/Duo and Flex are separate."
   },
   "axisTip": {
     "fighting": "How much you take part in your team's kills. 99 = pro-level kill participation.",
@@ -1086,5 +1087,26 @@
   },
   "miniRadar": {
     "strong": "Strong in {{axes}}"
+  },
+  "compare": {
+    "cta": "Compare cards",
+    "ctaSub": "Put two cards side by side: attributes, Nota Rakuzan and rank.",
+    "title": "Compare cards",
+    "close": "Close the comparison",
+    "first": "First player",
+    "second": "Second player",
+    "choose": "Pick a player",
+    "viewLabel": "Which games to compare",
+    "ranked": "Ranked",
+    "league": "Championship",
+    "hint": "Pick two players to see their cards side by side.",
+    "readout": "{{axis}}: {{a}} {{va}}, {{b}} {{vb}}",
+    "caption": "{{a}}'s and {{b}}'s attributes",
+    "games": "Games",
+    "solo": "Solo/Duo rank",
+    "noRanked": "Neither has enough ranked games for the attributes.",
+    "noLeague": "Neither has played the championship yet.",
+    "rankedNote": "Ranked: each attribute is the player's median against fixed references, not against the other. Each row's higher number is highlighted.",
+    "leagueNote": "Championship: this season's championship games only. Each row's higher number is highlighted."
   }
 }

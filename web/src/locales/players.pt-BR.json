@@ -645,7 +645,7 @@
     "president": "Presidente",
     "noRiotId": "Ainda sem Riot ID registrado. O presidente do time registra, um admin aprova e a carta se completa com as ranqueadas.",
     "notCollected": "Riot ID registrado: a carta se completa quando a coleta de dados da Riot encontrar a conta.",
-    "ranked": "Ranqueadas",
+    "ranked": "Ranqueadas da temporada",
     "record": "{{wins}}V {{losses}}D · {{rate}} de vitórias",
     "champions": "Campeões ({{total}})",
     "showAll": "Mostrar todos ({{total}})",
@@ -661,7 +661,8 @@
     "notEnough": "Os atributos aparecem a partir de {{min}} partidas.",
     "claimQuestion": "É você?",
     "claimNote": "Vincule sua conta do Discord a este jogador e ganhe sua carta.",
-    "claim": "Reivindicar este jogador"
+    "claim": "Reivindicar este jogador",
+    "rankedNote": "Vitórias e derrotas de cada fila na temporada, contadas pela Riot: a Solo/Duo e a Flex são separadas."
   },
   "axisTip": {
     "fighting": "Quanto você participa dos abates do time. 99 = participação de nível profissional.",
@@ -1086,5 +1087,26 @@
   },
   "miniRadar": {
     "strong": "Forte em {{axes}}"
+  },
+  "compare": {
+    "cta": "Comparar cartinhas",
+    "ctaSub": "Coloque duas cartas lado a lado: atributos, Nota Rakuzan e elo.",
+    "title": "Comparar cartinhas",
+    "close": "Fechar comparação",
+    "first": "Primeiro jogador",
+    "second": "Segundo jogador",
+    "choose": "Escolha um jogador",
+    "viewLabel": "Quais jogos comparar",
+    "ranked": "Ranqueadas",
+    "league": "Campeonato",
+    "hint": "Escolha dois jogadores para ver as cartas lado a lado.",
+    "readout": "{{axis}}: {{a}} {{va}}, {{b}} {{vb}}",
+    "caption": "Atributos de {{a}} e {{b}}",
+    "games": "Jogos",
+    "solo": "Elo Solo/Duo",
+    "noRanked": "Nenhum dos dois tem ranqueadas suficientes para os atributos.",
+    "noLeague": "Nenhum dos dois jogou o campeonato ainda.",
+    "rankedNote": "Ranqueadas: cada atributo é a mediana do jogador contra referências fixas, não contra o outro. O maior número de cada linha fica em destaque.",
+    "leagueNote": "Campeonato: só jogos do campeonato desta temporada. O maior número de cada linha fica em destaque."
   }
 }

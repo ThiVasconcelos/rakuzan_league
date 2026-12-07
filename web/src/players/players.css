@@ -6,6 +6,180 @@
   padding-top: var(--space-10);
 }
 
+/* The call to compare cards (Compare.tsx): a wide tile under the title,
+   two tilted card backs on the left, a VS badge on the right. */
+.compare-cta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  margin-bottom: var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid color-mix(in srgb, var(--color-gold) 45%, transparent);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--color-gold) 12%, var(--color-surface-1)), var(--color-surface-1) 60%);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.compare-cta:hover {
+  border-color: var(--color-gold);
+}
+
+.compare-cta__cards {
+  position: relative;
+  flex: 0 0 52px;
+  height: 44px;
+}
+
+.compare-cta__cards > span {
+  position: absolute;
+  top: 2px;
+  width: 30px;
+  height: 40px;
+  border: 1px solid var(--color-gold);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+}
+
+.compare-cta__cards > span:first-child {
+  left: 0;
+  transform: rotate(-10deg);
+}
+
+.compare-cta__cards > span:last-child {
+  right: 0;
+  transform: rotate(10deg);
+}
+
+.compare-cta__text {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+}
+
+.compare-cta__text strong {
+  font: var(--font-display-md);
+  text-transform: uppercase;
+}
+
+.compare-cta__text span {
+  color: var(--color-text-muted);
+  font: var(--font-label);
+}
+
+.compare-cta__go {
+  flex: 0 0 auto;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-gold);
+  color: var(--color-bg);
+  font: var(--font-display-md);
+}
+
+/* The comparison itself. */
+.compare {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.compare__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.compare__title {
+  margin: 0;
+  font: var(--font-display-md);
+  text-transform: uppercase;
+}
+
+.compare__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+
+.compare__pick {
+  flex: 1 1 200px;
+}
+
+.compare__hint,
+.compare__note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--font-label);
+}
+
+.compare__cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 640px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compare__vs {
+  color: var(--color-gold);
+  font: var(--font-display-md);
+}
+
+.compare__body {
+  display: grid;
+  gap: var(--space-5);
+}
+
+@media (min-width: 1024px) {
+  .compare__body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .compare__note {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Two scores per label are wider than one: room at the sides. */
+.compare__body .radar {
+  padding-inline: var(--space-6);
+}
+
+.compare__loading {
+  height: 320px;
+  border-radius: var(--radius-lg);
+}
+
+.compare__table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--font-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.compare__table th,
+.compare__table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-text) var(--tint-subtle), transparent);
+  text-align: left;
+}
+
+.compare__table td {
+  color: var(--color-text-muted);
+}
+
+.compare__table td.compare__best {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
 .players-toolbar {
   display: flex;
   flex-wrap: wrap;

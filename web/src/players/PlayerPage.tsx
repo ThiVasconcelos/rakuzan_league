@@ -579,6 +579,7 @@ function Details({ front, base, profile, claimable, error, retry, onDetails, rol
                 )
               })}
             </dl>
+            <p className="player-details__note">{t('details.rankedNote')}</p>
           </section>
           )}
 

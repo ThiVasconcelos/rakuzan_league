@@ -479,6 +479,22 @@ source: when a formula changes, its tip changes with it.
   it measures, its kind and scale, then one line per series (marker,
   score, the metrics' real values and scores, games, "small sample").
 
+### Compare
+
+The players page's comparison (docs/players.md, Compare). **The call**: a
+full-width tile under the page title — gold border at 45%, a faint gold
+gradient from the left on `--color-surface-1`, two card backs tilted ∓10°
+(30 × 40, gold rim, `--color-surface-2`), the title "Comparar cartinhas"
+in `--font-display-md` uppercase over a muted `--font-label` line, and a
+gold pill "VS" at the right; the whole tile is one button (the global
+gold focus ring). **The view**: the title and a ghost "Fechar
+comparação"; the two pickers (native selects) and the Ranked /
+Championship segmented control in one wrapping row; the two mini cards
+with a gold "VS" between them (max 640 px); then the radar (with
+`--space-6` side padding: two scores per label) and the table side by
+side from lg, stacked below it. In the table the higher number of a row
+is `--color-text` bold, the other muted; a muted note under both.
+
 ### Mini card
 
 The small front of a player card, for lists (docs/players.md): the main
@@ -1700,6 +1716,9 @@ docs/arena.md. Styles: `web/src/arena/arena.css`. Two screens.
 The tavern's bet screen (docs/tavern.md): an isekai "system window" over
 the scene at Garen's table — a native modal `<dialog>`, so it is real,
 readable HTML, never part of the 3D render. Styles: `web/src/tavern/tavern.css`.
+While the tavern's walk is off it is **persistent**: no close button and
+no Esc; the footer's ghost button is "Voltar ao site" instead of
+"Fechar".
 
 - **The arena's call** (docs/arena.md; the user, 2026-12-07: "uma CTA
   mais chamativa, ganha 10 Krakens, propaganda pesada"): a marquee card

@@ -35,6 +35,7 @@ interface Props {
   heading: string // the sr-only table's first column
   empty: string // a value with not enough data, in the table
   small: string // the legend's key for a small sample
+  even?: boolean // no series behind another: two players compared (Compare.tsx)
 }
 
 // The chart's box in SVG units; the polygon's radius and where labels sit.
@@ -81,7 +82,7 @@ function spread(radar: HTMLElement, chart: HTMLElement) {
   radar.style.setProperty('--spill', `${bottom - chart.clientHeight}px`)
 }
 
-export function Radar({ axes, series, focus, shown, replay = '', caption, heading, empty, small }: Props) {
+export function Radar({ axes, series, focus, shown, replay = '', caption, heading, empty, small, even }: Props) {
   const n = axes.length
   const ring = (scale: number) => points(axes.map((_, i) => at(i, n, RADIUS * scale)))
   // Focused series last, so it draws on top.
@@ -133,7 +134,7 @@ export function Radar({ axes, series, focus, shown, replay = '', caption, headin
             return (
               <g
                 key={`${s.view}:${replay}`}
-                className={s.view === focus ? 'radar__series' : 'radar__series radar__series--back'}
+                className={even || s.view === focus ? 'radar__series' : 'radar__series radar__series--back'}
                 style={{ '--i': s.view === 'ranked' ? 0 : 1, '--series': `var(${SERIES_COLOR[s.view]})` } as CSSProperties}
               >
                 {known.length >= 3 && <polygon className="radar__area" points={points(known.map((k) => k.xy))} />}

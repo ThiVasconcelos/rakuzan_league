@@ -380,7 +380,7 @@ test('shows card v2: the Nota Rakuzan, one size, both series on one scale', asyn
   await expect(page.getByRole('tooltip')).toContainText('Média dos seus 4 jogos do campeonato como Jungle')
   // Nothing ranked below the card in the championship view (the user, 2026-12-06).
   await expect(page.getByText('Precisão em destaque · 81 (Ranqueadas)')).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Ranqueadas' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Ranqueadas da temporada' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Recordes nas ranqueadas' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Jogaram juntos' })).toHaveCount(0)
   expect(await size(card)).toEqual(front)
@@ -1221,4 +1221,32 @@ test('shows more games page by page', async ({ page, request }) => {
   await expect(games.locator('.game-list__day')).toHaveCount(5)
   await expect(panel.getByRole('button', { name: /^Mostrar mais/ })).toHaveCount(0)
   expect(offsets).toEqual(['0', '3'])
+})
+
+// Comparing two cards (docs/players.md, Compare): the call on top opens
+// it, two pickers fill it, the radar names both players, and Back closes it.
+test('compares two cards', async ({ page }, info) => {
+  await page.goto('/jogadores')
+  await expect(page.getByRole('button', { name: /Comparar cartinhas/ })).toBeVisible()
+  if (process.env.SHOTS) await page.screenshot({ path: `../tmp/shots/compare-cta-${info.project.name}.png` })
+  await page.getByRole('button', { name: /Comparar cartinhas/ }).click()
+  await expect(page.getByRole('heading', { name: 'Comparar cartinhas' })).toBeVisible()
+  await expect(page.getByText('Escolha dois jogadores')).toBeVisible()
+  await page.getByLabel('Primeiro jogador').selectOption({ label: 'Pitbull' })
+  await page.getByLabel('Segundo jogador').selectOption({ label: 'Bigode' })
+  await expect(page).toHaveURL(/comparar=\d+%2C\d+|comparar=\d+,\d+/)
+  const table = page.locator('.compare__table')
+  await expect(table.getByRole('columnheader', { name: 'Pitbull' })).toBeVisible()
+  await expect(table.getByRole('columnheader', { name: 'Bigode' })).toBeVisible()
+  await expect(page.locator('.radar .legend__item')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Campeonato', exact: true }).click()
+  await expect(page).toHaveURL(/visao=campeonato/)
+  await page.waitForTimeout(300)
+  if (process.env.SHOTS) await page.screenshot({ path: `../tmp/shots/compare-${info.project.name}.png`, fullPage: true })
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+  await page.getByRole('button', { name: 'Ranqueadas', exact: true }).click()
+  await page.waitForTimeout(1200) // the radar grows from the centre
+  if (process.env.SHOTS) await page.screenshot({ path: `../tmp/shots/compare-ranked-${info.project.name}.png`, fullPage: true })
+  await page.getByRole('button', { name: 'Fechar comparação' }).click()
+  await expect(page.getByRole('button', { name: /Comparar cartinhas/ })).toBeVisible()
 })

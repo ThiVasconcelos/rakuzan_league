@@ -24,6 +24,7 @@ import {
 import { ErrorState } from './ErrorState'
 import { MiniCard } from './MiniCard'
 import { ChampionshipTab } from './Championship'
+import { Compare, COMPARE_PARAM, COMPARE_VIEW_PARAM } from './Compare'
 import { LeagueRecordsTab } from './Records'
 import { RoleIcon } from './RoleIcon'
 import { arrived, listScroll, morph } from './transition'
@@ -55,6 +56,10 @@ export default function PlayersPage() {
   const byOverall = params.get(SORT_PARAM) === SORT_OVERALL
   const sort: RoleSort = byOverall ? 'overall' : 'name'
   const query = params.get(SEARCH_PARAM) ?? ''
+  // The comparison (Compare.tsx): open while the param is there, even empty.
+  const comparing = params.has(COMPARE_PARAM)
+  const [compareA, compareB] = (params.get(COMPARE_PARAM) ?? '').split(',').map((v) => (/^\d+$/.test(v) ? Number(v) : null))
+  const compareView = params.get(COMPARE_VIEW_PARAM) === 'campeonato' ? 'league' : 'ranked'
   const list = state.status === 'ready' ? state.value : undefined
   const players = list?.players
   const found = useMemo(() => matching(players ?? [], query), [players, query])
@@ -87,6 +92,26 @@ export default function PlayersPage() {
     if (value) next.set(name, value)
     else next.delete(name)
     setParams(next, { replace })
+  }
+
+  // One side at a time, from the latest URL: two quick picks must not
+  // undo each other.
+  const pickCompare = (side: 'a' | 'b' | 'open', id: number | null) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        const [a = '', b = ''] = (prev.get(COMPARE_PARAM) ?? '').split(',')
+        const v = id === null ? '' : String(id)
+        next.set(COMPARE_PARAM, side === 'open' ? ',' : side === 'a' ? `${v},${b}` : `${a},${v}`)
+        return next
+      },
+      { replace: comparing },
+    )
+  const closeCompare = () => {
+    const next = new URLSearchParams(params)
+    next.delete(COMPARE_PARAM)
+    next.delete(COMPARE_VIEW_PARAM)
+    setParams(next)
   }
 
   const open = (event: MouseEvent<HTMLAnchorElement>, to: string) => {
@@ -137,6 +162,19 @@ export default function PlayersPage() {
   let content
   if (state.status === 'error') {
     content = <ErrorState code={state.code} retry={retry} />
+  } else if (comparing && list) {
+    content = (
+      <Compare
+        list={list}
+        a={compareA ?? null}
+        b={compareB ?? null}
+        view={compareView}
+        onPick={pickCompare}
+        onView={(v) => setParam(COMPARE_VIEW_PARAM, v === 'league' ? 'campeonato' : '', true)}
+        onClose={closeCompare}
+        onOpen={open}
+      />
+    )
   } else if (!players) {
     content = (
       <ul className="players-grid" aria-busy="true">
@@ -244,7 +282,22 @@ export default function PlayersPage() {
           <h1 className="section__title">{t('title')}</h1>
           <p className="section__sub">{t('sub')}</p>
         </header>
-        <div className="players-toolbar">
+        {!comparing && (
+          <button type="button" className="compare-cta" onClick={() => pickCompare('open', null)}>
+            <span className="compare-cta__cards" aria-hidden="true">
+              <span />
+              <span />
+            </span>
+            <span className="compare-cta__text">
+              <strong>{t('compare.cta')}</strong>
+              <span>{t('compare.ctaSub')}</span>
+            </span>
+            <span className="compare-cta__go" aria-hidden="true">
+              VS
+            </span>
+          </button>
+        )}
+        <div className="players-toolbar" hidden={comparing}>
           {tabs}
           <label className="field players-toolbar__search">
             <span className="field__label">{t('search.label')}</span>
