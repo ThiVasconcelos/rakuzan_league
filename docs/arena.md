@@ -194,14 +194,32 @@ unlimited as in training; the dead are back at a spawn after
     alley, **the map of every match of three or four** (the user,
     2026-12-07: "um mapa 2x maior para o x3 e x4, mais bonitinho, com
     ponte"): quay planks, a river 2.8 m wide across the middle in three
-    stretches of water with **two plank bridges** (at x ±6.5, railed)
+    stretches of water with **two plank bridges** (over the gaps at x
+    3–6.5 each side, railed; drawn at ±6.5 and half on the water until
+    2026-12-07, when a player on the deck's outer half fell)
     between them, four barrels by the quays, two crates along the walls,
     two lantern posts facing the bridges (a warm light each); spawns at
     the four corners. `Map.Bridges` tells the clients where the planks
-    are; the river is holes like the pit's.
-  - **Coliseu de Noxus** — 24 × 14 m of sand: bronze pillars at the
-    corners and the cross's ends, two bowed rubble walls facing the
-    middle, two rubble heaps, **four spike pits** around the centre.
+    are; the river is holes like the pit's. **Every bridge has hand
+    rails** (`Map.Rails`, 2026-12-07: "tem corrimão, era pra não deixar
+    cair da ponte"): thin walls along the deck's long edges that stop
+    players (not boomerangs or bolts); the deck's ends stay open.
+  - **Coliseu de Noxus** — 24 × 14 m of sand: bronze-capped pillars at
+    the corners and the cross's ends, two bowed rubble walls facing the
+    middle, two rubble heaps, **four spike pits** around the centre, and
+    **the crab's cage** in the top wall (`Map.Cage`; `crab.go`; the user,
+    2026-12-07: "um bicho que sai da jaula da parede a cada 15 s", the
+    Rift Scuttler with a C4 strapped on). Every `CrabEvery` (15 s) a
+    crab crawls out and wanders the sand (never into a pit). **Any hit**
+    — a boomerang in flight (which bounces off), a slash, a punch, a spin
+    — **arms the C4** and throws the crab `CrabPush` (3 m) away; armed, it
+    freezes and ticks `CrabFuse` (2 s), then **blows**: everyone within
+    `CrabBlast` (1.8 m) dies as the hitter's kills (the hitter too, if
+    near), and the ground burns like a rocket's. The state carries
+    `crab` `{id, x, y, dir, armed, fuse}`; events `crab`, `crabhit`
+    (`by`), `crabboom`. The client draws the cage (a barred box in the
+    wall) and the crab (green shell, yellow claws, the C4's dial blinking
+    faster as the fuse runs down).
   - **Forja do Ornn** — 28 × 16 m, for groups: four basalt islands on a
     **cross of lava**, a rock crossing on each arm, the anvil's platform
     where they meet, a brazier (fire and light) on each island; spawns

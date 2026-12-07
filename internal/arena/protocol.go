@@ -104,20 +104,21 @@ type Money struct {
 
 // StartMsg opens a match for its players and watchers.
 type StartMsg struct {
-	Type     string     `json:"type"`
-	Room     int        `json:"room"`
-	Players  []Seat     `json:"players"`
-	Watching bool       `json:"watching"`
-	Training bool       `json:"training"`        // one player and the dummy; no clock, no prize
-	Open     bool       `json:"open,omitempty"`  // the temple: no clock, no prize, the dead come back
-	Dummy    *DummyOpts `json:"dummy,omitempty"` // training: what the dummy does now
-	Maps     []string   `json:"maps,omitempty"`  // training: the maps to pick from
-	Map      string     `json:"map"`             // the map's name (docs/arena.md, The maps)
-	Width    float64    `json:"width"`
-	Height   float64    `json:"height"`
-	Pillars  []Pillar   `json:"pillars"`
-	Holes    []Pillar   `json:"holes"`
-	Bridges  []Pillar   `json:"bridges,omitempty"` // planks drawn over the river's gaps
+	Type     string      `json:"type"`
+	Room     int         `json:"room"`
+	Players  []Seat      `json:"players"`
+	Watching bool        `json:"watching"`
+	Training bool        `json:"training"`        // one player and the dummy; no clock, no prize
+	Open     bool        `json:"open,omitempty"`  // the temple: no clock, no prize, the dead come back
+	Dummy    *DummyOpts  `json:"dummy,omitempty"` // training: what the dummy does now
+	Maps     []string    `json:"maps,omitempty"`  // training: the maps to pick from
+	Map      string      `json:"map"`             // the map's name (docs/arena.md, The maps)
+	Width    float64     `json:"width"`
+	Height   float64     `json:"height"`
+	Pillars  []Pillar    `json:"pillars"`
+	Holes    []Pillar    `json:"holes"`
+	Bridges  []Pillar    `json:"bridges,omitempty"` // planks drawn over the river's gaps
+	Cage     *[2]float64 `json:"cage,omitempty"`    // the crab's cage on a wall (crab.go)
 }
 
 // PlayerState is a player this tick.
@@ -166,6 +167,7 @@ type StateMsg struct {
 	Rockets    []Rocket      `json:"rockets,omitempty"`
 	Bolts      []Bolt        `json:"bolts,omitempty"`
 	Blasts     []Blast       `json:"blasts,omitempty"` // explosions, drawn for a moment
+	Crab       *Crab         `json:"crab,omitempty"`   // the colosseum's crab, when out (crab.go)
 	Events     []Event       `json:"events,omitempty"`
 }
 
@@ -215,6 +217,10 @@ func Snapshot(s *Sim) StateMsg {
 	}
 	for _, b := range s.Blasts {
 		m.Blasts = append(m.Blasts, *b)
+	}
+	if s.Crab != nil {
+		c := *s.Crab
+		m.Crab = &c
 	}
 	if len(s.Events) > 0 {
 		m.Events = append([]Event(nil), s.Events...)

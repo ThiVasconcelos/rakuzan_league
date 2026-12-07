@@ -135,6 +135,12 @@ function Arena() {
           return e.by ? t('match.events.pushed', { by: name(e.by), name: name(e.player) }) : t('match.events.fall', { name: name(e.player) })
         case 'special':
           return t('match.events.special', { name: name(e.player) })
+        case 'crab':
+          return t('match.events.crab')
+        case 'crabhit':
+          return t('match.events.crabhit', { by: name(e.by) })
+        case 'crabboom':
+          return t('match.events.crabboom')
         case 'bolt':
           return ''
         case 'sudden':

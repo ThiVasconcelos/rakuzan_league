@@ -126,7 +126,10 @@
       "sudden": "Sudden death! The zone is closing.",
       "fall": "{{name}} fell into the hole",
       "pushed": "{{by}} shoved {{name}} into the hole",
-      "special": "{{name}} used the special"
+      "special": "{{name}} used the special",
+      "crab": "The crab is out of its cage!",
+      "crabhit": "{{by}} armed the crab's C4",
+      "crabboom": "The crab's C4 went off!"
     },
     "training": "TRAINING",
     "dummy": "Dummy",

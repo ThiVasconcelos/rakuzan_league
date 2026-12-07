@@ -225,6 +225,9 @@ func (s *Sim) spinTouch(p *Player) {
 			s.eliminate(q, p, "spin")
 		}
 	}
+	if s.crabNear(p.X, p.Y, SlashRadius) {
+		s.hitCrab(p.ID, p.X, p.Y)
+	}
 	s.parry(p, SlashRadius)
 }
 

@@ -126,7 +126,10 @@
       "sudden": "Morte súbita! A zona está fechando.",
       "fall": "{{name}} caiu no buraco",
       "pushed": "{{by}} empurrou {{name}} no buraco",
-      "special": "{{name}} usou o especial"
+      "special": "{{name}} usou o especial",
+      "crab": "O caranguejo saiu da jaula!",
+      "crabhit": "{{by}} armou o C4 do caranguejo",
+      "crabboom": "O C4 do caranguejo explodiu!"
     },
     "training": "TREINO",
     "dummy": "Boneco",

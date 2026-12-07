@@ -76,6 +76,8 @@ type Map struct {
 	// Spawns for up to four players: the ends, then the sides, facing the
 	// centre; the first two see each other.
 	Spawns [][2]float64 `json:"-"`
+	// Cage, on a wall, is where the colosseum's crab comes out (crab.go).
+	Cage *[2]float64 `json:"cage,omitempty"`
 }
 
 // Maps, the two of milestone 1b (the user, 2026-12-07: "melhora o
@@ -149,6 +151,7 @@ var Maps = []Map{
 		},
 		Holes:  []Pillar{{-4.4, 3, 1.8, 1.8}, {4.4, 3, 1.8, 1.8}, {-4.4, -3, 1.8, 1.8}, {4.4, -3, 1.8, 1.8}}, // the spike pits
 		Spawns: [][2]float64{{-10.5, 0}, {10.5, 0}, {-10.5, 5.5}, {10.5, -5.5}},
+		Cage:   &[2]float64{0, 7}, // the crab's cage in the top wall (crab.go)
 	},
 	{
 		// Ornn's forge (the same day, after a lava arena): four basalt
@@ -236,19 +239,70 @@ var (
 // OpenRoomSize is how many may train in the temple at once.
 const OpenRoomSize = 10
 
-// Bridges of a map's river (the floor between its water), for the clients.
+// Bridges of a map's river (the floor between its water), for the clients
+// and for Rails. A bridge is drawn W+1.2 by H+0.4; its long side runs
+// along the water, so the rails sit on the two long edges (the user,
+// 2026-12-07: "tem corrimão, era pra não deixar cair da ponte").
 func (m *Map) Bridges() []Pillar {
 	switch m.Name {
 	case "Cais de Sentina":
-		return []Pillar{{-6.5, 0, 0.5, 2.8}, {6.5, 0, 0.5, 2.8}}
+		// The decks cover the river's gaps (x 3–6.5 each side) whole: at
+		// ±6.5 and 0.5 wide they sat half on the water, and a player on the
+		// deck's outer half fell (the user, 2026-12-07: "bug no Cais").
+		return []Pillar{{-4.75, 0, 2.4, 3.4}, {4.75, 0, 2.4, 3.4}}
 	case "Águas de Sentina": // decks 4 × 2 m over the river's gaps
 		return []Pillar{{-7.5, 0, 2.8, 1.6}, {7.5, 0, 2.8, 1.6}}
-	case "Oásis de Shurima": // across the moat's gaps
-		return []Pillar{{-4.6, 0, 0.4, 1.2}, {4.6, 0, 0.4, 1.2}}
+	case "Oásis de Shurima": // across the moat's gaps, long along x
+		return []Pillar{{-4.6, 0, 0.6, 1.0}, {4.6, 0, 0.6, 1.0}}
 	case "Gruta das Marés": // planks over the outlets' gaps
 		return []Pillar{{9.25, 2.5, 0.3, 1.2}, {2.8, -6, 0.4, 0.6}}
 	}
 	return nil
+}
+
+// RailWidth is how thick a bridge's hand rail is, as a wall to players.
+const RailWidth = 0.1
+
+// Rails are the hand rails of a map's bridges: thin walls along each
+// deck's long edges that keep players on the deck (boomerangs and bolts
+// fly over them). The deck is a bridge's W+1.2 by H+0.4; the rails run
+// along the longer side.
+func (m *Map) Rails() []Pillar {
+	var out []Pillar
+	for _, b := range m.Bridges() {
+		w, h := b.W+1.2, b.H+0.4
+		if w >= h { // long along x: rails on the ±y edges
+			out = append(out, Pillar{b.X, b.Y + h/2, w, RailWidth}, Pillar{b.X, b.Y - h/2, w, RailWidth})
+		} else {
+			out = append(out, Pillar{b.X + w/2, b.Y, RailWidth, h}, Pillar{b.X - w/2, b.Y, RailWidth, h})
+		}
+	}
+	return out
+}
+
+// railBlock keeps a player from crossing a rail's line this tick (a dash
+// too: the line is checked, not a box, so nothing tunnels through), along
+// the rail's span less a player's radius at each end, so the deck's ends
+// stay open.
+func railBlock(p *Player, x0, y0 float64, rail Pillar) {
+	const keep = 0.2     // metres the centre stays off the rail
+	if rail.W < rail.H { // a rail along y: blocks crossings in x
+		if math.Abs(p.Y-rail.Y) > rail.H/2-PlayerRadius {
+			return
+		}
+		was, now := x0-rail.X, p.X-rail.X
+		if (was < 0) != (now < 0) || math.Abs(now) < keep {
+			p.X = rail.X + math.Copysign(keep, was)
+		}
+		return
+	}
+	if math.Abs(p.X-rail.X) > rail.W/2-PlayerRadius {
+		return
+	}
+	was, now := y0-rail.Y, p.Y-rail.Y
+	if (was < 0) != (now < 0) || math.Abs(now) < keep {
+		p.Y = rail.Y + math.Copysign(keep, was)
+	}
 }
 
 // Pillars and Spawns of the first map, for the tests and the dummy.
@@ -364,7 +418,7 @@ func boomSpeed(energy float64) float64 { return BoomSpeed * (0.5 + 0.5*energy) }
 
 // Event is something the clients show: a kill, a throw, a catch, a slash.
 type Event struct {
-	Kind   string `json:"kind"` // kill, fall, throw, catch, slash, punch, block, clash, bounce, drop, respawn, sudden, end, special, bolt, shroom, boom
+	Kind   string `json:"kind"` // kill, fall, throw, catch, slash, punch, block, clash, bounce, drop, respawn, sudden, end, special, bolt, shroom, boom, crab, crabhit, crabboom
 	Player int64  `json:"player,omitempty"`
 	By     int64  `json:"by,omitempty"` // the killer
 	// Cause of a kill, for the clients' death effects (the user,
@@ -376,6 +430,10 @@ type Event struct {
 // Sim is a match's whole state.
 type Sim struct {
 	Map        *Map
+	rails      []Pillar // the bridges' hand rails, walls to players alone (Map.Rails)
+	Crab       *Crab    // the colosseum's crab, when out (crab.go)
+	crabIn     float64  // seconds the cage has been shut
+	seed       uint64   // the sim's own dice (rand01), deterministic per sim
 	Players    []*Player
 	Boomerangs []*Boomerang
 	// What the specials left behind (specials.go).
@@ -436,7 +494,7 @@ func New(ids []int64) *Sim { return NewOn(&Maps[0], ids) }
 
 // NewOn starts a match on a map.
 func NewOn(m *Map, ids []int64) *Sim {
-	s := &Sim{Map: m, Phase: PhasePlay, HalfW: m.Width / 2, HalfH: m.Height / 2}
+	s := &Sim{Map: m, Phase: PhasePlay, HalfW: m.Width / 2, HalfH: m.Height / 2, rails: m.Rails()}
 	for i, id := range ids {
 		sp := m.Spawn(i)
 		s.Players = append(s.Players, &Player{ID: id, X: sp[0], Y: sp[1], Dir: math.Atan2(-sp[1], -sp[0]), Alive: true, Holding: true, Specials: SpecialUses})
@@ -466,6 +524,18 @@ func (s *Sim) RemovePlayer(id int64) {
 	}
 	s.Players = kept
 	delete(s.respawn, id)
+}
+
+// rand01 is the sim's own die, 0–1: a tiny xorshift, so tests and the
+// server agree frame by frame.
+func (s *Sim) rand01() float64 {
+	if s.seed == 0 {
+		s.seed = 0x9e3779b97f4a7c15
+	}
+	s.seed ^= s.seed << 13
+	s.seed ^= s.seed >> 7
+	s.seed ^= s.seed << 17
+	return float64(s.seed>>11) / float64(1<<53)
 }
 
 // SetChampion names a player's champion, which picks their special.
@@ -529,6 +599,7 @@ func (s *Sim) Step() {
 	}
 	s.moveBoomerangs(dt)
 	s.tickSpecials(dt)
+	s.tickCrab(dt)
 	if s.Training {
 		s.respawnDead(dt)
 		return
@@ -627,6 +698,7 @@ func (s *Sim) DummyInput() Input {
 
 func (s *Sim) movePlayer(p *Player, dt float64) {
 	in := p.input
+	x0, y0 := p.X, p.Y // where the tick began, for the rails
 	p.cooldown = math.Max(0, p.cooldown-dt)
 	p.slash = math.Max(0, p.slash-dt)
 	p.slashCd = math.Max(0, p.slashCd-dt)
@@ -685,6 +757,9 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 	p.pushedAt = math.Max(0, p.pushedAt-dt)
 	for _, pl := range s.Map.Pillars {
 		pushOut(&p.X, &p.Y, PlayerRadius, pl)
+	}
+	for _, rail := range s.rails {
+		railBlock(p, x0, y0, rail)
 	}
 	// Players never overlap: the later one is pushed off the earlier.
 	for _, q := range s.Players {
@@ -806,6 +881,9 @@ func (s *Sim) slash(p *Player) {
 		}
 		s.eliminate(q, p, "slash")
 	}
+	if s.crabNear(p.X, p.Y, SlashRadius) {
+		s.hitCrab(p.ID, p.X, p.Y)
+	}
 	s.parry(p, SlashRadius)
 	p.slash, p.slashCd = SlashTime, SlashCooldown
 	s.Events = append(s.Events, Event{Kind: "slash", Player: p.ID})
@@ -828,6 +906,9 @@ func (s *Sim) punch(p *Player) {
 			q.kb, q.kbX, q.kbY = PunchTime, dx/d, dy/d
 			q.pushedBy, q.pushedAt = p.ID, PunchTime+0.4 // over the edge soon after: the puncher's kill
 		}
+	}
+	if s.crabNear(p.X, p.Y, PunchRadius) {
+		s.hitCrab(p.ID, p.X, p.Y)
 	}
 	p.slash, p.slashCd = SlashTime, SlashCooldown
 	s.Events = append(s.Events, Event{Kind: "punch", Player: p.ID})

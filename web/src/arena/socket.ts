@@ -101,6 +101,7 @@ export interface StartMsg {
   pillars: Pillar[]
   holes: Pillar[] // no floor: a player's centre over one falls
   bridges?: Pillar[] // planks drawn over the river (the docks)
+  cage?: [number, number] // the crab's cage on a wall (the colosseum)
 }
 
 export interface PlayerState {
@@ -130,6 +131,16 @@ export interface ShroomState {
   y: number
   fresh?: boolean // just planted: in everyone's sight for a second
 }
+// The colosseum's crab with its C4 (docs/arena.md, The maps).
+export interface CrabState {
+  id: number
+  x: number
+  y: number
+  dir: number
+  armed: boolean
+  fuse?: number // seconds left once armed
+}
+
 export interface RocketState {
   id: number
   owner: number
@@ -161,7 +172,27 @@ export interface BoomState {
 }
 
 export interface ArenaEvent {
-  kind: 'kill' | 'fall' | 'special' | 'bolt' | 'shroom' | 'boom' | 'throw' | 'catch' | 'slash' | 'punch' | 'block' | 'bounce' | 'drop' | 'sudden' | 'end' | 'respawn' | 'clash'
+  kind:
+    | 'kill'
+    | 'fall'
+    | 'special'
+    | 'bolt'
+    | 'shroom'
+    | 'boom'
+    | 'throw'
+    | 'catch'
+    | 'slash'
+    | 'punch'
+    | 'block'
+    | 'bounce'
+    | 'drop'
+    | 'sudden'
+    | 'end'
+    | 'respawn'
+    | 'clash'
+    | 'crab'
+    | 'crabhit'
+    | 'crabboom'
   player?: number
   by?: number
   cause?: 'slash' | 'spin' | 'boomerang' | 'fire' | 'bolt' | 'zone' // of a kill: the death effect
@@ -180,6 +211,7 @@ export interface StateMsg {
   rockets?: RocketState[]
   bolts?: BoltState[]
   blasts?: BlastState[] // explosions, drawn for a moment
+  crab?: CrabState // the colosseum's crab, when out
   events?: ArenaEvent[]
 }
 

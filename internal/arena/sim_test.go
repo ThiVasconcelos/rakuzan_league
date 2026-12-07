@@ -924,6 +924,35 @@ func TestGarenNoDash(t *testing.T) {
 	}
 }
 
+// TestRails: a bridge's hand rails keep a player on the deck — walking
+// off the docks' deck sideways into the river is stopped — while a
+// boomerang flies over them.
+func TestRails(t *testing.T) {
+	m := MapNamed("Cais de Sentina")
+	s := NewOn(m, []int64{1, 2})
+	a := s.Players[0]
+	b := m.Bridges()[1] // the right deck, long along y
+	a.X, a.Y = b.X, b.Y
+	for i := 0; i < 60; i++ {
+		s.SetInput(1, Input{MoveX: 1})
+		s.Step()
+	}
+	if !a.Alive || a.X > b.X+(b.W+1.2)/2 {
+		t.Errorf("walking off the deck's side: alive %v, x %.2f (deck edge %.2f)", a.Alive, a.X, b.X+(b.W+1.2)/2)
+	}
+	// Along the deck, out onto the quay: free.
+	s = NewOn(m, []int64{1, 2})
+	a = s.Players[0]
+	a.X, a.Y = b.X, b.Y
+	for i := 0; i < 90; i++ {
+		s.SetInput(1, Input{MoveY: 1})
+		s.Step()
+	}
+	if a.Y < b.Y+(b.H+0.4)/2+0.5 {
+		t.Errorf("the rails should not block the deck's ends: y %.2f", a.Y)
+	}
+}
+
 // TestMapsSpawnClear: on every map each spawn is inside the walls and
 // clear of the pillars and the holes, and the picker's pools name real
 // maps that seat their party.
@@ -952,5 +981,39 @@ func TestMapsSpawnClear(t *testing.T) {
 		if len(Maps[i].Spawns) < 4 {
 			t.Errorf("%s seats %d, a group needs 4", Maps[i].Name, len(Maps[i].Spawns))
 		}
+	}
+}
+
+// TestCrab: the colosseum's cage opens after CrabEvery; a slash arms the
+// crab and throws it; CrabFuse later it blows, kills whoever stands near
+// (the hitter's kill) and leaves fire; the cage then waits again.
+func TestCrab(t *testing.T) {
+	s := NewOn(MapNamed("Coliseu de Noxus"), []int64{1, 2, 3})
+	a, b := s.Players[0], s.Players[1]
+	steps(s, int(CrabEvery/Tick)+2)
+	if s.Crab == nil {
+		t.Fatal("no crab after the cage's wait")
+	}
+	c := s.Crab
+	a.X, a.Y = c.X-1, c.Y
+	b.X, b.Y = c.X+3, c.Y // far enough from the hit, near enough to the blast once thrown
+	x0 := c.X
+	s.SetInput(1, Input{Slash: true})
+	s.Step()
+	if !c.Armed || c.Fuse > CrabFuse || c.hitBy != 1 {
+		t.Fatalf("a slash should arm the crab: %+v", c)
+	}
+	steps(s, int(PunchTime/Tick)+1)
+	if c.X <= x0+1 {
+		t.Errorf("the hit should throw the crab away: x %.2f from %.2f", c.X, x0)
+	}
+	b.X, b.Y = c.X+1, c.Y
+	a.X, a.Y = c.X-6, c.Y
+	steps(s, int(CrabFuse/Tick)+1)
+	if s.Crab != nil || b.Alive || a.Kills != 1 || len(s.Blasts) != 1 {
+		t.Errorf("the blast: crab %v, b alive %v, a kills %d, blasts %d", s.Crab != nil, b.Alive, a.Kills, len(s.Blasts))
+	}
+	if NewOn(&Maps[0], []int64{1, 2}).Map.Cage != nil {
+		t.Error("the alley has no cage")
 	}
 }

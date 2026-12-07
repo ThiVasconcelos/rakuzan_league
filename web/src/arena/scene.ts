@@ -143,7 +143,7 @@ export class ArenaScene {
         : temple
           ? ['#100b06', '#ffd27a', '#2c1d0e', '#ffe3a8']
           : colosseum
-            ? ['#120c06', '#ffd9a0', '#3a2410', '#ffe0b0']
+            ? ['#120c06', '#ffe6c0', '#8a6a44', '#fff0d0']
             : forge
               ? ['#0c0503', '#ffa070', '#3a1a10', '#ffc090']
               : bilge
@@ -292,7 +292,18 @@ export class ArenaScene {
       material.transparent = true
       // The colosseum: square blocks are bronze-capped pillars, the rest rubble.
       const rubble = colosseum && p.W !== p.H
-      if (colosseum) material.color.set(rubble ? '#9a8a74' : '#5a4632')
+      if (colosseum) material.color.set(rubble ? '#9a8a74' : '#d8b888')
+      if (rubble) {
+        // A heap: a few stones of different sizes, not one slab.
+        for (let i = 0; i < 5; i++) {
+          const sx = p.W * (0.25 + 0.2 * ((i * 0.37) % 1))
+          const sz = p.H * (0.3 + 0.25 * ((i * 0.61) % 1))
+          const sh = 0.3 + 0.35 * ((i * 0.83) % 1)
+          const stone = box(sx, sh, sz, new THREE.MeshLambertMaterial({ color: i % 2 ? '#a8977e' : '#857560' }))
+          this.scene.add(this.shade(place(stone, p.X + (((i * 0.53) % 1) - 0.5) * p.W * 0.6, sh / 2, -(p.Y + (((i * 0.29) % 1) - 0.5) * p.H * 0.5)), p, sh))
+        }
+        continue
+      }
       if (forge) material.color.set('#5a4a44') // the anvil
       if (oasis) material.color.set('#b89a6a') // the statues
       if (cave) material.color.set('#6a6e70') // the boulders
@@ -300,6 +311,14 @@ export class ArenaScene {
       const mesh = place(box(p.W, tall, p.H, material), p.X, tall / 2, -p.Y) as THREE.Mesh
       this.scene.add(mesh)
       this.blocks.push({ mesh, material, X: p.X, Y: p.Y, W: p.W, H: p.H, h: tall })
+      if (colosseum) {
+        // Sandstone pillars: a bronze base, a gold band at the top, a lit cap.
+        const bronze = new THREE.MeshLambertMaterial({ color: '#c08a3a' })
+        this.scene.add(this.shade(place(box(p.W + 0.2, 0.15, p.H + 0.2, bronze), p.X, 0.075, -p.Y), p, 0.2))
+        this.scene.add(this.shade(place(box(p.W + 0.04, 0.14, p.H + 0.04, glow('#ffd27a', 0.7)), p.X, tall - 0.2, -p.Y), p, tall))
+        this.scene.add(place(box(p.W * 0.7, 0.06, p.H * 0.7, glow('#fff0c0', 0.9)), p.X, tall + 0.03, -p.Y))
+        continue
+      }
       if (!rubble && !cave) this.scene.add(place(box(p.W * 0.6, 0.1, p.H * 0.6, glow(pit ? '#b58cff' : forge ? '#ff7a2a' : '#c9a15a', pit ? 1.4 : forge ? 1.2 : 0.6)), p.X, tall + 0.05, -p.Y))
     }
 
@@ -324,15 +343,22 @@ export class ArenaScene {
               : cave
                 ? glow('#7fe0d0', 0.6)
                 : glow('#7a4fd1', 0.9)
-    const spike = new THREE.MeshLambertMaterial({ color: '#8a8a90' })
+    const spike = new THREE.MeshLambertMaterial({ color: '#b0b2b8' })
     const crust = new THREE.MeshBasicMaterial({ color: '#5a1a08' })
     for (const h of holes ?? []) {
       this.scene.add(place(box(h.W, 0.3, h.H, dark), h.X, -0.05, -h.Y))
       this.scene.add(place(box(h.W + 0.16, 0.02, h.H + 0.16, rim), h.X, 0.012, -h.Y))
       if (docks || bilge) this.scene.add(place(box(h.W - 0.4, 0.02, 0.3, glow('#9fd8ff', 0.5)), h.X, -0.02, -h.Y))
-      if (colosseum)
-        for (const dx of [-0.45, 0, 0.45])
-          for (const dy of [-0.45, 0, 0.45]) this.scene.add(place(new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.35, 4), spike), h.X + dx, 0.12, -(h.Y + dy)))
+      if (colosseum) {
+        // A spike pit: a bed of iron spikes on a rust-red floor, a bone or two.
+        this.scene.add(place(box(h.W - 0.2, 0.02, h.H - 0.2, new THREE.MeshBasicMaterial({ color: '#2e1410' })), h.X, -0.04, -h.Y))
+        for (const dx of [-0.6, -0.2, 0.2, 0.6])
+          for (const dy of [-0.6, -0.2, 0.2, 0.6]) {
+            const tallSpike = (dx + dy) % 0.8 === 0
+            this.scene.add(place(new THREE.Mesh(new THREE.ConeGeometry(0.09, tallSpike ? 0.6 : 0.42, 4), spike), h.X + dx, tallSpike ? 0.2 : 0.11, -(h.Y + dy)))
+          }
+        this.scene.add(place(box(0.5, 0.06, 0.12, new THREE.MeshLambertMaterial({ color: '#e8e0cc' })), h.X + 0.3, 0.02, -(h.Y - 0.4), 0.6))
+      }
       if (this.ground === 'water')
         // Glints on the water, blinking in turn (drawProps).
         for (let i = 0; i < Math.round((h.W * h.H) / 3); i++) {
@@ -350,16 +376,39 @@ export class ArenaScene {
           this.scene.add(place(box(0.35, 0.02, 0.25, crust), cx, 0.105, -cy))
         }
     }
+    // The crab's cage, set into the wall: a dark box with bronze bars.
+    if (start.cage) {
+      const [cx, cy] = start.cage
+      const inward = cy > 0 ? -1 : 1 // the cage's open side faces the arena
+      this.scene.add(place(box(2.2, 1.3, 1.2, new THREE.MeshLambertMaterial({ color: '#2a2018' })), cx, 0.65, -(cy - inward * 0.2)))
+      for (const dx of [-0.8, -0.4, 0, 0.4, 0.8]) this.scene.add(place(box(0.08, 1.2, 0.08, new THREE.MeshLambertMaterial({ color: '#c08a3a' })), cx + dx, 0.6, -(cy + inward * 0.5)))
+      this.scene.add(place(box(2.2, 0.1, 0.1, new THREE.MeshLambertMaterial({ color: '#c08a3a' })), cx, 1.25, -(cy + inward * 0.5)))
+    }
+
     // The tide cave's boat, left in the pool.
     if (cave) this.scene.add(place(box(1.1, 0.18, 0.4, new THREE.MeshLambertMaterial({ color: '#8a5a30' })), -2.5, 0.16, 0.6))
 
     // Bridges: plank decks on posts, a hand rail each side.
     const plank = new THREE.MeshLambertMaterial({ color: '#8a6a44' })
     for (const b of start.bridges ?? []) {
-      this.scene.add(place(box(b.W + 1.2, 0.14, b.H + 0.4, plank), b.X, 0.07, -b.Y))
+      const w = b.W + 1.2
+      const h = b.H + 0.4
+      this.scene.add(place(box(w, 0.14, h, plank), b.X, 0.07, -b.Y))
+      // The rails run along the deck's long edges (arena.Map.Rails: the
+      // same rule keeps players on the deck); each fades behind a puppet.
+      const alongX = w >= h
       for (const side of [-1, 1]) {
-        this.scene.add(place(box(b.W + 1.2, 0.06, 0.08, plank), b.X, 0.45, -(b.Y + (side * (b.H + 0.4)) / 2)))
-        for (const dx of [-0.5, 0.5]) this.scene.add(place(box(0.08, 0.5, 0.08, plank), b.X + dx, 0.25, -(b.Y + (side * (b.H + 0.4)) / 2)))
+        const rx = alongX ? b.X : b.X + (side * w) / 2
+        const ry = alongX ? b.Y + (side * h) / 2 : b.Y
+        const rail = alongX ? box(w, 0.06, 0.08, plank) : box(0.08, 0.06, h, plank)
+        this.scene.add(this.shade(place(rail, rx, 0.45, -ry), { X: rx, Y: ry, W: alongX ? w : 0.08, H: alongX ? 0.08 : h }, 0.5))
+        const posts = Math.max(2, Math.round((alongX ? w : h) / 1.2))
+        for (let i = 0; i < posts; i++) {
+          const t = -0.5 + i / (posts - 1)
+          const px = alongX ? b.X + t * (w - 0.1) : rx
+          const py = alongX ? ry : b.Y + t * (h - 0.1)
+          this.scene.add(place(box(0.08, 0.5, 0.08, plank), px, 0.25, -py))
+        }
       }
     }
 
@@ -631,6 +680,46 @@ export class ArenaScene {
         this.props.set(key, obj)
       }
       obj.position.set(m.x, 0, -m.y)
+    }
+    // The crab: a green shell on dark legs, two yellow claws up front, and
+    // the C4 strapped on its back — red bricks with a white dial that
+    // blinks faster as the fuse runs down.
+    if (next.crab) {
+      const c = next.crab
+      live.add('crab')
+      let obj = this.props.get('crab')
+      if (!obj) {
+        const g = new THREE.Group()
+        g.add(place(box(0.9, 0.42, 0.7, new THREE.MeshLambertMaterial({ color: '#3f8a6a' })), 0, 0.36, 0))
+        g.add(place(box(0.6, 0.18, 0.5, new THREE.MeshLambertMaterial({ color: '#2d6a50' })), 0, 0.62, 0))
+        for (const side of [-1, 1]) {
+          g.add(place(new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.4, 4), new THREE.MeshLambertMaterial({ color: '#e8e05a' })), 0.5, 0.5, side * 0.28))
+          for (const lx of [-0.3, 0, 0.3]) g.add(place(box(0.12, 0.14, 0.12, new THREE.MeshLambertMaterial({ color: '#1e2a26' })), lx, 0.07, side * 0.42))
+        }
+        const c4 = new THREE.Group()
+        c4.name = 'c4'
+        c4.add(place(box(0.44, 0.26, 0.3, new THREE.MeshLambertMaterial({ color: '#b81e1e' })), 0, 0.84, 0))
+        c4.add(place(box(0.5, 0.06, 0.34, new THREE.MeshLambertMaterial({ color: '#1a1a1a' })), 0, 0.84, 0))
+        const dial = place(box(0.2, 0.2, 0.06, new THREE.MeshBasicMaterial({ color: '#ffffff' })), 0, 0.86, -0.18)
+        dial.name = 'dial'
+        c4.add(dial)
+        g.add(c4)
+        this.scene.add(g)
+        this.props.set('crab', g)
+        obj = g
+      }
+      obj.position.set(c.x, 0, -c.y)
+      obj.rotation.y = -c.dir
+      const dial = obj.getObjectByName('dial') as THREE.Mesh
+      const mat = dial.material as THREE.MeshBasicMaterial
+      if (c.armed) {
+        const rate = 60 + 260 * (c.fuse ?? 0) // blinks faster near the end
+        mat.color.set(Math.floor(now / rate) % 2 ? '#ff2a2a' : '#ffffff')
+        if (this.motion) obj.position.y = 0.03 * Math.sin(now / 25)
+      } else {
+        mat.color.set('#ffffff')
+        if (this.motion) obj.position.y = 0.04 * Math.abs(Math.sin(now / 160))
+      }
     }
     for (const r of next.rockets ?? []) {
       const key = `rocket-${r.id}`
