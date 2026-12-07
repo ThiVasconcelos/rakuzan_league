@@ -691,14 +691,15 @@ func TestSpecials(t *testing.T) {
 	// Kai'Sa: out of sight and shielded for a while; a boomerang passes
 	// through her.
 	s, a, b = pair(ChampKaisa, ChampTeemo)
-	a.X, a.Y, b.X, b.Y = -4, 0, 4, 0
+	a.X, a.Y, b.X, b.Y = -2, 0, 2, 0 // close: the throw lands well within the 1.5 s
 	s.SetInput(1, Input{Special: true})
 	s.Step()
 	if a.stealth == 0 || a.shield == 0 {
 		t.Fatalf("Kai'Sa's special: stealth %.1f, shield %.1f", a.stealth, a.shield)
 	}
-	fullThrow(s, 2, -1, 0)
-	for i := 0; i < 40; i++ {
+	s.SetInput(2, Input{AimX: -1, Throw: true}) // a tap: no charging time
+	s.Step()
+	for i := 0; i < 12; i++ {
 		s.Step()
 	}
 	if !a.Alive || a.stealth == 0 {
