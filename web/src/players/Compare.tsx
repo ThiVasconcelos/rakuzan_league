@@ -2,7 +2,7 @@ import { type CSSProperties, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { TeamTag } from '../components/TeamTag'
-import { AXES, AXIS_KIND, LANES, type PlayersList, type PlayerSummary, type Profile, useProfile, type View } from './api'
+import { AXES, AXIS_KIND, type Lane, LANES, type PlayersList, type PlayerSummary, type Profile, useProfile, type View } from './api'
 import { ALL_ROLE, championIcon, playerPath, rankLabel, type Role } from './card'
 import { ErrorState } from './ErrorState'
 import { Radar, type RadarAxis, type RadarSeries } from './Radar'
@@ -44,6 +44,9 @@ export function Compare({ list, a, b, view, role, onPick, onView, onRole, onClos
   const [picking, setPicking] = useState<Side | null>(() => (a === null ? 'a' : b === null ? 'b' : null))
   const [search, setSearch] = useState('')
   const [team, setTeam] = useState<number | null>(null) // a team id, FREE, or every player
+  // The championship role (the list's: championship games, else the
+  // roster's position; the user, 2026-12-07: "filtro por role do camp").
+  const [lane, setLane] = useState<Lane | null>(null)
   const chosen = { a, b }
   const other = (side: Side): Side => (side === 'a' ? 'b' : 'a')
   const sideName = (side: Side) => t(side === 'a' ? 'compare.first' : 'compare.second')
@@ -60,6 +63,7 @@ export function Compare({ list, a, b, view, role, onPick, onView, onRole, onClos
   const shown = list.players.filter(
     (p) =>
       (team === null || (team === FREE ? !p.team : p.team?.id === team)) &&
+      (lane === null || p.role?.position === lane) &&
       (!query || p.nickname.toLowerCase().includes(query) || p.riotId?.toLowerCase().includes(query)),
   )
 
@@ -143,6 +147,24 @@ export function Compare({ list, a, b, view, role, onPick, onView, onRole, onClos
                 {t('tabs.freeAgents')}
               </button>
             )}
+          </div>
+          <div className="compare__teams compare__lanes" role="group" aria-label={t('compare.laneLabel')}>
+            <button type="button" className="compare__team compare__team--all" aria-pressed={lane === null} onClick={() => setLane(null)}>
+              {t('compare.allLanes')}
+            </button>
+            {LANES.map((l) => (
+              <button
+                key={l}
+                type="button"
+                className="compare__team compare__lane"
+                aria-pressed={lane === l}
+                aria-label={t(`position.${l}`, { ns: 'translation' })}
+                title={t(`position.${l}`, { ns: 'translation' })}
+                onClick={() => setLane(lane === l ? null : l)}
+              >
+                <RoleIcon role={l} />
+              </button>
+            ))}
           </div>
           <ul className="compare__thumbs">
             {shown.map((p) => {

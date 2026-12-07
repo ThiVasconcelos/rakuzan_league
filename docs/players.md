@@ -43,8 +43,9 @@ it (`web/src/players/Compare.tsx`). Two **slots** with a VS between them
 team, and "Trocar"); the active slot is filled by tapping a **thumbnail**
 (ringed in the team's colour: the card image an admin uploaded, else
 the main champion's icon, else the initials; then the nickname) in
-a picker with a name search and a **team filter** (the team badges, "Todos"
-and free agents; the user, 2026-12-07: "escolher pela miniatura",
+a picker with a name search, a **team filter** (the team badges, "Todos"
+and free agents) and a **role filter** (five role icons and "Todas": the
+player's championship role as the list shows it, `role.position`; the user, 2026-12-07: "escolher pela miniatura",
 "filtro por logo do time"); after one pick the picker moves to the empty
 slot and closes once both are filled. Then the **role switch** (seven
 icon tiles: each one's main role ★, Geral = every role together, or one

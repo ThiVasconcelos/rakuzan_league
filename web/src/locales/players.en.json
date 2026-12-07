@@ -1117,6 +1117,8 @@
     "role": "Role",
     "mainNote": "Each at their main role.",
     "allNote": "Every role together.",
-    "laneNote": "Both measured as {{role}}: someone who rarely plays there may have no attributes."
+    "laneNote": "Both measured as {{role}}: someone who rarely plays there may have no attributes.",
+    "laneLabel": "Filter by championship role",
+    "allLanes": "All"
   }
 }

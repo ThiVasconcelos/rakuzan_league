@@ -1117,6 +1117,8 @@
     "role": "Função",
     "mainNote": "Cada um na sua função principal.",
     "allNote": "Todas as funções juntas.",
-    "laneNote": "Os dois medidos como {{role}}: quem joga pouco ali pode ficar sem atributos."
+    "laneNote": "Os dois medidos como {{role}}: quem joga pouco ali pode ficar sem atributos.",
+    "laneLabel": "Filtrar por função no campeonato",
+    "allLanes": "Todas"
   }
 }

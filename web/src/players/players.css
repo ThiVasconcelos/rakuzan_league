@@ -296,6 +296,21 @@
   opacity: 1;
 }
 
+.compare__lane {
+  width: 40px;
+  border-color: color-mix(in srgb, var(--color-text) var(--tint-subtle), transparent);
+  color: var(--color-text);
+}
+
+.compare__lane .role-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.compare__lane[aria-pressed='true'] {
+  color: var(--color-gold);
+}
+
 .compare__team--all {
   padding: 0 var(--space-3);
   border-color: color-mix(in srgb, var(--color-text) var(--tint-subtle), transparent);
