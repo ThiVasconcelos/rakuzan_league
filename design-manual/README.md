@@ -729,8 +729,9 @@ The players page's "Funções" tab and the player page's role strip
   in championship games), "Mid · pelo elenco" (the roster position),
   "Mid · por ranked" (a free agent's main ranked role) —, a muted
   "também: Top 30%" line for a second role with 20%+ of those games,
-  then two stats: the games at the role, named by where they come from
-  ("Camp" or "Ranqueadas"), and the win rate there. The card links to
+  then the same rank chip and three stats as the team groups — KDA,
+  CS/min, win rate (the user, 2026-12-07; the games at the role and the
+  win rate there before). The card links to
   the player page on that role (`?funcao=mid`, plus `?visao=campeonato`
   for a championship role); previous / next there walk the role group in
   the tab's order (the list key carries it: `de=funcoes-mid` by name,

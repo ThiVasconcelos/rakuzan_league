@@ -76,7 +76,7 @@ export function MiniCard({ player, to, onOpen, byRole }: Props) {
           {overall.value === null ? t('overall.srNone') : t('overall.sr', { value: overall.value })}
         </span>
         {byRole && role?.position ? (
-          <RoleNumbers role={role} noAccount={player.status === 'no_riot_account'} />
+          <RoleNumbers role={role} player={player} />
         ) : (
           <>
             <span className="mini-card__position">
@@ -97,10 +97,10 @@ export function MiniCard({ player, to, onOpen, byRole }: Props) {
   )
 }
 
-// A role group's card body: the share chip, a second role with 20%+ of the
-// games, then the games at the role (named by where they come from) and
-// the win rate there.
-function RoleNumbers({ role, noAccount }: { role: PlayerRole; noAccount: boolean }) {
+// A role group's card body: the share chip and a second role with 20%+ of
+// the games, then the same rank and numbers as the Times tab — KDA, CS/min
+// and win rate (the user, 2026-12-07: "o mesmo de times, KDA e CS").
+function RoleNumbers({ role, player }: { role: PlayerRole; player: PlayerSummary }) {
   const { t, i18n } = useTranslation(['players', 'translation'])
   const lng = i18n.language
   const percent = (v: number) => formatNumber(v / 100, lng, { style: 'percent', maximumFractionDigits: 0 })
@@ -118,19 +118,13 @@ function RoleNumbers({ role, noAccount }: { role: PlayerRole; noAccount: boolean
           {t('roleCard.also', { role: t(`position.${role.also.position}`, { ns: 'translation' }), share: percent(role.also.share) })}
         </span>
       )}
-      {!league && noAccount ? (
+      {player.status === 'no_riot_account' ? (
         <span className="mini-card__note">{t('card.noAccount')}</span>
       ) : (
-        <dl className="mini-card__stats mini-card__stats--two">
-          <div>
-            <dt>{t(`roleCard.games.${league ? 'league' : 'ranked'}`)}</dt>
-            <dd>{formatNumber(role.games, lng)}</dd>
-          </div>
-          <div>
-            <dt>{t('stat.winRate')}</dt>
-            <dd>{role.games > 0 ? percent((role.wins / role.games) * 100) : t('stat.missing')}</dd>
-          </div>
-        </dl>
+        <>
+          <RankChip front={player} />
+          <StatList stats={player.stats} className="mini-card__stats" />
+        </>
       )}
     </>
   )

@@ -696,17 +696,18 @@ test('groups the Funções tab by role, sorts by name or Nota, and searches', as
   await expect(page.locator('.players-group h2')).toHaveText(['Top', 'Jungle', 'Mid', 'Bot', 'Suporte', 'Sem função ainda'])
   await expect(page.locator('#top')).toContainText('Ninguém nesta função ainda.')
 
-  // A role measured in championship games: its share, a second role, and
-  // the numbers there; the card opens the player on that role and view.
+  // A role measured in championship games: its share and a second role,
+  // then the same numbers as the Times tab (KDA, CS/min, win rate); the
+  // card opens the player on that role and view.
   const pitbull = page.locator('#jungle').getByRole('link', { name: /Pitbull/ })
   await expect(pitbull).toContainText('Jungle · 80% do camp')
   await expect(pitbull).toContainText('também: Mid 20%')
-  await expect(pitbull).toContainText('Jogos no camp4')
-  await expect(pitbull).toContainText('75%')
+  await expect(pitbull).toContainText('KDA2,08')
+  await expect(pitbull).toContainText('CS/min6,3')
   await expect(pitbull).toHaveAttribute('href', /\?de=funcoes-jungle&funcao=jungle&visao=campeonato$/)
   const bigode = page.locator('#mid').getByRole('link', { name: /Bigode/ })
   await expect(bigode).toContainText('Mid · pelo elenco')
-  await expect(bigode).toContainText('Ranqueadas120')
+  await expect(bigode).toContainText('KDA2,08')
   await expect(bigode).toHaveAttribute('href', /\?de=funcoes-mid&funcao=mid$/)
 
   // Nome by default; Nota Rakuzan puts the rated first, the rest by name.

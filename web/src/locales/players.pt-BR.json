@@ -960,11 +960,7 @@
     "league": "{{role}} · {{share}} do camp",
     "roster": "{{role}} · pelo elenco",
     "ranked": "{{role}} · por ranked",
-    "also": "também: {{role}} {{share}}",
-    "games": {
-      "league": "Jogos no camp",
-      "ranked": "Ranqueadas"
-    }
+    "also": "também: {{role}} {{share}}"
   },
   "role": {
     "title": "Funções",

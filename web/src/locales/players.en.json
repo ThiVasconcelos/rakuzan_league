@@ -960,11 +960,7 @@
     "league": "{{role}} · {{share}} in league",
     "roster": "{{role}} · by the roster",
     "ranked": "{{role}} · by ranked",
-    "also": "also: {{role}} {{share}}",
-    "games": {
-      "league": "In league",
-      "ranked": "Ranked"
-    }
+    "also": "also: {{role}} {{share}}"
   },
   "role": {
     "title": "Roles",
