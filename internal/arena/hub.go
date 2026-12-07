@@ -408,6 +408,25 @@ func (h *Hub) Queue(c *Client, size int, klepto, rengar bool) error {
 	if !ok {
 		return ErrBadSize
 	}
+	// The stakes must be there before the queue (the user, 2026-12-07: "não
+	// deixa iniciar fila se não tiver Krakens para Cleptomancia ou Rengar
+	// juntos"); short, the match's start refused everyone in the party.
+	need := int64(0)
+	if klepto {
+		need += h.money.KleptoStake
+	}
+	if rengar {
+		need += h.money.RengarStake
+	}
+	if need > 0 {
+		h.refreshBalance(c)
+		h.mu.Lock()
+		short := c.Balance < need
+		h.mu.Unlock()
+		if short {
+			return bets.ErrBroke
+		}
+	}
 	if err := h.claim(c); err != nil {
 		return err
 	}

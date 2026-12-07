@@ -23,7 +23,8 @@ type fakeMoney struct {
 		winner int64
 		klepto bool
 	}
-	refuse error
+	refuse  error
+	balance int64 // what Balance reports; 0 means 500
 }
 
 func (f *fakeMoney) Charge(_ context.Context, entrants []bets.Entrant, _ time.Time) error {
@@ -39,7 +40,12 @@ func (f *fakeMoney) Charge(_ context.Context, entrants []bets.Entrant, _ time.Ti
 func (f *fakeMoney) ArenaRanking(context.Context) ([]bets.ArenaRank, error) {
 	return []bets.ArenaRank{}, nil
 }
-func (f *fakeMoney) Balance(context.Context, int64) (int64, error) { return 500, nil }
+func (f *fakeMoney) Balance(context.Context, int64) (int64, error) {
+	if f.balance != 0 {
+		return f.balance, nil
+	}
+	return 500, nil
+}
 
 func (f *fakeMoney) Settle(_ context.Context, entrants []bets.Entrant, winner int64, _ map[int64]int, _, _ time.Time) (int64, error) {
 	f.mu.Lock()
@@ -747,5 +753,20 @@ func TestHubTrainAcceptMoves(t *testing.T) {
 	room.mu.Unlock()
 	if !moved {
 		t.Errorf("A does not move in the real match: y %.2f", y)
+	}
+}
+
+// TestHubQueueShort: a queue with stakes the balance cannot cover is
+// refused up front; free, the same player queues.
+func TestHubQueueShort(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	h := NewHub(ctx, &fakeMoney{balance: 20}, rules, 10, slog.New(slog.DiscardHandler)) // under Kleptomancy's 25
+	a := h.Connect(Seat{ID: 1, Nickname: "A"})
+	if err := h.Queue(a, 2, true, false); !errors.Is(err, bets.ErrBroke) {
+		t.Errorf("Kleptomancy on 20 = %v, want ErrBroke", err)
+	}
+	if err := h.Queue(a, 2, false, false); err != nil {
+		t.Errorf("free = %v", err)
 	}
 }

@@ -107,7 +107,8 @@
       "kills": "Abates",
       "won": "Ganhou",
       "lost": "Perdeu"
-    }
+    },
+    "short": "Essa entrada custa {{stake}} Krakens e você tem {{balance}}. Desmarque a Cleptomancia ou o Rengar para jogar de graça."
   },
   "match": {
     "left": "{{s}}",
@@ -151,7 +152,7 @@
   },
   "errors": {
     "arena_full": "Todas as salas estão cheias. Tente daqui a pouco.",
-    "broke": "Você não tem {{stake}} Krakens para a Cleptomancia.",
+    "broke": "Você não tem Krakens para essa entrada (Cleptomancia, Rengar ou os dois).",
     "not_participant": "Só jogador da liga joga; você pode assistir.",
     "in_match": "Você já está numa partida ou numa fila.",
     "invalid_queue": "Essa fila não existe.",

@@ -107,7 +107,8 @@
       "kills": "Kills",
       "won": "Won",
       "lost": "Lost"
-    }
+    },
+    "short": "This entry costs {{stake}} Krakens and you have {{balance}}. Untick Kleptomancy or Rengar to play for free."
   },
   "match": {
     "left": "{{s}}",
@@ -151,7 +152,7 @@
   },
   "errors": {
     "arena_full": "Every room is full. Try again in a bit.",
-    "broke": "You do not have {{stake}} Krakens for Kleptomancy.",
+    "broke": "You don't have the Krakens for this entry (Kleptomancy, Rengar or both).",
     "not_participant": "Only league players play; you can watch.",
     "in_match": "You are already in a match or a queue.",
     "invalid_queue": "No such queue.",

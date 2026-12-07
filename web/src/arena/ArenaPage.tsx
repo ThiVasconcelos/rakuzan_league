@@ -682,10 +682,21 @@ function Lobby({ lobby, champion, error, onChampion, onQueue, onLeave, onWatch, 
               <span className="arena__mode-hint">{t('lobby.modeRengarHint', { stake: n(money.rengarStake), kill: n(money.rengarKill) })}</span>
               <span className="arena__mode-mark arena__mode-mark--check" aria-hidden="true" />
             </label>
-            <button className="btn btn--primary arena__join" type="button" onClick={() => onQueue(picked, klepto, rengar)}>
+            <button
+              className="btn btn--primary arena__join"
+              type="button"
+              disabled={stake > (lobby.balance ?? 0)}
+              aria-describedby={stake > (lobby.balance ?? 0) ? 'arena-short' : undefined}
+              onClick={() => onQueue(picked, klepto, rengar)}
+            >
               {stake > 0 ? t('lobby.joinStake', { stake: n(stake) }) : t('lobby.join')}
               <Icon name="chevron-right" />
             </button>
+            {stake > (lobby.balance ?? 0) && (
+              <p id="arena-short" className="notice notice--warning">
+                {t('lobby.short', { stake: n(stake), balance: n(lobby.balance ?? 0) })}
+              </p>
+            )}
           </>
         )}
         {canPlay && !!lobby.queued && (

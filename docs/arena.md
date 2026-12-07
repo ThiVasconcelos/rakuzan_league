@@ -59,6 +59,11 @@ is never money (docs/tavern.md, the rules there apply).
   them out of the seat). Queues are free: five in the queue of four means
   a match of four and one still waiting for three more, or for the
   "first that fills" queue to supply them.
+- **Stakes up front** (the user, 2026-12-07): a queue with Kleptomancy,
+  Rengar's passive or both is refused (`broke`) when the balance cannot
+  cover the stakes together — checked fresh from the ledger on `queue`;
+  the lobby's join button is disabled with a note saying what it costs
+  and what the player has. (Before, the match's start refused everyone.)
 - **The ready check** (the user, 2026-12-07): when a queue fills, the
   match is *found*, not started — every player gets `found` (the
   players, how many said yes, the seconds left) and has **10 s** to
