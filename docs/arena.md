@@ -97,6 +97,25 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   the way in (free or Kleptomancy) as radio tiles, the join button, the
   queue's seats; the icon picker; training; rooms running; the controls
   as key → action rows.
+- **The maps** (the user, 2026-12-07: "melhora o primeiro mapa, se der
+  coloca 2, se inspira no universo do LoL e do Rakuzan"; `arena.Maps`,
+  one drawn at random per match, the first for training):
+  - **Beco do Kraken** — the alley behind the tavern, 20 × 12 m: cobbles
+    with a cross of planks, four crates at the corners of the cross and
+    two long tables across the lanes; spawns at the ends (±9) and the
+    sides (±5).
+  - **Poço do Vel'Koz** — 22 × 12 m of void-purple stone: the four
+    corners are gone (3 × 3 m holes), a 3 × 2.4 m chasm opens in the
+    middle (a dash clears it), two shards to hide behind; spawns at ±8 and ±4.6.
+  - **Holes** ("mapas que desse para cair em alguns cantos ou ser
+    empurrado"): a player whose centre crosses a hole falls (event
+    `fall`); shoved there within 0.6 s of a punch, the puncher gets the
+    kill; walked in, nobody's; a dash jumps a hole; boomerangs fly over.
+    The clients draw holes as black pits with a faint purple rim.
+- **The puppet** is a little figure in the champion's colour — a body
+  and two feet — with the champion's icon as its head; the ring on the
+  floor is the hitbox (the user, 2026-12-07: "não precisa ser o modelo
+  dos champs").
 - Controls: WASD or arrows (8 directions), the mouse aims, left click
   throws — and, with the hand empty, **recalls** (the user, 2026-12-06:
   "o botão de jogar é o mesmo que puxa"); Space or the middle button
@@ -191,8 +210,8 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   Server → client:
   | `type` | fields |
   |---|---|
-  | `lobby` | `{rooms: [{id, players: [{id, nickname, champion, klepto, rengar}], left, phase}], queues: [{size, waiting: [...]}], me, queued, money: {prize, kleptoStake, kleptoPrize, rengarStake, rengarKill}}` |
-  | `start` | `{room, players, watching, width, height, pillars}` — the match the client is in (or watches) |
+  | `lobby` | `{rooms: [{id, map, players: [{id, nickname, champion, klepto, rengar}], left, phase}], queues: [{size, waiting: [...]}], me, queued, money: {prize, kleptoStake, kleptoPrize, rengarStake, rengarKill}}` |
+  | `start` | `{room, players, watching, training, map, width, height, pillars, holes}` — the match the client is in (or watches) |
   | `state` | one per tick: `{t, left, phase, players: [{id, x, y, dir, alive, holding, dashing, slash, kills, charge}], boomerangs: [{owner, x, y, returning, stopped}]}` |
   | `event` | `{kind: kill|throw|catch|slash|end, ...}` |
   | `end` | `{room, winner, won, draw}` |

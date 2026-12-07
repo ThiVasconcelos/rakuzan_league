@@ -24,19 +24,19 @@ type Room struct {
 	dropped  map[int64]time.Time // when a player's socket went, for the grace
 }
 
-func newRoom(h *Hub, id int, players []*Client) *Room {
+func newRoom(h *Hub, id int, players []*Client, m *Map) *Room {
 	ids := make([]int64, len(players))
 	for i, p := range players {
 		ids[i] = p.ID
 	}
-	return &Room{id: id, hub: h, players: players, started: h.now(), sim: New(ids), stopped: make(chan struct{}),
+	return &Room{id: id, hub: h, players: players, started: h.now(), sim: NewOn(m, ids), stopped: make(chan struct{}),
 		inputs: map[int64]Input{}, seqs: map[int64]int{}, watchers: map[*Client]struct{}{}, dropped: map[int64]time.Time{}}
 }
 
 // newTraining is a room for one player and the dummy (docs/arena.md,
 // Training).
 func newTraining(h *Hub, id int, player *Client) *Room {
-	r := newRoom(h, id, []*Client{player})
+	r := newRoom(h, id, []*Client{player}, &Maps[0]) // the training ground: the first map
 	r.sim = New([]int64{player.ID, DummyID})
 	r.sim.Training = true
 	r.training = true
@@ -67,7 +67,9 @@ func (r *Room) seats() []Seat {
 }
 
 func (r *Room) startMsg(watching bool) StartMsg {
-	return StartMsg{Type: "start", Room: r.id, Players: r.seats(), Watching: watching, Training: r.training, Width: Width, Height: Height, Pillars: Pillars}
+	m := r.sim.Map
+	return StartMsg{Type: "start", Room: r.id, Players: r.seats(), Watching: watching, Training: r.training,
+		Map: m.Name, Width: m.Width, Height: m.Height, Pillars: m.Pillars, Holes: m.Holes}
 }
 
 // info is the lobby's view (called under the hub's lock; the sim's clock
@@ -83,7 +85,7 @@ func (r *Room) info() RoomInfo {
 	if left < 0 {
 		left = 0
 	}
-	return RoomInfo{ID: r.id, Players: r.seats(), Left: int(left), Phase: phase}
+	return RoomInfo{ID: r.id, Map: r.sim.Map.Name, Players: r.seats(), Left: int(left), Phase: phase}
 }
 
 // kills is each player's count at the end, for the bounties.

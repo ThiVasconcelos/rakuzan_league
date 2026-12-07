@@ -41,6 +41,7 @@ type Seat struct {
 // RoomInfo is a running room, for the lobby.
 type RoomInfo struct {
 	ID      int    `json:"id"`
+	Map     string `json:"map"` // the map's name
 	Players []Seat `json:"players"`
 	Left    int    `json:"left"` // seconds
 	Phase   Phase  `json:"phase"`
@@ -79,9 +80,11 @@ type StartMsg struct {
 	Players  []Seat   `json:"players"`
 	Watching bool     `json:"watching"`
 	Training bool     `json:"training"` // one player and the dummy; no clock, no prize
+	Map      string   `json:"map"`      // the map's name (docs/arena.md, The maps)
 	Width    float64  `json:"width"`
 	Height   float64  `json:"height"`
 	Pillars  []Pillar `json:"pillars"`
+	Holes    []Pillar `json:"holes"`
 }
 
 // PlayerState is a player this tick.

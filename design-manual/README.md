@@ -1653,15 +1653,18 @@ docs/arena.md. Styles: `web/src/arena/arena.css`. Two screens.
     picked name beside the title.
   - **Training** (left, not while queued): one line and a ghost "Train".
   - **Rooms running** (right): `.arena__room` cards — a `success` "Live"
-    chip, the players with their icons and a Kleptomancy mark, the clock
+    chip, the room and its map's name, the players with their icons and
+    a Kleptomancy mark, the clock
     in tabular figures (red "sudden death"), a ghost Watch; "No match
     right now" when empty.
   - **Controls** (right): a `dl` of key → action rows, the keys as `.kbd`
     (Key below): move, aim, throw (hold to charge), recall, slash or
     punch, dash, and how bounces spend momentum.
-- **Match:** a fixed stage with the pixel canvas (the tavern's shader, a
-  Rift palette) under a HUD that takes no pointer events: the clock in a
-  pill (red "SUDDEN DEATH" in sudden death), one score tile per player
+- **Match:** a fixed stage with the pixel canvas (the tavern's shader; the
+  alley in cobbles and wood, Vel'Koz's pit in void purple with black holes
+  rimmed in a faint glow; the puppets little figures in the champion's
+  colour with the icon as the head) under a HUD that takes no pointer
+  events: the map's name as a muted caption, the clock in a pill (red "SUDDEN DEATH" in sudden death), one score tile per player
   (icon, name, kills or "Eliminated", a left border in their colour,
   struck through when dead), a four-line event feed, "Watching room N"
   for spectators and a ghost "Stop watching" at the bottom left. The end

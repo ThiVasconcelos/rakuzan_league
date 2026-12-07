@@ -120,6 +120,8 @@ function Arena() {
       switch (e.kind) {
         case 'kill':
           return e.by ? t('match.events.kill', { by: name(e.by), name: name(e.player) }) : t('match.events.zone', { name: name(e.player) })
+        case 'fall':
+          return e.by ? t('match.events.pushed', { by: name(e.by), name: name(e.player) }) : t('match.events.fall', { name: name(e.player) })
         case 'sudden':
           return t('match.events.sudden')
         default:
@@ -490,7 +492,9 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
             {lobby.rooms.map((room) => (
               <li key={room.id} className="arena__room">
                 <span className="chip chip--success">{t('lobby.live')}</span>
-                <span className="arena__room-name">{t('lobby.room', { id: room.id })}</span>
+                <span className="arena__room-name">
+                  {t('lobby.room', { id: room.id })} · {room.map}
+                </span>
                 <span className="arena__room-players">
                   {room.players.map((p) => (
                     <span key={p.id} className="arena__room-player">
@@ -684,6 +688,7 @@ function Match({ start, state, motion, playing, fast, mine, feed, sceneRef, send
       onContextMenu={(e) => e.preventDefault()}
     >
       <div className="arena__hud" aria-live="polite">
+        <p className="arena__map">{start.map}</p>
         <div className="arena__clock" data-sudden={state?.phase === 'sudden' || undefined}>
           {start.training ? (
             t('match.training')

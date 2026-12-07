@@ -493,6 +493,15 @@
   pointer-events: none;
 }
 
+.arena__map {
+  justify-self: center;
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .arena__clock {
   justify-self: center;
   padding: var(--space-1) var(--space-4);

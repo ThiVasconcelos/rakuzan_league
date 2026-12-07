@@ -92,47 +92,61 @@ export class ArenaScene {
     this.frame = requestAnimationFrame(this.tick)
   }
 
+  // The maps (docs/arena.md, The maps), each its own look: the alley is
+  // cobbles and crates; Vel'Koz's pit is void-purple stone with chasms.
   private build(start: StartMsg) {
-    const { width, height, pillars } = start
-    this.scene.background = new THREE.Color('#0b0e0a')
-    this.scene.add(new THREE.HemisphereLight('#9fc2ff', '#2a3a1a', 0.9))
-    const sun = new THREE.DirectionalLight('#ffe6b0', 1.6)
+    const { width, height, pillars, holes } = start
+    const pit = start.map.startsWith('Po')
+    this.scene.background = new THREE.Color(pit ? '#0a0612' : '#0b0e0a')
+    this.scene.add(new THREE.HemisphereLight(pit ? '#b58cff' : '#9fc2ff', pit ? '#1a0f2a' : '#2a3a1a', 0.9))
+    const sun = new THREE.DirectionalLight(pit ? '#d9b8ff' : '#ffe6b0', 1.6)
     sun.position.set(6, 14, 8)
     this.scene.add(sun)
 
-    // The floor: Rift grass with a lighter lane cross, pixel texels.
-    const grass = new THREE.MeshLambertMaterial({
+    // The floor, pixel texels: cobbles in the alley, dark stone in the pit.
+    const floor = new THREE.MeshLambertMaterial({
       map: canvasTexture(
         64,
         (ctx, rand) => {
-          ctx.fillStyle = '#33432a'
+          ctx.fillStyle = pit ? '#2a1f3a' : '#3b3431'
           ctx.fillRect(0, 0, 64, 64)
           for (let i = 0; i < 900; i++) {
-            ctx.fillStyle = rand() < 0.5 ? '#43583a' : '#273321'
+            ctx.fillStyle = pit ? (rand() < 0.5 ? '#36284a' : '#1f1630') : rand() < 0.5 ? '#4a423e' : '#2b2624'
             ctx.fillRect(Math.floor(rand() * 64), Math.floor(rand() * 64), 1, 1)
           }
         },
         4,
       ),
     })
-    this.scene.add(place(box(width, 0.2, height, grass), 0, -0.1, 0))
-    const lane = new THREE.MeshLambertMaterial({ color: '#5b4c30' })
-    this.scene.add(place(box(width, 0.02, 1.2, lane), 0, 0.011, 0))
-    this.scene.add(place(box(1.2, 0.02, height, lane), 0, 0.011, 0))
+    this.scene.add(place(box(width, 0.2, height, floor), 0, -0.1, 0))
+    if (!pit) {
+      // The alley's worn path, a cross of planks.
+      const lane = new THREE.MeshLambertMaterial({ color: '#5b4c30' })
+      this.scene.add(place(box(width, 0.02, 1.2, lane), 0, 0.011, 0))
+      this.scene.add(place(box(1.2, 0.02, height, lane), 0, 0.011, 0))
+    }
 
     // Walls: low stone, so the camera sees over them.
-    const stone = new THREE.MeshLambertMaterial({ color: '#7a7074' })
+    const stone = new THREE.MeshLambertMaterial({ color: pit ? '#4a3a66' : '#7a7074' })
     const wallH = 0.7
     this.scene.add(place(box(width + 0.6, wallH, 0.3, stone), 0, wallH / 2, -height / 2 - 0.15))
     this.scene.add(place(box(width + 0.6, wallH, 0.3, stone), 0, wallH / 2, height / 2 + 0.15))
     this.scene.add(place(box(0.3, wallH, height + 0.6, stone), -width / 2 - 0.15, wallH / 2, 0))
     this.scene.add(place(box(0.3, wallH, height + 0.6, stone), width / 2 + 0.15, wallH / 2, 0))
 
-    // Pillars: Rift-blue crystal blocks with a glowing cap.
-    const crystal = new THREE.MeshLambertMaterial({ color: '#3f5a9c' })
+    // Pillars: crates and tables in the alley; void shards in the pit.
+    const block = new THREE.MeshLambertMaterial({ color: pit ? '#5a3f8f' : '#6e4e2e' })
     for (const p of pillars) {
-      this.scene.add(place(box(p.W, 1.4, p.H, crystal), p.X, 0.7, -p.Y))
-      this.scene.add(place(box(p.W * 0.6, 0.1, p.H * 0.6, glow('#5b7fd1', 1.3)), p.X, 1.45, -p.Y))
+      const h = pit ? 1.6 : p.H < 1 ? 0.8 : 1.2
+      this.scene.add(place(box(p.W, h, p.H, block), p.X, h / 2, -p.Y))
+      this.scene.add(place(box(p.W * 0.6, 0.1, p.H * 0.6, glow(pit ? '#b58cff' : '#c9a15a', pit ? 1.4 : 0.6)), p.X, h + 0.05, -p.Y))
+    }
+
+    // Holes: the floor is gone, a faint rim glows at the edge.
+    const dark = new THREE.MeshBasicMaterial({ color: '#05030a' })
+    for (const h of holes ?? []) {
+      this.scene.add(place(box(h.W, 0.3, h.H, dark), h.X, -0.05, -h.Y))
+      this.scene.add(place(box(h.W + 0.16, 0.02, h.H + 0.16, glow('#7a4fd1', 0.9)), h.X, 0.012, -h.Y))
     }
 
     for (const seat of start.players) this.puppets.set(seat.id, this.makePuppet(seat))
@@ -168,14 +182,21 @@ export class ArenaScene {
     return line
   }
 
-  // A player: the icon as a round billboard, a ring in their colour on
-  // the floor, a shadow, and the slash arc.
+  // A player: a little figure in their colour (the user, 2026-12-07: "um
+  // bonequinho genérico da cor com o ícone do champ") — a body and two
+  // feet — with the champion's icon as its head, a ring in their colour on
+  // the floor (the hitbox), a shadow, and the slash arc.
   private makePuppet(seat: Seat): Puppet {
     const color = new THREE.Color(champColor(seat.champion))
     const group = new THREE.Group()
+    const cloth = new THREE.MeshLambertMaterial({ color })
+    const body = place(box(0.5, 0.55, 0.3, cloth), 0, 0.5, 0)
+    const feetL = place(box(0.18, 0.16, 0.26, cloth), -0.14, 0.08, 0)
+    const feetR = place(box(0.18, 0.16, 0.26, cloth), 0.14, 0.08, 0)
+    group.add(body, feetL, feetR)
     const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: roundIcon(seat.champion, color), transparent: true }))
-    icon.scale.setScalar(1.0) // the hitbox's width (PlayerRadius 0.5)
-    icon.position.y = 0.9
+    icon.scale.setScalar(0.8) // the head
+    icon.position.y = 1.15
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.58, 24), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true }))
     ring.rotation.x = -Math.PI / 2
     ring.position.y = 0.02
@@ -267,7 +288,7 @@ export class ArenaScene {
       if (this.motion) puppet.held.rotation.y = (now / 400) * (1 + charge * 6)
       puppet.slash.visible = p.slash
       puppet.slash.rotation.z = p.dir - Math.PI * 0.45
-      if (this.motion && p.alive) puppet.icon.position.y = 0.9 + Math.sin(now / 180 + p.id) * 0.03
+      if (this.motion && p.alive) puppet.icon.position.y = 1.15 + Math.sin(now / 180 + p.id) * 0.03
     }
     // Boomerangs: keyed by owner (one each); spun by time.
     const seen = new Set<number>()

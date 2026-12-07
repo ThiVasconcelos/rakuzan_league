@@ -84,6 +84,7 @@ func TestHubMatch(t *testing.T) {
 	defer cancel()
 	money := &fakeMoney{}
 	h := NewHub(ctx, money, rules, 10, slog.New(slog.DiscardHandler))
+	h.PickMap = func() *Map { return &Maps[0] } // the alley: a straight shot between the spawns
 	koba := h.Connect(Seat{ID: 1, Nickname: "Koba", Champion: "Garen"})
 	leo := h.Connect(Seat{ID: 2, Nickname: "Leo", Champion: "Teemo"})
 	fan := h.Connect(Seat{})
@@ -131,11 +132,32 @@ func TestHubMatch(t *testing.T) {
 	h.Handle(koba, ClientMsg{Type: "input", Aim: [2]float64{1, 0}, Charge: true})
 	time.Sleep(time.Duration(ChargeTime*1.5*1000) * time.Millisecond)
 	h.Handle(koba, ClientMsg{Type: "input", Aim: [2]float64{1, 0}, Throw: true})
+	// The fan's queue is drained meanwhile: the flight across the alley
+	// is longer than its buffer of frames.
+	fanEnd := make(chan bool, 1)
+	go func() {
+		deadline := time.After(5 * time.Second)
+		for {
+			select {
+			case raw := <-fan.Out():
+				var m map[string]any
+				if json.Unmarshal(raw, &m) == nil && m["type"] == "end" {
+					fanEnd <- true
+					return
+				}
+			case <-deadline:
+				fanEnd <- false
+				return
+			}
+		}
+	}()
 	end := read(t, leo, "end", 5*time.Second)
 	if end["winner"].(float64) != 1 || end["won"].(float64) != 50 {
 		t.Errorf("end = %v, want Koba with 50", end)
 	}
-	read(t, fan, "end", time.Second)
+	if !<-fanEnd {
+		t.Errorf("the fan never got the end")
+	}
 	time.Sleep(50 * time.Millisecond)
 	money.mu.Lock()
 	paid := money.paid

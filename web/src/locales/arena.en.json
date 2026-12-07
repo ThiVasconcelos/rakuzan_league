@@ -99,7 +99,9 @@
     "events": {
       "kill": "{{by}} eliminated {{name}}",
       "zone": "{{name}} stood outside the zone",
-      "sudden": "Sudden death! The zone is closing."
+      "sudden": "Sudden death! The zone is closing.",
+      "fall": "{{name}} fell into the hole",
+      "pushed": "{{by}} shoved {{name}} into the hole"
     },
     "training": "TRAINING",
     "dummy": "Dummy",

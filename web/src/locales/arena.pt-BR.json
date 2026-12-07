@@ -99,7 +99,9 @@
     "events": {
       "kill": "{{by}} eliminou {{name}}",
       "zone": "{{name}} ficou fora da zona",
-      "sudden": "Morte súbita! A zona está fechando."
+      "sudden": "Morte súbita! A zona está fechando.",
+      "fall": "{{name}} caiu no buraco",
+      "pushed": "{{by}} empurrou {{name}} no buraco"
     },
     "training": "TREINO",
     "dummy": "Boneco",

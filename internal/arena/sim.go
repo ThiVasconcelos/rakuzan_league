@@ -8,11 +8,12 @@ import (
 	"math"
 )
 
-// The map (docs/arena.md, The game): a rectangle centred on the origin,
-// with four pillars. Metres.
+// The maps (docs/arena.md, The maps): rectangles centred on the origin
+// with pillars, and holes to fall into on some. Metres. Width and Height
+// are the first map's, the training ground's.
 const (
-	Width  = 16.0
-	Height = 10.0
+	Width  = 20.0
+	Height = 12.0
 	Tick   = 1.0 / 30 // seconds per step
 
 	PlayerRadius = 0.5 // the ring on the floor is the hitbox (the user, 2026-12-07: "melhorar o hitbox")
@@ -57,17 +58,69 @@ const (
 	SuddenMin  = 0.5  // of the arena, at the end of sudden death
 )
 
-// Pillar is an axis-aligned block.
+// Pillar is an axis-aligned block; a hole is the same rectangle with no
+// floor.
 type Pillar struct{ X, Y, W, H float64 }
 
-// Pillars of the one map, symmetric.
-var Pillars = []Pillar{
-	{-4, 2.2, 1.2, 1.2}, {4, 2.2, 1.2, 1.2}, {-4, -2.2, 1.2, 1.2}, {4, -2.2, 1.2, 1.2},
+// Map is one arena (docs/arena.md, The maps).
+type Map struct {
+	Name    string   `json:"name"`
+	Width   float64  `json:"width"`
+	Height  float64  `json:"height"`
+	Pillars []Pillar `json:"pillars"`
+	// Holes: a player whose centre crosses one falls (a dash jumps it);
+	// boomerangs fly over.
+	Holes []Pillar `json:"holes"`
+	// Spawns for up to four players: the ends, then the sides, facing the
+	// centre; the first two see each other.
+	Spawns [][2]float64 `json:"-"`
 }
 
-// Spawns for up to four players: the ends, then the sides, facing the
-// centre; the first two see each other past the pillars.
-var Spawns = [][2]float64{{-7, 0}, {7, 0}, {0, -4}, {0, 4}}
+// Maps, the two of milestone 1b (the user, 2026-12-07: "melhora o
+// primeiro mapa, se der coloca 2, se inspira no universo do LoL e do
+// Rakuzan"). The first is the training ground too.
+var Maps = []Map{
+	{
+		// The alley behind the tavern: crates at the corners of the cross,
+		// two long tables across the lanes.
+		Name: "Beco do Kraken", Width: Width, Height: Height,
+		Pillars: []Pillar{
+			{-5, 2.6, 1.2, 1.2}, {5, 2.6, 1.2, 1.2}, {-5, -2.6, 1.2, 1.2}, {5, -2.6, 1.2, 1.2},
+			{0, 4.6, 3, 0.8}, {0, -4.6, 3, 0.8},
+		},
+		Spawns: [][2]float64{{-9, 0}, {9, 0}, {0, -5}, {0, 5}},
+	},
+	{
+		// Vel'Koz's pit: the corners are gone, a chasm opens in the middle,
+		// two shards to hide behind. A punch sends people over the edge.
+		Name: "Poço do Vel'Koz", Width: 22, Height: 12,
+		Pillars: []Pillar{{-4.5, 0, 1, 1}, {4.5, 0, 1, 1}},
+		Holes: []Pillar{
+			{-9.5, 4.5, 3, 3}, {9.5, 4.5, 3, 3}, {-9.5, -4.5, 3, 3}, {9.5, -4.5, 3, 3},
+			{0, 0, 3, 2.4}, // a dash (3.75 m) clears it from the edge
+		},
+		Spawns: [][2]float64{{-8, 0}, {8, 0}, {0, -4.6}, {0, 4.6}},
+	},
+}
+
+// Pillars and Spawns of the first map, for the tests and the dummy.
+var (
+	Pillars = Maps[0].Pillars
+	Spawns  = Maps[0].Spawns
+)
+
+// Spawn is where the i-th player of a map starts.
+func (m *Map) Spawn(i int) [2]float64 { return m.Spawns[i%len(m.Spawns)] }
+
+// InHole reports whether a point stands over a hole.
+func (m *Map) InHole(x, y float64) bool {
+	for _, h := range m.Holes {
+		if math.Abs(x-h.X) < h.W/2 && math.Abs(y-h.Y) < h.H/2 {
+			return true
+		}
+	}
+	return false
+}
 
 // Phase of the match.
 type Phase string
@@ -103,6 +156,8 @@ type Player struct {
 	slash    float64 // seconds the slash arc still shows
 	kb       float64 // seconds of a shove left
 	kbX, kbY float64 // the shove's direction (unit)
+	pushedBy int64   // who shoved last: a fall soon after is their kill
+	pushedAt float64 // seconds left for that credit
 	charge   float64 // seconds the throw has charged
 	cancel   bool    // the charge was cancelled: the release throws nothing
 	input    Input
@@ -131,13 +186,14 @@ func boomSpeed(energy float64) float64 { return BoomSpeed * (0.5 + 0.5*energy) }
 
 // Event is something the clients show: a kill, a throw, a catch, a slash.
 type Event struct {
-	Kind   string `json:"kind"` // kill, throw, catch, slash, punch, block, clash, bounce, drop, respawn, sudden, end
+	Kind   string `json:"kind"` // kill, fall, throw, catch, slash, punch, block, clash, bounce, drop, respawn, sudden, end
 	Player int64  `json:"player,omitempty"`
 	By     int64  `json:"by,omitempty"` // the killer
 }
 
 // Sim is a match's whole state.
 type Sim struct {
+	Map        *Map
 	Players    []*Player
 	Boomerangs []*Boomerang
 	Time       float64 // seconds since the start
@@ -159,11 +215,14 @@ const DummyID int64 = -1
 // RespawnTime is how long a dead player waits in training.
 const RespawnTime = 2.0
 
-// New starts a match with the players at their spawns.
-func New(ids []int64) *Sim {
-	s := &Sim{Phase: PhasePlay, HalfW: Width / 2, HalfH: Height / 2}
+// New starts a match on the first map with the players at their spawns.
+func New(ids []int64) *Sim { return NewOn(&Maps[0], ids) }
+
+// NewOn starts a match on a map.
+func NewOn(m *Map, ids []int64) *Sim {
+	s := &Sim{Map: m, Phase: PhasePlay, HalfW: m.Width / 2, HalfH: m.Height / 2}
 	for i, id := range ids {
-		sp := Spawns[i%len(Spawns)]
+		sp := m.Spawn(i)
 		s.Players = append(s.Players, &Player{ID: id, X: sp[0], Y: sp[1], Dir: math.Atan2(-sp[1], -sp[0]), Alive: true, Holding: true})
 	}
 	return s
@@ -212,6 +271,7 @@ func (s *Sim) Step() {
 			s.movePlayer(p, dt)
 		}
 	}
+	s.fall()
 	for _, p := range s.Players {
 		if p.Alive {
 			s.act(p)
@@ -247,7 +307,7 @@ func (s *Sim) respawnDead(dt float64) {
 			continue
 		}
 		delete(s.respawn, p.ID)
-		sp := Spawns[i%len(Spawns)]
+		sp := s.Map.Spawn(i)
 		p.X, p.Y, p.Dir = sp[0], sp[1], math.Atan2(-sp[1], -sp[0])
 		p.Alive, p.Holding = true, true
 		p.dash, p.cooldown, p.kb = 0, 0, 0
@@ -273,8 +333,10 @@ func (s *Sim) DummyInput() Input {
 	if d == nil || !d.Alive {
 		return Input{}
 	}
-	// The loop's corners, visited in turn by time.
-	loop := [][2]float64{{5, 3.5}, {-5, 3.5}, {-5, -3.5}, {5, -3.5}}
+	// The loop's corners, visited in turn by time: inside the walls, past
+	// the crates.
+	w, h := s.Map.Width/2-3, s.Map.Height/2-2.5
+	loop := [][2]float64{{w, h}, {-w, h}, {-w, -h}, {w, -h}}
 	target := loop[int(s.Time/4)%len(loop)]
 	dx, dy := target[0]-d.X, target[1]-d.Y
 	if l := math.Hypot(dx, dy); l > 0.3 {
@@ -330,9 +392,10 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 	}
 	// Walls and pillars push the player back out. The walls are the
 	// arena's: sudden death's closing zone kills, it does not push.
-	p.X = clamp(p.X, -Width/2+PlayerRadius, Width/2-PlayerRadius)
-	p.Y = clamp(p.Y, -Height/2+PlayerRadius, Height/2-PlayerRadius)
-	for _, pl := range Pillars {
+	p.X = clamp(p.X, -s.Map.Width/2+PlayerRadius, s.Map.Width/2-PlayerRadius)
+	p.Y = clamp(p.Y, -s.Map.Height/2+PlayerRadius, s.Map.Height/2-PlayerRadius)
+	p.pushedAt = math.Max(0, p.pushedAt-dt)
+	for _, pl := range s.Map.Pillars {
 		pushOut(&p.X, &p.Y, PlayerRadius, pl)
 	}
 	// Players never overlap: the later one is pushed off the earlier.
@@ -448,6 +511,7 @@ func (s *Sim) punch(p *Player) {
 				dx, dy, d = math.Cos(p.Dir), math.Sin(p.Dir), 1
 			}
 			q.kb, q.kbX, q.kbY = PunchTime, dx/d, dy/d
+			q.pushedBy, q.pushedAt = p.ID, PunchTime+0.4 // over the edge soon after: the puncher's kill
 		}
 	}
 	p.slash = SlashTime
@@ -548,7 +612,7 @@ func (s *Sim) moveBoomerangs(dt float64) {
 			b.VY = -b.VY
 			s.wear(b)
 		}
-		for _, pl := range Pillars {
+		for _, pl := range s.Map.Pillars {
 			if bounceOff(b, pl) {
 				s.wear(b)
 			}
@@ -609,6 +673,29 @@ func (s *Sim) eliminate(q *Player, by *Player) {
 	s.Events = append(s.Events, ev)
 }
 
+// fall drops whoever stands over a hole and is not mid-dash (the user,
+// 2026-12-07: "mapas que desse para cair em alguns cantos ou ser
+// empurrado"): shoved there a moment ago, the shove's author gets the
+// kill; walked in, nobody's.
+func (s *Sim) fall() {
+	for _, p := range s.Players {
+		if !p.Alive || p.dash > 0 || !s.Map.InHole(p.X, p.Y) {
+			continue
+		}
+		var by *Player
+		if p.pushedAt > 0 {
+			by = s.player(p.pushedBy)
+		}
+		p.Alive = false
+		ev := Event{Kind: "fall", Player: p.ID}
+		if by != nil && by != p {
+			by.Kills++
+			ev.By = by.ID
+		}
+		s.Events = append(s.Events, ev)
+	}
+}
+
 // shrink closes the zone in during sudden death; whoever is outside dies
 // (the clients draw the zone's edge closing over the floor).
 func (s *Sim) shrink() {
@@ -617,7 +704,7 @@ func (s *Sim) shrink() {
 	}
 	k := math.Min(1, (s.Time-MatchTime)/SuddenTime)
 	f := 1 - (1-SuddenMin)*k
-	s.HalfW, s.HalfH = Width/2*f, Height/2*f
+	s.HalfW, s.HalfH = s.Map.Width/2*f, s.Map.Height/2*f
 	for _, p := range s.Players {
 		if p.Alive && (math.Abs(p.X) > s.HalfW || math.Abs(p.Y) > s.HalfH) {
 			s.eliminate(p, nil)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"math/rand/v2"
 	"sync"
 	"time"
 
@@ -102,14 +103,18 @@ type Hub struct {
 	queues   map[int][]*Client
 	rooms    map[int]*Room
 	nextRoom int
-	ctx      context.Context
+	// PickMap chooses a match's map; the lobby draws one at random, tests
+	// pin one.
+	PickMap func() *Map
+	ctx     context.Context
 }
 
 // NewHub makes the lobby; ctx stops every room when it ends.
 func NewHub(ctx context.Context, bank Bank, rules bets.ArenaRules, maxRooms int, log *slog.Logger) *Hub {
 	money := Money{Prize: rules.Prize, KleptoStake: rules.KleptoStake, KleptoPrize: rules.KleptoPrize, RengarStake: rules.RengarStake, RengarKill: rules.RengarKill}
 	h := &Hub{bank: bank, money: money, maxRooms: maxRooms, log: log, now: time.Now,
-		clients: map[*Client]struct{}{}, queues: map[int][]*Client{}, rooms: map[int]*Room{}, ctx: ctx}
+		clients: map[*Client]struct{}{}, queues: map[int][]*Client{}, rooms: map[int]*Room{}, ctx: ctx,
+		PickMap: func() *Map { return &Maps[rand.IntN(len(Maps))] }}
 	go h.ticker()
 	return h
 }
@@ -307,7 +312,7 @@ func (h *Hub) start(party []*Client) {
 	}
 	h.mu.Lock()
 	h.nextRoom++
-	room := newRoom(h, h.nextRoom, party)
+	room := newRoom(h, h.nextRoom, party, h.PickMap())
 	h.rooms[room.id] = room
 	for _, p := range party {
 		p.room = room

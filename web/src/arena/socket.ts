@@ -14,6 +14,7 @@ export interface Seat {
 
 export interface RoomInfo {
   id: number
+  map: string // the map's name
   players: Seat[]
   left: number
   phase: Phase
@@ -49,9 +50,11 @@ export interface StartMsg {
   players: Seat[]
   watching: boolean
   training: boolean // one player and the dummy; no clock, no prize
+  map: string // the map's name (docs/arena.md, The maps)
   width: number
   height: number
   pillars: Pillar[]
+  holes: Pillar[] // no floor: a player's centre over one falls
 }
 
 export interface PlayerState {
@@ -76,7 +79,7 @@ export interface BoomState {
 }
 
 export interface ArenaEvent {
-  kind: 'kill' | 'throw' | 'catch' | 'slash' | 'punch' | 'block' | 'bounce' | 'drop' | 'sudden' | 'end' | 'respawn' | 'clash'
+  kind: 'kill' | 'fall' | 'throw' | 'catch' | 'slash' | 'punch' | 'block' | 'bounce' | 'drop' | 'sudden' | 'end' | 'respawn' | 'clash'
   player?: number
   by?: number
 }

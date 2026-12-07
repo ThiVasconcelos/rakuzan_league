@@ -392,20 +392,76 @@ func TestDraw(t *testing.T) {
 	}
 }
 
+// Vel'Koz's pit: walk over a hole and fall (nobody's kill); shoved into
+// one and the shove's author scores; a dash jumps it; boomerangs fly over.
+func TestHoles(t *testing.T) {
+	pit := &Maps[1]
+	hole := pit.Holes[4] // the chasm in the middle
+	s := NewOn(pit, []int64{1, 2})
+	a, b := s.Players[0], s.Players[1]
+	a.X, a.Y = hole.X-hole.W/2-1, hole.Y
+	b.X, b.Y = 0, pit.Height/2-1
+	for i := 0; i < 30 && a.Alive; i++ {
+		s.SetInput(1, Input{MoveX: 1})
+		s.Step()
+	}
+	if a.Alive || !has(s, "fall") || b.Kills != 0 {
+		t.Fatalf("walking in: alive %v, events %v, b's kills %d", a.Alive, s.Events, b.Kills)
+	}
+	// Shoved over the edge: the puncher's kill.
+	s = NewOn(pit, []int64{1, 2})
+	a, b = s.Players[0], s.Players[1]
+	a.X, a.Y = hole.X-hole.W/2-0.7, hole.Y // a step from the edge
+	b.X, b.Y = a.X-1.2, hole.Y
+	b.Holding = false
+	s.SetInput(2, Input{AimX: 1, Slash: true}) // a punch, empty-handed
+	for i := 0; i < 20 && a.Alive; i++ {
+		s.Step()
+	}
+	if a.Alive || b.Kills != 1 {
+		t.Errorf("shoved in: alive %v, b's kills %d (want 1)", a.Alive, b.Kills)
+	}
+	// A dash crosses the chasm.
+	s = NewOn(pit, []int64{1, 2})
+	a = s.Players[0]
+	a.X, a.Y = hole.X-hole.W/2-0.3, hole.Y
+	s.Players[1].X, s.Players[1].Y = 0, pit.Height/2-1
+	s.SetInput(1, Input{MoveX: 1, Dash: true})
+	for i := 0; i < int(math.Ceil(DashTime/Tick))+1; i++ {
+		s.SetInput(1, Input{MoveX: 1})
+		s.Step()
+	}
+	if !a.Alive || a.X < hole.X+hole.W/2 {
+		t.Errorf("the dash should jump the chasm: alive %v, x %.2f (edge %.2f)", a.Alive, a.X, hole.X+hole.W/2)
+	}
+	// A boomerang over the chasm hits the other side.
+	s = NewOn(pit, []int64{1, 2})
+	a, b = s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y = -4, 1.8, 4, 1.8 // past the shards, over the pit
+	fullThrow(s, 1, 1, 0)
+	for i := 0; i < 60 && b.Alive; i++ {
+		s.Step()
+	}
+	if b.Alive {
+		t.Errorf("the boomerang should cross the chasm")
+	}
+}
+
 // Walls and pillars keep players inside and out.
 func TestCollisions(t *testing.T) {
 	s := New([]int64{1, 2})
 	a := s.Players[0]
-	a.X, a.Y = -6, 2.2
+	crate := Pillars[0] // the first crate, left of centre
+	a.X, a.Y = crate.X-2, crate.Y
 	for i := 0; i < 60; i++ {
 		s.SetInput(1, Input{MoveX: 1})
 		s.Step()
 	}
-	// Running right along y = 2.2 stops at the first pillar's face.
-	if a.X > -4-0.6-PlayerRadius+0.01 {
+	// Running right along the crate's row stops at its face.
+	if a.X > crate.X-crate.W/2-PlayerRadius+0.01 {
 		t.Errorf("walked into the pillar: x = %.2f", a.X)
 	}
-	a.X, a.Y = 7, 4
+	a.X, a.Y = Width/2-1, Height/2-1
 	for i := 0; i < 30; i++ {
 		s.SetInput(1, Input{MoveX: 1, MoveY: 1})
 		s.Step()
