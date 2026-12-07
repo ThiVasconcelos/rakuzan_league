@@ -335,6 +335,52 @@ interface LobbyProps {
 
 const KEYS = ['move', 'aim', 'throw', 'recall', 'slash', 'dash', 'special', 'bounce', 'touch'] as const
 
+// A button at the top of the stage that puts the match full screen (and
+// tries to lock the phone sideways); hidden where the browser has no
+// fullscreen (iPhone Safari).
+function Fullscreen({ host }: { host: React.RefObject<HTMLDivElement | null> }) {
+  const { t } = useTranslation('arena')
+  const [full, setFull] = useState(false)
+  useEffect(() => {
+    const sync = () => setFull(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  if (typeof document === 'undefined' || !document.fullscreenEnabled) return null
+  const toggle = async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen()
+        return
+      }
+      await (host.current ?? document.documentElement).requestFullscreen()
+      const orientation = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }
+      await orientation.lock?.('landscape').catch(() => {})
+    } catch {
+      // The browser said no: the page stays as it is.
+    }
+  }
+  return (
+    <button type="button" className="btn btn--ghost btn--sm arena__full" onClick={toggle} aria-pressed={full}>
+      {full ? t('touch.exitFull') : t('touch.full')}
+    </button>
+  )
+}
+
+// A hint, on a phone held upright, to turn it sideways: a little phone
+// that rotates (still under reduced motion).
+function Rotate() {
+  const { t } = useTranslation('arena')
+  const portrait = useMedia('(orientation: portrait)')
+  if (!portrait) return null
+  return (
+    <div className="arena__rotate" role="status">
+      <span className="arena__rotate-phone" aria-hidden="true" />
+      {t('touch.rotate')}
+    </div>
+  )
+}
+
 // The ready check (docs/arena.md, Rooms and queues): the players found,
 // how many said yes, a clock counting down, Accept and Decline.
 function Found({ found, onAccept, onDecline }: { found: { msg: FoundMsg; at: number; accepted: boolean }; onAccept: () => void; onDecline: () => void }) {
@@ -752,6 +798,7 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
     // The left button released anywhere: the charged throw goes; a pull
     // let go (left empty-handed, or the middle button) stops.
     const release = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return // the sticks (touch.tsx) handle their own fingers
       if (e.button === 0 && charging.current) {
         charging.current = false
         pressed.current.throw = true
@@ -810,9 +857,10 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
     <div
       className="arena__stage"
       ref={host}
-      onPointerMove={onPointer}
+      data-touch={touch || undefined}
+      onPointerMove={touch ? undefined : onPointer}
       onPointerDown={(e) => {
-        if (!playing) return
+        if (!playing || touch) return // on a phone the sticks aim and throw (touch.tsx)
         onPointer(e)
         // Left: in hand it charges until released; empty-handed it pulls
         // (held) like the middle button.
@@ -828,6 +876,8 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {touch && <Fullscreen host={host} />}
+      {touch && playing && <Rotate />}
       <div className="arena__hud" aria-live="polite">
         <p className="arena__map">{start.map}</p>
         <div className="arena__clock" data-sudden={state?.phase === 'sudden' || undefined}>

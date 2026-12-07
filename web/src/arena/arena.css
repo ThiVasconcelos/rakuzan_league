@@ -705,6 +705,88 @@
   background: var(--color-nav-bg);
 }
 
+/* On a phone the HUD keeps the clock, the scores and the two bars; the
+   lines that explain (map, in-hand state, lane, watching) go, and the
+   bars show without their words. */
+.arena__stage[data-touch] .arena__map,
+.arena__stage[data-touch] .arena__boom-state,
+.arena__stage[data-touch] .arena__lane,
+.arena__stage[data-touch] .arena__feed {
+  display: none;
+}
+
+.arena__stage[data-touch] .arena__hud {
+  top: var(--space-2);
+  gap: var(--space-1);
+}
+
+.arena__stage[data-touch] .arena__scores {
+  gap: var(--space-1) var(--space-3);
+}
+
+.arena__stage[data-touch] .arena__dash {
+  width: 120px;
+  height: 8px;
+  padding: 0;
+  color: transparent;
+  font-size: 0;
+}
+
+/* Full screen: a small button at the top right of the stage. */
+.arena__full {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  z-index: 2;
+}
+
+/* Turn the phone: a card in the middle with a little phone that rotates. */
+.arena__rotate {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid color-mix(in srgb, var(--color-neon-cyan) 55%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-surface-1) 90%, transparent);
+  color: var(--color-text);
+  font: var(--font-label);
+  text-align: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.arena__rotate-phone {
+  display: block;
+  width: 28px;
+  height: 48px;
+  border: 3px solid var(--color-neon-cyan);
+  border-radius: 6px;
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arena__rotate-phone {
+    animation: arena-rotate 2s ease-in-out infinite;
+  }
+}
+
+@keyframes arena-rotate {
+  0%,
+  25% {
+    transform: rotate(0deg);
+  }
+
+  60%,
+  100% {
+    transform: rotate(90deg);
+  }
+}
+
 /* Touch controls (touch.tsx): two sticks low on each side, three buttons
    over the aim stick; big, translucent, out of the HUD's way. */
 .arena__touch {
@@ -771,6 +853,16 @@
 
 .arena__touch-btn--dash {
   border-color: color-mix(in srgb, var(--color-neon-cyan) 60%, transparent);
+}
+
+/* A phone on its side has no room for a column: the buttons sit in a row
+   beside the aim stick, at its height. */
+@media (max-height: 520px) {
+  .arena__touch-buttons {
+    right: calc(136px + var(--space-8));
+    bottom: calc(var(--space-6) + 36px);
+    grid-auto-flow: column;
+  }
 }
 
 /* The ready check: a card over the lobby. */

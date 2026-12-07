@@ -49,7 +49,7 @@ const (
 
 	SlashRadius   = 1.2
 	SlashTime     = 0.25 // the arc shows, and the guard holds, this long
-	SlashCooldown = 1.0  // seconds between two right-button hits, slash or punch (the user, 2026-12-07: "tipo 1s")
+	SlashCooldown = 0.4  // seconds between two right-button hits, slash or punch (the user, 2026-12-07: "0,4 s mesmo")
 
 	PunchRadius = 1.0 // without the boomerang: a shove, no kill
 	PunchPush   = 2.5 // metres the shoved one slides

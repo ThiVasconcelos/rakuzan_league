@@ -184,7 +184,10 @@
     "aim": "Mirar e arremessar (segure para carregar, solte para jogar; sem o bumerangue, puxa)",
     "dash": "Dash",
     "slash": "Corte",
-    "special": "Q"
+    "special": "Q",
+    "full": "Tela cheia",
+    "exitFull": "Sair da tela cheia",
+    "rotate": "Vire o celular de lado"
   },
   "found": {
     "title": "Partida encontrada!",

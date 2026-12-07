@@ -19,8 +19,13 @@ is never money (docs/tavern.md, the rules there apply).
   without a fine pointer): a move stick low on the left, an aim stick low
   on the right that charges while held and throws on release (pulls when
   the hand is empty), and Q / Slash / Dash buttons above it; each stick
-  follows its own pointer so both work at once; the camera fits the map
-  to the phone's frame as on desktop. A signed-in
+  follows its own pointer so both work at once (the stage's own mouse
+  aiming and the window's release are off for fingers, which once made
+  the aim stick fight the screen pick); the camera fits the map to the
+  phone's frame as on desktop. The HUD keeps only the clock, the scores
+  and the two bars (no words), a **Full screen** button sits at the top
+  right (and asks for landscape), and a phone held upright gets a
+  "turn it sideways" card with a little rotating phone. A signed-in
   user with no league player sees, in the lobby, a warning notice with a
   "Registrar na liga" button to `/participar` instead of the queue (Mike,
   2026-12-06: an admin typing the nick is not enough, the player has to
@@ -170,8 +175,9 @@ for closing a watch — only the lobby's own Leave leaves the queue); the
   1.2 m, knocks projectiles within reach back, and **guards** while its
   arc shows (0.25 s): a slash landing on a guarding player is blocked
   (event `block`), a boomerang reaching one is deflected the way it came.
-  A slash or a punch comes at most **once a second** (`SlashCooldown`;
-  the user, 2026-12-07: "era para ter um intervalo, tipo 1s").
+  A slash or a punch comes at most **every 0.4 s** (`SlashCooldown`; the
+  user, 2026-12-07: "era para ter um intervalo", then "0,4 s mesmo"), and
+  only 0.4 s after a dash (`DashSettle`).
   Two who cut at once both block. Empty-handed it is a **punch** ("um
   soquinho que joga pra longe"): anyone within 1 m is shoved 2.5 m away,
   alive; it guards nothing.

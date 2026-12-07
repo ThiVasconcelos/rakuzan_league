@@ -184,7 +184,10 @@
     "aim": "Aim and throw (hold to charge, release to throw; empty-handed, pull)",
     "dash": "Dash",
     "slash": "Slash",
-    "special": "Q"
+    "special": "Q",
+    "full": "Full screen",
+    "exitFull": "Exit full screen",
+    "rotate": "Turn your phone sideways"
   },
   "found": {
     "title": "Match found!",
