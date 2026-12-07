@@ -905,3 +905,21 @@ func TestDummyFights(t *testing.T) {
 		t.Errorf("the fighting dummy: threw %v, spun %v", threw, spun)
 	}
 }
+
+// TestGarenNoDash: the spin refuses the dash (the user, 2026-12-07).
+func TestGarenNoDash(t *testing.T) {
+	s := New([]int64{1, 2})
+	s.SetChampion(1, ChampGaren)
+	s.SetChampion(2, ChampTeemo)
+	a := s.Players[0]
+	s.SetInput(1, Input{Special: true})
+	s.Step()
+	if a.spin == 0 {
+		t.Fatal("no spin")
+	}
+	s.SetInput(1, Input{Dash: true, MoveX: 1})
+	s.Step()
+	if a.dash != 0 || a.cooldown != 0 {
+		t.Errorf("a dash went through the spin: dash %.2f, cooldown %.2f", a.dash, a.cooldown)
+	}
+}

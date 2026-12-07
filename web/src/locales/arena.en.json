@@ -159,7 +159,7 @@
   "specials": {
     "Garen": {
       "name": "Spin",
-      "does": "spins for 2 s: kills on touch and deflects boomerangs; whoever slashes the spin is thrown back."
+      "does": "spins for 2 s: kills whoever touches it and deflects boomerangs; no dash while spinning; whoever slashes the spin is thrown back."
     },
     "Velkoz": {
       "name": "Plasma Fission",

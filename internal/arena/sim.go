@@ -519,7 +519,9 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 	p.slash = math.Max(0, p.slash-dt)
 	p.slashCd = math.Max(0, p.slashCd-dt)
 	p.settle = math.Max(0, p.settle-dt)
-	if in.Dash && p.cooldown == 0 && p.dash == 0 {
+	// No dash while spinning (the user, 2026-12-07: "nerf no Garen, ele
+	// não pode dar dash durante a ult").
+	if in.Dash && p.cooldown == 0 && p.dash == 0 && p.spin == 0 {
 		p.dash = DashTime
 		p.settle = DashTime + DashSettle
 		p.cooldown = DashCooldown

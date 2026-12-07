@@ -343,8 +343,8 @@ unlimited as in training; the dead are back at a spawn after
    **two uses per match, 5 s between them** — in training the uses never
    run out, only the 5 s wait holds; the training dummy has none). The original list was lost with the context; this one was
    proposed and the user corrected Garen's (2026-12-07):
-   - **Garen — Spin:** 2 s spinning at 80% speed, no throw or slash
-     meanwhile; whoever touches the blade (1.2 m) dies unless dashing or
+   - **Garen — Spin:** 2 s spinning at 80% speed, no throw, slash or
+     dash meanwhile (the dash: the user's nerf of 2026-12-07); whoever touches the blade (1.2 m) dies unless dashing or
      guarding; every boomerang within reach is deflected; a slash on the
      spinner throws the slasher 1.5 m back ("que corta enquanto o Garen
      gira joga ele para longe um pouco").

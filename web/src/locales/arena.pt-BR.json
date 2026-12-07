@@ -159,7 +159,7 @@
   "specials": {
     "Garen": {
       "name": "Giro",
-      "does": "gira por 2 s: mata quem encostar e rebate bumerangues; quem cortar o giro é jogado para longe."
+      "does": "gira por 2 s: mata quem encostar e rebate bumerangues; sem dash enquanto gira; quem cortar o giro é jogado para longe."
     },
     "Velkoz": {
       "name": "Fissão de Plasma",
