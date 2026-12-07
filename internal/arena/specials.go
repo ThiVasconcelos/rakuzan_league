@@ -117,7 +117,7 @@ func (s *Sim) tickBlasts(dt float64) {
 					continue
 				}
 				if math.Hypot(q.X-b.X, q.Y-b.Y) <= b.R*0.8 {
-					s.eliminate(q, owner)
+					s.eliminate(q, owner, "fire")
 				}
 			}
 		}
@@ -222,7 +222,7 @@ func (s *Sim) spinTouch(p *Player) {
 				s.Events = append(s.Events, Event{Kind: "block", Player: q.ID, By: p.ID})
 				continue
 			}
-			s.eliminate(q, p)
+			s.eliminate(q, p, "spin")
 		}
 	}
 	s.parry(p, SlashRadius)
@@ -246,7 +246,7 @@ func (s *Sim) tickBolts(dt float64) {
 				continue
 			}
 			if math.Hypot(q.X-b.X, q.Y-b.Y) <= PlayerRadius+BoltRadius {
-				s.eliminate(q, owner)
+				s.eliminate(q, owner, "bolt")
 			}
 		}
 		blocked := math.Abs(b.X) > s.HalfW || math.Abs(b.Y) > s.HalfH
@@ -297,7 +297,7 @@ func (s *Sim) tickShrooms(dt float64) {
 					continue
 				}
 				if math.Hypot(q.X-m.X, q.Y-m.Y) <= ShroomReach {
-					s.eliminate(q, owner)
+					s.eliminate(q, owner, "fire")
 					sprung = true
 				}
 			}
@@ -339,7 +339,7 @@ func (s *Sim) tickRockets(dt float64) {
 				continue
 			}
 			if math.Hypot(q.X-r.X, q.Y-r.Y) <= RocketBlast+PlayerRadius {
-				s.eliminate(q, owner)
+				s.eliminate(q, owner, "fire")
 			}
 		}
 		s.Events = append(s.Events, Event{Kind: "boom", Player: r.Owner})

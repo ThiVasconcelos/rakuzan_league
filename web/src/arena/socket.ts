@@ -164,6 +164,7 @@ export interface ArenaEvent {
   kind: 'kill' | 'fall' | 'special' | 'bolt' | 'shroom' | 'boom' | 'throw' | 'catch' | 'slash' | 'punch' | 'block' | 'bounce' | 'drop' | 'sudden' | 'end' | 'respawn' | 'clash'
   player?: number
   by?: number
+  cause?: 'slash' | 'spin' | 'boomerang' | 'fire' | 'bolt' | 'zone' // of a kill: the death effect
 }
 
 export interface StateMsg {

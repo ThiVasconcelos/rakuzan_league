@@ -216,6 +216,17 @@ unlimited as in training; the dead are back at a spawn after
   - **Gruta das Marés** — 24 × 16 m: grey rock round a **turquoise
     pool**, an outlet to the right wall and one to the bottom, a plank
     bridge over each, boulders on the ledges, a boat in the pool.
+  - **Deaths look like what killed** (the user, 2026-12-07: "quando cai
+    ou bate em algo que mata, deixa mais vivo"; `scene.ts` `death`): the
+    `kill` event carries a `cause` — `slash`, `spin`, `boomerang`,
+    `fire`, `bolt`, `zone` — and a `fall` takes the map's ground. Each
+    is a flash at the spot, a ripple (on water, lava, the void), a burst
+    of pixel chips flung up that fall, settle and fade (blood-red for a
+    blade or a boomerang, embers and smoke for fire, drops for water,
+    sparks for lava, wisps for the void, purple for a bolt), and a stain
+    that fades over seconds (blood, scorch). Under reduced motion only
+    the flash, the ripple and the stain show. The maps breathe too: lava
+    pulses, water glints blink.
   - **Holes** ("mapas que desse para cair em alguns cantos ou ser
     empurrado"): a player whose centre crosses a hole falls (event
     `fall`); shoved there within 0.6 s of a punch, the puncher gets the

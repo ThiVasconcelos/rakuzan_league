@@ -69,7 +69,17 @@ export class ArenaScene {
   // The blocks that can hide a puppet behind them (crates, columns): each
   // fades while a player stands in its shadow (the user, 2026-12-07: "a
   // parte do mapa fica meio que sobre o personagem").
-  private readonly blocks: { mesh: THREE.Mesh; material: THREE.MeshLambertMaterial; X: number; Y: number; W: number; H: number; h: number }[] = []
+  private readonly blocks: { mesh: THREE.Mesh; material: THREE.MeshLambertMaterial | THREE.MeshBasicMaterial; X: number; Y: number; W: number; H: number; h: number }[] = []
+  // Death effects (the user, 2026-12-07: "quando cai ou bate em algo que
+  // mata, deixa mais vivo"): chips flung from where someone died, settling
+  // on the floor, a stain that fades, a ripple on water; and the maps'
+  // own life — lava that breathes, water that sparkles.
+  private readonly fx: { mesh: THREE.Mesh; v: THREE.Vector3; life: number; max: number; rise: boolean }[] = []
+  private readonly fades: { mesh: THREE.Mesh; life: number; max: number; grow: number }[] = []
+  private lastEvents: StateMsg | null = null
+  private lava: THREE.MeshBasicMaterial | null = null
+  private readonly sparkles: THREE.Mesh[] = []
+  private ground: 'water' | 'lava' | 'spikes' | 'void' | 'floor' = 'floor'
   // viewer: the playing viewer's id (their shrooms alone are drawn); undefined for a watcher.
   viewer: number | undefined
   private readonly zone: THREE.LineSegments
@@ -104,6 +114,17 @@ export class ArenaScene {
 
   // The maps (docs/arena.md, The maps), each its own look: the alley is
   // cobbles and crates; Vel'Koz's pit is void-purple stone with chasms.
+  // shade registers a prop's mesh to fade while a puppet stands behind it
+  // (the taller props of the newer maps skipped this: the user, 2026-12-07,
+  // "alguns mapas estavam com aquele bug de sobrepor os personagens").
+  private shade<T extends THREE.Mesh>(mesh: T, p: { X: number; Y: number; W: number; H: number }, h: number): T {
+    const material = (mesh.material as THREE.MeshLambertMaterial | THREE.MeshBasicMaterial).clone()
+    material.transparent = true
+    mesh.material = material
+    this.blocks.push({ mesh, material, X: p.X, Y: p.Y, W: p.W, H: p.H, h })
+    return mesh
+  }
+
   private build(start: StartMsg) {
     const { width, height, pillars, holes } = start
     const pit = start.map.startsWith('Po')
@@ -224,20 +245,20 @@ export class ArenaScene {
       const h = pit ? 1.6 : post ? 2.2 : barrel ? 1.3 : p.H < 1 ? 0.8 : 1.2
       if (barrel) {
         // A barrel: a round cask with iron hoops.
-        this.scene.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, h, 10), block), p.X, h / 2, -p.Y))
+        this.scene.add(this.shade(place(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, h, 10), block), p.X, h / 2, -p.Y), p, h))
         for (const y of [0.3, h - 0.3]) this.scene.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.08, 10), new THREE.MeshLambertMaterial({ color: '#2b2622' })), p.X, y, -p.Y))
         continue
       }
       if (bilge && Math.abs(p.X) > 10) {
         // A palm on the bank: a bent trunk and a crown of fronds.
-        this.scene.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 1.8, 6), new THREE.MeshLambertMaterial({ color: '#6a4a2a' })), p.X, 0.9, -p.Y))
-        this.scene.add(place(new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.5, 6), new THREE.MeshLambertMaterial({ color: '#2e6a3a' })), p.X, 1.9, -p.Y))
+        this.scene.add(this.shade(place(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 1.8, 6), new THREE.MeshLambertMaterial({ color: '#6a4a2a' })), p.X, 0.9, -p.Y), p, 2.1))
+        this.scene.add(this.shade(place(new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.5, 6), new THREE.MeshLambertMaterial({ color: '#2e6a3a' })), p.X, 1.9, -p.Y), { ...p, W: 1.5, H: 1.5 }, 2.1))
         continue
       }
       if (bilge) {
         // A spectral lantern: a stone post with the Isles' green flame.
-        this.scene.add(place(box(0.5, 0.9, 0.5, new THREE.MeshLambertMaterial({ color: '#4a5250' })), p.X, 0.45, -p.Y))
-        this.scene.add(place(box(0.34, 0.34, 0.34, glow('#5ff0c8', 1.4)), p.X, 1.1, -p.Y))
+        this.scene.add(this.shade(place(box(0.5, 0.9, 0.5, new THREE.MeshLambertMaterial({ color: '#4a5250' })), p.X, 0.45, -p.Y), p, 1.3))
+        this.scene.add(this.shade(place(box(0.34, 0.34, 0.34, glow('#5ff0c8', 1.4)), p.X, 1.1, -p.Y), p, 1.3))
         const ghost = new THREE.PointLight('#5ff0c8', 1.1, 6)
         ghost.position.set(p.X, 1.3, -p.Y)
         this.scene.add(ghost)
@@ -245,14 +266,14 @@ export class ArenaScene {
       }
       if (oasis && p.W === p.H) {
         // An obelisk: tall sandstone with a gold flame on top.
-        this.scene.add(place(box(0.7, 1.9, 0.7, new THREE.MeshLambertMaterial({ color: '#d8b878' })), p.X, 0.95, -p.Y))
-        this.scene.add(place(box(0.36, 0.3, 0.36, glow('#ffc94a', 1.4)), p.X, 2.05, -p.Y))
+        this.scene.add(this.shade(place(box(0.7, 1.9, 0.7, new THREE.MeshLambertMaterial({ color: '#d8b878' })), p.X, 0.95, -p.Y), p, 2.2))
+        this.scene.add(this.shade(place(box(0.36, 0.3, 0.36, glow('#ffc94a', 1.4)), p.X, 2.05, -p.Y), p, 2.2))
         continue
       }
       if (forge && p.W === 1.2 && p.H === 1.2) {
         // A brazier: a dark basalt bowl with fire on top and its light.
-        this.scene.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.9, 8), new THREE.MeshLambertMaterial({ color: '#4a3a34' })), p.X, 0.45, -p.Y))
-        this.scene.add(place(new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.7, 6), glow('#ff8a2a', 1.6)), p.X, 1.25, -p.Y))
+        this.scene.add(this.shade(place(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.9, 8), new THREE.MeshLambertMaterial({ color: '#4a3a34' })), p.X, 0.45, -p.Y), p, 1.6))
+        this.scene.add(this.shade(place(new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.7, 6), glow('#ff8a2a', 1.6)), p.X, 1.25, -p.Y), p, 1.6))
         const fire = new THREE.PointLight('#ff7a2a', 1.4, 7)
         fire.position.set(p.X, 1.5, -p.Y)
         this.scene.add(fire)
@@ -289,6 +310,8 @@ export class ArenaScene {
     const dark = forge
       ? glow('#e0441a', 1.3)
       : new THREE.MeshBasicMaterial({ color: docks ? '#0e1c2c' : bilge ? '#1c4d72' : colosseum ? '#140c08' : oasis ? '#0e3a4a' : cave ? '#2fa8a0' : '#05030a' })
+    this.ground = forge ? 'lava' : colosseum ? 'spikes' : pit ? 'void' : docks || bilge || oasis || cave ? 'water' : 'floor'
+    if (forge) this.lava = dark as THREE.MeshBasicMaterial
     const rim =
       docks || bilge
         ? glow('#3f7fb0', 0.6)
@@ -310,6 +333,15 @@ export class ArenaScene {
       if (colosseum)
         for (const dx of [-0.45, 0, 0.45])
           for (const dy of [-0.45, 0, 0.45]) this.scene.add(place(new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.35, 4), spike), h.X + dx, 0.12, -(h.Y + dy)))
+      if (this.ground === 'water')
+        // Glints on the water, blinking in turn (drawProps).
+        for (let i = 0; i < Math.round((h.W * h.H) / 3); i++) {
+          const gx = h.X + (((i * 0.618 + 0.11) % 1) - 0.5) * (h.W - 0.5)
+          const gy = h.Y + (((i * 0.382 + 0.43) % 1) - 0.5) * (h.H - 0.5)
+          const glint = place(box(0.16, 0.02, 0.08, new THREE.MeshBasicMaterial({ color: '#e8f8ff', transparent: true, opacity: 0.6 })), gx, 0.1, -gy)
+          this.sparkles.push(glint)
+          this.scene.add(glint)
+        }
       if (forge)
         // Dark crust plates drifting on the lava.
         for (let i = 0; i < Math.round(h.W * h.H); i++) {
@@ -544,6 +576,15 @@ export class ArenaScene {
       }
     }
     this.drawProps(next, now)
+    if (next !== this.lastEvents) {
+      this.lastEvents = next
+      for (const e of next.events ?? []) {
+        if (e.kind !== 'kill' && e.kind !== 'fall') continue
+        const p = next.players.find((q) => q.id === e.player)
+        if (p) this.death(p.x, p.y, e.kind === 'fall' ? this.ground : (e.cause ?? 'slash'))
+      }
+    }
+    this.tickFx(delta, now)
     // Sudden death's zone: a red rectangle closing in.
     this.zone.visible = next.phase === 'sudden'
     if (this.zone.visible) {
@@ -675,6 +716,135 @@ export class ArenaScene {
         this.props.delete(key)
       }
     }
+  }
+
+  // A death at (x, y): what it looks like depends on what killed — a fall
+  // into water, lava, spikes or the void, or a blade, fire, a bolt, the zone.
+  private death(x: number, y: number, how: string) {
+    const chips = (colors: string[], count: number, rise = false, spread = 3) => {
+      if (!this.motion) return
+      for (let i = 0; i < count; i++) {
+        const mesh = box(0.24, 0.24, 0.24, new THREE.MeshBasicMaterial({ color: colors[i % colors.length], transparent: true }))
+        mesh.position.set(x, rise ? 0.2 : 0.5, -y)
+        const a = Math.random() * Math.PI * 2
+        const sp = (0.4 + Math.random()) * spread
+        const v = rise ? new THREE.Vector3(Math.cos(a) * sp * 0.25, 1.5 + Math.random() * 2, Math.sin(a) * sp * 0.25) : new THREE.Vector3(Math.cos(a) * sp, 2 + Math.random() * 3, Math.sin(a) * sp)
+        this.scene.add(mesh)
+        this.fx.push({ mesh, v, life: 0, max: rise ? 1.5 + Math.random() * 0.4 : 1.6 + Math.random() * 0.8, rise })
+      }
+    }
+    // A hole's surface sits at 0.1: what lands on water or lava rides above it.
+    const onHole = how === 'water' || how === 'lava' || how === 'void'
+    const stain = (color: string, radius: number, seconds: number, opacity = 0.6) => {
+      const mesh = new THREE.Mesh(new THREE.CircleGeometry(radius, 14), new THREE.MeshBasicMaterial({ color, transparent: true, opacity }))
+      mesh.rotation.x = -Math.PI / 2
+      mesh.position.set(x, onHole ? 0.125 : 0.014, -y)
+      this.scene.add(mesh)
+      this.fades.push({ mesh, life: 0, max: seconds, grow: 0 })
+    }
+    // A flash at the spot: a bright ball that swells and goes in a blink.
+    const flash = (color: string) => {
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }))
+      mesh.position.set(x, 0.6, -y)
+      this.scene.add(mesh)
+      this.fades.push({ mesh, life: 0, max: 0.35, grow: 1.4 })
+    }
+    const ripple = (color: string) => {
+      const mesh = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.65, 20), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide }))
+      mesh.rotation.x = -Math.PI / 2
+      mesh.position.set(x, onHole ? 0.13 : 0.03, -y)
+      this.scene.add(mesh)
+      this.fades.push({ mesh, life: 0, max: this.motion ? 1.2 : 0.4, grow: 3.2 })
+    }
+    switch (how) {
+      case 'water':
+        flash('#e8f8ff')
+        ripple('#cfefff')
+        chips(['#9fd8ff', '#e8f8ff', '#5aa8d8'], 26, true)
+        stain('#e8f8ff', 0.7, 2.5, 0.5) // foam
+        break
+      case 'lava':
+        flash('#ffd166')
+        ripple('#ffb347')
+        chips(['#ff8a2a', '#ffd166', '#ff5a2a'], 28, true)
+        stain('#1a0c06', 0.5, 2.5)
+        break
+      case 'spikes':
+        flash('#ff6a5a')
+        chips(['#d93a2a', '#8a1f14', '#e8e8f0'], 22)
+        stain('#8a1a1a', 0.8, 5, 0.85)
+        break
+      case 'void':
+        flash('#e0d0ff')
+        ripple('#b58cff')
+        chips(['#b58cff', '#7a4fd1', '#e0d0ff'], 22, true, 2)
+        break
+      case 'fire':
+        flash('#ffd166')
+        chips(['#ff8c2b', '#ffd166', '#2a2220'], 28, true, 2)
+        stain('#1a0c06', 0.7, 3, 0.8)
+        break
+      case 'bolt':
+        flash('#e0d0ff')
+        ripple('#c9a6ff')
+        chips(['#c9a6ff', '#9b6bff', '#ffffff'], 22)
+        break
+      case 'zone':
+        flash('#f07878')
+        ripple('#f07878')
+        chips(['#f07878', '#d93a2a'], 16)
+        break
+      default: // a blade, a spin, a boomerang: a bright flash and blood chips that stay a while
+        flash('#ffffff')
+        ripple('#ff6a5a')
+        chips(['#d93a2a', '#8a1f14', '#ff6a5a'], 24)
+        stain('#8a1a1a', 0.75, 5, 0.85)
+    }
+  }
+
+  // The effects' life: chips fly, fall and settle, then fade; stains and
+  // ripples fade (ripples grow); lava breathes and water glints.
+  private tickFx(delta: number, now: number) {
+    for (let i = this.fx.length - 1; i >= 0; i--) {
+      const f = this.fx[i]
+      f.life += delta
+      const m = f.mesh
+      if (f.rise) {
+        f.v.y -= 2.5 * delta
+      } else {
+        f.v.y -= 9 * delta
+      }
+      m.position.addScaledVector(f.v, delta)
+      if (!f.rise && m.position.y < 0.07) {
+        m.position.y = 0.07
+        f.v.set(0, 0, 0)
+      }
+      if (f.rise) m.rotation.y += delta * 4
+      const mat = m.material as THREE.MeshBasicMaterial
+      mat.opacity = Math.min(1, (f.max - f.life) / (f.max * 0.35))
+      if (f.life >= f.max) {
+        this.scene.remove(m)
+        this.fx.splice(i, 1)
+      }
+    }
+    for (let i = this.fades.length - 1; i >= 0; i--) {
+      const f = this.fades[i]
+      f.life += delta
+      const k = Math.min(1, f.life / f.max)
+      const mat = f.mesh.material as THREE.MeshBasicMaterial
+      mat.opacity = (f.grow ? 0.9 : 0.85) * (1 - k)
+      if (f.grow) f.mesh.scale.setScalar(1 + f.grow * k)
+      if (k >= 1) {
+        this.scene.remove(f.mesh)
+        this.fades.splice(i, 1)
+      }
+    }
+    if (!this.motion) return
+    if (this.lava) this.lava.color.setHSL(0.025 + 0.012 * Math.sin(now / 500), 0.95, 0.46 + 0.05 * Math.sin(now / 350))
+    this.sparkles.forEach((s, i) => {
+      const mat = s.material as THREE.MeshBasicMaterial
+      mat.opacity = Math.max(0, Math.sin(now / 420 + i * 1.7)) * 0.8
+    })
   }
 
   // The latest known position of a player, for aiming.

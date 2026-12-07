@@ -367,6 +367,10 @@ type Event struct {
 	Kind   string `json:"kind"` // kill, fall, throw, catch, slash, punch, block, clash, bounce, drop, respawn, sudden, end, special, bolt, shroom, boom
 	Player int64  `json:"player,omitempty"`
 	By     int64  `json:"by,omitempty"` // the killer
+	// Cause of a kill, for the clients' death effects (the user,
+	// 2026-12-07: "quando cai ou bate em algo que mata, deixa mais vivo"):
+	// slash, spin, boomerang, fire, bolt, zone.
+	Cause string `json:"cause,omitempty"`
 }
 
 // Sim is a match's whole state.
@@ -800,7 +804,7 @@ func (s *Sim) slash(p *Player) {
 			s.Events = append(s.Events, Event{Kind: "block", Player: q.ID, By: p.ID})
 			continue
 		}
-		s.eliminate(q, p)
+		s.eliminate(q, p, "slash")
 	}
 	s.parry(p, SlashRadius)
 	p.slash, p.slashCd = SlashTime, SlashCooldown
@@ -961,7 +965,7 @@ func (s *Sim) moveBoomerangs(dt float64) {
 				s.Events = append(s.Events, Event{Kind: "block", Player: q.ID, By: b.Owner})
 				continue
 			}
-			s.eliminate(q, owner)
+			s.eliminate(q, owner, "boomerang")
 		}
 		if caught {
 			continue
@@ -977,7 +981,7 @@ func (s *Sim) moveBoomerangs(dt float64) {
 	s.Boomerangs = kept
 }
 
-func (s *Sim) eliminate(q *Player, by *Player) {
+func (s *Sim) eliminate(q *Player, by *Player, cause string) {
 	if q.shield > 0 {
 		// Shielded (Sivir's, Kai'Sa's): the blow lands on nothing.
 		ev := Event{Kind: "block", Player: q.ID}
@@ -988,7 +992,7 @@ func (s *Sim) eliminate(q *Player, by *Player) {
 		return
 	}
 	q.Alive = false
-	ev := Event{Kind: "kill", Player: q.ID}
+	ev := Event{Kind: "kill", Player: q.ID, Cause: cause}
 	if by != nil && by != q {
 		by.Kills++
 		ev.By = by.ID
@@ -1030,7 +1034,7 @@ func (s *Sim) shrink() {
 	s.HalfW, s.HalfH = s.Map.Width/2*f, s.Map.Height/2*f
 	for _, p := range s.Players {
 		if p.Alive && (math.Abs(p.X) > s.HalfW || math.Abs(p.Y) > s.HalfH) {
-			s.eliminate(p, nil)
+			s.eliminate(p, nil, "zone")
 		}
 	}
 }
