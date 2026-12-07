@@ -9,7 +9,8 @@ import { championIcon } from '../players/card'
 import { JOIN_PATH, TAVERN_PATH } from '../routes'
 import { useTavernSeat } from '../tavern/access'
 import { type FastLane, openFastLane } from './rtc'
-import { ANY_QUEUE } from './socket'
+import { ANY_QUEUE, type FoundMsg } from './socket'
+import { TouchControls } from './touch'
 import { ArenaScene, champColor } from './scene'
 import {
   type ArenaEvent,
@@ -34,6 +35,7 @@ type Champ = (typeof CHAMPIONS)[number]
 // The champion as a locale key (specials.*), Garen for anything unknown.
 const champKey = (c: string): Champ => (CHAMPIONS.includes(c as Champ) ? (c as Champ) : 'Garen')
 const DESKTOP = '(min-width: 768px) and (pointer: fine)'
+const TOUCH = '(pointer: coarse)' // a phone or a tablet: the touch controls (touch.tsx)
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
 const KLEPTO_ICON = 'https://ddragon.leagueoflegends.com/cdn/img/perk-images/Styles/Inspiration/Kleptomancy/Kleptomancy.png'
 const INPUT_HZ = 30
@@ -97,12 +99,14 @@ function Arena() {
   const { t, i18n } = useTranslation('arena')
   const n = (value: number) => formatNumber(value, i18n.language)
   const desktop = useMedia(DESKTOP)
+  const touch = useMedia(TOUCH)
   const motion = !useMedia(REDUCED_MOTION)
   const ws = useRef<WebSocket | null>(null)
   const lane = useRef<FastLane | null>(null) // the match's data channel, once open
   const [fast, setFast] = useState(false) // the HUD says when the lane carries the match
   const [screen, setScreen] = useState<Screen>({ kind: 'connecting' })
   const [error, setError] = useState<ErrorCode | null>(null)
+  const [found, setFound] = useState<{ msg: FoundMsg; at: number; accepted: boolean } | null>(null) // the ready check
   const [champion, setChampion] = useState<string>(() => {
     try {
       return localStorage.getItem('arena.champion') ?? CHAMPIONS[0]
@@ -145,9 +149,17 @@ function Arena() {
         switch (m.type) {
           case 'lobby':
             lobbyRef.current = m
+            // A lobby without the match found: it fell through (a no, the
+            // clock), or everyone said yes and the start follows.
+            if (!m.found) setFound((f) => (f && f.accepted && m.queued === 0 ? f : null))
+            else setFound((f) => (f ? { ...f, msg: m.found! } : { msg: m.found!, at: Date.now(), accepted: false }))
             setScreen((s) => (s.kind === 'match' || s.kind === 'end' ? { ...s, lobby: m } : { kind: 'lobby', lobby: m }))
             break
+          case 'found':
+            setFound({ msg: m, at: Date.now(), accepted: false })
+            break
           case 'start':
+            setFound(null)
             names.current = new Map(m.players.map((p) => [p.id, p.id < 0 ? t('match.dummy') : p.nickname]))
             setFeed([])
             setState(null)
@@ -204,6 +216,14 @@ function Arena() {
     send(ws.current, { type: 'queue', size, klepto, rengar })
   }
   const leave = () => send(ws.current, { type: 'leave' })
+  const accept = () => {
+    send(ws.current, { type: 'accept' })
+    setFound((f) => (f ? { ...f, accepted: true } : f))
+  }
+  const decline = () => {
+    send(ws.current, { type: 'leave' })
+    setFound(null)
+  }
   const train = () => {
     setError(null)
     send(ws.current, { type: 'train' })
@@ -248,7 +268,6 @@ function Arena() {
         <Lobby
           lobby={screen.lobby}
           champion={champion}
-          desktop={desktop}
           error={error}
           onChampion={pickChampion}
           onQueue={queue}
@@ -256,6 +275,7 @@ function Arena() {
           onWatch={watch}
           onTrain={train}
         />
+        {found && <Found found={found} onAccept={accept} onDecline={decline} />}
       </Shell>
     )
 
@@ -268,7 +288,8 @@ function Arena() {
         start={start}
         state={state}
         motion={motion}
-        playing={playing && desktop}
+        playing={playing && (desktop || touch)}
+        touch={touch && !desktop}
         fast={fast}
         mine={mine}
         feed={feed}
@@ -295,7 +316,8 @@ function Arena() {
           {start.training ? t('lobby.stopTraining') : t('lobby.stopWatching')}
         </button>
       )}
-      {start.training && screen.lobby?.queued ? <p className="arena__training-note">{t('match.trainingQueued')}</p> : null}
+      {(start.training || start.watching) && screen.lobby?.queued ? <p className="arena__training-note">{t('match.trainingQueued')}</p> : null}
+      {found && <Found found={found} onAccept={accept} onDecline={decline} />}
     </main>
   )
 }
@@ -303,7 +325,6 @@ function Arena() {
 interface LobbyProps {
   lobby: LobbyMsg
   champion: string
-  desktop: boolean
   error: ErrorCode | null
   onChampion: (c: string) => void
   onQueue: (size: number, klepto: boolean, rengar: boolean) => void
@@ -312,7 +333,52 @@ interface LobbyProps {
   onTrain: () => void
 }
 
-const KEYS = ['move', 'aim', 'throw', 'recall', 'slash', 'dash', 'special', 'bounce'] as const
+const KEYS = ['move', 'aim', 'throw', 'recall', 'slash', 'dash', 'special', 'bounce', 'touch'] as const
+
+// The ready check (docs/arena.md, Rooms and queues): the players found,
+// how many said yes, a clock counting down, Accept and Decline.
+function Found({ found, onAccept, onDecline }: { found: { msg: FoundMsg; at: number; accepted: boolean }; onAccept: () => void; onDecline: () => void }) {
+  const { t, i18n } = useTranslation('arena')
+  const n = (value: number) => formatNumber(value, i18n.language)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 250)
+    return () => window.clearInterval(timer)
+  }, [])
+  const left = Math.max(0, Math.ceil(found.msg.seconds - (now - found.at) / 1000))
+  return (
+    <div className="arena__found" role="dialog" aria-labelledby="arena-found-title" aria-modal="true">
+      <div className="arena__found-card">
+        <h2 id="arena-found-title" className="arena__found-title">
+          {t('found.title')}
+        </h2>
+        <p className="arena__aside">{t('found.lead', { n: n(found.msg.size) })}</p>
+        <ul className="arena__found-players">
+          {found.msg.players.map((p) => (
+            <li key={p.id} style={{ '--champ': champColor(p.champion) } as React.CSSProperties}>
+              <img src={championIcon(p.champion)} alt="" />
+              {p.nickname}
+            </li>
+          ))}
+        </ul>
+        <p className="arena__found-clock" role="status">
+          {found.accepted ? t('found.waiting', { a: n(found.msg.accepted), n: n(found.msg.size) }) : t('found.left', { s: n(left) })}
+        </p>
+        <div className="arena__found-bar" aria-hidden="true" style={{ '--left': found.msg.seconds > 0 ? left / found.msg.seconds : 0 } as React.CSSProperties} />
+        {!found.accepted && (
+          <div className="arena__queue">
+            <button className="btn btn--primary" type="button" onClick={onAccept}>
+              {t('found.accept')}
+            </button>
+            <button className="btn btn--ghost" type="button" onClick={onDecline}>
+              {t('found.decline')}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
 
 // No seat (docs/tavern.md, Access): register when the tavern is closed,
 // ask under approval, wait while pending; a rejected guest only watches.
@@ -351,18 +417,20 @@ function SeatNotice() {
   )
 }
 
-function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, onWatch, onTrain }: LobbyProps) {
+function Lobby({ lobby, champion, error, onChampion, onQueue, onLeave, onWatch, onTrain }: LobbyProps) {
   const { t, i18n } = useTranslation('arena')
   const n = (value: number) => formatNumber(value, i18n.language)
-  const canPlay = !!lobby.me && desktop
+  const canPlay = !!lobby.me // a phone plays too, with the touch controls (2026-12-07)
   const [picked, setPicked] = useState(2) // the queue's size, or ANY_QUEUE
   // Waiting in a queue, the seats show that one; otherwise the picked one.
   // "Any" shows the smallest queue, the one it would fill first.
   const shown = lobby.queued || picked
-  const queue = lobby.queues.find((q) => q.size === (shown === ANY_QUEUE ? 2 : shown)) ?? lobby.queues[0]
   const anyWaiting = lobby.queues.find((q) => q.size === ANY_QUEUE)?.waiting ?? []
-  const size = queue?.size ?? 2
-  const waiting = [...(queue?.waiting ?? []), ...anyWaiting].slice(0, size)
+  // "Any" shows the four seats it could fill (the user, 2026-12-07: "não
+  // mostra só 2 slots"), with whoever waits for any; a sized queue its own.
+  const queue = lobby.queues.find((q) => q.size === shown)
+  const size = shown === ANY_QUEUE ? 4 : (queue?.size ?? 2)
+  const waiting = (shown === ANY_QUEUE ? anyWaiting : [...(queue?.waiting ?? []), ...anyWaiting]).slice(0, size)
   const [klepto, setKlepto] = useState(false) // the way in picked on the play card
   const [rengar, setRengar] = useState(false) // Rengar's passive on top
   const stake = (klepto ? lobby.money.kleptoStake : 0) + (rengar ? lobby.money.rengarStake : 0)
@@ -390,7 +458,6 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
     <div className="arena__lobby">
       <p className="arena__lead">{t('lead', { prize: n(money.prize) })}</p>
       {!lobby.me && <SeatNotice />}
-      {lobby.me && !desktop && <p className="notice notice--warning">{t('gate.desktop')}</p>}
 
       <div className="arena__grid">
       <div className="arena__main">
@@ -618,6 +685,7 @@ interface MatchProps {
   state: StateMsg | null
   motion: boolean
   playing: boolean
+  touch: boolean // on a phone: the sticks and buttons over the stage
   fast: boolean // the WebRTC lane is open
   mine: number | undefined
   feed: string[]
@@ -627,7 +695,7 @@ interface MatchProps {
 }
 
 // The scene and the HUD; the input loop runs here while playing.
-function Match({ start, state, motion, playing, fast, mine, feed, sceneRef, sendInput, n }: MatchProps) {
+function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRef, sendInput, n }: MatchProps) {
   const { t } = useTranslation('arena')
   const host = useRef<HTMLDivElement>(null)
   const keys = useRef(new Set<string>())
@@ -635,6 +703,7 @@ function Match({ start, state, motion, playing, fast, mine, feed, sceneRef, send
   const pressed = useRef({ throw: false, dash: false, slash: false, special: false })
   const recalling = useRef(false) // the recall held: the middle button, or the left one empty-handed
   const charging = useRef(false) // the left button held with the boomerang in hand
+  const stick = useRef<[number, number]>([0, 0]) // the touch move stick
   const holding = useRef(false)
 
   useEffect(() => {
@@ -697,8 +766,8 @@ function Match({ start, state, motion, playing, fast, mine, feed, sceneRef, send
     const timer = window.setInterval(() => {
       const k = keys.current
       const move: [number, number] = [
-        (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0),
-        (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0),
+        (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0) + stick.current[0],
+        (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0) + stick.current[1],
       ]
       const p = pressed.current
       sendInput({
@@ -828,6 +897,39 @@ function Match({ start, state, motion, playing, fast, mine, feed, sceneRef, send
           </p>
         )}
       </div>
+      {touch && playing && (
+        <TouchControls
+          onMove={(x, y) => {
+            stick.current = [x, y]
+          }}
+          onAimStart={() => {
+            // The aim stick held: a charge with the boomerang in hand, a pull without.
+            if (holding.current) charging.current = true
+            else recalling.current = true
+          }}
+          onAim={(x, y) => {
+            if (x !== 0 || y !== 0) aim.current = [x, y]
+          }}
+          onAimEnd={() => {
+            if (charging.current) {
+              charging.current = false
+              pressed.current.throw = true
+            }
+            recalling.current = false
+          }}
+          onDash={() => {
+            pressed.current.dash = true
+            charging.current = false
+          }}
+          onSlash={() => {
+            pressed.current.slash = true
+            charging.current = false
+          }}
+          onSpecial={() => {
+            pressed.current.special = true
+          }}
+        />
+      )}
     </div>
   )
 }

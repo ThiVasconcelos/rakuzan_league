@@ -14,7 +14,13 @@ is never money (docs/tavern.md, the rules there apply).
   a "Jogar agora" CTA; design-manual → System window, "The arena's call")
   leads to the arena page (the room's walk is off for now, docs/tavern.md
   → The walk, so the window is where everything is). The numbers come
-  from `rules.arena` on the tavern table. Phones can watch, not play (no touch controls yet). A signed-in
+  from `rules.arena` on the tavern table. **Phones play too** (the user,
+  2026-12-07; `web/src/arena/touch.tsx`, shown under `(pointer: coarse)`
+  without a fine pointer): a move stick low on the left, an aim stick low
+  on the right that charges while held and throws on release (pulls when
+  the hand is empty), and Q / Slash / Dash buttons above it; each stick
+  follows its own pointer so both work at once; the camera fits the map
+  to the phone's frame as on desktop. A signed-in
   user with no league player sees, in the lobby, a warning notice with a
   "Registrar na liga" button to `/participar` instead of the queue (Mike,
   2026-12-06: an admin typing the nick is not enough, the player has to
@@ -37,7 +43,21 @@ is never money (docs/tavern.md, the rules there apply).
   fits".
 - The lobby lists the running rooms (players, time left) with a Watch
   button, and who is waiting in each queue (a Kleptomancy icon beside
-  those who staked).
+  those who staked). **A waiting player may watch** a running match (the
+  queue stays; the ready check reaches them there, and a start pulls
+  them out of the seat). Queues are free: five in the queue of four means
+  a match of four and one still waiting for three more, or for the
+  "first that fills" queue to supply them.
+- **The ready check** (the user, 2026-12-07): when a queue fills, the
+  match is *found*, not started — every player gets `found` (the
+  players, how many said yes, the seconds left) and has **10 s** to
+  `accept`; with every yes the match starts. A `leave` while found is a
+  no: that player (and whoever stays silent past the clock, or
+  disconnects) **leaves the queue** (`declined` error) and **the others
+  go back to the front of the queue they came from**; the queues are
+  tried again at once. No matchmaking or balancing beyond that ("deixar
+  livre mesmo"). The lobby card shows the players found, a countdown bar
+  and Accept / Decline; after accepting, how many have.
 - **The queue is free and the winner gets 10 Krakens** from the house
   (`bets.Rules.Arena.Prize`; the user, 2026-12-06: "para entrar na fila é
   de graça, o vencedor ganha 10"). **Kleptomancy** (named after the rune,
@@ -77,9 +97,11 @@ the player — is back at their spawn 2 s later (`RespawnTime`), holding.
 Nobody can watch a training room and it is not listed in the lobby, but
 it counts toward `ARENA_ROOMS`. The player may **queue from training**
 (the lobby offers "Train while waiting"): when the queue fills, the
-training room is stopped and the real match starts in its place. `train`
-opens it, `leave` closes it; the `start` and `end` messages carry
-`training: true`. Future power-ups are tried here first.
+training room is stopped and the match is put to them (the ready check
+below). `train` opens it, `leave` closes it **without leaving the queue**
+(the user, 2026-12-07: "sair do treino não sai da fila"; the same goes
+for closing a watch — only the lobby's own Leave leaves the queue); the
+`start` and `end` messages carry `training: true`.
 
 ## The game
 
@@ -218,7 +240,8 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   |---|---|
   | `hello` | `{champion}` — the icon chosen |
   | `queue` | `{size, klepto, rengar}` — join the queue of that size (2, 3, 4) or, with `size` −1, the first that fills; with Kleptomancy and/or Rengar's passive or free (the stakes are taken when the match starts) |
-  | `leave` | leave the queue, stop watching, or close the training room |
+  | `leave` | leave the queue, stop watching, close the training room, or say no to a match found |
+  | `accept` | yes to the match found |
   | `train` | open a training room (Training above) |
   | `watch` | `{room}` — spectate |
   | `input` | `{seq, move: [x, y], aim: [x, y], throw, charge, recall, dash, slash, special}` — held keys as -1/0/1, buttons as presses, `charge` the throw button held, sent at most 30×/s; over the data channel when open |
@@ -227,6 +250,7 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   Server → client:
   | `type` | fields |
   |---|---|
+  | `found` | `{size, players, accepted, seconds}` — a match found, waiting for the accepts (also as `found` on the lobby while it waits) |
   | `lobby` | `{rooms: [{id, map, players: [{id, nickname, champion, klepto, rengar}], left, phase}], queues: [{size, waiting: [...]}] (2, 3, 4 and −1), me, queued, money: {prize, kleptoStake, kleptoPrize, rengarStake, rengarKill}, ranking: [{playerId, nickname, matches, wins, losses, kills, won, lost}], balance}` |
   | `start` | `{room, players, watching, training, map, width, height, pillars, holes}` — the match the client is in (or watches) |
   | `state` | one per tick: `{t, left, phase, players: [{id, x, y, dir, alive, holding, dashing, slash, kills, charge, cooldown}], boomerangs: [{owner, x, y, returning, stopped}]}` |
@@ -276,7 +300,8 @@ opens it, `leave` closes it; the `start` and `end` messages carry
      lasts, each throw's boomerang is **bigger** (radius × 1.6, hits and
      catches alike) and loses no energy on its bounces out.
    - **Teemo — Shroom:** a trap where she stands, live after 0.5 s for
-     10 s; an enemy within 0.7 m sets it off and dies (the owner's kill).
+     20 s (the user, 2026-12-07); an enemy within 0.7 m sets it off and
+     dies (the owner's kill).
      Nothing disarms it, and **the other players do not see it** (the
      user): the state carries every shroom, the client draws only the
      viewer's own while they play; watchers see them all. Drawn as a

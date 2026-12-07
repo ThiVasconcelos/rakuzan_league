@@ -51,6 +51,16 @@ export interface LobbyMsg {
   money: Money
   ranking: ArenaRank[]
   balance?: number // the viewer's Krakens
+  found?: FoundMsg // the match waiting for this client's accept
+}
+
+// A match found: its players, how many accepted, the seconds left to answer.
+export interface FoundMsg {
+  type: 'found'
+  size: number
+  players: Seat[]
+  accepted: number
+  seconds: number
 }
 
 export interface Pillar {
@@ -171,7 +181,7 @@ export interface RTCMsg {
   sdp: string // the server's offer; rtc.ts answers
 }
 
-export type ServerMsg = LobbyMsg | StartMsg | StateMsg | EndMsg | ErrorMsg | RTCMsg
+export type ServerMsg = LobbyMsg | StartMsg | StateMsg | EndMsg | ErrorMsg | RTCMsg | FoundMsg
 
 export interface InputMsg {
   type: 'input'
@@ -189,13 +199,14 @@ export interface InputMsg {
 export type ClientMsg =
   | { type: 'hello'; champion: string }
   | { type: 'queue'; size: number; klepto: boolean; rengar: boolean }
-  | { type: 'leave' }
+  | { type: 'leave' } // also the no to a match found
+  | { type: 'accept' }
   | { type: 'train' }
   | { type: 'watch'; room: number }
   | { type: 'rtc'; sdp?: string } // the fast lane: asked for, then the answer (rtc.ts)
   | InputMsg
 
-export const ERROR_CODES = ['arena_full', 'broke', 'not_participant', 'in_match', 'invalid_queue', 'room_not_found', 'internal'] as const
+export const ERROR_CODES = ['arena_full', 'broke', 'not_participant', 'in_match', 'invalid_queue', 'room_not_found', 'declined', 'internal'] as const
 export type ErrorCode = (typeof ERROR_CODES)[number]
 
 export const errorCode = (code: string): ErrorCode => ERROR_CODES.find((c) => c === code) ?? 'internal'

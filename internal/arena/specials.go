@@ -18,7 +18,7 @@ const (
 	BoltRange   = 8.0  // ...that, at the end of its path, splits in a T
 	BoltArm     = 6.0  // metres each arm of the T flies
 	BoltRadius  = 0.35
-	ShroomLife  = 10.0 // Teemo: seconds the shroom waits
+	ShroomLife  = 20.0 // Teemo: seconds the shroom waits (the user, 2026-12-07: 20 s)
 	ShroomArm   = 0.5  // seconds before it is live
 	ShroomReach = 0.7  // metres from its centre that set it off
 	RocketSpeed = 12.0 // Jinx

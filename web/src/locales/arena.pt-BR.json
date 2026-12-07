@@ -6,7 +6,6 @@
   "lead": "Uma arena, um bumerangue por cabeça, um acerto elimina. Entrar na fila é de graça; quem sobrar ganha {{prize}} Krakens.",
   "gate": {
     "signedOut": "Entre com o Discord para entrar na arena.",
-    "desktop": "Jogar é só no computador, com mouse e teclado. Daqui você assiste.",
     "offline": "A arena está desligada agora.",
     "lost": "A conexão com a arena caiu.",
     "retry": "Reconectar",
@@ -83,6 +82,10 @@
       "special": {
         "key": "Q",
         "does": "Especial do campeão: 2 por partida, 5 s entre um e outro. Cada campeão tem o seu (veja em \"Seu ícone\")."
+      },
+      "touch": {
+        "key": "Celular",
+        "does": "Direcional da esquerda anda; o da direita mira e carrega (solte para arremessar; sem o bumerangue, segura para puxar); botões Q, Corte e Dash."
       }
     },
     "modeRengar": "Passiva do Rengar",
@@ -125,7 +128,7 @@
     },
     "training": "TREINO",
     "dummy": "Boneco",
-    "trainingQueued": "Você está na fila: a partida abre sozinha quando ela encher.",
+    "trainingQueued": "Você está na fila: quando ela encher, a partida avisa aqui.",
     "holding": "Bumerangue na mão",
     "thrown": "Bumerangue fora",
     "thrownHint": "Bumerangue fora — segure o clique para puxar",
@@ -146,7 +149,8 @@
     "in_match": "Você já está numa partida ou numa fila.",
     "invalid_queue": "Essa fila não existe.",
     "room_not_found": "Essa sala já acabou.",
-    "internal": "A arena bugou. Tente de novo."
+    "internal": "A arena bugou. Tente de novo.",
+    "declined": "Você não aceitou a partida: saiu da fila."
   },
   "specials": {
     "Garen": {
@@ -163,7 +167,7 @@
     },
     "Teemo": {
       "name": "Cogumelo",
-      "does": "planta um cogumelo invisível para os outros onde está; quem pisar em 10 s é eliminado. Passiva: parada por 1 s, ela some da vista dos outros; qualquer ação revela."
+      "does": "planta um cogumelo invisível para os outros onde está; quem pisar em 20 s é eliminado. Passiva: parada por 1 s, ela some da vista dos outros; qualquer ação revela."
     },
     "Jinx": {
       "name": "Foguete",
@@ -173,5 +177,21 @@
       "name": "Invisibilidade",
       "does": "some da vista dos outros por 1,5 s (você se vê meio transparente) e nenhum dano entra; só dá para andar: arremessar, cortar, puxar ou dar dash te revela, o escudo fica."
     }
+  },
+  "touch": {
+    "label": "Controles de toque",
+    "move": "Andar",
+    "aim": "Mirar e arremessar (segure para carregar, solte para jogar; sem o bumerangue, puxa)",
+    "dash": "Dash",
+    "slash": "Corte",
+    "special": "Q"
+  },
+  "found": {
+    "title": "Partida encontrada!",
+    "lead": "Partida de {{n}}. Todo mundo precisa aceitar.",
+    "left": "{{s}} s para aceitar",
+    "waiting": "Esperando os outros: {{a}} de {{n}} aceitaram",
+    "accept": "Aceitar",
+    "decline": "Recusar"
   }
 }

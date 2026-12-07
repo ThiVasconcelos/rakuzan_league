@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"math"
 	"math/rand/v2"
 	"sync"
 	"time"
@@ -50,11 +51,13 @@ const (
 // Client is one socket: a seat when a player is linked, a watcher otherwise.
 type Client struct {
 	Seat
-	hub    *Hub
-	send   chan []byte
-	room   *Room
-	queued int // the size waited in, AnyQueue, or 0
-	gone   bool
+	hub          *Hub
+	send         chan []byte
+	room         *Room
+	queued       int       // the size waited in, AnyQueue, or 0
+	found        *proposal // the match found, waiting for every accept
+	queuedBefore int       // the queue a found match took the client from
+	gone         bool
 	// Balance is the player's Krakens, read when they connect and after
 	// each match they played (docs/arena.md, milestone 2).
 	Balance int64
@@ -114,6 +117,10 @@ type Hub struct {
 	nextRoom int
 	any      []*Client        // waiting for the first queue that fills
 	ranking  []bets.ArenaRank // the season's, refreshed after each match
+	// AcceptTime is the ready check (docs/arena.md, Rooms and queues; the
+	// user, 2026-12-07: "todos têm que aceitar, até 10 s; quem recusar
+	// sai da fila e o resto continua"); 0 starts matches at once (tests).
+	AcceptTime time.Duration
 	// PickMap chooses a match's map by the party's size: the two small
 	// ones at random for a pair, the docks for three and four; tests pin
 	// one.
@@ -125,7 +132,7 @@ type Hub struct {
 func NewHub(ctx context.Context, bank Bank, rules bets.ArenaRules, maxRooms int, log *slog.Logger) *Hub {
 	money := Money{Prize: rules.Prize, KleptoStake: rules.KleptoStake, KleptoPrize: rules.KleptoPrize, RengarStake: rules.RengarStake, RengarKill: rules.RengarKill}
 	h := &Hub{bank: bank, money: money, maxRooms: maxRooms, log: log, now: time.Now, ranking: []bets.ArenaRank{},
-		clients: map[*Client]struct{}{}, queues: map[int][]*Client{}, rooms: map[int]*Room{}, ctx: ctx,
+		clients: map[*Client]struct{}{}, queues: map[int][]*Client{}, rooms: map[int]*Room{}, ctx: ctx, AcceptTime: AcceptTime,
 		PickMap: func(size int) *Map {
 			if size >= 3 {
 				return &Maps[2]
@@ -184,7 +191,11 @@ func (h *Hub) Disconnect(c *Client) {
 	c.gone = true
 	h.dequeueLocked(c)
 	room := c.room
+	found := c.found
 	h.mu.Unlock()
+	if found != nil {
+		h.resolve(found, c)
+	}
 	if room != nil {
 		room.leave(c)
 	}
@@ -203,15 +214,28 @@ func (h *Hub) Handle(c *Client, m ClientMsg) {
 		if err := h.Queue(c, m.Size, m.Klepto, m.Rengar); err != nil {
 			c.Send(ErrorMsg{Type: "error", Code: codeOf(err)})
 		}
+	case "accept":
+		h.Accept(c)
 	case "leave":
 		h.mu.Lock()
-		h.dequeueLocked(c)
+		found := c.found
+		h.mu.Unlock()
+		if found != nil {
+			h.resolve(found, c) // a no: out of the queue, the others back in it
+			return
+		}
+		// Closing the training room or the watch keeps the queue (the
+		// user, 2026-12-07: "sair do treino não sai da fila"); a leave
+		// from the lobby itself is the queue's.
+		h.mu.Lock()
 		var training *Room
 		if c.room != nil && c.room.isWatcher(c) {
 			c.room.unwatch(c)
 			c.room = nil
 		} else if c.room != nil && c.room.training {
 			training = c.room
+		} else {
+			h.dequeueLocked(c)
 		}
 		h.mu.Unlock()
 		if training != nil {
@@ -298,10 +322,119 @@ func (h *Hub) Queue(c *Client, size int, klepto, rengar bool) error {
 	party := h.fillLocked()
 	h.mu.Unlock()
 	if party != nil {
-		h.start(party)
+		h.propose(party)
 	}
 	h.broadcastLobby()
 	return nil
+}
+
+// AcceptTime is how long a found match waits for every accept.
+const AcceptTime = 10 * time.Second
+
+// proposal is a match found, waiting for its players to accept.
+type proposal struct {
+	party    []*Client
+	sizes    map[*Client]int // the queue each came from, to go back to
+	accepted map[*Client]bool
+	deadline time.Time
+	timer    *time.Timer
+	done     bool
+}
+
+// propose puts a found match to its players: a `found` message each, and
+// the clock; without a ready check (AcceptTime 0) it starts at once.
+func (h *Hub) propose(party []*Client) {
+	if h.AcceptTime <= 0 {
+		h.start(party)
+		return
+	}
+	h.mu.Lock()
+	p := &proposal{party: party, sizes: map[*Client]int{}, accepted: map[*Client]bool{}, deadline: h.now().Add(h.AcceptTime)}
+	for _, c := range party {
+		p.sizes[c] = c.queuedBefore
+		c.found = p
+	}
+	p.timer = time.AfterFunc(h.AcceptTime, func() { h.resolve(p, nil) })
+	msg := h.foundLocked(p)
+	h.mu.Unlock()
+	for _, c := range party {
+		c.Send(msg)
+	}
+}
+
+// foundLocked is the proposal as its players see it.
+func (h *Hub) foundLocked(p *proposal) FoundMsg {
+	m := FoundMsg{Type: "found", Size: len(p.party), Players: []Seat{}, Accepted: len(p.accepted), Seconds: math.Max(0, p.deadline.Sub(h.now()).Seconds())}
+	for _, c := range p.party {
+		m.Players = append(m.Players, c.Seat)
+	}
+	return m
+}
+
+// Accept marks a player's yes; with every yes in, the match starts.
+func (h *Hub) Accept(c *Client) {
+	h.mu.Lock()
+	p := c.found
+	if p == nil || p.done {
+		h.mu.Unlock()
+		return
+	}
+	p.accepted[c] = true
+	all := len(p.accepted) == len(p.party)
+	if all {
+		p.done = true
+		p.timer.Stop()
+		for _, m := range p.party {
+			m.found = nil
+		}
+	}
+	h.mu.Unlock()
+	if all {
+		h.start(p.party)
+	}
+	h.broadcastLobby()
+}
+
+// resolve ends a proposal that did not get every yes: the ones who said
+// no (decliner, or whoever stayed silent past the clock) leave the queue
+// with a `declined` error; the others go back to the front of the queue
+// they came from, and the queues are tried again.
+func (h *Hub) resolve(p *proposal, decliner *Client) {
+	h.mu.Lock()
+	if p.done {
+		h.mu.Unlock()
+		return
+	}
+	p.done = true
+	p.timer.Stop()
+	var out, back []*Client
+	for _, c := range p.party {
+		c.found = nil
+		if c == decliner || (decliner == nil && !p.accepted[c]) || c.gone {
+			out = append(out, c)
+			c.queued = 0
+			continue
+		}
+		back = append(back, c)
+		size := p.sizes[c]
+		c.queued = size
+		if size == AnyQueue {
+			h.any = append([]*Client{c}, h.any...)
+		} else {
+			h.queues[size] = append([]*Client{c}, h.queues[size]...)
+		}
+	}
+	party := h.fillLocked()
+	h.mu.Unlock()
+	for _, c := range out {
+		if !c.gone {
+			c.Send(ErrorMsg{Type: "error", Code: "declined"})
+		}
+	}
+	if party != nil {
+		h.propose(party)
+	}
+	h.broadcastLobby()
 }
 
 // fillLocked starts the first queue that fills, the smallest first: its
@@ -324,6 +457,7 @@ func (h *Hub) fillLocked() []*Client {
 			h.any = append([]*Client(nil), h.any[take:]...)
 		}
 		for _, p := range party {
+			p.queuedBefore = p.queued
 			p.queued = 0
 		}
 		return party
@@ -361,13 +495,16 @@ func (h *Hub) Train(c *Client) error {
 
 // start takes the stakes and opens the party's room; a refusal (someone
 // broke) sends everyone the code and leaves them out of the queue. A
-// member still training is pulled out of it first.
+// member still training or watching is pulled out of it first.
 func (h *Hub) start(party []*Client) {
 	h.mu.Lock()
 	var trainings []*Room
 	for _, p := range party {
 		if p.room != nil && p.room.training {
 			trainings = append(trainings, p.room)
+			p.room = nil
+		} else if p.room != nil && p.room.isWatcher(p) {
+			p.room.unwatch(p)
 			p.room = nil
 		}
 	}
@@ -405,11 +542,10 @@ func (h *Hub) Watch(c *Client, id int) error {
 		h.mu.Unlock()
 		return ErrInMatch
 	}
-	h.dequeueLocked(c)
 	if c.room != nil {
 		c.room.unwatch(c)
 	}
-	c.room = room
+	c.room = room // the queue stays: a waiting player may watch
 	h.mu.Unlock()
 	room.watch(c)
 	h.broadcastLobby()
@@ -495,6 +631,10 @@ func (h *Hub) lobbyLocked(c *Client) LobbyMsg {
 		m.Me = &seat
 		balance := c.Balance
 		m.Balance = &balance
+	}
+	if c.found != nil && !c.found.done {
+		found := h.foundLocked(c.found)
+		m.Found = &found
 	}
 	for _, size := range Sizes {
 		q := QueueInfo{Size: size, Waiting: []Seat{}}

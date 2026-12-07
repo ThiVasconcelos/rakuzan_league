@@ -7,7 +7,7 @@ import "github.com/ThiVasconcelos/rakuzan_league/internal/bets"
 
 // ClientMsg is anything a client sends.
 type ClientMsg struct {
-	Type     string     `json:"type"` // hello, queue, leave, watch, input, train
+	Type     string     `json:"type"` // hello, queue, accept, leave, watch, input, train, rtc
 	Champion string     `json:"champion,omitempty"`
 	Size     int        `json:"size,omitempty"`
 	Klepto   bool       `json:"klepto,omitempty"` // queue with Kleptomancy: a stake for a bigger prize
@@ -70,6 +70,18 @@ type LobbyMsg struct {
 	// (docs/arena.md, milestone 2); Balance the viewer's Krakens.
 	Ranking []bets.ArenaRank `json:"ranking"`
 	Balance *int64           `json:"balance,omitempty"`
+	// Found is the match waiting for the client's accept, when one is.
+	Found *FoundMsg `json:"found,omitempty"`
+}
+
+// FoundMsg is a match found: its players, how many said yes, and the
+// seconds left to answer (docs/arena.md, Rooms and queues).
+type FoundMsg struct {
+	Type     string  `json:"type"` // found
+	Size     int     `json:"size"`
+	Players  []Seat  `json:"players"`
+	Accepted int     `json:"accepted"`
+	Seconds  float64 `json:"seconds"`
 }
 
 // Money is the arena's numbers for the screen (bets.ArenaRules).

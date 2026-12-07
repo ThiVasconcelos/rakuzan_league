@@ -6,7 +6,6 @@
   "lead": "One arena, one boomerang each, one hit eliminates. Queuing is free; the last one standing wins {{prize}} Krakens.",
   "gate": {
     "signedOut": "Sign in with Discord to enter the arena.",
-    "desktop": "Playing needs a desktop with a mouse and keyboard. From here you watch.",
     "offline": "The arena is off right now.",
     "lost": "The connection to the arena dropped.",
     "retry": "Reconnect",
@@ -83,6 +82,10 @@
       "special": {
         "key": "Q",
         "does": "The champion's special: 2 per match, 5 s between them. Each champion has their own (see 'Your icon')."
+      },
+      "touch": {
+        "key": "Phone",
+        "does": "Left stick moves; the right one aims and charges (release to throw; empty-handed, hold to pull); Q, Slash and Dash buttons."
       }
     },
     "modeRengar": "Rengar's passive",
@@ -125,7 +128,7 @@
     },
     "training": "TRAINING",
     "dummy": "Dummy",
-    "trainingQueued": "You are in the queue: the match opens by itself when it fills.",
+    "trainingQueued": "You are in the queue: when it fills, the match calls you here.",
     "holding": "Boomerang in hand",
     "thrown": "Boomerang out",
     "thrownHint": "Boomerang out — hold the click to recall",
@@ -146,7 +149,8 @@
     "in_match": "You are already in a match or a queue.",
     "invalid_queue": "No such queue.",
     "room_not_found": "That room is over.",
-    "internal": "The arena broke. Try again."
+    "internal": "The arena broke. Try again.",
+    "declined": "You did not accept the match: out of the queue."
   },
   "specials": {
     "Garen": {
@@ -163,7 +167,7 @@
     },
     "Teemo": {
       "name": "Shroom",
-      "does": "plants a shroom, invisible to the others, where you stand; whoever steps on it within 10 s is out. Passive: still for 1 s, she vanishes from the others; any action reveals her."
+      "does": "plants a shroom, invisible to the others, where you stand; whoever steps on it within 20 s is out. Passive: still for 1 s, she vanishes from the others; any action reveals her."
     },
     "Jinx": {
       "name": "Rocket",
@@ -173,5 +177,21 @@
       "name": "Stealth",
       "does": "vanishes from the others for 1.5 s (you see yourself faded) and no damage lands; walking only: throwing, slashing, pulling or dashing reveals you, the shield stays."
     }
+  },
+  "touch": {
+    "label": "Touch controls",
+    "move": "Move",
+    "aim": "Aim and throw (hold to charge, release to throw; empty-handed, pull)",
+    "dash": "Dash",
+    "slash": "Slash",
+    "special": "Q"
+  },
+  "found": {
+    "title": "Match found!",
+    "lead": "A match of {{n}}. Everyone has to accept.",
+    "left": "{{s}} s to accept",
+    "waiting": "Waiting for the others: {{a}} of {{n}} accepted",
+    "accept": "Accept",
+    "decline": "Decline"
   }
 }

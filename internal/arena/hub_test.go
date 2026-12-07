@@ -89,6 +89,7 @@ func TestHubMatch(t *testing.T) {
 	defer cancel()
 	money := &fakeMoney{}
 	h := NewHub(ctx, money, rules, 10, slog.New(slog.DiscardHandler))
+	h.AcceptTime = 0                               // no ready check here: matches start at once
 	h.PickMap = func(int) *Map { return &Maps[0] } // the alley: a straight shot between the spawns
 	koba := h.Connect(Seat{ID: 1, Nickname: "Koba", Champion: "Garen"})
 	leo := h.Connect(Seat{ID: 2, Nickname: "Leo", Champion: "Teemo"})
@@ -185,6 +186,7 @@ func TestHubBroke(t *testing.T) {
 	defer cancel()
 	money := &fakeMoney{refuse: ErrFull} // any error: the code travels
 	h := NewHub(ctx, money, rules, 10, slog.New(slog.DiscardHandler))
+	h.AcceptTime = 0
 	a := h.Connect(Seat{ID: 1, Nickname: "A"})
 	b := h.Connect(Seat{ID: 2, Nickname: "B"})
 	_ = h.Queue(a, 2, true, false)
@@ -205,6 +207,7 @@ func TestHubFull(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	h := NewHub(ctx, &fakeMoney{}, rules, 1, slog.New(slog.DiscardHandler))
+	h.AcceptTime = 0
 	a, b := h.Connect(Seat{ID: 1}), h.Connect(Seat{ID: 2})
 	_ = h.Queue(a, 2, false, false)
 	_ = h.Queue(b, 2, false, false)
@@ -221,6 +224,7 @@ func TestHubDisconnect(t *testing.T) {
 	defer cancel()
 	money := &fakeMoney{}
 	h := NewHub(ctx, money, rules, 10, slog.New(slog.DiscardHandler))
+	h.AcceptTime = 0
 	a, b := h.Connect(Seat{ID: 1}), h.Connect(Seat{ID: 2})
 	_ = h.Queue(a, 2, false, false)
 	_ = h.Queue(b, 2, false, false)
@@ -243,6 +247,7 @@ func TestHubTraining(t *testing.T) {
 	defer cancel()
 	money := &fakeMoney{}
 	h := NewHub(ctx, money, rules, 10, slog.New(slog.DiscardHandler))
+	h.AcceptTime = 0
 	a, b := h.Connect(Seat{ID: 1, Nickname: "A"}), h.Connect(Seat{ID: 2, Nickname: "B"})
 	fan := h.Connect(Seat{})
 	if err := h.Train(fan); err != ErrNotParticipant {
@@ -370,6 +375,7 @@ func TestHubQueues(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	h := NewHub(ctx, &fakeMoney{}, rules, 10, slog.New(slog.DiscardHandler))
+	h.AcceptTime = 0
 	h.PickMap = func(int) *Map { return &Maps[0] }
 	a, b, c := h.Connect(Seat{ID: 1, Nickname: "A"}), h.Connect(Seat{ID: 2, Nickname: "B"}), h.Connect(Seat{ID: 3, Nickname: "C"})
 	for _, cl := range []*Client{a, b} {
@@ -402,5 +408,117 @@ func TestHubQueues(t *testing.T) {
 	h.mu.Unlock()
 	if left != 0 || f.queued != 0 {
 		t.Errorf("leaving the any queue: %d waiting, queued %d", left, f.queued)
+	}
+}
+
+// TestHubAccept: a found match waits for every yes; one no (or silence
+// past the clock) drops that player from the queue and sends the others
+// back to the front of it; every yes starts the match.
+func TestHubAccept(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	h := NewHub(ctx, &fakeMoney{}, rules, 10, slog.New(slog.DiscardHandler))
+	h.AcceptTime = 150 * time.Millisecond
+	h.PickMap = func(int) *Map { return &Maps[0] }
+	a, b := h.Connect(Seat{ID: 1, Nickname: "A"}), h.Connect(Seat{ID: 2, Nickname: "B"})
+	_ = h.Queue(a, 2, false, false)
+	_ = h.Queue(b, 2, false, false)
+	found := read(t, a, "found", time.Second)
+	if found["size"] != 2.0 || found["accepted"] != 0.0 {
+		t.Fatalf("found = %v", found)
+	}
+	h.Handle(a, ClientMsg{Type: "accept"})
+	// B stays silent: out; A is back in the queue.
+	if e := read(t, b, "error", time.Second); e["code"] != "declined" {
+		t.Errorf("B's error = %v, want declined", e)
+	}
+	lobby := read(t, a, "lobby", time.Second)
+	for lobby["queued"] != 2.0 || lobby["found"] != nil {
+		lobby = read(t, a, "lobby", time.Second)
+	}
+	if b.queued != 0 || a.queued != 2 {
+		t.Errorf("after the clock: a queued %d (want 2), b queued %d (want 0)", a.queued, b.queued)
+	}
+	// C joins: found again; a no from C drops C alone.
+	c := h.Connect(Seat{ID: 3, Nickname: "C"})
+	_ = h.Queue(c, 2, false, false)
+	read(t, c, "found", time.Second)
+	h.Handle(c, ClientMsg{Type: "leave"})
+	if e := read(t, c, "error", time.Second); e["code"] != "declined" {
+		t.Errorf("C's error = %v, want declined", e)
+	}
+	if a.queued != 2 || c.queued != 0 {
+		t.Errorf("after C's no: a queued %d, c queued %d", a.queued, c.queued)
+	}
+	// D joins and both say yes: the match starts.
+	d := h.Connect(Seat{ID: 4, Nickname: "D"})
+	_ = h.Queue(d, 2, false, false)
+	read(t, d, "found", time.Second)
+	h.Handle(a, ClientMsg{Type: "accept"})
+	h.Handle(d, ClientMsg{Type: "accept"})
+	if s := read(t, a, "start", time.Second); len(s["players"].([]any)) != 2 {
+		t.Errorf("start = %v", s)
+	}
+}
+
+// TestHubQueueStays: a waiting player may watch a match or train and close
+// either without leaving the queue; the match found pulls them out of the
+// seat they are in.
+func TestHubQueueStays(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	h := NewHub(ctx, &fakeMoney{}, rules, 10, slog.New(slog.DiscardHandler))
+	h.AcceptTime = 0
+	h.PickMap = func(int) *Map { return &Maps[0] }
+	a, b := h.Connect(Seat{ID: 1, Nickname: "A"}), h.Connect(Seat{ID: 2, Nickname: "B"})
+	_ = h.Queue(a, 2, false, false)
+	_ = h.Queue(b, 2, false, false)
+	start := read(t, a, "start", time.Second)
+	id := int(start["room"].(float64))
+	read(t, b, "start", time.Second)
+	c := h.Connect(Seat{ID: 3, Nickname: "C"})
+	_ = h.Queue(c, 3, false, false)
+	if err := h.Watch(c, id); err != nil {
+		t.Fatal(err)
+	}
+	if c.queued != 3 {
+		t.Errorf("watching: queued %d, want 3", c.queued)
+	}
+	h.Handle(c, ClientMsg{Type: "leave"})
+	if c.queued != 3 || c.room != nil {
+		t.Errorf("after the watch: queued %d (want 3), room %v (want none)", c.queued, c.room != nil)
+	}
+	if err := h.Train(c); err != nil {
+		t.Fatal(err)
+	}
+	h.Handle(c, ClientMsg{Type: "leave"})
+	read(t, c, "end", time.Second) // the training room's goodbye clears the seat
+	h.mu.Lock()
+	queued, seated := c.queued, c.room != nil
+	h.mu.Unlock()
+	if queued != 3 || seated {
+		t.Errorf("after training: queued %d (want 3), room %v (want none)", queued, seated)
+	}
+	h.Handle(c, ClientMsg{Type: "leave"})
+	if c.queued != 0 {
+		t.Errorf("after the lobby's leave: queued %d, want 0", c.queued)
+	}
+	// Watching when the queue fills: the watcher's seat goes, the match starts.
+	_ = h.Queue(c, 2, false, false)
+	_ = h.Watch(c, id)
+	d := h.Connect(Seat{ID: 4, Nickname: "D"})
+	_ = h.Queue(d, 2, false, false)
+	s := read(t, c, "start", time.Second) // the watched room's own start first
+	for s["watching"] == true {
+		s = read(t, c, "start", time.Second)
+	}
+	if s["room"] == float64(id) || len(s["players"].([]any)) != 2 {
+		t.Errorf("start = %v", s)
+	}
+	h.mu.Lock()
+	watching := h.rooms[id].isWatcher(c)
+	h.mu.Unlock()
+	if watching {
+		t.Error("C still watches the first room")
 	}
 }

@@ -1674,7 +1674,10 @@ docs/arena.md. Styles: `web/src/arena/arena.css`. Two screens.
   events: the map's name as a muted caption, the clock in a pill; under
   the score tiles the player's own lines: the boomerang's state, the dash
   bar (cyan when ready) and the special's bar (pink when ready, the
-  special's name and uses left) (red "SUDDEN DEATH" in sudden death), one score tile per player
+  special's name and uses left); on a touch screen, the controls over
+  the stage: two 136px translucent sticks low on each side (the aim one
+  rimmed cyan) with a 52px knob that follows the finger, and three 64px
+  round buttons (Q, Slash, Dash) stacked above the aim stick (red "SUDDEN DEATH" in sudden death), one score tile per player
   (icon, name, kills or "Eliminated", a left border in their colour,
   struck through when dead), a four-line event feed, "Watching room N"
   for spectators and a ghost "Stop watching" at the bottom left. The end

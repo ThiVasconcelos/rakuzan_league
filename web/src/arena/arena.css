@@ -705,6 +705,146 @@
   background: var(--color-nav-bg);
 }
 
+/* Touch controls (touch.tsx): two sticks low on each side, three buttons
+   over the aim stick; big, translucent, out of the HUD's way. */
+.arena__touch {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.arena__stick {
+  position: absolute;
+  bottom: var(--space-6);
+  display: grid;
+  place-items: center;
+  width: 136px;
+  height: 136px;
+  border: 2px solid color-mix(in srgb, var(--color-text) 35%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-nav-bg) 70%, transparent);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.arena__stick--move {
+  left: var(--space-5);
+}
+
+.arena__stick--aim {
+  right: var(--space-5);
+  border-color: color-mix(in srgb, var(--color-neon-cyan) 55%, transparent);
+}
+
+.arena__knob {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
+.arena__stick--aim .arena__knob {
+  background: color-mix(in srgb, var(--color-neon-cyan) 75%, transparent);
+}
+
+.arena__touch-buttons {
+  position: absolute;
+  right: var(--space-5);
+  bottom: calc(136px + var(--space-8));
+  display: grid;
+  gap: var(--space-3);
+  justify-items: end;
+  pointer-events: auto;
+}
+
+.arena__touch-btn {
+  width: 64px;
+  height: 64px;
+  border: 2px solid color-mix(in srgb, var(--color-neon-pink) 60%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-nav-bg) 75%, transparent);
+  color: var(--color-text);
+  font: var(--font-caption);
+  text-transform: uppercase;
+  touch-action: none;
+}
+
+.arena__touch-btn--dash {
+  border-color: color-mix(in srgb, var(--color-neon-cyan) 60%, transparent);
+}
+
+/* The ready check: a card over the lobby. */
+.arena__found {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: var(--gutter);
+  background: color-mix(in srgb, var(--color-bg) 75%, transparent);
+}
+
+.arena__found-card {
+  display: grid;
+  gap: var(--space-3);
+  width: min(420px, 100%);
+  padding: var(--space-6);
+  border: 1px solid color-mix(in srgb, var(--color-neon-cyan) 55%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-1);
+  box-shadow: 0 0 var(--space-8) color-mix(in srgb, var(--color-neon-cyan) 30%, transparent);
+}
+
+.arena__found-title {
+  font: var(--font-display-md);
+  text-transform: uppercase;
+}
+
+.arena__found-players {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.arena__found-players li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--font-label);
+}
+
+.arena__found-players img {
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--champ);
+  border-radius: 50%;
+}
+
+.arena__found-clock {
+  margin: 0;
+  color: var(--color-gold);
+  font: var(--font-score);
+  font-variant-numeric: tabular-nums;
+}
+
+.arena__found-bar {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-text) var(--tint-subtle), transparent);
+  overflow: hidden;
+}
+
+.arena__found-bar::after {
+  content: '';
+  display: block;
+  height: 100%;
+  transform: scaleX(var(--left, 1));
+  transform-origin: left;
+  background: var(--color-neon-cyan);
+}
+
 /* The end: a card over the stage. */
 .arena__end {
   position: absolute;
