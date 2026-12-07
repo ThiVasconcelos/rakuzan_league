@@ -64,6 +64,16 @@ func (r *Room) setDummy(o DummyOpts) {
 		r.sim.SetChampion(DummyID, o.Champion)
 	}
 	o.Champion = r.dummy
+	// Another map: the training starts over on it, the same two in it.
+	if m := MapNamed(o.Map); m != nil && m.Name != r.sim.Map.Name && len(r.players) > 0 {
+		sim := NewOn(m, []int64{r.players[0].ID, DummyID})
+		sim.SetChampion(r.players[0].ID, r.players[0].Champion)
+		sim.SetChampion(DummyID, r.dummy)
+		sim.Training = true
+		r.sim = sim
+		changed = true
+	}
+	o.Map = r.sim.Map.Name
 	r.sim.Dummy = o
 	r.mu.Unlock()
 	if changed {
@@ -190,8 +200,14 @@ func (r *Room) startMsg(watching bool) StartMsg {
 	if r.training {
 		r.mu.Lock()
 		d := r.sim.Dummy
+		d.Map = r.sim.Map.Name
 		r.mu.Unlock()
 		msg.Dummy = &d
+		for _, mp := range Maps {
+			if mp.Name != Maps[3].Name { // the temple is its own room
+				msg.Maps = append(msg.Maps, mp.Name)
+			}
+		}
 	}
 	return msg
 }

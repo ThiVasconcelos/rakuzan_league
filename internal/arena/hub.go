@@ -138,10 +138,11 @@ func NewHub(ctx context.Context, bank Bank, rules bets.ArenaRules, maxRooms int,
 	h := &Hub{bank: bank, money: money, maxRooms: maxRooms, log: log, now: time.Now, ranking: []bets.ArenaRank{},
 		clients: map[*Client]struct{}{}, queues: map[int][]*Client{}, rooms: map[int]*Room{}, ctx: ctx, AcceptTime: AcceptTime,
 		PickMap: func(size int) *Map {
+			pool := PairMaps
 			if size >= 3 {
-				return &Maps[2]
+				pool = GroupMaps
 			}
-			return &Maps[rand.IntN(2)]
+			return &Maps[pool[rand.IntN(len(pool))]]
 		}}
 	// The temple is always there (the user, 2026-12-07: "ela fica lá
 	// sempre"): room 0, outside the ARENA_ROOMS count.

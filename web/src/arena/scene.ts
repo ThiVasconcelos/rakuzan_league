@@ -109,9 +109,32 @@ export class ArenaScene {
     const pit = start.map.startsWith('Po')
     const docks = start.map.startsWith('Cais')
     const temple = start.map.startsWith('Templo') // the Wuju Temple: warm stone, gold light
-    this.scene.background = new THREE.Color(pit ? '#0a0612' : docks ? '#06090f' : temple ? '#100b06' : '#0b0e0a')
-    this.scene.add(new THREE.HemisphereLight(pit ? '#b58cff' : docks ? '#8fb8d8' : temple ? '#ffd27a' : '#9fc2ff', pit ? '#1a0f2a' : docks ? '#14202c' : temple ? '#2c1d0e' : '#2a3a1a', 0.9))
-    const sun = new THREE.DirectionalLight(pit ? '#d9b8ff' : docks ? '#ffd9a0' : temple ? '#ffe3a8' : '#ffe6b0', 1.6)
+    const colosseum = start.map.startsWith('Coliseu') // Noxus: sand, bronze, spike pits
+    const forge = start.map.startsWith('Forja') // Ornn: basalt islands on lava
+    const bilge = start.map.startsWith('Águas') // Bilgewater: wet stone in a river, spectral lanterns
+    const oasis = start.map.startsWith('Oásis') // Shurima: sand, a moat, pools, obelisks
+    const cave = start.map.startsWith('Gruta') // the tide cave: grey rock, a turquoise pool
+    // The light per map: sky colour, ground colour, sun.
+    const light = pit
+      ? ['#0a0612', '#b58cff', '#1a0f2a', '#d9b8ff']
+      : docks
+        ? ['#06090f', '#8fb8d8', '#14202c', '#ffd9a0']
+        : temple
+          ? ['#100b06', '#ffd27a', '#2c1d0e', '#ffe3a8']
+          : colosseum
+            ? ['#120c06', '#ffd9a0', '#3a2410', '#ffe0b0']
+            : forge
+              ? ['#0c0503', '#ffa070', '#3a1a10', '#ffc090']
+              : bilge
+                ? ['#06101a', '#9fd8ff', '#10202a', '#ffe0b0']
+                : oasis
+                  ? ['#140c04', '#ffe0a0', '#3a2a10', '#fff0c0']
+                  : cave
+                    ? ['#05080a', '#c8d0d0', '#1a1c1e', '#e8f0f0']
+                    : ['#0b0e0a', '#9fc2ff', '#2a3a1a', '#ffe6b0']
+    this.scene.background = new THREE.Color(light[0])
+    this.scene.add(new THREE.HemisphereLight(light[1], light[2], 0.9))
+    const sun = new THREE.DirectionalLight(light[3], 1.6)
     sun.position.set(6, 14, 8)
     this.scene.add(sun)
 
@@ -120,8 +143,26 @@ export class ArenaScene {
       map: canvasTexture(
         64,
         (ctx, rand) => {
-          ctx.fillStyle = pit ? '#2a1f3a' : docks ? '#5a4631' : temple ? '#5c4a30' : '#3b3431'
+          // The new maps' grounds: a base colour, two speckles and a rare
+          // accent fleck (blood on the sand, embers in the basalt).
+          const ground: Record<string, [string, string, string, string]> = {
+            colosseum: ['#b08a5a', '#c49a68', '#8e6c44', '#a8341f'],
+            forge: ['#4a3c36', '#5a4a42', '#33281f', '#ff7a2a'],
+            bilge: ['#5a5f5c', '#6e7470', '#454a48', '#3f8a7a'],
+            oasis: ['#c89a5a', '#d8aa6a', '#a07a44', '#e8c88a'],
+            cave: ['#3e3a38', '#4c4744', '#302c2a', '#6a8a84'],
+          }
+          const which = colosseum ? 'colosseum' : forge ? 'forge' : bilge ? 'bilge' : oasis ? 'oasis' : cave ? 'cave' : null
+          ctx.fillStyle = which ? ground[which][0] : pit ? '#2a1f3a' : docks ? '#5a4631' : temple ? '#5c4a30' : '#3b3431'
           ctx.fillRect(0, 0, 64, 64)
+          if (which) {
+            const [, a, b, fleck] = ground[which]
+            for (let i = 0; i < 1100; i++) {
+              ctx.fillStyle = rand() < 0.02 ? fleck : rand() < 0.5 ? a : b
+              ctx.fillRect(Math.floor(rand() * 64), Math.floor(rand() * 64), 1, 1)
+            }
+            return
+          }
           if (docks) {
             // Quay planks: long boards with dark seams.
             for (let y = 0; y < 64; y += 8) {
@@ -140,7 +181,7 @@ export class ArenaScene {
       ),
     })
     this.scene.add(place(box(width, 0.2, height, floor), 0, -0.1, 0))
-    if (!pit && !docks) {
+    if (!pit && !docks && !colosseum && !forge && !bilge && !oasis && !cave) {
       // The alley's worn path, a cross of planks.
       // Its top sits under the puppets' floor rings and shadows (0.015 and
       // 0.02), which it used to cover (the user, 2026-12-07).
@@ -150,7 +191,25 @@ export class ArenaScene {
     }
 
     // Walls: low stone, so the camera sees over them.
-    const stone = new THREE.MeshLambertMaterial({ color: pit ? '#4a3a66' : docks ? '#4c3a2a' : temple ? '#a08a5a' : '#7a7074' })
+    const stone = new THREE.MeshLambertMaterial({
+      color: pit
+        ? '#4a3a66'
+        : docks
+          ? '#4c3a2a'
+          : temple
+            ? '#a08a5a'
+            : colosseum
+              ? '#7a5a3a'
+              : forge
+                ? '#6a5248'
+                : bilge
+                  ? '#3e4a4a'
+                  : oasis
+                    ? '#8a6a40'
+                    : cave
+                      ? '#3a3e40'
+                      : '#7a7074',
+    })
     const wallH = 0.7
     this.scene.add(place(box(width + 0.6, wallH, 0.3, stone), 0, wallH / 2, -height / 2 - 0.15))
     this.scene.add(place(box(width + 0.6, wallH, 0.3, stone), 0, wallH / 2, height / 2 + 0.15))
@@ -169,6 +228,36 @@ export class ArenaScene {
         for (const y of [0.3, h - 0.3]) this.scene.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.08, 10), new THREE.MeshLambertMaterial({ color: '#2b2622' })), p.X, y, -p.Y))
         continue
       }
+      if (bilge && Math.abs(p.X) > 10) {
+        // A palm on the bank: a bent trunk and a crown of fronds.
+        this.scene.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 1.8, 6), new THREE.MeshLambertMaterial({ color: '#6a4a2a' })), p.X, 0.9, -p.Y))
+        this.scene.add(place(new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.5, 6), new THREE.MeshLambertMaterial({ color: '#2e6a3a' })), p.X, 1.9, -p.Y))
+        continue
+      }
+      if (bilge) {
+        // A spectral lantern: a stone post with the Isles' green flame.
+        this.scene.add(place(box(0.5, 0.9, 0.5, new THREE.MeshLambertMaterial({ color: '#4a5250' })), p.X, 0.45, -p.Y))
+        this.scene.add(place(box(0.34, 0.34, 0.34, glow('#5ff0c8', 1.4)), p.X, 1.1, -p.Y))
+        const ghost = new THREE.PointLight('#5ff0c8', 1.1, 6)
+        ghost.position.set(p.X, 1.3, -p.Y)
+        this.scene.add(ghost)
+        continue
+      }
+      if (oasis && p.W === p.H) {
+        // An obelisk: tall sandstone with a gold flame on top.
+        this.scene.add(place(box(0.7, 1.9, 0.7, new THREE.MeshLambertMaterial({ color: '#d8b878' })), p.X, 0.95, -p.Y))
+        this.scene.add(place(box(0.36, 0.3, 0.36, glow('#ffc94a', 1.4)), p.X, 2.05, -p.Y))
+        continue
+      }
+      if (forge && p.W === 1.2 && p.H === 1.2) {
+        // A brazier: a dark basalt bowl with fire on top and its light.
+        this.scene.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.9, 8), new THREE.MeshLambertMaterial({ color: '#4a3a34' })), p.X, 0.45, -p.Y))
+        this.scene.add(place(new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.7, 6), glow('#ff8a2a', 1.6)), p.X, 1.25, -p.Y))
+        const fire = new THREE.PointLight('#ff7a2a', 1.4, 7)
+        fire.position.set(p.X, 1.5, -p.Y)
+        this.scene.add(fire)
+        continue
+      }
       if (post) {
         // A lantern post: a dark pole with a warm light on top.
         this.scene.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, h, 6), new THREE.MeshLambertMaterial({ color: '#2b2622' })), p.X, h / 2, -p.Y))
@@ -180,20 +269,58 @@ export class ArenaScene {
       }
       const material = block.clone()
       material.transparent = true
-      const mesh = place(box(p.W, h, p.H, material), p.X, h / 2, -p.Y) as THREE.Mesh
+      // The colosseum: square blocks are bronze-capped pillars, the rest rubble.
+      const rubble = colosseum && p.W !== p.H
+      if (colosseum) material.color.set(rubble ? '#9a8a74' : '#5a4632')
+      if (forge) material.color.set('#5a4a44') // the anvil
+      if (oasis) material.color.set('#b89a6a') // the statues
+      if (cave) material.color.set('#6a6e70') // the boulders
+      const tall = colosseum ? (rubble ? 0.7 : 1.6) : forge ? 0.8 : oasis ? 1.4 : cave ? 1.0 : h
+      const mesh = place(box(p.W, tall, p.H, material), p.X, tall / 2, -p.Y) as THREE.Mesh
       this.scene.add(mesh)
-      this.blocks.push({ mesh, material, X: p.X, Y: p.Y, W: p.W, H: p.H, h })
-      this.scene.add(place(box(p.W * 0.6, 0.1, p.H * 0.6, glow(pit ? '#b58cff' : '#c9a15a', pit ? 1.4 : 0.6)), p.X, h + 0.05, -p.Y))
+      this.blocks.push({ mesh, material, X: p.X, Y: p.Y, W: p.W, H: p.H, h: tall })
+      if (!rubble && !cave) this.scene.add(place(box(p.W * 0.6, 0.1, p.H * 0.6, glow(pit ? '#b58cff' : forge ? '#ff7a2a' : '#c9a15a', pit ? 1.4 : forge ? 1.2 : 0.6)), p.X, tall + 0.05, -p.Y))
     }
 
     // Holes: the floor is gone — a faint rim glows at the edge; at the
     // docks the holes are the river, dark water with a lit foam line.
-    const dark = new THREE.MeshBasicMaterial({ color: docks ? '#0e1c2c' : '#05030a' })
+    // The colosseum's pits bristle with spikes; the forge's are lava, bright
+    // and crusted, its rim glowing hot.
+    const dark = forge
+      ? glow('#e0441a', 1.3)
+      : new THREE.MeshBasicMaterial({ color: docks ? '#0e1c2c' : bilge ? '#1c4d72' : colosseum ? '#140c08' : oasis ? '#0e3a4a' : cave ? '#2fa8a0' : '#05030a' })
+    const rim =
+      docks || bilge
+        ? glow('#3f7fb0', 0.6)
+        : colosseum
+          ? glow('#8a5a2a', 0.5)
+          : forge
+            ? glow('#ffb347', 1.1)
+            : oasis
+              ? glow('#4fc3d0', 0.6)
+              : cave
+                ? glow('#7fe0d0', 0.6)
+                : glow('#7a4fd1', 0.9)
+    const spike = new THREE.MeshLambertMaterial({ color: '#8a8a90' })
+    const crust = new THREE.MeshBasicMaterial({ color: '#5a1a08' })
     for (const h of holes ?? []) {
       this.scene.add(place(box(h.W, 0.3, h.H, dark), h.X, -0.05, -h.Y))
-      this.scene.add(place(box(h.W + 0.16, 0.02, h.H + 0.16, glow(docks ? '#3f7fb0' : '#7a4fd1', docks ? 0.6 : 0.9)), h.X, 0.012, -h.Y))
-      if (docks) this.scene.add(place(box(h.W - 0.4, 0.02, 0.3, glow('#9fd8ff', 0.5)), h.X, -0.02, -h.Y))
+      this.scene.add(place(box(h.W + 0.16, 0.02, h.H + 0.16, rim), h.X, 0.012, -h.Y))
+      if (docks || bilge) this.scene.add(place(box(h.W - 0.4, 0.02, 0.3, glow('#9fd8ff', 0.5)), h.X, -0.02, -h.Y))
+      if (colosseum)
+        for (const dx of [-0.45, 0, 0.45])
+          for (const dy of [-0.45, 0, 0.45]) this.scene.add(place(new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.35, 4), spike), h.X + dx, 0.12, -(h.Y + dy)))
+      if (forge)
+        // Dark crust plates drifting on the lava.
+        for (let i = 0; i < Math.round(h.W * h.H); i++) {
+          const cx = h.X + (((i * 0.618) % 1) - 0.5) * (h.W - 0.6)
+          const cy = h.Y + (((i * 0.382 + 0.27) % 1) - 0.5) * (h.H - 0.6)
+          this.scene.add(place(box(0.35, 0.02, 0.25, crust), cx, 0.105, -cy))
+        }
     }
+    // The tide cave's boat, left in the pool.
+    if (cave) this.scene.add(place(box(1.1, 0.18, 0.4, new THREE.MeshLambertMaterial({ color: '#8a5a30' })), -2.5, 0.16, 0.6))
+
     // Bridges: plank decks on posts, a hand rail each side.
     const plank = new THREE.MeshLambertMaterial({ color: '#8a6a44' })
     for (const b of start.bridges ?? []) {

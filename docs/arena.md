@@ -118,7 +118,10 @@ and pulls its boomerang back meanwhile; with `special` it uses its
 champion's Q every 5 s (`DummySpecialEvery`). The trainee picks **the
 dummy's champion** there and **their own** (`hello` with the new
 champion mid-training applies it); either change re-sends `start`, so
-the puppets are rebuilt with the new icons. No clock, no stake, no prize; whoever dies — the dummy or
+the puppets are rebuilt with the new icons. **The map** is picked there
+too (the user, 2026-12-07: "deixa escolher o mapa no modo treino"; `dummy`
+with `map`, a name from `start.maps` — every map but the temple): the
+training starts over on it. No clock, no stake, no prize; whoever dies — the dummy or
 the player — is back at their spawn 2 s later (`RespawnTime`), holding.
 Nobody can watch a training room and it is not listed in the lobby, but
 it counts toward `ARENA_ROOMS`. The player may **queue from training**
@@ -174,12 +177,16 @@ unlimited as in training; the dead are back at a spawn after
   as key → action rows.
 - **The maps** (the user, 2026-12-07: "melhora o primeiro mapa, se der
   coloca 2, se inspira no universo do LoL e do Rakuzan"; `arena.Maps`,
-  a pair gets one of the two small ones at random, three or four the
-  docks, the first for training):
+  a pair gets one of `PairMaps` at random — the alley, the pit, the
+  colosseum, the tidewater shrine, the tide cave — three or four one of
+  `GroupMaps` — the docks, the forge, the oasis; the first for training
+  unless the trainee picks another; five maps added 2026-12-07 from the
+  user's references, "onde cair mata", drawn in the game's own pixel
+  style):
   - **Beco do Kraken** — the alley behind the tavern, 20 × 12 m: cobbles
     with a cross of planks, four crates at the corners of the cross and
-    two long tables across the lanes; spawns at the ends (±9) and the
-    sides (±5).
+    two long tables across the lanes; spawns at the ends (±9) and
+    beside the tables (±3.5, ±4.8).
   - **Poço do Vel'Koz** — 22 × 12 m of void-purple stone: the four
     corners are gone (3 × 3 m holes), a 2.2 × 2.4 m chasm opens in the
     middle (a dash clears it), two shards to hide behind; spawns at ±8 and ±4.6.
@@ -192,6 +199,23 @@ unlimited as in training; the dead are back at a spawn after
     two lantern posts facing the bridges (a warm light each); spawns at
     the four corners. `Map.Bridges` tells the clients where the planks
     are; the river is holes like the pit's.
+  - **Coliseu de Noxus** — 24 × 14 m of sand: bronze pillars at the
+    corners and the cross's ends, two bowed rubble walls facing the
+    middle, two rubble heaps, **four spike pits** around the centre.
+  - **Forja do Ornn** — 28 × 16 m, for groups: four basalt islands on a
+    **cross of lava**, a rock crossing on each arm, the anvil's platform
+    where they meet, a brazier (fire and light) on each island; spawns
+    at the corners.
+  - **Águas de Sentina** — 26 × 16 m, Bilgewater: a **river** fills the
+    middle; a stone platform in it with a **well** at its heart and a
+    spectral green lantern at each corner; two plank bridges from the
+    banks (`Map.Bridges`); palms on the banks, where the spawns are.
+  - **Oásis de Shurima** — 28 × 18 m, for groups: sand, a dais in a
+    **ring of water** crossed by a bridge on each side, **four pools**,
+    four sandstone obelisks, two statues by the walls.
+  - **Gruta das Marés** — 24 × 16 m: grey rock round a **turquoise
+    pool**, an outlet to the right wall and one to the bottom, a plank
+    bridge over each, boulders on the ledges, a boat in the pool.
   - **Holes** ("mapas que desse para cair em alguns cantos ou ser
     empurrado"): a player whose centre crosses a hole falls (event
     `fall`); shoved there within 0.6 s of a punch, the puncher gets the

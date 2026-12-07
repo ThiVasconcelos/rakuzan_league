@@ -334,6 +334,7 @@ function Arena() {
       )}
       {start.training && !start.watching && (
         <TrainingPanel
+          maps={start.maps ?? []}
           dummy={start.dummy ?? { throws: false, special: false, champion: 'Teemo' }}
           champion={champion}
           onDummy={(d) => send(ws.current, { type: 'dummy', dummy: d })}
@@ -370,7 +371,19 @@ const TEMPLE_SEATS = 10 // arena.OpenRoomSize
 // soltar ult e boomerang", "escolher qual personagem, tanto quem tá
 // treinando quanto o boneco"): the trainee's icon, the dummy's icon, and
 // whether the dummy throws and uses its Q.
-function TrainingPanel({ dummy, champion, onDummy, onChampion }: { dummy: DummyOpts; champion: string; onDummy: (d: DummyOpts) => void; onChampion: (c: string) => void }) {
+function TrainingPanel({
+  maps,
+  dummy,
+  champion,
+  onDummy,
+  onChampion,
+}: {
+  maps: string[]
+  dummy: DummyOpts
+  champion: string
+  onDummy: (d: DummyOpts) => void
+  onChampion: (c: string) => void
+}) {
   const { t } = useTranslation('arena')
   const [open, setOpen] = useState(false)
   const picker = (value: string, onPick: (c: string) => void, label: string) => (
@@ -389,6 +402,18 @@ function TrainingPanel({ dummy, champion, onDummy, onChampion }: { dummy: DummyO
       </button>
       {open && (
         <div className="arena__training-body">
+          {maps.length > 0 && (
+            <label className="field">
+              <span className="arena__training-label">{t('training.map')}</span>
+              <select className="input" value={dummy.map ?? ''} onChange={(e) => onDummy({ ...dummy, map: e.target.value })}>
+                {maps.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <p className="arena__training-label">{t('training.me')}</p>
           {picker(champion, onChampion, t('training.me'))}
           <p className="arena__training-label">{t('training.dummy')}</p>

@@ -111,6 +111,7 @@ type StartMsg struct {
 	Training bool       `json:"training"`        // one player and the dummy; no clock, no prize
 	Open     bool       `json:"open,omitempty"`  // the temple: no clock, no prize, the dead come back
 	Dummy    *DummyOpts `json:"dummy,omitempty"` // training: what the dummy does now
+	Maps     []string   `json:"maps,omitempty"`  // training: the maps to pick from
 	Map      string     `json:"map"`             // the map's name (docs/arena.md, The maps)
 	Width    float64    `json:"width"`
 	Height   float64    `json:"height"`

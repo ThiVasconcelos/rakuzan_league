@@ -631,3 +631,28 @@ func TestHubTemple(t *testing.T) {
 		t.Errorf("the temple holds %d, want 9 after B left for the match", n)
 	}
 }
+
+// TestTrainingMap: the trainee picks the training ground's map; the room
+// starts over on it with both in it, and an unknown name changes nothing.
+func TestTrainingMap(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	h := NewHub(ctx, &fakeMoney{}, rules, 10, slog.New(slog.DiscardHandler))
+	c := h.Connect(Seat{ID: 1, Nickname: "A"})
+	if err := h.Train(c); err != nil {
+		t.Fatal(err)
+	}
+	read(t, c, "start", time.Second)
+	h.Handle(c, ClientMsg{Type: "dummy", Dummy: &DummyOpts{Map: "Forja do Ornn"}})
+	s := read(t, c, "start", time.Second)
+	if s["map"] != "Forja do Ornn" || len(s["players"].([]any)) != 2 || len(s["maps"].([]any)) != len(Maps)-1 {
+		t.Errorf("start after the pick = map %v, players %v, maps %v", s["map"], s["players"], s["maps"])
+	}
+	h.Handle(c, ClientMsg{Type: "dummy", Dummy: &DummyOpts{Map: "Nowhere"}})
+	h.mu.Lock()
+	name := c.room.sim.Map.Name
+	h.mu.Unlock()
+	if name != "Forja do Ornn" {
+		t.Errorf("an unknown map moved the training to %s", name)
+	}
+}

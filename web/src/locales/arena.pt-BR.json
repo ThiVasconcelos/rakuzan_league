@@ -215,10 +215,11 @@
     "clock": "TEMPLO WUJU"
   },
   "training": {
-    "panel": "Boneco e ícones",
+    "panel": "Mapa, boneco e ícones",
     "me": "Seu ícone",
     "dummy": "Ícone do boneco",
     "throws": "O boneco arremessa o bumerangue",
-    "special": "O boneco usa o Q"
+    "special": "O boneco usa o Q",
+    "map": "Mapa do treino"
   }
 }

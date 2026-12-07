@@ -27,6 +27,7 @@ export interface DummyOpts {
   throws: boolean
   special: boolean
   champion: string
+  map?: string // the training ground's map by name
 }
 
 export interface SeatsMsg {
@@ -93,6 +94,7 @@ export interface StartMsg {
   training: boolean // one player and the dummy; no clock, no prize
   open?: boolean // the temple: no clock, no prize, the dead come back
   dummy?: DummyOpts // training: what the dummy does now
+  maps?: string[] // training: the maps to pick from
   map: string // the map's name (docs/arena.md, The maps)
   width: number
   height: number

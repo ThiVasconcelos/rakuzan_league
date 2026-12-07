@@ -215,10 +215,11 @@
     "clock": "WUJU TEMPLE"
   },
   "training": {
-    "panel": "Dummy and icons",
+    "panel": "Map, dummy and icons",
     "me": "Your icon",
     "dummy": "The dummy's icon",
     "throws": "The dummy throws its boomerang",
-    "special": "The dummy uses its Q"
+    "special": "The dummy uses its Q",
+    "map": "Training map"
   }
 }

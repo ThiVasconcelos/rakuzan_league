@@ -923,3 +923,34 @@ func TestGarenNoDash(t *testing.T) {
 		t.Errorf("a dash went through the spin: dash %.2f, cooldown %.2f", a.dash, a.cooldown)
 	}
 }
+
+// TestMapsSpawnClear: on every map each spawn is inside the walls and
+// clear of the pillars and the holes, and the picker's pools name real
+// maps that seat their party.
+func TestMapsSpawnClear(t *testing.T) {
+	for _, m := range Maps {
+		for i, sp := range m.Spawns {
+			if math.Abs(sp[0]) > m.Width/2-PlayerRadius || math.Abs(sp[1]) > m.Height/2-PlayerRadius {
+				t.Errorf("%s spawn %d %v is outside the walls", m.Name, i, sp)
+			}
+			if m.InHole(sp[0], sp[1]) {
+				t.Errorf("%s spawn %d %v is in a hole", m.Name, i, sp)
+			}
+			for _, p := range m.Pillars {
+				if math.Abs(sp[0]-p.X) < p.W/2+PlayerRadius && math.Abs(sp[1]-p.Y) < p.H/2+PlayerRadius {
+					t.Errorf("%s spawn %d %v touches the pillar %v", m.Name, i, sp, p)
+				}
+			}
+		}
+	}
+	for _, i := range append(append([]int{}, PairMaps...), GroupMaps...) {
+		if i >= len(Maps) || len(Maps[i].Spawns) < 2 {
+			t.Errorf("pool index %d is not a playable map", i)
+		}
+	}
+	for _, i := range GroupMaps {
+		if len(Maps[i].Spawns) < 4 {
+			t.Errorf("%s seats %d, a group needs 4", Maps[i].Name, len(Maps[i].Spawns))
+		}
+	}
+}

@@ -90,7 +90,7 @@ var Maps = []Map{
 			{-5, 2.6, 1.2, 1.2}, {5, 2.6, 1.2, 1.2}, {-5, -2.6, 1.2, 1.2}, {5, -2.6, 1.2, 1.2},
 			{0, 4.6, 3, 0.8}, {0, -4.6, 3, 0.8},
 		},
-		Spawns: [][2]float64{{-9, 0}, {9, 0}, {0, -5}, {0, 5}},
+		Spawns: [][2]float64{{-9, 0}, {9, 0}, {-3.5, -4.8}, {3.5, 4.8}}, // the side spawns sat inside the tables until 2026-12-07
 	},
 	{
 		// Vel'Koz's pit: the corners are gone, a chasm opens in the middle,
@@ -133,17 +133,122 @@ var Maps = []Map{
 		},
 		Spawns: [][2]float64{{-14, 0}, {14, 0}, {-14, 7}, {14, -7}, {-14, -7}, {14, 7}, {0, 7.5}, {0, -7.5}, {-7, -7.5}, {7, 7.5}},
 	},
+	{
+		// Noxus's colosseum (the user, 2026-12-07: "faça outros mapas, onde
+		// cair mata", after a gladiator arena): sand, four bronze pillars at
+		// the corners and four at the ends of the cross, two bowed rubble
+		// walls facing the middle, two rubble heaps, and four spike pits
+		// (holes) around the centre.
+		Name: "Coliseu de Noxus", Width: 24, Height: 14,
+		Pillars: []Pillar{
+			{-8.5, 4.8, 1.2, 1.2}, {8.5, 4.8, 1.2, 1.2}, {-8.5, -4.8, 1.2, 1.2}, {8.5, -4.8, 1.2, 1.2}, // corner pillars
+			{0, 5.2, 1, 1}, {0, -5.2, 1, 1}, {-7.5, 0, 1, 1}, {7.5, 0, 1, 1}, // the cross's pillars
+			{0, 3, 2, 0.9}, {0, -3, 2, 0.9}, // rubble heaps
+			{-2.9, 1.4, 0.8, 1.1}, {-2.5, 0, 0.8, 1.3}, {-2.9, -1.4, 0.8, 1.1}, // the bowed walls
+			{2.9, 1.4, 0.8, 1.1}, {2.5, 0, 0.8, 1.3}, {2.9, -1.4, 0.8, 1.1},
+		},
+		Holes:  []Pillar{{-4.4, 3, 1.8, 1.8}, {4.4, 3, 1.8, 1.8}, {-4.4, -3, 1.8, 1.8}, {4.4, -3, 1.8, 1.8}}, // the spike pits
+		Spawns: [][2]float64{{-10.5, 0}, {10.5, 0}, {-10.5, 5.5}, {10.5, -5.5}},
+	},
+	{
+		// Ornn's forge (the same day, after a lava arena): four basalt
+		// islands on a cross of lava, a rock crossing on each arm and the
+		// anvil's platform where the arms meet; a brazier on each island.
+		Name: "Forja do Ornn", Width: 28, Height: 16,
+		Pillars: []Pillar{
+			{-7, 4.5, 1.2, 1.2}, {7, 4.5, 1.2, 1.2}, {-7, -4.5, 1.2, 1.2}, {7, -4.5, 1.2, 1.2}, // braziers
+			{0, 0, 1.2, 0.8}, // the anvil
+		},
+		Holes: []Pillar{
+			{-11.5, 0, 5, 2.4}, {-3.75, 0, 4.5, 2.4}, {3.75, 0, 4.5, 2.4}, {11.5, 0, 5, 2.4}, // the lava across
+			{0, -6.75, 2.4, 2.5}, {0, -2.25, 2.4, 1.5}, {0, 2.25, 2.4, 1.5}, {0, 6.75, 2.4, 2.5}, // and along
+		},
+		Spawns: [][2]float64{{-12, -5.5}, {12, 5.5}, {-12, 5.5}, {12, -5.5}},
+	},
+	{
+		// Bilgewater's tidewater shrine (the user, 2026-12-07: "a da água,
+		// coloca na temática de Águas de Sentina"): a river across the
+		// arena, a stone platform in it with a well at its heart and a
+		// spectral lantern at each corner, two plank bridges from the
+		// banks, palms on the banks. The water is holes, as at the docks.
+		Name: "Águas de Sentina", Width: 26, Height: 16,
+		Pillars: []Pillar{
+			{-3.8, 3.4, 0.8, 0.8}, {3.8, 3.4, 0.8, 0.8}, {-3.8, -3.4, 0.8, 0.8}, {3.8, -3.4, 0.8, 0.8}, // lanterns
+			{-11.8, 6.5, 0.8, 0.8}, {11.8, 6.5, 0.8, 0.8}, {-11.8, -6.5, 0.8, 0.8}, {11.8, -6.5, 0.8, 0.8}, // palms
+		},
+		Holes: []Pillar{
+			{-7.5, 4.6, 4, 6.8}, {-7.5, -4.6, 4, 6.8}, {7.5, 4.6, 4, 6.8}, {7.5, -4.6, 4, 6.8}, // the river beside the platform
+			{0, 6.5, 11, 3}, {0, -6.5, 11, 3}, // and above and below it
+			{0, 0, 1.4, 1.4}, // the well
+		},
+		Spawns: [][2]float64{{-11, 0}, {11, 0}, {-11, -4}, {11, 4}},
+	},
+	{
+		// Shurima's oasis (after an arena with a moat): sand, a round dais
+		// in a ring of water crossed by a bridge on each side, four pools,
+		// four sandstone obelisks, two statues by the walls.
+		Name: "Oásis de Shurima", Width: 28, Height: 18,
+		Pillars: []Pillar{
+			{-6.2, 5.2, 0.9, 0.9}, {6.2, 5.2, 0.9, 0.9}, {-6.2, -5.2, 0.9, 0.9}, {6.2, -5.2, 0.9, 0.9}, // obelisks
+			{0, 8, 1.6, 0.8}, {0, -8, 1.6, 0.8}, // statues
+		},
+		Holes: []Pillar{
+			{0, 4, 9.2, 1.6}, {0, -4, 9.2, 1.6}, // the moat, above and below the dais
+			{-4.6, 2, 1.6, 2.4}, {-4.6, -2, 1.6, 2.4}, {4.6, 2, 1.6, 2.4}, {4.6, -2, 1.6, 2.4}, // and beside it, the bridges between
+			{-8.5, 6.2, 3.2, 3.6}, {8.5, 6.2, 3.2, 3.6}, {-8.5, -6.2, 3.2, 3.6}, {8.5, -6.2, 3.2, 3.6}, // the pools
+		},
+		Spawns: [][2]float64{{-12, 0}, {12, 0}, {-12, 6.5}, {12, -6.5}},
+	},
+	{
+		// The tide cave (the fifth new map of 2026-12-07, after a sea cave):
+		// grey rock round a turquoise pool, one outlet running to the right
+		// wall and one to the bottom, a plank bridge over each, boulders on
+		// the ledges and a boat left in the pool.
+		Name: "Gruta das Marés", Width: 24, Height: 16,
+		Pillars: []Pillar{
+			{-9, 5, 1.2, 1.2}, {-8, -5, 1.4, 1}, {8, -5, 1.2, 1.2}, {0, 6.5, 1.6, 0.8}, // boulders
+		},
+		Holes: []Pillar{
+			{-1, 0.5, 10, 6}, {4.5, 2.5, 3, 3}, // the pool
+			{7.25, 2.5, 2.5, 1.6}, {11, 2.5, 2, 1.6}, // the outlet to the right, a bridge between
+			{2.8, -4, 1.6, 3}, {2.8, -7.25, 1.6, 1.5}, // the outlet to the bottom, a bridge between
+		},
+		Spawns: [][2]float64{{-10, 0}, {10, -3}, {-10, -6}, {10, 5.5}},
+	},
 }
+
+// MapNamed is the map of that name, or nil.
+func MapNamed(name string) *Map {
+	for i := range Maps {
+		if Maps[i].Name == name {
+			return &Maps[i]
+		}
+	}
+	return nil
+}
+
+// The map indexes the picker draws from (hub.go): pairs, and three or four.
+var (
+	PairMaps  = []int{0, 1, 4, 6, 8} // the alley, the pit, the colosseum, the tidewater shrine, the tide cave
+	GroupMaps = []int{2, 5, 7}       // the docks, the forge, the oasis
+)
 
 // OpenRoomSize is how many may train in the temple at once.
 const OpenRoomSize = 10
 
 // Bridges of a map's river (the floor between its water), for the clients.
 func (m *Map) Bridges() []Pillar {
-	if m.Name != "Cais de Sentina" {
-		return nil
+	switch m.Name {
+	case "Cais de Sentina":
+		return []Pillar{{-6.5, 0, 0.5, 2.8}, {6.5, 0, 0.5, 2.8}}
+	case "Águas de Sentina": // decks 4 × 2 m over the river's gaps
+		return []Pillar{{-7.5, 0, 2.8, 1.6}, {7.5, 0, 2.8, 1.6}}
+	case "Oásis de Shurima": // across the moat's gaps
+		return []Pillar{{-4.6, 0, 0.4, 1.2}, {4.6, 0, 0.4, 1.2}}
+	case "Gruta das Marés": // planks over the outlets' gaps
+		return []Pillar{{9.25, 2.5, 0.3, 1.2}, {2.8, -6, 0.4, 0.6}}
 	}
-	return []Pillar{{-6.5, 0, 0.5, 2.8}, {6.5, 0, 0.5, 2.8}}
+	return nil
 }
 
 // Pillars and Spawns of the first map, for the tests and the dummy.
@@ -303,6 +408,9 @@ type DummyOpts struct {
 	Throws   bool   `json:"throws"`   // throws its boomerang at the player every DummyThrowEvery
 	Special  bool   `json:"special"`  // uses its champion's special every DummySpecialEvery
 	Champion string `json:"champion"` // the champion it plays (its icon and special)
+	// Map is the training ground's map by name (the user, 2026-12-07:
+	// "deixa escolher o mapa no modo treino"); "" keeps the current one.
+	Map string `json:"map"`
 }
 
 const (
