@@ -420,8 +420,8 @@ func TestAdminAllowlist(t *testing.T) {
 	h.discord.user = map[string]any{"id": otherID, "username": "other", "global_name": "Other", "avatar": nil}
 	player := h.signIn()
 
-	if _, body := h.me(admin); !jsonEqual(body["roles"], []any{"admin"}) {
-		t.Errorf("admin roles = %v, want [admin]", body["roles"])
+	if _, body := h.me(admin); !jsonEqual(body["roles"], []any{"admin", "root"}) {
+		t.Errorf("admin roles = %v, want [admin root] (the allowlist)", body["roles"])
 	}
 	if _, body := h.me(player); !jsonEqual(body["roles"], []any{}) {
 		t.Errorf("player roles = %v, want []", body["roles"])

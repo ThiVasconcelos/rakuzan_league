@@ -183,6 +183,17 @@ func (s *server) requireUser(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// requireRoot is requireUser for the root admins only (ADMIN_DISCORD_IDS).
+func (s *server) requireRoot(next http.HandlerFunc) http.HandlerFunc {
+	return s.requireUser(func(w http.ResponseWriter, r *http.Request) {
+		if u, _ := auth.UserFrom(r.Context()); !u.Has(auth.RoleRoot) {
+			writeError(w, http.StatusForbidden, codeForbidden)
+			return
+		}
+		next(w, r)
+	})
+}
+
 // requireAdmin is requireUser for admins only.
 func (s *server) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
 	return s.requireUser(func(w http.ResponseWriter, r *http.Request) {

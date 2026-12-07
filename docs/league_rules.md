@@ -278,7 +278,9 @@ docs/players.md). Only the Nota: no axes, no radar. `PUT|DELETE
 audit `player.grade.set|remove`; `player_grades` (migration 0025).
 
 **Krakens by hand** (the user, 2026-12-06: "o admin pode dar Krakens… e
-remover, punição por mau comportamento"): an admin gives or takes Krakens
+remover, punição por mau comportamento"; then "apenas pitbull pode"): a
+**root admin** (`ADMIN_DISCORD_IDS`, role `root` in `GET /api/me`; a
+granted admin cannot) gives or takes Krakens
 from any participant from the same row, with a reason that goes to the
 activity log (`player.krakens`: amount, reason, the balance after). A
 take never goes below zero. The ledger row is a `refund` up or a `fine`

@@ -378,7 +378,7 @@ func TestAdminGrants(t *testing.T) {
 	isAdmin := func(session *http.Cookie) bool {
 		_, me := h.me(session)
 		roles, _ := me["roles"].([]any)
-		return len(roles) == 1 && roles[0] == "admin"
+		return len(roles) >= 1 && roles[0] == "admin" // a root admin carries "root" too
 	}
 	tests := []struct {
 		name    string

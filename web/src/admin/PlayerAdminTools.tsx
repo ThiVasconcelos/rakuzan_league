@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useMe } from '../auth/useMe'
 import { formatNumber } from '../format'
 import { useAction } from './action'
 import { admin, type RosterPlayer } from './api'
@@ -16,6 +17,9 @@ export function PlayerAdminTools({ player, onSaved }: { player: RosterPlayer; on
   const n = (value: number) => formatNumber(value, i18n.language)
   const id = useId()
   const [action, run] = useAction()
+  const [me] = useMe()
+  // Krakens by hand are the root admins' alone (docs/league_rules.md).
+  const root = me.status === 'signedIn' && me.me.roles.includes('root')
   const [grade, setGrade] = useState(player.grade === null ? '' : String(player.grade))
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
@@ -90,6 +94,7 @@ export function PlayerAdminTools({ player, onSaved }: { player: RosterPlayer; on
         </div>
       </form>
 
+      {root && (
       <form
         className="player-tools__block"
         aria-label={t('tools.krakens')}
@@ -131,6 +136,7 @@ export function PlayerAdminTools({ player, onSaved }: { player: RosterPlayer; on
           </button>
         </div>
       </form>
+      )}
       <ActionStatus action={action} />
     </div>
   )

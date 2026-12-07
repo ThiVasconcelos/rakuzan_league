@@ -2,7 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react'
 
 // Shape of GET /api/me — mirrors internal/api/auth.go.
 
-export type Role = 'admin'
+export type Role = 'admin' | 'root' // root: from ADMIN_DISCORD_IDS, the league's owner
 
 export interface Me {
   user: { id: number; discordId: string; name: string; avatarUrl: string }

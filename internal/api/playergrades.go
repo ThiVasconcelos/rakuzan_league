@@ -15,7 +15,7 @@ import (
 func (s *server) playerGradeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/admin/players/{id}/grade", s.requireAdmin(s.adminSetPlayerGrade))
 	mux.HandleFunc("DELETE /api/admin/players/{id}/grade", s.requireAdmin(s.adminRemovePlayerGrade))
-	mux.HandleFunc("PUT /api/admin/players/{id}/krakens", s.requireAdmin(s.adminAdjustKrakens))
+	mux.HandleFunc("PUT /api/admin/players/{id}/krakens", s.requireRoot(s.adminAdjustKrakens)) // the root admins only
 }
 
 // adminSetPlayerGrade sets the provisional grade, {"grade": 72} (55–99).
@@ -52,7 +52,8 @@ func (s *server) adminRemovePlayerGrade(w http.ResponseWriter, r *http.Request) 
 }
 
 // adminAdjustKrakens gives or takes Krakens, {"amount": -50, "reason":
-// "…"}: 200 {"balance"} after; 400 invalid_amount, 403 not_participant.
+// "…"}: 200 {"balance"} after; 400 invalid_amount, 409 not_participant.
+// Root admins only (the user, 2026-12-06: "apenas pitbull pode").
 func (s *server) adminAdjustKrakens(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id", codeInvalidPlayerID)
 	if !ok {

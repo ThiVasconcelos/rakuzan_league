@@ -73,6 +73,9 @@ func (s *Service) User(ctx context.Context, token string, now time.Time) (User, 
 	if granted || s.root(u.DiscordID) {
 		u.Roles = append(u.Roles, RoleAdmin)
 	}
+	if s.root(u.DiscordID) {
+		u.Roles = append(u.Roles, RoleRoot)
+	}
 	return u, nil
 }
 

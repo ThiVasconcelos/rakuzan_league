@@ -126,7 +126,7 @@ func TestSessions(t *testing.T) {
 		wantErr     error
 	}{
 		{name: "player", token: "player", at: now, wantID: 1, wantRoles: []Role{}},
-		{name: "admin from the allowlist", token: "admin", at: now, wantID: 2, wantRoles: []Role{RoleAdmin}},
+		{name: "admin from the allowlist", token: "admin", at: now, wantID: 2, wantRoles: []Role{RoleAdmin, RoleRoot}},
 		{name: "admin granted in the app", token: "granted", at: now, wantID: 3, wantRoles: []Role{RoleAdmin}},
 		{name: "last second", token: "player", at: now.Add(SessionTTL - time.Second), wantID: 1, wantRoles: []Role{}},
 		{name: "expired", token: "player", at: now.Add(SessionTTL), wantErr: ErrNoSession},

@@ -21,7 +21,12 @@ const SessionTTL = 30 * 24 * time.Hour
 // Role grants more than a signed-in user has.
 type Role string
 
-const RoleAdmin Role = "admin"
+const (
+	RoleAdmin Role = "admin"
+	// RoleRoot is an admin from ADMIN_DISCORD_IDS: the league's owner,
+	// the only one who moves Krakens by hand (docs/league_rules.md).
+	RoleRoot Role = "root"
+)
 
 // User is a signed-in Discord account.
 type User struct {
