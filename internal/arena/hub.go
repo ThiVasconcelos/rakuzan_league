@@ -729,9 +729,17 @@ func (h *Hub) ended(room *Room, winner int64, draw bool) {
 			h.refreshBalance(p)
 		}
 	}
+	// The end goes only to those still in this room: one who moved on (a
+	// training stopped by their real match) must not hear it after the
+	// match's start (the user, 2026-12-07: "fico no treino enquanto dou
+	// queue, quando aceito nasço travado").
 	h.mu.Lock()
 	delete(h.rooms, room.id)
+	var told []*Client
 	for _, p := range room.players {
+		if p.room == room || p.room == nil {
+			told = append(told, p)
+		}
 		if p.room == room {
 			p.room = nil
 		}
@@ -739,15 +747,13 @@ func (h *Hub) ended(room *Room, winner int64, draw bool) {
 	for w := range room.watchers {
 		if w.room == room {
 			w.room = nil
+			told = append(told, w)
 		}
 	}
 	h.mu.Unlock()
 	end := EndMsg{Type: "end", Room: room.id, Winner: winner, Won: won, Draw: draw, Training: room.training}
-	for _, p := range room.players {
-		p.Send(end)
-	}
-	for w := range room.watchers {
-		w.Send(end)
+	for _, c := range told {
+		c.Send(end)
 	}
 	h.broadcastLobby()
 }

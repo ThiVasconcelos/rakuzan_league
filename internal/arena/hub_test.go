@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -662,5 +664,88 @@ func TestTrainingMap(t *testing.T) {
 	h.mu.Unlock()
 	if name != "Forja do Ornn" {
 		t.Errorf("an unknown map moved the training to %s", name)
+	}
+}
+
+// TestHubTrainAcceptMoves: training while queued, the match is found and
+// accepted; in the real match the player's inputs move them (the user,
+// 2026-12-07: "fico no treino enquanto dou queue, quando aceito nasço
+// travado"). The messages' order is logged for the client's sake.
+func TestHubTrainAcceptMoves(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	h := NewHub(ctx, &fakeMoney{}, rules, 10, slog.New(slog.DiscardHandler))
+	h.AcceptTime = 2 * time.Second
+	h.PickMap = func(int) *Map { return &Maps[0] }
+	a, b := h.Connect(Seat{ID: 1, Nickname: "A"}), h.Connect(Seat{ID: 2, Nickname: "B"})
+	if err := h.Train(a); err != nil {
+		t.Fatal(err)
+	}
+	read(t, a, "start", time.Second)
+	_ = h.Queue(a, 2, false, false)
+	_ = h.Queue(b, 2, false, false)
+	read(t, a, "found", time.Second)
+	h.Handle(a, ClientMsg{Type: "accept"})
+	h.Handle(b, ClientMsg{Type: "accept"})
+	// Everything A gets from here, in order, until the real start.
+	var order []string
+	var start map[string]any
+	deadline := time.After(2 * time.Second)
+	for start == nil {
+		select {
+		case raw := <-a.Out():
+			var m map[string]any
+			_ = json.Unmarshal(raw, &m)
+			kind, _ := m["type"].(string)
+			if kind != "state" {
+				order = append(order, fmt.Sprintf("%s(training=%v room=%v)", kind, m["training"], m["room"]))
+			}
+			if kind == "start" && m["training"] != true {
+				start = m
+			}
+		case <-deadline:
+			t.Fatalf("no real start; got %v", order)
+		}
+	}
+	// What follows the start: a training "end" after it would send the
+	// page back to the lobby, leaving the player stuck.
+	after := time.After(300 * time.Millisecond)
+	for done := false; !done; {
+		select {
+		case raw := <-a.Out():
+			var m map[string]any
+			_ = json.Unmarshal(raw, &m)
+			if kind, _ := m["type"].(string); kind != "state" {
+				order = append(order, fmt.Sprintf("%s(training=%v room=%v)", kind, m["training"], m["room"]))
+			}
+		case <-after:
+			done = true
+		}
+	}
+	for _, o := range order[1:] {
+		if strings.HasPrefix(o, "end(") {
+			t.Errorf("an end reached A after the real start: %v", order)
+		}
+	}
+	h.mu.Lock()
+	room := a.room
+	h.mu.Unlock()
+	if room == nil || room.training {
+		t.Fatalf("A's room after the start: %v", room)
+	}
+	room.mu.Lock()
+	x0 := room.sim.player(1).X
+	room.mu.Unlock()
+	for i := 1; i <= 30; i++ {
+		h.Handle(a, ClientMsg{Type: "input", Seq: 100000 + i, Move: [2]float64{0, 1}})
+		time.Sleep(time.Second / 30)
+	}
+	room.mu.Lock()
+	p := room.sim.player(1)
+	moved := p.Y != 0 || p.X != x0
+	y := p.Y
+	room.mu.Unlock()
+	if !moved {
+		t.Errorf("A does not move in the real match: y %.2f", y)
 	}
 }

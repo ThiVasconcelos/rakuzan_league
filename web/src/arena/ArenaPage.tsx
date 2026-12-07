@@ -189,9 +189,18 @@ function Arena() {
             if (m.events) setFeed((f) => [...m.events!.map((e) => line(e)).filter(Boolean), ...f].slice(0, 4))
             break
           case 'end':
-            // A training room's end shows nothing: the lobby, or the real
-            // match's start that follows at once.
-            setScreen((s) => (s.kind === 'match' && !m.training ? { kind: 'end', start: s.start, end: m, lobby: s.lobby } : s.kind === 'match' && m.training && lobbyRef.current ? { kind: 'lobby', lobby: lobbyRef.current } : s))
+            // An end for another room than the one shown (a training's,
+            // late, after the real match's start) changes nothing. A
+            // training room's end shows nothing: the lobby.
+            setScreen((s) =>
+              s.kind !== 'match' || s.start.room !== m.room
+                ? s
+                : !m.training
+                  ? { kind: 'end', start: s.start, end: m, lobby: s.lobby }
+                  : lobbyRef.current
+                    ? { kind: 'lobby', lobby: lobbyRef.current }
+                    : s,
+            )
             break
           case 'error':
             if (m.code === 'replaced') {
