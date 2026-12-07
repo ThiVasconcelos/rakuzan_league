@@ -56,7 +56,10 @@
     },
     "training": "TREINO",
     "dummy": "Boneco",
-    "trainingQueued": "Você está na fila: a partida abre sozinha quando ela encher."
+    "trainingQueued": "Você está na fila: a partida abre sozinha quando ela encher.",
+    "holding": "Bumerangue na mão",
+    "thrown": "Bumerangue fora",
+    "thrownHint": "Bumerangue fora — clique para puxar"
   },
   "errors": {
     "arena_full": "Todas as salas estão cheias. Tente daqui a pouco.",

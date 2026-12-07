@@ -545,6 +545,11 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
                   {p.klepto && <img className="arena__klepto-mark" src={KLEPTO_ICON} alt="Kleptomancy" />}
                 </span>
                 <span className="arena__score-kills">{ps && !ps.alive ? t('match.dead') : t('match.kills', { n: n(ps?.kills ?? 0) })}</span>
+                {ps?.alive && (
+                  <span className="arena__score-boom" data-held={ps.holding || undefined} role="img" aria-label={ps.holding ? t('match.holding') : t('match.thrown')}>
+                    ✦
+                  </span>
+                )}
               </li>
             )
           })}
@@ -558,6 +563,11 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
         )}
         {start.watching && <p className="arena__watching">{t('match.watching', { id: start.room })}</p>}
         {me && !me.alive && <p className="arena__watching">{t('match.dead')}</p>}
+        {me?.alive && (
+          <p className="arena__boom-state" data-held={me.holding || undefined}>
+            {me.holding ? t('match.holding') : t('match.thrownHint')}
+          </p>
+        )}
       </div>
     </div>
   )

@@ -56,7 +56,10 @@
     },
     "training": "TRAINING",
     "dummy": "Dummy",
-    "trainingQueued": "You are in the queue: the match opens by itself when it fills."
+    "trainingQueued": "You are in the queue: the match opens by itself when it fills.",
+    "holding": "Boomerang in hand",
+    "thrown": "Boomerang out",
+    "thrownHint": "Boomerang out — click to recall"
   },
   "errors": {
     "arena_full": "Every room is full. Try again in a bit.",

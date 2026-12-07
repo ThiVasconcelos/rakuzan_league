@@ -45,6 +45,7 @@ interface Puppet {
   ring: THREE.Mesh
   shadow: THREE.Mesh
   slash: THREE.Mesh
+  held: THREE.Mesh // the boomerang in hand, shown only while holding
   color: THREE.Color
 }
 
@@ -173,7 +174,7 @@ export class ArenaScene {
     const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: roundIcon(seat.champion, color), transparent: true }))
     icon.scale.setScalar(1.1)
     icon.position.y = 0.9
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 20), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }))
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 20), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true }))
     ring.rotation.x = -Math.PI / 2
     ring.position.y = 0.02
     const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.38, 16), new THREE.MeshBasicMaterial({ color: '#0b0e0a', transparent: true, opacity: 0.5 }))
@@ -183,9 +184,15 @@ export class ArenaScene {
     slash.rotation.x = -Math.PI / 2
     slash.position.y = 0.05
     slash.visible = false
-    group.add(icon, ring, shadow, slash)
+    // The boomerang in hand: a small cross at the hip, on the aim side,
+    // so a glance tells who can throw (the user, 2026-12-07: "tô sentindo
+    // falta de saber se o boomerang tá com o player").
+    const held = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.12), new THREE.MeshBasicMaterial({ color }))
+    held.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.45), new THREE.MeshBasicMaterial({ color })))
+    held.position.set(0.55, 0.55, 0)
+    group.add(icon, ring, shadow, slash, held)
     this.scene.add(group)
-    return { group, icon, ring, shadow, slash, color }
+    return { group, icon, ring, shadow, slash, held, color }
   }
 
   private makeBoom(color: THREE.Color): Boom {
@@ -249,6 +256,10 @@ export class ArenaScene {
       puppet.group.visible = p.alive
       puppet.icon.material.opacity = p.dashing ? 0.45 : 1
       puppet.ring.scale.setScalar(p.holding ? 1 : 0.8)
+      ;(puppet.ring.material as THREE.MeshBasicMaterial).opacity = p.holding ? 1 : 0.45
+      puppet.held.visible = p.holding
+      puppet.held.position.set(Math.cos(p.dir) * 0.55, 0.55, -Math.sin(p.dir) * 0.55)
+      if (this.motion) puppet.held.rotation.y = now / 400
       puppet.slash.visible = p.slash
       puppet.slash.rotation.z = p.dir - Math.PI * 0.45
       if (this.motion && p.alive) puppet.icon.position.y = 0.9 + Math.sin(now / 180 + p.id) * 0.03

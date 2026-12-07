@@ -85,6 +85,11 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   Two who cut at once both block. Empty-handed it is a **punch** ("um
   soquinho que joga pra longe"): anyone within 1 m is shoved 2.5 m away,
   alive; it guards nothing.
+- Whether the boomerang is in hand is always visible (the user,
+  2026-12-07): the puppet carries a small boomerang at the hip on the aim
+  side only while holding, its floor ring dims otherwise; each score row
+  has a marker (full in the player's colour in hand, dim while out), and
+  the player's own HUD line says "Bumerangue fora — clique para puxar".
 - The boomerang flies 2.2 s out and comes back on its own, bouncing off
   walls and pillars; it hits anyone but its owner, out or back; the owner
   catches it on touch once it is coming back. One hit eliminates. A

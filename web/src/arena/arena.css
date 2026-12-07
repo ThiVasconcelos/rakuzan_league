@@ -265,6 +265,35 @@
   font: var(--font-caption);
 }
 
+/* The boomerang marker on a score row: full in the player's colour in
+   hand, hollow and dim while it flies. */
+.arena__score-boom {
+  color: var(--color-text-muted);
+  opacity: 0.4;
+  font: var(--font-caption);
+}
+
+.arena__score-boom[data-held] {
+  color: var(--champ);
+  opacity: 1;
+}
+
+/* The player's own line: whether the boomerang is in hand. */
+.arena__boom-state {
+  justify-self: center;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-nav-bg);
+  color: var(--color-warning);
+  font: var(--font-caption);
+  letter-spacing: 0.04em;
+}
+
+.arena__boom-state[data-held] {
+  color: var(--color-text-muted);
+}
+
 .arena__feed {
   justify-self: center;
   display: grid;
