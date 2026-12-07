@@ -229,7 +229,7 @@ func serve(ctx context.Context, cfg config.Config, conn *sql.DB, logger *slog.Lo
 	}
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           api.New(conn, logger, cfg.Auth, client, cfg.RankedSince, tourney, hub, rtc),
+		Handler:           api.New(conn, logger, cfg.Auth, client, cfg.RankedSince, tourney, hub, rtc, tavern),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

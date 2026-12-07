@@ -50,10 +50,16 @@ type server struct {
 // ClientID; the Riot checks of the account flows and the admin's refresh of
 // a player, which collects ranked games from rankedSince, are on with a
 // client. tourney runs the tournament codes and test games; nil: codes
-// off, test games without matches.
+// off, test games without matches. tavern is the server's bets engine,
+// the one with the odds' strength source: the API must price with it (a
+// second engine here priced every series at 1.90 until 2026-12-07); nil
+// keeps a plain engine, for tests.
 func New(db *sql.DB, log *slog.Logger, signIn auth.Config, client *riot.Client, rankedSince time.Time,
-	tourney *tournament.Service, hub *arena.Hub, rtc *ArenaRTC) http.Handler {
+	tourney *tournament.Service, hub *arena.Hub, rtc *ArenaRTC, tavern *bets.Engine) http.Handler {
 	s := newServer(db, log, signIn)
+	if tavern != nil {
+		s.bets = tavern
+	}
 	s.arena = hub
 	s.rtc = rtc
 	if client != nil {
