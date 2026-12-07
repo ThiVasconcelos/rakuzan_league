@@ -6,9 +6,9 @@ import { DiscordMark } from '../../auth/DiscordMark'
 import { rememberSignInPage, SIGN_IN_URL } from '../../auth/useMe'
 import { Icon } from '../../components/Icon'
 import { formatDateTime, formatNumber } from '../../format'
-import { JOIN_PATH } from '../../routes'
+import { ARENA_PATH, JOIN_PATH } from '../../routes'
 import { useTavernSeat } from '../access'
-import { type ErrorCode, errorOf, type Notification, type Outcome, type Table, type TableState, takeAlms, takeLoan } from './api'
+import { type ErrorCode, errorOf, type Notification, type Outcome, type Table, type TableState, takeAlms } from './api'
 import { type Fixtures, fixturesOf, useFixtureName } from './fixtures'
 import { formatOdds } from './payout'
 import { Leaderboard } from './Leaderboard'
@@ -33,7 +33,7 @@ export interface TableProps {
 }
 
 // The broke's two ways out, each a write of its own.
-const CLAIMS = ['alms', 'loan'] as const
+const CLAIMS = ['alms'] as const
 
 export function BetScreen({ state: table, show, retry, tab }: TableProps & { tab?: Tab }) {
   const { t } = useTranslation(['tavern', 'translation'])
@@ -231,7 +231,7 @@ function Board({ table, season, onTable, initialTab }: { table: Table; season: S
 
       {tab === 'bets' ? (
         <>
-          {wallet.broke && <Broke table={table} write={write} />}
+          {wallet.balance < table.rules.almsBelow && <Broke table={table} write={write} />}
           <section className="bet-screen__section" aria-labelledby="bet-open-title">
             <h3 id="bet-open-title" className="bet-screen__title">
               {t('open.title')}
@@ -292,60 +292,47 @@ function Fines({ notes, fixtures }: { notes: Notification[]; fixtures: Fixtures 
   )
 }
 
-// Zero Krakens: Samira's alms and Vel'Koz's tab, each while it lasts. Shown
-// while broke only; a claim's outcome then shows under the balance.
+// Under Samira's line: her alms every few days, and the way to earn the
+// rest — the arena (the user, 2026-12-07: "quem ficar quebrado vai ter
+// que trabalhar para recuperar na arena"; Vel'Koz's tab is gone). A
+// claim's outcome then shows under the balance.
 function Broke({ table, write }: { table: Table; write: Write }) {
   const { t, i18n } = useTranslation('tavern')
   const n = (value: number) => formatNumber(value, i18n.language)
-  const { rules } = table
-  // The server says whether alms are left this week (a stage has always
-  // started by then: bets open with it).
-  const help = [
-    {
-      key: CLAIMS[0],
-      ready: table.almsReady,
-      body: t('broke.alms.body', { count: rules.almsPerRound, n: n(rules.almsPerRound) }),
-      take: () => write.run('alms', takeAlms, () => t('broke.alms.done', { count: rules.almsPerRound, n: n(rules.almsPerRound) })),
-    },
-    // Vel'Koz lends nothing for now (the user, 2026-12-06: "os Soberanos
-    // não vão dar nada a ninguém por enquanto"); the engine still can.
-    {
-      key: CLAIMS[1],
-      ready: false,
-      body: t('broke.loan.body', {
-        count: rules.loansPerSeason,
-        n: n(rules.loansPerSeason),
-        amount: n(rules.loanAmount),
-        repayment: n(rules.loanRepayment),
-      }),
-      take: () => write.run('loan', takeLoan, () => t('broke.loan.done', { count: rules.loanAmount, n: n(rules.loanAmount) })),
-    },
-  ] as const
+  const { rules, wallet } = table
+  const alms = { count: rules.almsAmount, n: n(rules.almsAmount), below: n(rules.almsBelow), days: n(rules.almsEveryDays) }
   return (
     <section className="bet-broke" aria-labelledby="bet-broke-title">
       <h3 id="bet-broke-title" className="bet-screen__title">
-        {t('broke.title')}
+        {wallet.broke ? t('broke.title') : t('broke.titlePoor')}
       </h3>
-      <p className="bet-screen__aside">{t('broke.lead')}</p>
+      <p className="bet-screen__aside">{t('broke.lead', { below: n(rules.almsBelow) })}</p>
       <ul className="bet-broke__list">
-        {help.map((h) => (
-          <li key={h.key} className="bet-broke__item">
-            <div>
-              <p className="bet-broke__name">{t(`broke.${h.key}.title`)}</p>
-              <p className="bet-screen__aside">{h.ready ? h.body : t(`broke.${h.key}.used`)}</p>
-            </div>
-            <button
-              className="btn btn--primary btn--sm"
-              type="button"
-              disabled={!h.ready || write.busy !== null}
-              aria-busy={write.busy === h.key || undefined}
-              onClick={h.take}
-            >
-              {t(`broke.${h.key}.take`)}
-            </button>
-            <WriteStatus write={write} name={h.key} />
-          </li>
-        ))}
+        <li className="bet-broke__item">
+          <div>
+            <p className="bet-broke__name">{t('broke.arena.title')}</p>
+            <p className="bet-screen__aside">{t('broke.arena.body', { n: n(rules.arena.prize) })}</p>
+          </div>
+          <Link className="btn btn--primary btn--sm" to={ARENA_PATH}>
+            {t('broke.arena.go')}
+          </Link>
+        </li>
+        <li className="bet-broke__item">
+          <div>
+            <p className="bet-broke__name">{t('broke.alms.title')}</p>
+            <p className="bet-screen__aside">{table.almsReady ? t('broke.alms.body', alms) : t('broke.alms.used', { days: alms.days })}</p>
+          </div>
+          <button
+            className="btn btn--ghost btn--sm"
+            type="button"
+            disabled={!table.almsReady || write.busy !== null}
+            aria-busy={write.busy === 'alms' || undefined}
+            onClick={() => write.run('alms', takeAlms, () => t('broke.alms.done', alms))}
+          >
+            {t('broke.alms.take')}
+          </button>
+          <WriteStatus write={write} name="alms" />
+        </li>
       </ul>
     </section>
   )

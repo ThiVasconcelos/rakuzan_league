@@ -27,6 +27,9 @@ export function SystemWindow({ open, onClose, tab, note, skip, state, show, retr
   const { t, i18n } = useTranslation(['tavern', 'translation'])
   const n = (value: number) => formatNumber(value, i18n.language)
   const money = state.status === 'ready' ? state.table.rules.arena : ARENA_FALLBACK
+  // Under the line, the call changes: go work (the user, 2026-12-07:
+  // "quem ficar quebrado vai ter que trabalhar para recuperar na arena").
+  const poor = state.status === 'ready' && state.table.wallet.balance < state.table.rules.arenaCtaBelow
   const promoId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
@@ -60,20 +63,20 @@ export function SystemWindow({ open, onClose, tab, note, skip, state, show, retr
             <i key={i} style={{ '--i': i } as React.CSSProperties} />
           ))}
         </div>
-        <span className="chip chip--accent arena-promo__new">{t('arena.new')}</span>
+        <span className={`chip ${poor ? 'chip--warning' : 'chip--accent'} arena-promo__new`}>{poor ? t('arena.workChip') : t('arena.new')}</span>
         <h3 id={promoId} className="arena-promo__title">
-          {t('arena.title')} <span className="arena-promo__shout">{t('arena.shout')}</span>
+          {t('arena.title')} <span className="arena-promo__shout">{poor ? t('arena.workShout') : t('arena.shout')}</span>
         </h3>
         <p className="arena-promo__prize">
           <strong>{t('arena.prize', { n: n(money.prize) })}</strong> {t('arena.perWin')}
         </p>
-        <p className="arena-promo__pitch">{t('arena.pitch')}</p>
+        <p className="arena-promo__pitch">{poor ? t('arena.workPitch') : t('arena.pitch')}</p>
         <p className="arena-promo__klepto">
           <img src={KLEPTO_ICON} alt="" loading="lazy" />
           {t('arena.klepto', { stake: n(money.kleptoStake), prize: n(money.kleptoPrize) })}
         </p>
         <Link className="btn btn--primary arena-promo__cta" to={ARENA_PATH}>
-          {t('arena.play')}
+          {poor ? t('arena.work') : t('arena.play')}
           <Icon name="chevron-right" />
         </Link>
       </section>

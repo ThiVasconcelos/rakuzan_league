@@ -9,17 +9,26 @@ import (
 // Rules holds every tunable value of the tavern. docs/tavern.md marks most
 // of them as proposed.
 type Rules struct {
-	StartingBalance int64       `json:"startingBalance"` // granted once per season
-	MinStakePercent int64       `json:"minStakePercent"` // of the balance, rounded up
-	MinStake        int64       `json:"minStake"`        // floor of the minimum stake
-	AlmsPerRound    int64       `json:"almsPerRound"`    // Samira's alms, once a week while broke
-	LoanAmount      int64       `json:"loanAmount"`      // what Vel'Koz lends
-	LoanRepayment   int64       `json:"loanRepayment"`   // what Vel'Koz takes back from the next payouts
-	LoansPerSeason  int         `json:"loansPerSeason"`
-	Slot            SlotRules   `json:"slot"`   // the slot machine
-	Ticket          TicketRules `json:"ticket"` // the lucky tickets
-	Arena           ArenaRules  `json:"arena"`  // Gnar Fu
-	Odds            OddsRules   `json:"odds"`   // the house's odds on the series
+	StartingBalance int64 `json:"startingBalance"` // granted once per season
+	MinStakePercent int64 `json:"minStakePercent"` // of the balance, rounded up
+	MinStake        int64 `json:"minStake"`        // floor of the minimum stake
+	// Samira's alms (the user, 2026-12-07: "todo mundo abaixo de 100
+	// Krakens ganha 25 a cada 3 dias"): AlmsAmount to whoever has less
+	// than AlmsBelow, at most once every AlmsEveryDays.
+	AlmsAmount    int64 `json:"almsAmount"`
+	AlmsBelow     int64 `json:"almsBelow"`
+	AlmsEveryDays int   `json:"almsEveryDays"`
+	// ArenaCTABelow: under this many Krakens the tavern sends the player
+	// to work in the arena (the user, 2026-12-07: "um CTA diferente para
+	// quem tá com menos de 50").
+	ArenaCTABelow  int64       `json:"arenaCtaBelow"`
+	LoanAmount     int64       `json:"loanAmount"`    // what Vel'Koz lends
+	LoanRepayment  int64       `json:"loanRepayment"` // what Vel'Koz takes back from the next payouts
+	LoansPerSeason int         `json:"loansPerSeason"`
+	Slot           SlotRules   `json:"slot"`   // the slot machine
+	Ticket         TicketRules `json:"ticket"` // the lucky tickets
+	Arena          ArenaRules  `json:"arena"`  // Gnar Fu
+	Odds           OddsRules   `json:"odds"`   // the house's odds on the series
 }
 
 // ArenaRules are the arena's money (docs/arena.md): the queue is free.
@@ -39,7 +48,10 @@ func DefaultRules() Rules {
 		StartingBalance: 500,
 		MinStakePercent: 10,
 		MinStake:        10,
-		AlmsPerRound:    20,
+		AlmsAmount:      25,
+		AlmsBelow:       100,
+		AlmsEveryDays:   3,
+		ArenaCTABelow:   50,
 		LoanAmount:      50,
 		LoanRepayment:   75,
 		LoansPerSeason:  1,

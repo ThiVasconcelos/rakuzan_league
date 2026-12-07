@@ -89,10 +89,10 @@ export interface Rules {
   startingBalance: number
   minStakePercent: number
   minStake: number
-  almsPerRound: number
-  loanAmount: number
-  loanRepayment: number
-  loansPerSeason: number
+  almsAmount: number // Samira's alms: to whoever has under almsBelow, every almsEveryDays
+  almsBelow: number
+  almsEveryDays: number
+  arenaCtaBelow: number // under it the tavern sends the player to work in the arena
   slot: SlotRules
   ticket: TicketRules
   arena: { prize: number; kleptoStake: number; kleptoPrize: number } // Gnar Fu's money (docs/arena.md)
@@ -195,7 +195,6 @@ const CODES = [
   'not_broke',
   'no_stage',
   'alms_taken',
-  'loan_limit',
   'slow_down',
   'invalid_coins',
   'sale_closed',
@@ -215,7 +214,6 @@ export { errorOf }
 export const placeBet = (seriesId: number, teamId: number, amount: number) =>
   call<Table>('POST', '/api/tavern/bets', { seriesId, teamId, amount })
 export const takeAlms = () => call<Table>('POST', '/api/tavern/alms')
-export const takeLoan = () => call<Table>('POST', '/api/tavern/loan')
 // Lucky tickets bought: the table, the new numbers in it.
 export const buyTickets = (count: number) => call<Table>('POST', '/api/tavern/tickets', { count })
 // The free ticket, with the number its holder chose.

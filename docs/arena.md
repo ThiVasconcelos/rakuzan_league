@@ -177,9 +177,9 @@ for closing a watch — only the lobby's own Leave leaves the queue); the
   1.2 m, knocks projectiles within reach back, and **guards** while its
   arc shows (0.25 s): a slash landing on a guarding player is blocked
   (event `block`), a boomerang reaching one is deflected the way it came.
-  A slash or a punch comes at most **every 0.4 s** (`SlashCooldown`; the
-  user, 2026-12-07: "era para ter um intervalo", then "0,4 s mesmo"), and
-  only 0.4 s after a dash (`DashSettle`).
+  A slash or a punch comes at most **once a second** (`SlashCooldown`;
+  the user, 2026-12-07: "era para ter um intervalo, tipo 1 s" — 0.4 s was
+  tried and felt wrong), and only 0.4 s after a dash (`DashSettle`).
   Two who cut at once both block. Empty-handed it is a **punch** ("um
   soquinho que joga pra longe"): anyone within 1 m is shoved 2.5 m away,
   alive; it guards nothing.

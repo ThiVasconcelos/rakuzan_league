@@ -57,11 +57,11 @@
       "refuse": "\"Fiado? Não. Os Soberanos não vão dar nada a ninguém por enquanto. Some da minha frente antes que eu te disseque.\""
     },
     "samira": {
-      "1": "\"Zerou? Vem cá, uma vez por semana eu salvo quem se afundou. Vinte Krakens. Não gasta tudo de uma vez — ou gasta, eu não sou sua mãe.\"",
+      "1": "\"Na pindaíba? Vem cá, de três em três dias eu salvo quem está abaixo de cem. Vinte e cinco Krakens. Não gasta tudo de uma vez — ou gasta, eu não sou sua mãe.\"",
       "2": "\"Estilo é apostar tudo e sorrir quando dá errado. Eu dou a esmola, o sorriso é por sua conta.\"",
       "3": "\"A lareira é de graça. O resto aqui, não.\"",
       "notBroke": "\"Esmola? Com Kraken no bolso? Vai apostar, vai.\" Samira nem levanta.",
-      "taken": "\"Já te dei esta semana. Volta segunda. Ou aprende a apostar.\"",
+      "taken": "\"Já te dei. Volta daqui a uns dias. Ou vai suar no Gnar Fu.\"",
       "gave": "\"Toma, {{n}} Krakens. Não gasta tudo de uma vez — ou gasta, eu não sou sua mãe.\""
     },
     "sivir": {
@@ -172,24 +172,21 @@
   },
   "broke": {
     "title": "Quebrado",
-    "lead": "Zero Krakens. O beco tem remédio pra isso — dois, na verdade.",
+    "titlePoor": "Na pindaíba",
+    "lead": "Abaixo de {{below}} Krakens o beco tem dois remédios: suor e esmola.",
+    "arena": {
+      "title": "Trabalhar no Gnar Fu",
+      "body": "Entrar na fila é de graça e cada vitória paga {{n}} Krakens da casa. É o jeito de recuperar.",
+      "go": "Ir trabalhar"
+    },
     "alms": {
       "title": "Esmola da Samira",
-      "body_one": "{{n}} Kraken, uma vez por semana, para quem zerou.",
-      "body_other": "{{n}} Krakens, uma vez por semana, para quem zerou.",
-      "used": "A Samira já te ajudou nesta semana.",
+      "body_one": "{{n}} Kraken a cada {{days}} dias para quem está abaixo de {{below}}.",
+      "body_other": "{{n}} Krakens a cada {{days}} dias para quem está abaixo de {{below}}.",
+      "used": "A Samira já te ajudou. Ela volta a ajudar {{days}} dias depois.",
       "take": "Pedir à Samira",
       "done_one": "A Samira te jogou {{n}} Kraken.",
       "done_other": "A Samira te jogou {{n}} Krakens."
-    },
-    "loan": {
-      "title": "O fiado do Vel'Koz",
-      "body_one": "{{amount}} agora, {{repayment}} de volta dos seus próximos ganhos. Uma vez por temporada.",
-      "body_other": "{{amount}} agora, {{repayment}} de volta dos seus próximos ganhos. Até {{n}} vezes por temporada.",
-      "used": "O Vel'Koz não está emprestando pra ninguém por enquanto.",
-      "take": "Pegar com o Vel'Koz",
-      "done_one": "O Vel'Koz te emprestou {{n}} Kraken. Ele está de olho.",
-      "done_other": "O Vel'Koz te emprestou {{n}} Krakens. Ele está de olho."
     }
   },
   "rich": {
@@ -334,10 +331,9 @@
     "broke": "Sem Krakens, sem aposta.",
     "stake_too_low": "O valor está abaixo do mínimo.",
     "stake_too_high": "Você não tem tudo isso de Krakens.",
-    "not_broke": "Ajuda no beco é só para quem está quebrado.",
+    "not_broke": "A ajuda do beco é só para quem está abaixo da linha.",
     "no_stage": "A Samira dá esmola quando a temporada começar.",
-    "alms_taken": "A Samira já te ajudou nesta semana.",
-    "loan_limit": "O Vel'Koz não te empresta mais nada nesta temporada.",
+    "alms_taken": "A Samira já te ajudou. Ela volta a ajudar uns dias depois.",
     "slow_down": "Calma. Um giro por segundo.",
     "invalid_coins": "Quantidade de fichas inválida.",
     "sale_closed": "A venda de bilhetes está fechada.",
@@ -361,6 +357,10 @@
     "perWin": "por vitória. Entrar na fila é de graça!",
     "pitch": "Uma arena, um bumerangue por cabeça, um acerto elimina. O último em pé leva a grana da casa.",
     "klepto": "Cleptomancia: {{stake}} Krakens na entrada viram {{prize}} se você ganhar.",
-    "play": "Jogar agora"
+    "play": "Jogar agora",
+    "workChip": "Tá duro?",
+    "workShout": "Vai trabalhar!",
+    "workPitch": "Sem Kraken não se aposta. Entrar na fila é de graça: cada vitória paga a casa, e o Rengar e a Cleptomancia pagam mais pra quem tem coragem.",
+    "work": "Ir trabalhar no Gnar Fu"
   }
 }

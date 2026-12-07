@@ -29,7 +29,7 @@ const (
 	KindPotPayout     Kind = "pot_payout"     // the pot shared by the final's winners
 	KindLoan          Kind = "loan"           // Vel'Koz lends
 	KindLoanRepayment Kind = "loan_repayment" // Vel'Koz takes it back from a payout
-	KindAlms          Kind = "alms"           // Samira, once a week while broke
+	KindAlms          Kind = "alms"           // Samira, every few days while poor
 	KindSlotSpin      Kind = "slot_spin"      // the slot machine's cost
 	KindSlotWin       Kind = "slot_win"       // what a spin paid
 	KindSlotLoss      Kind = "slot_loss"      // what a spin took (Garen's tax, Sivir)
@@ -51,7 +51,7 @@ var (
 	ErrStakeTooHigh   = errors.New("bets: stake above the balance")
 	ErrNotBroke       = errors.New("bets: not broke")
 	ErrNoStage        = errors.New("bets: no stage has started")
-	ErrAlmsTaken      = errors.New("bets: alms already taken this week")
+	ErrAlmsTaken      = errors.New("bets: alms taken too recently")
 	ErrLoanLimit      = errors.New("bets: no loans left this season")
 )
 
@@ -163,15 +163,15 @@ func (e *Engine) PlaceBet(ctx context.Context, playerID, seriesID, teamID, stake
 	})
 }
 
-// TakeAlms gives a broke player Samira's alms, once a week (Monday 00:00
-// in the season's time zone; the user, 2026-12-06), once the first stage
+// TakeAlms gives a poor player (under AlmsBelow) Samira's alms, at most
+// once every AlmsEveryDays (the user, 2026-12-07), once the first stage
 // has started.
 func (e *Engine) TakeAlms(ctx context.Context, playerID int64, now time.Time) error {
 	return e.run(ctx, now, func(o *op) error {
 		if o.startedStage() == 0 {
 			return ErrNoStage
 		}
-		if err := o.broke(playerID); err != nil {
+		if err := o.poor(playerID); err != nil {
 			return err
 		}
 		taken, err := o.almsTaken(playerID)
@@ -181,7 +181,7 @@ func (e *Engine) TakeAlms(ctx context.Context, playerID int64, now time.Time) er
 		if taken {
 			return ErrAlmsTaken
 		}
-		_, err = o.add(entry{player: playerID, kind: KindAlms, amount: o.rules.AlmsPerRound})
+		_, err = o.add(entry{player: playerID, kind: KindAlms, amount: o.rules.AlmsAmount})
 		return err
 	})
 }
@@ -233,7 +233,7 @@ func (e *Engine) Notifications(ctx context.Context, playerID int64, now time.Tim
 type Wallet struct {
 	Balance   int64 `json:"balance"`
 	Debt      int64 `json:"debt"`  // owed to Vel'Koz
-	Broke     bool  `json:"broke"` // nothing left: may ask Samira or Vel'Koz
+	Broke     bool  `json:"broke"` // nothing left: off to the arena
 	LoansLeft int   `json:"loansLeft"`
 }
 

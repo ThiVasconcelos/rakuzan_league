@@ -35,7 +35,6 @@ var tavernErrors = []struct {
 	{bets.ErrNotBroke, http.StatusConflict, "not_broke"},
 	{bets.ErrNoStage, http.StatusConflict, "no_stage"},
 	{bets.ErrAlmsTaken, http.StatusConflict, "alms_taken"},
-	{bets.ErrLoanLimit, http.StatusConflict, "loan_limit"},
 	{bets.ErrSlowDown, http.StatusTooManyRequests, "slow_down"},
 	{bets.ErrBadCoins, http.StatusBadRequest, "invalid_coins"},
 	{bets.ErrSaleClosed, http.StatusConflict, "sale_closed"},
@@ -52,7 +51,6 @@ func (s *server) tavernRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/tavern", s.requireParticipant(s.tavernTable))
 	mux.HandleFunc("POST /api/tavern/bets", s.requireParticipant(s.tavernBet))
 	mux.HandleFunc("POST /api/tavern/alms", s.requireParticipant(s.tavernAlms))
-	mux.HandleFunc("POST /api/tavern/loan", s.requireParticipant(s.tavernLoan))
 	mux.HandleFunc("POST /api/tavern/slot", s.requireParticipant(s.tavernSlot))
 	mux.HandleFunc("POST /api/tavern/tickets", s.requireParticipant(s.tavernTickets))
 	mux.HandleFunc("POST /api/tavern/tickets/free", s.requireParticipant(s.tavernFreeTicket))
@@ -122,14 +120,9 @@ func (s *server) tavernBet(w http.ResponseWriter, r *http.Request, playerID int6
 	s.writeTable(w, r, playerID, err)
 }
 
-// tavernAlms takes Samira's alms for a broke player.
+// tavernAlms takes Samira's alms for a poor player.
 func (s *server) tavernAlms(w http.ResponseWriter, r *http.Request, playerID int64) {
 	s.writeTable(w, r, playerID, s.bets.TakeAlms(r.Context(), playerID, s.now()))
-}
-
-// tavernLoan takes Vel'Koz's loan for a broke player.
-func (s *server) tavernLoan(w http.ResponseWriter, r *http.Request, playerID int64) {
-	s.writeTable(w, r, playerID, s.bets.TakeLoan(r.Context(), playerID, s.now()))
 }
 
 // tavernSlot pulls the slot machine's lever once with `{coins}` in (1 to

@@ -101,12 +101,13 @@ Movement is point to point (click or arrow keys), not free WASD.
    and choices inside the bar, no free movement): a "Talk to X" button per
    regular shows one of their lines (random, `talk.<who>.N`) and the model
    hops with a nod; the cat in the alley answers as Neeko would. By the
-   fire, "Pedir esmola à Samira" takes the alms right there when it is
-   the week's turn and the player is broke, else she brushes them off;
-   "Pedir fiado ao Vel'Koz" is a rude refusal — **loans are off for now**
-   (the user, 2026-12-06: "os Soberanos não vão dar nada a ninguém por
-   enquanto"; the window's broke panel says so too, the engine keeps
-   `TakeLoan`); "Sentar com o Garen" walks straight to the table; a **slot machine cabinet** by the right wall (its own stop,
+   fire, "Pedir esmola à Samira" takes the alms right there when the
+   player is under the line and her days have passed, else she brushes
+   them off; "Pedir fiado ao Vel'Koz" is a rude refusal — **loans are
+   abandoned** (the user, 2026-12-07: "Vel'Koz e os Soberanos vai ser
+   abandonado"; the endpoint is gone, the engine keeps `TakeLoan` and the
+   repayment flows for the tests and any old debt); "Sentar com o Garen"
+   walks straight to the table; a **slot machine cabinet** by the right wall (its own stop,
    between the floor and the table) opens it on the Rengarzinho view.
    **Sivir's robbery:** the table is read once when the page loads; if it
    carries fines, then on walking in Sivir steps up to the door, the
@@ -198,12 +199,20 @@ Movement is point to point (click or arrow keys), not free WASD.
 
 ## Broke (0 Krakens)
 
-- **Vel'Koz's tab:** borrow once per season; repaid from the next winnings
-  — 50 now, 75 back (confirmed 2026-12-06).
-- **Samira's alms:** 20 Krakens, **once a week** while at zero (the user,
-  2026-12-06: "vc pode pedir esmola 1x por semana") — a week runs from
-  Monday 00:00 in the season's time zone; before, once per stage. Alms
-  still wait for the first stage to start.
+- **Vel'Koz's tab: abandoned** (the user, 2026-12-07). No loans, no
+  Súplicas. Whoever goes broke **works it back in the arena** (Gnar Fu,
+  docs/arena.md: queuing is free, a win pays the house's prize); the
+  window's Gnar Fu call changes under `ArenaCTABelow` (50) Krakens —
+  "Tá duro? Vai trabalhar!" — and the panel under the balance (shown
+  under `AlmsBelow`) leads with the arena.
+- **Samira's alms:** `AlmsAmount` **25 Krakens every `AlmsEveryDays`
+  (3) days** to whoever has **under `AlmsBelow` (100)** (the user,
+  2026-12-07: "todo mundo abaixo de 100 Krakens ganha 25 a cada 3
+  dias"); claimed, not automatic (Samira gives when asked, by the fire or
+  in the window). Before: 20 once a week at zero. Alms still wait for the
+  first stage to start.
+- **Sivir's fines** stay as they are (the user: "Sivir continua roubando
+  quem esquece de apostar").
 
 ## Slot machine — "o jogo do Rengarzinho"
 
@@ -377,13 +386,12 @@ does; deleting the season removes everything.
   leftover went in: each winning bet of the final gets ⌊pot × stake ÷
   winning pool⌋; the leftover stays. Without winners, the pot carries over
   to the next season's final.
-- **Broke players claim** alms and loans; neither is automatic, since
-  automatic alms would lift a player off zero and lock them out of the
-  loan. Alms: once a week (Monday 00:00 in the season's time zone), once
-  the first stage started; the row takes no stage. Loan: `LoansPerSeason`, credits
-  `LoanAmount`, owes `LoanRepayment`. Every payout and pot payout first
-  repays min(amount, debt); refunds do not. Debt does not outlive the
-  season.
+- **Alms are claimed** (`POST /api/tavern/alms`): under `AlmsBelow`,
+  none in the last `AlmsEveryDays` days (by the ledger's timestamps), once
+  the first stage started; the row takes no stage. Loans are gone from
+  the API; the engine's `TakeLoan` and the repayment flows remain (every
+  payout and pot payout first repays min(amount, debt); refunds do not;
+  debt does not outlive the season) for any debt already on the books.
 - **Corrections.** A series is settled for a winner, its two sides and
   its window close. If any of them changes (a corrected result, a bracket
   that moved, an agreed time recorded late) or the result is removed,
@@ -431,7 +439,6 @@ windows close and fines land on time without visitors.
 | `GET /api/tavern` | 200 the table; marks the notifications it returns seen (reading them is seeing them). Since that changes state, only the site's own fetch reads it: a navigation (a link, a redirect, a typed address) or another site's request gets 403 `cross_origin`, by fetch metadata (`Sec-Fetch-Mode`, `Sec-Fetch-Site`) |
 | `POST /api/tavern/bets` `{seriesId, teamId, amount}` | 200 the table: the bet placed, moved or raised |
 | `POST /api/tavern/alms` | 200 the table: Samira's alms taken |
-| `POST /api/tavern/loan` | 200 the table: Vel'Koz's loan taken |
 | `POST /api/tavern/tickets` `{count}` (1–20) | 200 the table with the new tickets in `tickets.mine`; 409 `sale_closed`, 409 `broke` (not enough Krakens), 400 `invalid_tickets`, 409 `numbers_out` |
 | `GET /api/admin/tavern/tickets` (admin) | 200 `{open, tickets: [{number, playerId, nickname, guaranteed}]}`, by number: the list for the draw |
 | `POST /api/tavern/tickets/free` `{number}` | 200 the table: the free ticket with the number chosen (1000–9999); 409 `no_free_ticket` (never played, the sale never opened, or already picked), 400 `invalid_number`, 409 `number_taken` |
@@ -444,8 +451,9 @@ windows close and fines land on time without visitors.
 
 The table (`bets.Table`):
 
-- `wallet`: `{balance, debt, broke, loansLeft}`; `almsReady`: broke, a
-  stage started and no alms taken this week.
+- `wallet`: `{balance, debt, broke, loansLeft}` (`loansLeft` is a
+  leftover); `almsReady`: under `AlmsBelow`, a stage started and no alms
+  in the last `AlmsEveryDays` days.
 - `slot`: the machine — `{jackpot, freeSpinReady, bonusLeft, bonusCoins,
   spins, net, last}`, `last` the player's latest ten spins (newest first,
   each a `bets.Spin`).
@@ -487,7 +495,7 @@ Errors, on top of the auth ones ([auth.md](auth.md)):
 | 400 | `invalid_body`, `not_a_side`, `own_team` (a player in the series backs their team), `stake_too_low`, `stake_too_high`, `invalid_coins` |
 | 403 | `not_participant` |
 | 404 | `series_not_found`, `season_not_found` |
-| 409 | `window_closed`, `sides_undecided`, `broke` (no bet or paid spin without Krakens), `not_broke` (alms and loans are for the broke), `no_stage` (alms before the first stage), `alms_taken` (once a week), `loan_limit` |
+| 409 | `window_closed`, `sides_undecided`, `broke` (no bet or paid spin without Krakens), `not_broke` (alms are for the ones under `AlmsBelow`), `no_stage` (alms before the first stage), `alms_taken` (every `AlmsEveryDays` days) |
 | 429 | `slow_down` (the slot machine: one spin a second) |
 
 ## Spike results

@@ -180,15 +180,15 @@ function Walk({ onFail, table }: { onFail: () => void; table: TableHandle }) {
     }
   }
 
-  // Samira's alms from the floor: she gives them only when it is the
-  // week's turn and the player is broke; otherwise a brush-off (the user,
-  // 2026-12-06). Vel'Koz lends nothing for now: a rude refusal.
+  // Samira's alms from the floor: she gives them only to a player under
+  // the line, every few days; otherwise a brush-off (the user,
+  // 2026-12-06). Vel'Koz lends nothing: a rude refusal.
   const askSamira = async () => {
     if (busy) return
     world.current?.talk('samira')
     const state = table.state
     if (state.status !== 'ready') return
-    if (!state.table.wallet.broke) {
+    if (state.table.wallet.balance >= state.table.rules.almsBelow) {
       setSaid(t('talk.samira.notBroke'))
       return
     }
@@ -200,7 +200,7 @@ function Walk({ onFail, table }: { onFail: () => void; table: TableHandle }) {
     try {
       const answer = await takeAlms()
       table.show(answer)
-      setSaid(t('talk.samira.gave', { n: formatNumber(state.table.rules.almsPerRound, i18n.language) }))
+      setSaid(t('talk.samira.gave', { n: formatNumber(state.table.rules.almsAmount, i18n.language) }))
     } catch (err) {
       setSaid(t(`errors.${errorOf(err).code}`))
     } finally {

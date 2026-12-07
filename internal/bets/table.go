@@ -9,7 +9,7 @@ import (
 type Table struct {
 	PlayerID int64  `json:"playerId"` // whose table: the screen finds their row among the rich
 	Wallet   Wallet `json:"wallet"`
-	// AlmsReady: Samira would give alms now — broke, a stage started, and
+	// AlmsReady: Samira would give alms now — under AlmsBelow, a stage started, and
 	// none taken this week yet.
 	AlmsReady bool         `json:"almsReady"`
 	Slot      SlotState    `json:"slot"`    // the slot machine
@@ -62,7 +62,7 @@ func (e *Engine) Table(ctx context.Context, playerID int64, now time.Time) (Tabl
 		if t.Wallet, err = o.rules.wallet(o.ctx, o.tx, playerID, o.season.ID); err != nil {
 			return err
 		}
-		if stage := o.startedStage(); t.Wallet.Broke && stage != 0 {
+		if stage := o.startedStage(); t.Wallet.Balance < o.rules.AlmsBelow && stage != 0 {
 			taken, err := o.almsTaken(playerID)
 			if err != nil {
 				return err

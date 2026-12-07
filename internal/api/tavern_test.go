@@ -94,7 +94,6 @@ func TestTavern(t *testing.T) {
 		{"above the balance", http.MethodPost, "/api/tavern/bets", bet(genACC, gen, 301), h.nelly, tuesday,
 			http.StatusBadRequest, code("stake_too_high")},
 		{"alms while rich", http.MethodPost, "/api/tavern/alms", "", h.nelly, tuesday, http.StatusConflict, code("not_broke")},
-		{"loan while rich", http.MethodPost, "/api/tavern/loan", "", h.nelly, tuesday, http.StatusConflict, code("not_broke")},
 		{"bet", http.MethodPost, "/api/tavern/bets", bet(genACC, gen, 100), h.nelly, tuesday, http.StatusOK,
 			func(t *testing.T, body map[string]any) {
 				wallet(200, 0, false, false)(t, body)
@@ -108,15 +107,11 @@ func TestTavern(t *testing.T) {
 			wallet(0, 0, true, true)},
 		{"bet while broke", http.MethodPost, "/api/tavern/bets", bet(mkoiKONO, mkoi, 10), h.nelly, tuesday,
 			http.StatusConflict, code("broke")},
-		{"alms", http.MethodPost, "/api/tavern/alms", "", h.nelly, tuesday, http.StatusOK, wallet(20, 0, false, false)},
-		{"all in again", http.MethodPost, "/api/tavern/bets", bet(mkoiKONO, mkoi, 20), h.nelly, tuesday, http.StatusOK,
+		{"alms", http.MethodPost, "/api/tavern/alms", "", h.nelly, tuesday, http.StatusOK, wallet(25, 0, false, false)},
+		{"all in again", http.MethodPost, "/api/tavern/bets", bet(mkoiKONO, mkoi, 25), h.nelly, tuesday, http.StatusOK,
 			wallet(0, 0, true, false)},
-		{"alms twice a week", http.MethodPost, "/api/tavern/alms", "", h.nelly, tuesday, http.StatusConflict, code("alms_taken")},
-		{"loan", http.MethodPost, "/api/tavern/loan", "", h.nelly, tuesday, http.StatusOK, wallet(50, 75, false, false)},
-		{"raise", http.MethodPost, "/api/tavern/bets", bet(mkoiKONO, mkoi, 70), h.nelly, tuesday, http.StatusOK,
-			wallet(0, 75, true, false)},
-		{"second loan", http.MethodPost, "/api/tavern/loan", "", h.nelly, tuesday, http.StatusConflict, code("loan_limit")},
-		{"window closed", http.MethodPost, "/api/tavern/bets", bet(mkoiKONO, mkoi, 70), h.nelly, saturday,
+		{"alms again too soon", http.MethodPost, "/api/tavern/alms", "", h.nelly, tuesday, http.StatusConflict, code("alms_taken")},
+		{"window closed", http.MethodPost, "/api/tavern/bets", bet(mkoiKONO, mkoi, 25), h.nelly, saturday,
 			http.StatusConflict, code("window_closed")},
 		{"fines", http.MethodGet, "/api/tavern", "", h.other, saturday, http.StatusOK,
 			func(t *testing.T, body map[string]any) {

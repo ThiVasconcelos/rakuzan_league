@@ -57,11 +57,11 @@
       "refuse": "\"A loan? No. The Sovereigns give nothing to anyone for now. Out of my sight before I dissect you.\""
     },
     "samira": {
-      "1": "\"Hit zero? Come here, once a week I save whoever sank. Twenty Krakens. Don't spend it all at once — or do, I'm not your mother.\"",
+      "1": "\"Running low? Come here, every three days I save whoever is under a hundred. Twenty-five Krakens. Don't spend it all at once — or do, I'm not your mother.\"",
       "2": "\"Style is betting it all and smiling when it goes wrong. I hand out the alms, the smile is on you.\"",
       "3": "\"The fire is free. Nothing else here is.\"",
       "notBroke": "\"Alms? With Krakens in your pocket? Go bet.\" Samira doesn't even get up.",
-      "taken": "\"I gave you some this week already. Come back Monday. Or learn to bet.\"",
+      "taken": "\"I gave you some already. Come back in a few days. Or go sweat at Gnar Fu.\"",
       "gave": "\"Here, {{n}} Krakens. Don't spend it all at once — or do, I'm not your mother.\""
     },
     "sivir": {
@@ -172,24 +172,21 @@
   },
   "broke": {
     "title": "Broke",
-    "lead": "Zero Krakens. The alley has a cure for that — two, in fact.",
+    "titlePoor": "Running low",
+    "lead": "Under {{below}} Krakens the alley has two cures: sweat and alms.",
+    "arena": {
+      "title": "Work at Gnar Fu",
+      "body": "Queuing is free and every win pays {{n}} Krakens from the house. That is the way back.",
+      "go": "Go work"
+    },
     "alms": {
       "title": "Samira's alms",
-      "body_one": "{{n}} Kraken, once a week, for whoever hit zero.",
-      "body_other": "{{n}} Krakens, once a week, for whoever hit zero.",
-      "used": "Samira already helped you this week.",
+      "body_one": "{{n}} Kraken every {{days}} days for whoever is under {{below}}.",
+      "body_other": "{{n}} Krakens every {{days}} days for whoever is under {{below}}.",
+      "used": "Samira helped you already. She helps again {{days}} days later.",
       "take": "Ask Samira",
       "done_one": "Samira tossed you {{n}} Kraken.",
       "done_other": "Samira tossed you {{n}} Krakens."
-    },
-    "loan": {
-      "title": "Vel'Koz's tab",
-      "body_one": "{{amount}} now, {{repayment}} back from your next winnings. Once per season.",
-      "body_other": "{{amount}} now, {{repayment}} back from your next winnings. Up to {{n}} times per season.",
-      "used": "Vel'Koz is lending to nobody for now.",
-      "take": "Borrow from Vel'Koz",
-      "done_one": "Vel'Koz lent you {{n}} Kraken. He's watching.",
-      "done_other": "Vel'Koz lent you {{n}} Krakens. He's watching."
     }
   },
   "rich": {
@@ -334,10 +331,9 @@
     "broke": "No Krakens, no bet.",
     "stake_too_low": "The stake is below the minimum.",
     "stake_too_high": "You don't have that many Krakens.",
-    "not_broke": "Help in the alley is for the broke only.",
+    "not_broke": "The alley's help is for the ones under the line.",
     "no_stage": "Samira hands out alms once the season starts.",
-    "alms_taken": "Samira already helped you this week.",
-    "loan_limit": "Vel'Koz won't lend you any more this season.",
+    "alms_taken": "Samira helped you already. She helps again a few days later.",
     "slow_down": "Easy. One spin a second.",
     "invalid_coins": "Invalid number of coins.",
     "sale_closed": "The ticket sale is closed.",
@@ -361,6 +357,10 @@
     "perWin": "per win. Queuing is free!",
     "pitch": "One arena, one boomerang each, one hit eliminates. The last one standing takes the house’s money.",
     "klepto": "Kleptomancy: {{stake}} Krakens at the door become {{prize}} if you win.",
-    "play": "Play now"
+    "play": "Play now",
+    "workChip": "Broke?",
+    "workShout": "Go work!",
+    "workPitch": "No Krakens, no bets. Queuing is free: every win pays from the house, and Rengar and Kleptomancy pay more to the brave.",
+    "work": "Go work at Gnar Fu"
   }
 }

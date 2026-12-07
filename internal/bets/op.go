@@ -573,6 +573,22 @@ func (o *op) broke(player int64) error {
 	return nil
 }
 
+// poor refuses a player with AlmsBelow Krakens or more: Samira's alms are
+// for the ones under it.
+func (o *op) poor(player int64) error {
+	if _, ok := o.participant(player); !ok {
+		return ErrNotParticipant
+	}
+	balance, err := o.balance(player)
+	if err != nil {
+		return err
+	}
+	if balance >= o.rules.AlmsBelow {
+		return ErrNotBroke
+	}
+	return nil
+}
+
 // startedStage is the latest stage that started, 0 before the first: the
 // one Samira's alms count for, so a break counts as the stage before it.
 func (o *op) startedStage() int64 {
@@ -585,12 +601,14 @@ func (o *op) startedStage() int64 {
 	return stage
 }
 
-// almsTaken reports that the player took alms this week already.
+// almsTaken reports that the player took alms within the last
+// AlmsEveryDays.
 func (o *op) almsTaken(player int64) (bool, error) {
 	var taken bool
+	since := o.now.Add(-time.Duration(o.rules.AlmsEveryDays) * 24 * time.Hour).UTC().Format(time.RFC3339)
 	err := o.tx.QueryRowContext(o.ctx,
 		`SELECT EXISTS (SELECT 1 FROM ledger WHERE player_id = ? AND season_id = ? AND kind = ? AND created_at >= ?)`,
-		player, o.season.ID, KindAlms, o.weekStart()).Scan(&taken)
+		player, o.season.ID, KindAlms, since).Scan(&taken)
 	return taken, err
 }
 

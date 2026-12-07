@@ -1048,19 +1048,19 @@ func TestAlms(t *testing.T) {
 	}{
 		{"before the first stage", func() {}, at(2026, time.December, 1, 12), bets.ErrNoStage, 300},
 		{"not broke", func() {}, round1Tue, bets.ErrNotBroke, 300},
-		{"broke", func() { f.bet("Koba", f.series("GEN", "ACC"), "GEN", 300, round1Tue) }, round1Tue, nil, 20},
-		{"broke again in the same stage", func() { f.bet("Koba", f.series("JDG", "MDP"), "JDG", 20, round1Tue) },
+		{"broke", func() { f.bet("Koba", f.series("GEN", "ACC"), "GEN", 300, round1Tue) }, round1Tue, nil, 25},
+		{"broke again the same day", func() { f.bet("Koba", f.series("JDG", "MDP"), "JDG", 25, round1Tue) },
 			round1Tue, bets.ErrAlmsTaken, 0},
-		{"next stage", func() {
+		{"six days later", func() {
 			f.result(f.series("GEN", "ACC"), &league.Result{ScoreA: 0, ScoreB: 2})
 			f.result(f.series("JDG", "MDP"), &league.Result{ScoreA: 0, ScoreB: 2})
-		}, at(2026, time.December, 14, 12), nil, 20},
-		// Sivir takes the 20 when round 2 closes. Alms come once a week, so the
-		// break's week (the user, 2026-12-06) has its own.
-		{"same week again", func() { f.bet("Koba", f.series("MKOI", "GEN"), "GEN", 20, round2Tue) },
+		}, at(2026, time.December, 14, 12), nil, 25},
+		// Alms come every three days (the user, 2026-12-07): the next day is
+		// too soon, the break is not.
+		{"the next day", func() { f.bet("Koba", f.series("MKOI", "GEN"), "GEN", 25, round2Tue) },
 			round2Tue, bets.ErrAlmsTaken, 0},
-		{"during the break", func() {}, at(2026, time.December, 28, 12), nil, 20},
-		{"round 3, the break's alms unspent", func() {}, at(2027, time.January, 4, 12), bets.ErrNotBroke, 20},
+		{"during the break", func() {}, at(2026, time.December, 28, 12), nil, 25},
+		{"round 3, still under the line", func() {}, at(2027, time.January, 4, 12), nil, 50},
 	}
 	for _, s := range steps {
 		s.prepare()
