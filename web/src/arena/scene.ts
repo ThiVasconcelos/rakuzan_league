@@ -66,6 +66,10 @@ export class ArenaScene {
   private readonly puppets = new Map<number, Puppet>()
   private readonly booms = new Map<number, Boom>()
   private readonly props = new Map<string, THREE.Object3D>() // shrooms, rockets, bolts by key
+  // The blocks that can hide a puppet behind them (crates, columns): each
+  // fades while a player stands in its shadow (the user, 2026-12-07: "a
+  // parte do mapa fica meio que sobre o personagem").
+  private readonly blocks: { mesh: THREE.Mesh; material: THREE.MeshLambertMaterial; X: number; Y: number; W: number; H: number; h: number }[] = []
   // viewer: the playing viewer's id (their shrooms alone are drawn); undefined for a watcher.
   viewer: number | undefined
   private readonly zone: THREE.LineSegments
@@ -172,7 +176,11 @@ export class ArenaScene {
         this.scene.add(lamp)
         continue
       }
-      this.scene.add(place(box(p.W, h, p.H, block), p.X, h / 2, -p.Y))
+      const material = block.clone()
+      material.transparent = true
+      const mesh = place(box(p.W, h, p.H, material), p.X, h / 2, -p.Y) as THREE.Mesh
+      this.scene.add(mesh)
+      this.blocks.push({ mesh, material, X: p.X, Y: p.Y, W: p.W, H: p.H, h })
       this.scene.add(place(box(p.W * 0.6, 0.1, p.H * 0.6, glow(pit ? '#b58cff' : '#c9a15a', pit ? 1.4 : 0.6)), p.X, h + 0.05, -p.Y))
     }
 
@@ -332,6 +340,15 @@ export class ArenaScene {
     // interpolate toward; without motion, snap to the latest.
     const k = this.motion ? Math.min(1, Math.max(0, (now - this.nextAt) / (TICK * 1000))) : 1
     const byId = new Map(prev.players.map((p) => [p.id, p]))
+    // A block fades to a third while any live player stands where it
+    // would hide them: just behind it (farther from the camera, which
+    // looks from -y), within its width.
+    for (const b of this.blocks) {
+      const shade = b.h * 0.8 // how far behind the block its top hides the floor
+      const hidden = next.players.some((p) => p.alive && Math.abs(p.x - b.X) < b.W / 2 + 0.55 && p.y > b.Y && p.y < b.Y + b.H / 2 + shade + 0.4)
+      const want = hidden ? 0.35 : 1
+      b.material.opacity += (want - b.material.opacity) * Math.min(1, delta * 12)
+    }
     for (const p of next.players) {
       const puppet = this.puppets.get(p.id)
       if (!puppet) continue

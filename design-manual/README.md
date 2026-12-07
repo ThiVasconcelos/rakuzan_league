@@ -1677,7 +1677,9 @@ docs/arena.md. Styles: `web/src/arena/arena.css`. Two screens.
 - **Match:** a fixed stage with the pixel canvas (the tavern's shader; the
   alley in cobbles and wood, Vel'Koz's pit in void purple with black holes
   rimmed in a faint glow; the puppets little figures in the champion's
-  colour with the icon as the head) under a HUD that takes no pointer
+  colour with the icon as the head; a crate or column fades to a third
+  while a puppet stands in its shadow, so nothing on the map covers a
+  player) under a HUD that takes no pointer
   events: the map's name as a muted caption, the clock in a pill; under
   the score tiles the player's own lines: the boomerang's state, the dash
   bar (cyan when ready) and the special's bar (pink when ready, the
