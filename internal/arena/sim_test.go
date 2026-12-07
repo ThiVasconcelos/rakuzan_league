@@ -77,15 +77,44 @@ func TestRecall(t *testing.T) {
 	}
 }
 
-// Holding the boomerang, a click near an enemy is a slash that kills.
+// Holding the boomerang, the slash button kills an enemy within reach
+// and keeps the boomerang; a throw near an enemy is still a throw.
 func TestSlash(t *testing.T) {
 	s := New([]int64{1, 2})
 	a, b := s.Players[0], s.Players[1]
 	a.X, a.Y, b.X, b.Y = 0, 0, 1.2, 0
-	s.SetInput(1, Input{AimX: 1, Throw: true})
+	s.SetInput(1, Input{AimX: 1, Slash: true})
 	s.Step()
 	if b.Alive || !a.Holding || !has(s, "slash") || len(s.Boomerangs) != 0 {
 		t.Errorf("slash: target alive %v, holding %v, events %v, boomerangs %d", b.Alive, a.Holding, s.Events, len(s.Boomerangs))
+	}
+	s2 := New([]int64{1, 2})
+	s2.Players[0].X, s2.Players[0].Y, s2.Players[1].X, s2.Players[1].Y = 0, 0, 1.2, 0
+	s2.SetInput(1, Input{AimX: 1, Throw: true})
+	s2.Step()
+	if !has(s2, "throw") || s2.Players[0].Holding {
+		t.Errorf("a throw near an enemy should throw: events %v", s2.Events)
+	}
+}
+
+// Empty-handed, the same button is a punch: the enemy is shoved away,
+// alive.
+func TestPunch(t *testing.T) {
+	s := New([]int64{1, 2})
+	a, b := s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y = 0, 0, 1.0, 0
+	s.SetInput(1, Input{AimX: 0, AimY: 1, Throw: true}) // the boomerang leaves
+	s.Step()
+	s.SetInput(1, Input{Slash: true})
+	s.Step()
+	if !has(s, "punch") || !b.Alive {
+		t.Fatalf("punch: events %v, alive %v", s.Events, b.Alive)
+	}
+	for i := 0; i < 10; i++ {
+		s.Step()
+	}
+	if b.X < 1.0+PunchPush*0.9 {
+		t.Errorf("shoved to x = %.2f, want about %.2f", b.X, 1.0+PunchPush)
 	}
 }
 
@@ -104,7 +133,7 @@ func TestSlashParries(t *testing.T) {
 		}
 		s.Step()
 	}
-	s.SetInput(1, Input{AimX: 1, Throw: true})
+	s.SetInput(1, Input{AimX: 1, Slash: true})
 	s.Step()
 	if !a.Alive || !has(s, "slash") || s.Boomerangs[0].VX <= 0 {
 		t.Errorf("parry: alive %v, events %v, vx %.1f", a.Alive, s.Events, s.Boomerangs[0].VX)

@@ -70,7 +70,7 @@ export interface BoomState {
 }
 
 export interface ArenaEvent {
-  kind: 'kill' | 'throw' | 'catch' | 'slash' | 'bounce' | 'sudden' | 'end'
+  kind: 'kill' | 'throw' | 'catch' | 'slash' | 'punch' | 'bounce' | 'sudden' | 'end'
   player?: number
   by?: number
 }
@@ -110,6 +110,7 @@ export interface InputMsg {
   throw?: boolean
   recall?: boolean
   dash?: boolean
+  slash?: boolean
 }
 
 export type ClientMsg =

@@ -13,6 +13,7 @@ import {
   type EndMsg,
   errorCode,
   type ErrorCode,
+  type InputMsg,
   type LobbyMsg,
   send,
   type ServerMsg,
@@ -187,6 +188,9 @@ function Arena() {
     setError(null)
     send(ws.current, { type: 'watch', room })
   }
+  // One function for the match's input loop: a new one every render would
+  // restart the loop's timer before it ever fired.
+  const sendInput = useCallback((m: InputMsg) => send(ws.current, m), [])
   const backToLobby = () => {
     send(ws.current, { type: 'leave' })
     const lobby = lobbyRef.current
@@ -241,7 +245,7 @@ function Arena() {
         mine={mine}
         feed={feed}
         sceneRef={sceneRef}
-        sendInput={(m) => send(ws.current, m)}
+        sendInput={sendInput}
         n={n}
       />
       {screen.kind === 'end' && (
@@ -395,7 +399,7 @@ interface MatchProps {
   mine: number | undefined
   feed: string[]
   sceneRef: React.MutableRefObject<ArenaScene | null>
-  sendInput: (m: { type: 'input'; seq: number; move: [number, number]; aim: [number, number]; throw?: boolean; recall?: boolean; dash?: boolean }) => void
+  sendInput: (m: InputMsg) => void
   n: (v: number) => string
 }
 
@@ -405,7 +409,7 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
   const host = useRef<HTMLDivElement>(null)
   const keys = useRef(new Set<string>())
   const aim = useRef<[number, number]>([1, 0])
-  const pressed = useRef({ throw: false, recall: false, dash: false })
+  const pressed = useRef({ throw: false, recall: false, dash: false, slash: false })
 
   useEffect(() => {
     if (!host.current) return
@@ -445,6 +449,7 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
         e.preventDefault()
       }
       if (e.key === 'Shift') pressed.current.dash = true
+      if (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'e') pressed.current.slash = true
     }
     const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase())
     window.addEventListener('keydown', down)
@@ -457,8 +462,17 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
         (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0),
       ]
       const p = pressed.current
-      sendInput({ type: 'input', seq: ++seq, move, aim: aim.current, throw: p.throw || undefined, recall: p.recall || undefined, dash: p.dash || undefined })
-      pressed.current = { throw: false, recall: false, dash: false }
+      sendInput({
+        type: 'input',
+        seq: ++seq,
+        move,
+        aim: aim.current,
+        throw: p.throw || undefined,
+        recall: p.recall || undefined,
+        dash: p.dash || undefined,
+        slash: p.slash || undefined,
+      })
+      pressed.current = { throw: false, recall: false, dash: false, slash: false }
     }, 1000 / INPUT_HZ)
     return () => {
       window.removeEventListener('keydown', down)
@@ -478,6 +492,7 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
         if (!playing) return
         onPointer(e)
         if (e.button === 0) pressed.current.throw = true
+        if (e.button === 1) pressed.current.slash = true
         if (e.button === 2) pressed.current.recall = true
       }}
       onContextMenu={(e) => e.preventDefault()}

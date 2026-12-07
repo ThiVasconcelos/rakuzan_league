@@ -58,10 +58,14 @@ is never money (docs/tavern.md, the rules there apply).
   boomerang (radius 0.3 m, 14 m/s). Specials come in milestone 3,
   power-ups in milestone 4.
 - Controls: WASD or arrows (8 directions), the mouse aims, left click
-  throws, right click or Space recalls the boomerang in a straight line,
-  Shift dashes (0.25 s, 2.5× speed, invulnerable, 2 s cooldown). Holding
-  the boomerang, a left click near someone is a **slash** (radius 1.2 m,
-  0.15 s): it eliminates and knocks projectiles back.
+  throws (always a throw), right click or Space recalls the boomerang in
+  a straight line, Shift dashes (0.25 s, 2.5× speed, invulnerable, 2 s
+  cooldown). **F (or the middle button) is the slash** (the user,
+  2026-12-06: "deixa o corte ser um botão fixo"): with the boomerang in
+  hand it eliminates anyone within 1.2 m and knocks projectiles back;
+  empty-handed it is a **punch** ("um soquinho que joga pra longe"):
+  anyone within 1 m is shoved 2.5 m away, alive, and projectiles are
+  knocked back too.
 - The boomerang flies 2.2 s out and comes back on its own, bouncing off
   walls and pillars; it hits anyone but its owner, out or back; the owner
   catches it on touch once it is coming back. One hit eliminates. A

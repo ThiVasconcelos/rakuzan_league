@@ -29,6 +29,10 @@ const (
 	SlashRadius = 1.2
 	SlashTime   = 0.15 // the arc shows this long
 
+	PunchRadius = 1.0 // without the boomerang: a shove, no kill
+	PunchPush   = 2.5 // metres the shoved one slides
+	PunchTime   = 0.2 // seconds the slide takes
+
 	MatchTime  = 60.0
 	SuddenTime = 15.0 // sudden death: the walls close in to half
 	SuddenMin  = 0.5  // of the arena, at the end of sudden death
@@ -63,6 +67,7 @@ type Input struct {
 	Throw        bool
 	Recall       bool
 	Dash         bool
+	Slash        bool // the slash with the boomerang in hand, a punch without
 }
 
 // Player is one of the match.
@@ -76,6 +81,8 @@ type Player struct {
 	dash     float64 // seconds of dash left
 	cooldown float64 // seconds until the next dash
 	slash    float64 // seconds the slash arc still shows
+	kb       float64 // seconds of a shove left
+	kbX, kbY float64 // the shove's direction (unit)
 	input    Input
 }
 
@@ -128,6 +135,7 @@ func (s *Sim) SetInput(id int64, in Input) {
 	in.Throw = in.Throw || p.input.Throw
 	in.Recall = in.Recall || p.input.Recall
 	in.Dash = in.Dash || p.input.Dash
+	in.Slash = in.Slash || p.input.Slash
 	p.input = in
 }
 
@@ -165,7 +173,7 @@ func (s *Sim) Step() {
 		if p.Alive {
 			s.act(p)
 		}
-		p.input.Throw, p.input.Recall, p.input.Dash = false, false, false
+		p.input.Throw, p.input.Recall, p.input.Dash, p.input.Slash = false, false, false, false
 	}
 	s.moveBoomerangs(dt)
 	s.shrink()
@@ -197,6 +205,13 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 		p.X += mx * speed * dt
 		p.Y += my * speed * dt
 	}
+	// A shove slides the player along, on top of their own movement.
+	if p.kb > 0 {
+		step := math.Min(dt, p.kb)
+		p.X += p.kbX * PunchPush / PunchTime * step
+		p.Y += p.kbY * PunchPush / PunchTime * step
+		p.kb -= step
+	}
 	if in.AimX != 0 || in.AimY != 0 {
 		p.Dir = math.Atan2(in.AimY, in.AimX)
 	} else if mx != 0 || my != 0 {
@@ -223,8 +238,10 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 	}
 }
 
-// act handles the buttons: a throw (or a slash, when someone is close),
-// the recall, and the dash's invulnerability is in movePlayer.
+// act handles the buttons: the recall, the slash (a punch without the
+// boomerang) and the throw; the dash is in movePlayer. The slash is its
+// own button (the user, 2026-12-06: "deixa o corte ser um botão fixo"),
+// never a throw that turned into one.
 func (s *Sim) act(p *Player) {
 	in := p.input
 	if in.Recall {
@@ -234,43 +251,71 @@ func (s *Sim) act(p *Player) {
 			}
 		}
 	}
-	if !in.Throw || !p.Holding {
-		return
+	if in.Slash {
+		if p.Holding {
+			s.slash(p)
+		} else {
+			s.punch(p)
+		}
 	}
-	// Slash: an enemy within reach dies, and projectiles near are knocked
-	// back toward where they came from.
-	slashed := false
+	if in.Throw && p.Holding {
+		dx, dy := math.Cos(p.Dir), math.Sin(p.Dir)
+		p.Holding = false
+		s.Boomerangs = append(s.Boomerangs, &Boomerang{
+			Owner: p.ID, X: p.X + dx*(PlayerRadius+BoomRadius+0.05), Y: p.Y + dy*(PlayerRadius+BoomRadius+0.05),
+			VX: dx * BoomSpeed, VY: dy * BoomSpeed,
+		})
+		s.Events = append(s.Events, Event{Kind: "throw", Player: p.ID})
+	}
+}
+
+// slash, with the boomerang in hand: an enemy within reach dies (unless
+// dashing), and projectiles near are knocked back the way they came.
+func (s *Sim) slash(p *Player) {
 	for _, q := range s.Players {
 		if q == p || !q.Alive {
 			continue
 		}
-		if math.Hypot(q.X-p.X, q.Y-p.Y) <= SlashRadius+PlayerRadius {
-			slashed = true
-			if q.dash == 0 {
-				s.eliminate(q, p)
-			}
+		if math.Hypot(q.X-p.X, q.Y-p.Y) <= SlashRadius+PlayerRadius && q.dash == 0 {
+			s.eliminate(q, p)
 		}
 	}
+	s.parry(p, SlashRadius)
+	p.slash = SlashTime
+	s.Events = append(s.Events, Event{Kind: "slash", Player: p.ID})
+}
+
+// punch, empty-handed: an enemy within reach is shoved away (the user:
+// "um soquinho que joga pra longe"), no kill; projectiles near are
+// knocked back too.
+func (s *Sim) punch(p *Player) {
+	for _, q := range s.Players {
+		if q == p || !q.Alive {
+			continue
+		}
+		dx, dy := q.X-p.X, q.Y-p.Y
+		d := math.Hypot(dx, dy)
+		if d <= PunchRadius+PlayerRadius && q.dash == 0 {
+			if d == 0 {
+				dx, dy, d = math.Cos(p.Dir), math.Sin(p.Dir), 1
+			}
+			q.kb, q.kbX, q.kbY = PunchTime, dx/d, dy/d
+		}
+	}
+	s.parry(p, PunchRadius)
+	p.slash = SlashTime
+	s.Events = append(s.Events, Event{Kind: "punch", Player: p.ID})
+}
+
+// parry knocks others' boomerangs within reach back the way they came.
+func (s *Sim) parry(p *Player, radius float64) {
 	for _, b := range s.Boomerangs {
-		if b.Owner != p.ID && math.Hypot(b.X-p.X, b.Y-p.Y) <= SlashRadius+BoomRadius {
-			slashed = true
+		if b.Owner != p.ID && math.Hypot(b.X-p.X, b.Y-p.Y) <= radius+BoomRadius {
 			b.VX, b.VY = -b.VX, -b.VY
 			b.Returning = false
 			b.flight = 0
 		}
 	}
-	if slashed {
-		p.slash = SlashTime
-		s.Events = append(s.Events, Event{Kind: "slash", Player: p.ID})
-		return
-	}
-	dx, dy := math.Cos(p.Dir), math.Sin(p.Dir)
-	p.Holding = false
-	s.Boomerangs = append(s.Boomerangs, &Boomerang{
-		Owner: p.ID, X: p.X + dx*(PlayerRadius+BoomRadius+0.05), Y: p.Y + dy*(PlayerRadius+BoomRadius+0.05),
-		VX: dx * BoomSpeed, VY: dy * BoomSpeed,
-	})
-	s.Events = append(s.Events, Event{Kind: "throw", Player: p.ID})
 }
 
 func (s *Sim) moveBoomerangs(dt float64) {

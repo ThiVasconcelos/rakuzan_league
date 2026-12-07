@@ -31,7 +31,7 @@
     "watch": "Assistir",
     "stopWatching": "Parar de assistir",
     "controls": "Controles",
-    "controlsList": "WASD ou setas andam. O mouse mira. Clique esquerdo arremessa (ou corta, se alguém estiver perto). Clique direito ou Espaço puxa o bumerangue. Shift dá o dash (invencível por um instante)."
+    "controlsList": "WASD ou setas andam. O mouse mira. Clique esquerdo arremessa. F (ou botão do meio) corta com o bumerangue na mão e elimina quem estiver perto; sem ele, é um soco que empurra. Clique direito ou Espaço puxa o bumerangue. Shift dá o dash (invencível por um instante)."
   },
   "match": {
     "left": "{{s}}",

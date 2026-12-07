@@ -31,7 +31,7 @@
     "watch": "Watch",
     "stopWatching": "Stop watching",
     "controls": "Controls",
-    "controlsList": "WASD or arrows move. The mouse aims. Left click throws (or slashes, when someone is close). Right click or Space recalls the boomerang. Shift dashes (invulnerable for an instant)."
+    "controlsList": "WASD or arrows move. The mouse aims. Left click throws. F (or the middle button) slashes with the boomerang in hand, eliminating whoever is close; without it, a punch that shoves. Right click or Space recalls the boomerang. Shift dashes (invulnerable for an instant)."
   },
   "match": {
     "left": "{{s}}",

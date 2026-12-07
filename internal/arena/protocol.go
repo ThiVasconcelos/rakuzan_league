@@ -16,6 +16,7 @@ type ClientMsg struct {
 	Throw    bool       `json:"throw,omitempty"`
 	Recall   bool       `json:"recall,omitempty"`
 	Dash     bool       `json:"dash,omitempty"`
+	Slash    bool       `json:"slash,omitempty"`
 }
 
 // Seat is a player as the lobby and the rooms name them.

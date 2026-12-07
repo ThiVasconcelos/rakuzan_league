@@ -64,6 +64,7 @@ func (r *Room) input(player int64, in Input) {
 	in.Throw = in.Throw || prev.Throw
 	in.Recall = in.Recall || prev.Recall
 	in.Dash = in.Dash || prev.Dash
+	in.Slash = in.Slash || prev.Slash
 	r.inputs[player] = in
 	r.mu.Unlock()
 }
