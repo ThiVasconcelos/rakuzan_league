@@ -18,7 +18,7 @@ import (
 // gets a seat; one without may only watch. The hub does the rest.
 
 const (
-	arenaReadLimit = 4 << 10 // bytes per message: an input is a few dozen
+	arenaReadLimit = 64 << 10 // bytes per message: an input is a few dozen, the WebRTC answer (an SDP) a few thousand
 	arenaWriteWait = 5 * time.Second
 )
 

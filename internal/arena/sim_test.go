@@ -684,8 +684,57 @@ func TestSpecials(t *testing.T) {
 	for i := 0; i < 60 && b.Alive; i++ {
 		s.Step()
 	}
-	if b.Alive || !has(s, "boom") || a.Kills != 1 {
-		t.Errorf("the rocket: alive %v, events %v, kills %d", b.Alive, s.Events, a.Kills)
+	if b.Alive || !has(s, "boom") || a.Kills != 1 || len(s.Blasts) != 1 {
+		t.Errorf("the rocket: alive %v, events %v, kills %d, blasts %d", b.Alive, s.Events, a.Kills, len(s.Blasts))
+	}
+	// A rocket into the wall blows there.
+	s, a, b = pair(ChampJinx, ChampTeemo)
+	a.X, a.Y, b.X, b.Y = 6, 0, -8, -4
+	s.SetInput(1, Input{AimX: 1, Special: true})
+	s.Step()
+	for i := 0; i < 30 && !has(s, "boom"); i++ {
+		s.Step()
+	}
+	if !has(s, "boom") || len(s.Rockets) != 0 || len(s.Blasts) != 1 || s.Blasts[0].X < s.HalfW-1 {
+		t.Errorf("the rocket should blow on the wall: events %v, rockets %d, blasts %+v", s.Events, len(s.Rockets), s.Blasts)
+	}
+	// The ground burns after the flash: walking into it kills.
+	steps(s, int(math.Ceil(BlastShow/Tick))+1)
+	if len(s.Blasts) != 1 || !s.Blasts[0].Burn {
+		t.Fatalf("the fire should follow the flash: %+v", s.Blasts)
+	}
+	fx, fy := s.Blasts[0].X, s.Blasts[0].Y
+	steps(s, int(math.Ceil(BurnTime/Tick))+2)
+	if len(s.Blasts) != 0 {
+		t.Errorf("the fire should go out: %+v", s.Blasts)
+	}
+	// Stepping into the fire kills (three players: the match goes on).
+	s = NewOn(&Maps[0], []int64{1, 2, 3})
+	s.SetChampion(1, ChampJinx)
+	a, b = s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y = 6, 0, -8, -4
+	s.SetInput(1, Input{AimX: 1, Special: true})
+	s.Step()
+	for i := 0; i < 30 && !has(s, "boom"); i++ {
+		s.Step()
+	}
+	steps(s, int(math.Ceil(BlastShow/Tick))+1)
+	b.X, b.Y = fx, fy
+	s.Step()
+	if b.Alive || a.Kills != 1 {
+		t.Errorf("stepping into the fire: alive %v, kills %d", b.Alive, a.Kills)
+	}
+	// Training: the uses never run out.
+	s = New([]int64{1, DummyID})
+	s.Training = true
+	s.SetChampion(1, ChampKaisa)
+	for i := 0; i < 3; i++ {
+		s.SetInput(1, Input{Special: true})
+		s.Step()
+		steps(s, int(SpecialCooldown/Tick)+1)
+	}
+	if s.Players[0].Specials != SpecialUses {
+		t.Errorf("training spent uses: %d left", s.Players[0].Specials)
 	}
 
 	// Kai'Sa: out of sight and shielded for a while; a boomerang passes

@@ -59,6 +59,56 @@ type Rocket struct {
 	life   float64
 }
 
+// Blast is an explosion: Jinx's rocket on a wall, a pillar, an enemy or
+// its own fuse; Teemo's shroom going off. The flash is drawn BlastShow,
+// then the ground burns BurnTime more (the user, 2026-12-07: "fica
+// pegando fogo essa área"): whoever steps into the fire dies, the owner
+// aside.
+type Blast struct {
+	ID    int64   `json:"id"`
+	Owner int64   `json:"owner"`
+	X     float64 `json:"x"`
+	Y     float64 `json:"y"`
+	R     float64 `json:"r"`    // metres
+	Burn  bool    `json:"burn"` // the flash is over: flames on the ground
+	left  float64 // seconds still there
+}
+
+const (
+	BlastShow = 0.45 // the flash
+	BurnTime  = 1.5  // the fire after it
+)
+
+func (s *Sim) blast(owner int64, x, y, r float64) {
+	s.nextID++
+	s.Blasts = append(s.Blasts, &Blast{ID: s.nextID, Owner: owner, X: x, Y: y, R: r, left: BlastShow + BurnTime})
+}
+
+// tickBlasts turns a flash into fire and burns whoever stands in it.
+func (s *Sim) tickBlasts(dt float64) {
+	kept := s.Blasts[:0]
+	for _, b := range s.Blasts {
+		b.left -= dt
+		if b.left <= 0 {
+			continue
+		}
+		b.Burn = b.left <= BurnTime
+		if b.Burn {
+			owner := s.player(b.Owner)
+			for _, q := range s.Players {
+				if q.ID == b.Owner || !q.Alive || q.dash > 0 {
+					continue
+				}
+				if math.Hypot(q.X-b.X, q.Y-b.Y) <= b.R*0.8 {
+					s.eliminate(q, owner)
+				}
+			}
+		}
+		kept = append(kept, b)
+	}
+	s.Blasts = kept
+}
+
 // Bolt is Vel'Koz's plasma: straight ahead for BoltRange, then it splits
 // into two bolts at right angles (the T), each flying BoltArm. Anyone it
 // touches dies.
@@ -84,8 +134,8 @@ func (s *Sim) useSpecial(p *Player) {
 			}
 		}
 	}
-	if p.Specials <= 0 || p.specialCd > 0 || p.spin > 0 || p.ID == DummyID {
-		return
+	if (p.Specials <= 0 && !s.Training) || p.specialCd > 0 || p.spin > 0 || p.ID == DummyID {
+		return // in training the uses never run out (the user, 2026-12-07)
 	}
 	switch p.Champion {
 	case ChampGaren:
@@ -112,7 +162,9 @@ func (s *Sim) useSpecial(p *Player) {
 	default:
 		return // no special: nothing spent
 	}
-	p.Specials--
+	if !s.Training {
+		p.Specials--
+	}
 	p.specialCd = SpecialCooldown
 	s.Events = append(s.Events, Event{Kind: "special", Player: p.ID})
 }
@@ -134,6 +186,7 @@ func (s *Sim) tickSpecials(dt float64) {
 	s.tickBolts(dt)
 	s.tickShrooms(dt)
 	s.tickRockets(dt)
+	s.tickBlasts(dt)
 }
 
 // spinTouch: a spinning Garen kills whoever touches the blade (a dash or a
@@ -219,6 +272,7 @@ func (s *Sim) tickShrooms(dt float64) {
 		}
 		if sprung {
 			s.Events = append(s.Events, Event{Kind: "shroom", Player: m.Owner})
+			s.blast(m.Owner, m.X, m.Y, ShroomReach+0.3)
 			continue
 		}
 		kept = append(kept, m)
@@ -257,6 +311,7 @@ func (s *Sim) tickRockets(dt float64) {
 			}
 		}
 		s.Events = append(s.Events, Event{Kind: "boom", Player: r.Owner})
+		s.blast(r.Owner, r.X, r.Y, RocketBlast)
 	}
 	s.Rockets = kept
 }

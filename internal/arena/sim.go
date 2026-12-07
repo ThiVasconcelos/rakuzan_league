@@ -247,6 +247,7 @@ type Sim struct {
 	Shrooms []*Shroom
 	Rockets []*Rocket
 	Bolts   []*Bolt
+	Blasts  []*Blast
 	nextID  int64
 	Time    float64 // seconds since the start
 	Phase   Phase

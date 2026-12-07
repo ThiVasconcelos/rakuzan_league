@@ -141,6 +141,7 @@ type StateMsg struct {
 	Shrooms    []Shroom      `json:"shrooms,omitempty"` // the clients show a shroom to its owner and to watchers only
 	Rockets    []Rocket      `json:"rockets,omitempty"`
 	Bolts      []Bolt        `json:"bolts,omitempty"`
+	Blasts     []Blast       `json:"blasts,omitempty"` // explosions, drawn for a moment
 	Events     []Event       `json:"events,omitempty"`
 }
 
@@ -187,6 +188,9 @@ func Snapshot(s *Sim) StateMsg {
 	}
 	for _, b := range s.Bolts {
 		m.Bolts = append(m.Bolts, *b)
+	}
+	for _, b := range s.Blasts {
+		m.Blasts = append(m.Blasts, *b)
 	}
 	if len(s.Events) > 0 {
 		m.Events = append([]Event(nil), s.Events...)

@@ -106,6 +106,14 @@ export interface RocketState {
   x: number
   y: number
 }
+export interface BlastState {
+  id: number
+  owner: number
+  x: number
+  y: number
+  r: number
+  burn: boolean // the flash is over: flames on the ground
+}
 export interface BoltState {
   id: number
   owner: number
@@ -140,6 +148,7 @@ export interface StateMsg {
   shrooms?: ShroomState[] // shown to the owner and to watchers only
   rockets?: RocketState[]
   bolts?: BoltState[]
+  blasts?: BlastState[] // explosions, drawn for a moment
   events?: ArenaEvent[]
 }
 

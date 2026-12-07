@@ -1706,8 +1706,9 @@ readable HTML, never part of the 3D render. Styles: `web/src/tavern/tavern.css`.
   accent border and an accent glow — the one place that glows, an
   exception to "no shadows". `[ System ]` tag in mono caps, the title in
   `--font-display-md` with a soft glow, a one-line greeting. Up to 600px
-  wide, the page gutter on phones; from `lg` it sits off to the right, so
-  Garen stays in view. It scrolls inside, never the page. Opening, it
+  wide, the page gutter on phones, centred (it used to sit off to the
+  right while the room was drawn; the user, 2026-12-07: "centraliza"). It
+  scrolls inside, never the page. Opening, it
   unfolds from a line (`--duration-slow`; none under reduced motion), and
   the focus goes to the title.
 - **Panels inside** keep the glass: an accent tint (`--tint-subtle`) and an

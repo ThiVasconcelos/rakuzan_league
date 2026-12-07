@@ -245,6 +245,10 @@ function Walk({ onFail, table }: { onFail: () => void; table: TableHandle }) {
   const company = door === 'closed' && INTERIOR ? (COMPANY[stop] ?? []) : []
   // Inside with the room off: only the window's button, no walking.
   const atTable = stop === 'table' || (stop === 'inside' && !INTERIOR)
+  // In the dark past the door the window opens on its own: the box shows
+  // nothing but the way to reopen it (the user, 2026-12-07: "já abre a
+  // janela automaticamente, oculta isso").
+  const dark = stop === 'inside' && !INTERIOR
 
   return (
     <main className="tavern">
@@ -254,10 +258,12 @@ function Walk({ onFail, table }: { onFail: () => void; table: TableHandle }) {
         {t('exit')}
       </Link>
 
-      <section className="tavern__box" hidden={systemOpen}>
-        <p className="tavern__caption" aria-live="polite">
-          {caption}
-        </p>
+      <section className="tavern__box" hidden={systemOpen || (dark && moving)}>
+        {!dark && (
+          <p className="tavern__caption" aria-live="polite">
+            {caption}
+          </p>
+        )}
         {(door === 'ask' || door === 'wrong') && <Slot wrong={door === 'wrong'} onAnswer={answer} />}
         {(company.length > 0 || (stop === 'machine' && INTERIOR)) && (
           <div className="tavern__talk" role="group" aria-label={t('talk.label')}>
@@ -312,7 +318,7 @@ function Walk({ onFail, table }: { onFail: () => void; table: TableHandle }) {
               {t('walk.forward')}
             </button>
           )}
-          <p className="tavern__hint">{t('walk.hint')}</p>
+          {!dark && <p className="tavern__hint">{t('walk.hint')}</p>}
         </div>
       </section>
 

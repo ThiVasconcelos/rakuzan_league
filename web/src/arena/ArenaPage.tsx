@@ -814,13 +814,17 @@ function Match({ start, state, motion, playing, fast, mine, feed, sceneRef, send
           </p>
         )}
         {me?.alive && (
-          <p className="arena__dash arena__special" data-ready={(me.specials > 0 && !(me.specialCd ?? 0)) || undefined} style={{ '--left': me.specialCd ?? 0 } as React.CSSProperties}>
+          <p className="arena__dash arena__special" data-ready={((start.training || me.specials > 0) && !(me.specialCd ?? 0)) || undefined} style={{ '--left': me.specialCd ?? 0 } as React.CSSProperties}>
             <span className="arena__dash-bar" aria-hidden="true" />
-            {me.specials === 0
-              ? t('match.specialSpent')
-              : (me.specialCd ?? 0) > 0
-                ? t('match.specialWait', { n: n(me.specials) })
-                : t('match.specialReady', { n: n(me.specials), what: t(`specials.${champKey(champion)}.name`) })}
+            {start.training
+              ? (me.specialCd ?? 0) > 0
+                ? t('match.specialWaitFree')
+                : t('match.specialReadyFree', { what: t(`specials.${champKey(champion)}.name`) })
+              : me.specials === 0
+                ? t('match.specialSpent')
+                : (me.specialCd ?? 0) > 0
+                  ? t('match.specialWait', { n: n(me.specials) })
+                  : t('match.specialReady', { n: n(me.specials), what: t(`specials.${champKey(champion)}.name`) })}
           </p>
         )}
       </div>

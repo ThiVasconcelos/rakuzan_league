@@ -123,13 +123,6 @@
   background: transparent;
 }
 
-@media (min-width: 1024px) {
-  /* Off to the right: Garen stays in view on the left. */
-  .system-window {
-    margin-right: var(--space-14);
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .system-window[open] {
     animation: system-window-open var(--duration-slow) var(--ease-out);

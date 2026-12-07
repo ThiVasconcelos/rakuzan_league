@@ -464,6 +464,61 @@ export class ArenaScene {
       obj.position.set(b.x, 0.7, -b.y)
       if (this.motion) obj.rotation.y = now / 120
     }
+    // Blasts: a ball of fire that swells and thins out while it lasts.
+    for (const b of next.blasts ?? []) {
+      const key = `blast-${b.id}`
+      live.add(key)
+      let obj = this.props.get(key)
+      if (!obj) {
+        // The flash: a ball of fire; then the fire: flames on a scorch mark.
+        const g = new THREE.Group()
+        const flash = new THREE.Group()
+        flash.name = 'flash'
+        flash.add(new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, opacity: 0.8 })))
+        flash.add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), new THREE.MeshBasicMaterial({ color: '#fff2c0' })))
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.1, 24), new THREE.MeshBasicMaterial({ color: '#ff6a3d', side: THREE.DoubleSide, transparent: true, opacity: 0.7 }))
+        ring.rotation.x = -Math.PI / 2
+        flash.add(ring)
+        const fire = new THREE.Group()
+        fire.name = 'fire'
+        const scorch = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ color: '#1a0c06', transparent: true, opacity: 0.7 }))
+        scorch.rotation.x = -Math.PI / 2
+        scorch.position.y = 0.012
+        fire.add(scorch)
+        for (let i = 0; i < 7; i++) {
+          const flame = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.6, 5), new THREE.MeshBasicMaterial({ color: i % 2 ? '#ff8c2b' : '#ffd166' }))
+          const angle = (i / 7) * Math.PI * 2
+          flame.position.set(Math.cos(angle) * 0.55, 0.3, Math.sin(angle) * 0.55)
+          flame.userData.phase = i
+          fire.add(flame)
+        }
+        g.add(flash, fire)
+        g.userData.born = now
+        this.scene.add(g)
+        this.props.set(key, g)
+        obj = g
+      }
+      obj.position.set(b.x, 0, -b.y)
+      const flash = obj.getObjectByName('flash')!
+      const fire = obj.getObjectByName('fire')!
+      const age = Math.min(1, (now - (obj.userData.born as number)) / 450)
+      flash.visible = !b.burn
+      flash.position.y = 0.5
+      flash.scale.setScalar(b.r * (0.4 + 0.8 * age))
+      for (const child of flash.children) {
+        const mat = (child as THREE.Mesh).material as THREE.MeshBasicMaterial
+        if (mat.transparent) mat.opacity = 0.8 * (1 - age)
+      }
+      fire.visible = b.burn
+      fire.scale.set(b.r * 0.8, 1, b.r * 0.8)
+      if (b.burn && this.motion) {
+        for (const flame of fire.children) {
+          if (flame.userData.phase === undefined) continue
+          flame.scale.y = 0.7 + 0.5 * Math.abs(Math.sin(now / 90 + (flame.userData.phase as number)))
+          flame.position.y = 0.3 * flame.scale.y
+        }
+      }
+    }
     for (const [key, obj] of this.props) {
       if (!live.has(key)) {
         this.scene.remove(obj)

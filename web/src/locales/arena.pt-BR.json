@@ -135,7 +135,9 @@
     "dashWait": "Dash recarregando…",
     "specialReady": "Q: {{what}} ({{n}} restante)",
     "specialWait": "Especial recarregando… ({{n}} restante)",
-    "specialSpent": "Especiais usados"
+    "specialSpent": "Especiais usados",
+    "specialReadyFree": "Q: {{what}} (treino: sem limite)",
+    "specialWaitFree": "Especial recarregando…"
   },
   "errors": {
     "arena_full": "Todas as salas estão cheias. Tente daqui a pouco.",

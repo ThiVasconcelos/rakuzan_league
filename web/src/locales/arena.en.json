@@ -135,7 +135,9 @@
     "dashWait": "Dash recharging…",
     "specialReady": "Q: {{what}} ({{n}} left)",
     "specialWait": "Special recharging… ({{n}} left)",
-    "specialSpent": "Specials spent"
+    "specialSpent": "Specials spent",
+    "specialReadyFree": "Q: {{what}} (training: no limit)",
+    "specialWaitFree": "Special recharging…"
   },
   "errors": {
     "arena_full": "Every room is full. Try again in a bit.",

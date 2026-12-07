@@ -257,8 +257,8 @@ opens it, `leave` closes it; the `start` and `end` messages carry
    refreshed after every match. The lobby also shows **the viewer's
    Krakens** (`balance`, read on connect and after each match played).
 3. DONE 2026-12-07: **the six champions' specials** (`specials.go`; Q;
-   **two uses per match, 5 s between them**; the training dummy has
-   none). The original list was lost with the context; this one was
+   **two uses per match, 5 s between them** — in training the uses never
+   run out, only the 5 s wait holds; the training dummy has none). The original list was lost with the context; this one was
    proposed and the user corrected Garen's (2026-12-07):
    - **Garen — Spin:** 2 s spinning at 80% speed, no throw or slash
      meanwhile; whoever touches the blade (1.2 m) dies unless dashing or
@@ -283,7 +283,12 @@ opens it, `leave` closes it; the `start` and `end` messages carry
      mushroom: pale stem, red cap, white spots.
    - **Jinx — Rocket:** flies straight at 12 m/s for up to 2.5 s; a wall,
      a pillar or an enemy within 0.8 m sets it off: everyone but Jinx
-     within 1.5 m dies (a dash saves).
+     within 1.5 m dies (a dash saves). The explosion is drawn (`blasts`
+     on the state: a 0.45 s flash, a ball of fire swelling and fading)
+     and then **the ground burns for 1.5 s** (the user: "fica pegando
+     fogo essa área"): flames on a scorch mark, and whoever steps in
+     (80% of the blast's radius; not Jinx, not dashing) dies as her kill.
+     A shroom going off blasts and burns the same way, Teemo's kill.
    - **Kai'Sa — Stealth** (the user, 2026-12-07: "fica invisível e ganha
      proteção contra dano", then "1,5 s, 3 s tá muito"): 1.5 s unseen by
      the other players (the
