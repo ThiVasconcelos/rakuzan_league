@@ -32,7 +32,7 @@ const (
 	KindAlms          Kind = "alms"           // Samira, once a week while broke
 	KindSlotSpin      Kind = "slot_spin"      // the slot machine's cost
 	KindSlotWin       Kind = "slot_win"       // what a spin paid
-	KindSlotLoss      Kind = "slot_loss"      // what a spin took (Teemo, Kai'Sa, Garen's tax, Sivir)
+	KindSlotLoss      Kind = "slot_loss"      // what a spin took (Garen's tax, Sivir)
 	KindJackpot       Kind = "jackpot"        // the pool: fed by every spin, emptied by a hit; never the alley pot
 	KindTicket        Kind = "ticket"         // lucky tickets bought (the cost)
 	KindArenaEntry    Kind = "arena_entry"    // Gnar Fu: a Kleptomancy stake (docs/arena.md)

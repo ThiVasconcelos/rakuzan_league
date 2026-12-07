@@ -257,7 +257,6 @@
       "mid": "Three golden Kai'Sa: +{{n}} Krakens.",
       "refund": "Three balls: the spin came back.",
       "rengar": "Three Rengar! {{spins}} free spins.",
-      "lose": "Three of a kind, the wrong kind: −{{n}} Krakens.",
       "tax": "Three Garen. Demacia's tax: −{{n}} Krakens off your balance.",
       "sivir": "Three Sivir. She took {{n}} Krakens.",
       "none": "Nothing this time.",
@@ -266,13 +265,14 @@
       "pair-kaisa": "Two golden Kai'Sa: +{{n}} Krakens.",
       "pair-rengar": "Two Rengar: 1 free spin.",
       "pair-ball": "Two balls. So close!",
-      "pair-teemo": "Two Teemo: −{{n}} Krakens.",
-      "pair-kaisax": "Two Kai'Sa: −{{n}} Krakens.",
+      "pair-teemo": "Two Teemo: +{{n}} Krakens.",
+      "pair-kaisax": "Two Kai'Sa: +{{n}} Krakens.",
       "pair-garen": "Two Garen: −{{n}} Krakens.",
       "pair-sivir": "Two Sivir: −{{n}} Krakens.",
       "pairClose": "A pair. With MAX that would have paid.",
       "taxgold": "Three golden Garen! Demacia's heavy tax: −{{n}} Krakens off your balance.",
-      "pair-gareng": "Two golden Garen: −{{n}} Krakens."
+      "pair-gareng": "Two golden Garen: −{{n}} Krakens.",
+      "small": "Three of the small kind: +{{n}} Krakens."
     },
     "paytable": "Paytable",
     "paytableHead": {

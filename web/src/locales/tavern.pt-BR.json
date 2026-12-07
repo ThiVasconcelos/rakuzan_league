@@ -257,7 +257,6 @@
       "mid": "Três Kai'Sa douradas: +{{n}} Krakens.",
       "refund": "Três bolas: o giro voltou.",
       "rengar": "Três Rengar! {{spins}} giros grátis.",
-      "lose": "Três iguais do jeito errado: −{{n}} Krakens.",
       "tax": "Três Garen. Imposto de Demacia: −{{n}} Krakens do seu saldo.",
       "sivir": "Três Sivir. Ela levou {{n}} Krakens.",
       "none": "Nada desta vez.",
@@ -266,13 +265,14 @@
       "pair-kaisa": "Duas Kai'Sa douradas: +{{n}} Krakens.",
       "pair-rengar": "Dois Rengar: 1 giro grátis.",
       "pair-ball": "Duas bolas. Quase!",
-      "pair-teemo": "Dois Teemo: −{{n}} Krakens.",
-      "pair-kaisax": "Duas Kai'Sa: −{{n}} Krakens.",
+      "pair-teemo": "Dois Teemo: +{{n}} Krakens.",
+      "pair-kaisax": "Duas Kai'Sa: +{{n}} Krakens.",
       "pair-garen": "Dois Garen: −{{n}} Krakens.",
       "pair-sivir": "Duas Sivir: −{{n}} Krakens.",
       "pairClose": "Dois iguais. Com MAX isso pagava.",
       "taxgold": "Três Garen dourados! Imposto pesado de Demacia: −{{n}} Krakens do seu saldo.",
-      "pair-gareng": "Dois Garen dourados: −{{n}} Krakens."
+      "pair-gareng": "Dois Garen dourados: −{{n}} Krakens.",
+      "small": "Três iguais dos pequenos: +{{n}} Krakens."
     },
     "paytable": "Tabela de prêmios",
     "paytableHead": {

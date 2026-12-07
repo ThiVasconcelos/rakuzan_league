@@ -112,9 +112,9 @@ func TestSlot(t *testing.T) {
 			if s.Credit != 0 || s.BonusLeft != bonusLeft {
 				t.Fatalf("spin %d: rengar paid %d, bonus left %d, want %d", i, s.Credit, s.BonusLeft, bonusLeft)
 			}
-		case bets.PrizeLose:
-			if s.Credit != -rules.Lose*times {
-				t.Fatalf("spin %d: lose took %d at %d coins", i, s.Credit, s.Coins)
+		case bets.PrizeSmall:
+			if s.Credit != rules.Small*times {
+				t.Fatalf("spin %d: small paid %d at %d coins", i, s.Credit, s.Coins)
 			}
 		case bets.PrizeTax:
 			if want := -max(after*rules.TaxPercent*times/100, 1); s.Credit != want {
@@ -147,6 +147,8 @@ func TestSlot(t *testing.T) {
 				want = rules.Big * times * rules.PairShare / 100
 			case pair == bets.SymbolKaisa:
 				want = rules.Mid * times * rules.PairShare / 100
+			case pair == bets.SymbolTeemo || pair == bets.SymbolKaisaX:
+				want = rules.Small * times * rules.PairShare / 100
 			case pair == bets.SymbolBall:
 			case pair == bets.SymbolGaren:
 				want = -max(after*rules.TaxPercent*rules.PairPenaltyTimes/100, 1)
@@ -155,7 +157,7 @@ func TestSlot(t *testing.T) {
 			case pair == bets.SymbolSivir:
 				want = -rules.Sivir * rules.PairPenaltyTimes
 			default:
-				want = -rules.Lose * rules.PairPenaltyTimes
+				t.Fatalf("spin %d: pair of %s", i, pair)
 			}
 			if s.Credit != want || s.BonusLeft != bonusLeft {
 				t.Fatalf("spin %d: pair of %s paid %d, bonus left %d; want %d, %d", i, pair, s.Credit, s.BonusLeft, want, bonusLeft)
@@ -180,7 +182,7 @@ func TestSlot(t *testing.T) {
 	}
 	// Chances within a few points of the table (the pity timer adds Mids):
 	// the same roulette at every tier.
-	for i, p := range []bets.Prize{bets.PrizeJackpot, bets.PrizeBig, bets.PrizeMid, bets.PrizeRefund, bets.PrizeRengar, bets.PrizeLose, bets.PrizeTax, bets.PrizeSivir, bets.PrizeTaxGold} {
+	for i, p := range []bets.Prize{bets.PrizeJackpot, bets.PrizeBig, bets.PrizeMid, bets.PrizeRefund, bets.PrizeRengar, bets.PrizeSmall, bets.PrizeTax, bets.PrizeSivir, bets.PrizeTaxGold} {
 		want := float64(rules.Chances[i]) / 1000
 		got := float64(counts[p]) / spins
 		if got < want*0.5-0.005 || got > want*1.5+0.02 {

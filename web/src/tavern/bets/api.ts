@@ -66,16 +66,16 @@ export interface SlotRules {
   jackpotDaily: number // the house's growth per full day the week's pot ran
   big: number // per coin
   mid: number // per coin
-  lose: number
+  small: number // per coin: Teemo, plain Kai'Sa
   taxPercent: number
   taxGold: number // golden Garen: of the balance
   sivir: number
   bonusSpins: number // three Rengar
   pity: number
-  // Tenths of a percent: jackpot (per coin), big, mid, refund, rengar, lose, tax, sivir, taxgold.
+  // Tenths of a percent: jackpot (per coin), big, mid, refund, rengar, small, tax, sivir, taxgold.
   chances: [number, number, number, number, number, number, number, number, number]
   pairPercent: number
-  pairWeights: [number, number, number, number, number, number]
+  pairWeights: [number, number, number, number, number, number, number]
   maxTimes: number // MAX: every three of a kind pays or takes this many times
   pairThirdPercent: number // one coin: two golden Kai'Sa pay this percent of three
   pairShare: number // at max coins: a good pair pays this percent of three
@@ -103,7 +103,7 @@ export interface Rules {
 export type Symbol = 'velkoz' | 'gragas' | 'kaisa' | 'rengar' | 'ball' | 'teemo' | 'kaisax' | 'garen' | 'gareng' | 'sivir'
 
 // What a spin paid: three of a kind, a pair of one symbol, or nothing.
-export type Three = 'jackpot' | 'big' | 'mid' | 'refund' | 'rengar' | 'lose' | 'tax' | 'sivir' | 'taxgold'
+export type Three = 'jackpot' | 'big' | 'mid' | 'refund' | 'rengar' | 'small' | 'tax' | 'sivir' | 'taxgold'
 export type Prize = Three | `pair-${Symbol}` | 'none'
 
 export const pairOf = (prize: Prize): Symbol | null => (prize.startsWith('pair-') ? (prize.slice(5) as Symbol) : null)

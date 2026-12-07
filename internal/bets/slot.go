@@ -30,8 +30,8 @@ const (
 	SymbolKaisa  Symbol = "kaisa"  // golden: Mid
 	SymbolRengar Symbol = "rengar" // free spins
 	SymbolBall   Symbol = "ball"   // the basketball: the spin back
-	SymbolTeemo  Symbol = "teemo"  // -Lose
-	SymbolKaisaX Symbol = "kaisax" // plain Kai'Sa: -Lose
+	SymbolTeemo  Symbol = "teemo"  // +Small (the user, 2026-12-07: "pagar ao invés de punir")
+	SymbolKaisaX Symbol = "kaisax" // plain Kai'Sa: +Small
 	SymbolGaren  Symbol = "garen"  // Demacia's tax
 	SymbolGarenG Symbol = "gareng" // golden Garen: the heavy tax
 	SymbolSivir  Symbol = "sivir"  // -Sivir
@@ -51,7 +51,7 @@ const (
 	PrizeMid     Prize = "mid"     // three golden Kai'Sa: Mid × coins
 	PrizeRefund  Prize = "refund"  // three balls: the spin back
 	PrizeRengar  Prize = "rengar"  // three Rengar: BonusSpins free spins
-	PrizeLose    Prize = "lose"    // three Teemo or three plain Kai'Sa: -Lose
+	PrizeSmall   Prize = "small"   // three Teemo or three plain Kai'Sa: Small × coins
 	PrizeTax     Prize = "tax"     // three Garen: -TaxPercent of the balance
 	PrizeTaxGold Prize = "taxgold" // three golden Garen: -TaxGoldPercent of the balance (the user, 2026-12-06)
 	PrizeSivir   Prize = "sivir"   // three Sivir: -Sivir
@@ -79,24 +79,25 @@ type SlotRules struct {
 	// JackpotDaily is what the house adds to the week's pot for every full
 	// day it ran (since Monday, or since a hit): it grows even untouched.
 	JackpotDaily int64 `json:"jackpotDaily"`
-	Big          int64 `json:"big"` // per coin
-	Mid          int64 `json:"mid"` // per coin
-	Lose         int64 `json:"lose"`
+	Big          int64 `json:"big"`        // per coin
+	Mid          int64 `json:"mid"`        // per coin
+	Small        int64 `json:"small"`      // per coin: Teemo, plain Kai'Sa
 	TaxPercent   int64 `json:"taxPercent"` // Garen: of the balance, at least 1
 	TaxGold      int64 `json:"taxGold"`    // golden Garen: of the balance, at least 1
 	Sivir        int64 `json:"sivir"`
 	BonusSpins   int   `json:"bonusSpins"` // Rengar's free spins
 	Pity         int   `json:"pity"`       // dry spins before a forced Mid
 	// Chances per spin, in tenths of a percent (sum ≤ 1000; the rest is
-	// nothing or a pair): jackpot, big, mid, refund, rengar, lose, tax,
+	// nothing or a pair): jackpot, big, mid, refund, rengar, small, tax,
 	// sivir, taxgold. The jackpot's chance is per coin: three coins, three
 	// times it.
 	Chances [9]int `json:"chances"`
 	// PairPercent of the spins that paid no three of a kind show a pair.
 	PairPercent int `json:"pairPercent"`
 	// PairWeights pick the pair's symbol: velkoz, gragas, kaisa, rengar,
-	// ball, then the five negatives together (one of them at random).
-	PairWeights [6]int `json:"pairWeights"`
+	// ball, the two small ones together (Teemo or plain Kai'Sa), then the
+	// three negatives together (one of them at random).
+	PairWeights [7]int `json:"pairWeights"`
 	// The coin tiers (the user, 2026-12-06, settled that night): one coin
 	// (Spin) or MaxCoins coins, the same roulette — the same chances of
 	// every three of a kind, the same amounts. The difference is the
@@ -123,11 +124,13 @@ func DefaultSlotRules() SlotRules {
 	return SlotRules{
 		Spin: 5, MaxCoins: 3,
 		JackpotSeed: 500, JackpotFeed: 1, JackpotLossShare: 100, JackpotDaily: 100,
-		Big: 100, Mid: 25, Lose: 10, TaxPercent: 5, TaxGold: 10, Sivir: 35,
+		// Penalties doubled on 2026-12-07 ("as punições agora o dobro, e no
+		// MAX também": MaxTimes doubles them again there).
+		Big: 100, Mid: 25, Small: 10, TaxPercent: 10, TaxGold: 20, Sivir: 70,
 		BonusSpins:  3,
 		Pity:        30,
-		Chances:     [9]int{2, 20, 100, 180, 20, 40, 10, 15, 3},
-		PairPercent: 40, PairWeights: [6]int{3, 17, 22, 10, 10, 38},
+		Chances:     [9]int{2, 20, 100, 180, 20, 40, 20, 30, 7}, // the penalties' chances doubled too (2026-12-07)
+		PairPercent: 40, PairWeights: [7]int{3, 17, 22, 10, 10, 15, 23},
 		MaxTimes: 2, PairThirdPercent: 33, PairShare: 50, PairPenaltyTimes: 2, PairVelkozPercent: 5, PairVelkozMin: 200, PairVelkozMax: 500,
 		MinInterval: time.Second,
 	}
@@ -175,18 +178,19 @@ type SlotState struct {
 
 // bad says a three of a kind takes rather than pays.
 func (p Prize) bad() bool {
-	return p == PrizeLose || p == PrizeTax || p == PrizeSivir || p == PrizeTaxGold
+	return p == PrizeTax || p == PrizeSivir || p == PrizeTaxGold
 }
 
 // prizes in the order of SlotRules.Chances.
-var prizes = [9]Prize{PrizeJackpot, PrizeBig, PrizeMid, PrizeRefund, PrizeRengar, PrizeLose, PrizeTax, PrizeSivir, PrizeTaxGold}
+var prizes = [9]Prize{PrizeJackpot, PrizeBig, PrizeMid, PrizeRefund, PrizeRengar, PrizeSmall, PrizeTax, PrizeSivir, PrizeTaxGold}
 
-// pairSymbols in the order of SlotRules.PairWeights; the last slot is any
-// negative symbol.
-var pairSymbols = [6]Symbol{SymbolVelkoz, SymbolGragas, SymbolKaisa, SymbolRengar, SymbolBall, ""}
-var negatives = [5]Symbol{SymbolTeemo, SymbolKaisaX, SymbolGaren, SymbolSivir, SymbolGarenG}
+// pairSymbols in the order of SlotRules.PairWeights; the "small" slot is
+// Teemo or plain Kai'Sa, the "" slot any negative symbol.
+var pairSymbols = [7]Symbol{SymbolVelkoz, SymbolGragas, SymbolKaisa, SymbolRengar, SymbolBall, "small", ""}
+var smalls = [2]Symbol{SymbolTeemo, SymbolKaisaX}
+var negatives = [3]Symbol{SymbolGaren, SymbolSivir, SymbolGarenG}
 
-// symbolOf is the symbol that shows three times for a prize; lose picks
+// symbolOf is the symbol that shows three times for a prize; small picks
 // Teemo or plain Kai'Sa.
 func symbolOf(o Prize, r *rand.Rand) Symbol {
 	switch o {
@@ -200,11 +204,8 @@ func symbolOf(o Prize, r *rand.Rand) Symbol {
 		return SymbolBall
 	case PrizeRengar:
 		return SymbolRengar
-	case PrizeLose:
-		if r.IntN(2) == 0 {
-			return SymbolTeemo
-		}
-		return SymbolKaisaX
+	case PrizeSmall:
+		return smalls[r.IntN(len(smalls))]
 	case PrizeTax:
 		return SymbolGaren
 	case PrizeTaxGold:
@@ -244,7 +245,10 @@ func (sr SlotRules) draw(r *rand.Rand, forced bool) Prize {
 			acc += w
 			if pick < acc {
 				s := pairSymbols[i]
-				if s == "" {
+				switch s {
+				case "small":
+					s = smalls[r.IntN(len(smalls))]
+				case "":
 					s = negatives[r.IntN(len(negatives))]
 				}
 				return prizePair + Prize(s)
@@ -369,8 +373,8 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 			credit = cost // the spin back: nothing on a free one (the user, 2026-12-06)
 		case PrizeRengar:
 			bonusLeft += sr.BonusSpins
-		case PrizeLose:
-			credit = take(sr.Lose * times)
+		case PrizeSmall:
+			credit = sr.Small * times
 		case PrizeTax:
 			credit = take(tax(sr.TaxPercent * times))
 		case PrizeTaxGold:
@@ -401,7 +405,7 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 			case SymbolKaisa:
 				credit = max(sr.Mid*times*sr.PairShare/100, 1)
 			case SymbolTeemo, SymbolKaisaX:
-				credit = take(sr.Lose * sr.PairPenaltyTimes)
+				credit = max(sr.Small*times*sr.PairShare/100, 1)
 			case SymbolGaren:
 				credit = take(tax(sr.TaxPercent * sr.PairPenaltyTimes))
 			case SymbolGarenG:

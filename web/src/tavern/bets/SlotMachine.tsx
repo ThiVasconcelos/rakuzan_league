@@ -104,6 +104,7 @@ export function SlotMachine({ table, onTable }: Props) {
           cue('bell')
           break
         case 'mid':
+        case 'small':
         case 'refund':
           cue('coin')
           break
@@ -111,7 +112,6 @@ export function SlotMachine({ table, onTable }: Props) {
         case 'taxgold':
           cue('tax')
           break
-        case 'lose':
         case 'sivir':
           cue('sad')
           break
@@ -365,7 +365,7 @@ function Paytable({ table, n }: { table: Table; n: (v: number) => string }) {
     { symbol: 'kaisa', three: t('machine.pays.plus', { n: n(r.mid) }), two: t('machine.pays.plus', { n: n(Math.floor((r.mid * r.maxTimes * r.pairShare) / 100)) }), chance: pct(r.chances[2]) },
     { symbol: 'ball', three: t('machine.pays.refund'), two: t('machine.pays.nothing'), chance: pct(r.chances[3]) },
     { symbol: 'rengar', three: t('machine.pays.spins', { count: r.bonusSpins }), two: t('machine.pays.spins', { count: 1 }), chance: pct(r.chances[4]) },
-    { symbol: 'teemo', three: t('machine.pays.minus', { n: n(r.lose) }), two: t('machine.pays.minus', { n: n(r.lose * r.pairPenaltyTimes) }), chance: pct(r.chances[5]) },
+    { symbol: 'teemo', three: t('machine.pays.plus', { n: n(r.small) }), two: t('machine.pays.plus', { n: n(Math.floor((r.small * r.maxTimes * r.pairShare) / 100)) }), chance: pct(r.chances[5]) },
     { symbol: 'garen', three: t('machine.pays.tax', { n: n(r.taxPercent) }), two: t('machine.pays.tax', { n: n(r.taxPercent * r.pairPenaltyTimes) }), chance: pct(r.chances[6]) },
     { symbol: 'sivir', three: t('machine.pays.minus', { n: n(r.sivir) }), two: t('machine.pays.minus', { n: n(r.sivir * r.pairPenaltyTimes) }), chance: pct(r.chances[7]) },
     { symbol: 'gareng', three: t('machine.pays.tax', { n: n(r.taxGold) }), two: t('machine.pays.tax', { n: n(r.taxGold * r.pairPenaltyTimes) }), chance: pct(r.chances[8]) },

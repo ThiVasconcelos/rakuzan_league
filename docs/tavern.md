@@ -222,13 +222,14 @@ rules live in `bets.SlotRules`; every value is adjustable.
     ("no 1x melhor não deixar tirar prêmio com 2 Vel'Koz, só com 3").
   - **MAX (15):** an edge and a high risk (the user: "uma vantagem e um
     risco alto"): every three of a kind pays or takes **×2** (`MaxTimes`:
-    Gragas 200, golden Kai'Sa 50, Teemo −20, Sivir −70, Garen 10%, golden
-    Garen 20%). Three Vel'Koz take the queued jackpot as always; **two
+    Gragas 200, golden Kai'Sa 50, Teemo or plain Kai'Sa 20, Sivir −140,
+    Garen 20%, golden Garen 40%). Three Vel'Koz take the queued jackpot as always; **two
     Vel'Koz pay 5% of this week's pot, at least 200 and at most 500**
     (`PairVelkozPercent/Min/Max`); a good pair pays **half of MAX's three**
-    (`PairShare` 50: two Gragas 100, two golden Kai'Sa 25), a bad pair
-    takes **twice the base penalty** (`PairPenaltyTimes` 2); two Rengar
-    one free spin, two balls nothing.
+    (`PairShare` 50: two Gragas 100, two golden Kai'Sa 25, two Teemo or
+    plain Kai'Sa 10), a bad pair takes **twice the base penalty**
+    (`PairPenaltyTimes` 2: two Sivir −140, two Garen 20%, two golden
+    Garen 40%); two Rengar one free spin, two balls nothing.
   The Vel'Koz pair is rarer than the others (`PairWeights`: Vel'Koz 3%
   of pairs, the user: "a prob de vir 2 Vel no 3x tá muito alta"). The
   **first spin of each day is free** (one coin; the day in the season's
@@ -244,18 +245,22 @@ rules live in `bets.SlotRules`; every value is adjustable.
   | golden Kai'Sa | 25 per coin | 10% |
   | basketball | the spin back (what it cost: nothing on a free spin) | 18% |
   | Rengar | **3 free spins** (`BonusSpins`), played next, at the same coins; they can retrigger | 2% |
-  | Teemo or Kai'Sa | −10 | 4% (2% each) |
-  | Garen | **Demacia's tax: −5% of the balance** (at least 1) | 1% |
-  | golden Garen | **the heavy tax: −10% of the balance** (at least 1; the user, 2026-12-06) | 0.3% |
-  | Sivir | −35 | 1.5% |
-  | anything else | a pair (below) 40% of the time, else nothing | the rest, ≈61% at one coin |
+  | Teemo or plain Kai'Sa | 10 per coin (`Small`; they **pay** since 2026-12-07: "pagar ao invés de punir") | 4% (2% each) |
+  | Garen | **Demacia's tax: −10% of the balance** (at least 1) | 2% |
+  | golden Garen | **the heavy tax: −20% of the balance** (at least 1; the user, 2026-12-06) | 0.7% |
+  | Sivir | −70 | 3% |
+
+  The three penalties and their chances were **doubled on 2026-12-07**
+  ("as punições agora o dobro, e no MAX também" — MAX doubles the
+  amounts once more through `MaxTimes`) when Teemo and plain Kai'Sa turned into small wins.
+  | anything else | a pair (below) 40% of the time, else nothing | the rest, ≈58% at one coin |
 
   **Pairs** (the user, 2026-12-06: "se cair 2 iguais ganhar um percentual
   do prêmio e se cair 2 negativos perde igual"): of the spins with no
   three of a kind, 40% show two of a kind with the third face one notch
   off. Which pair: Vel'Koz 3%, Gragas 17%, golden Kai'Sa 22%, Rengar
-  10%, the ball 10%, a negative symbol (the golden Garen included) 38%
-  (`PairWeights`). A pair is recorded as the prize `pair-<symbol>` at any
+  10%, the ball 10%, Teemo or plain Kai'Sa 15%, a negative symbol
+  (Garen, Sivir, the golden Garen) 23% (`PairWeights`). A pair is recorded as the prize `pair-<symbol>` at any
   coins; what it pays is the tier's (above) — at one coin the screen says
   "with MAX that would have paid" for the pairs that pay nothing there.
 - **Weekly jackpots** (the user, 2026-12-06: "jackpot da semana"; one
@@ -292,7 +297,7 @@ rules live in `bets.SlotRules`; every value is adjustable.
   broke player cannot pay a spin (409 `broke`), but plays the day's free
   spin and Rengar's. Coins outside 1..3: 400 `invalid_coins`.
 - **Ledger:** a spin is `slot_spin` (−5 × coins, none on a free spin), a
-  credit `slot_win`, a penalty `slot_loss`; the jackpot pool is the
+  credit `slot_win` (the small ones included), a penalty `slot_loss`; the jackpot pool is the
   `jackpot` rows with no player (the feed per spin and the loss share;
   −rows on a hit; the pool shown is 500 plus their sum plus the daily
   growth). Spins are recorded in `slot_spins` (reels, outcome, delta,
