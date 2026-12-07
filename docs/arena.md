@@ -18,7 +18,9 @@ is never money (docs/tavern.md, the rules there apply).
   2026-12-07; `web/src/arena/touch.tsx`, shown under `(pointer: coarse)`
   without a fine pointer): a move stick low on the left, an aim stick low
   on the right that charges while held and throws on release (pulls when
-  the hand is empty), and Q / Slash / Dash buttons above it; each stick
+  the hand is empty), a Dash button, and **two small sticks for Q and the
+  slash** that aim while dragged and fire on release (a tap fires the way
+  the player faces; the slash itself still hits all around); each stick
   follows its own pointer so both work at once (the stage's own mouse
   aiming and the window's release are off for fingers, which once made
   the aim stick fight the screen pick); the camera fits the map to the
@@ -309,7 +311,9 @@ for closing a watch — only the lobby's own Leave leaves the queue); the
      catches alike) and loses no energy on its bounces out.
    - **Teemo — Shroom:** a trap where she stands, live after 0.5 s for
      20 s (the user, 2026-12-07); an enemy within 0.7 m sets it off and
-     dies (the owner's kill).
+     dies (the owner's kill). **Teemo herself springs it too** once she
+     has stepped off it (the user, 2026-12-07: "se o Teemo passar no
+     próprio cogumelo ele também morre"): no kill for anyone.
      Nothing disarms it, and **the other players do not see it** (the
      user): the state carries every shroom, the client draws only the
      viewer's own while they play; watchers see them all. Drawn as a
@@ -324,8 +328,10 @@ for closing a watch — only the lobby's own Leave leaves the queue); the
      on the state: a 0.45 s flash, a ball of fire swelling and fading)
      and then **the ground burns for 1.5 s** (the user: "fica pegando
      fogo essa área"): flames on a scorch mark, and whoever steps in
-     (80% of the blast's radius; not Jinx, not dashing) dies as her kill.
-     A shroom going off blasts and burns the same way, Teemo's kill.
+     (80% of the blast's radius; not dashing) dies as her kill — **Jinx
+     included** (the user, 2026-12-07: "se a Jinx passar no próprio fogo
+     ela também morre"; nobody's kill). A shroom going off blasts and
+     burns the same way, Teemo's kill, Teemo's own death if she walks in.
    - **Kai'Sa — Stealth** (the user, 2026-12-07: "fica invisível e ganha
      proteção contra dano", then "1,5 s, 3 s tá muito"): 1.5 s unseen by
      the other players (the

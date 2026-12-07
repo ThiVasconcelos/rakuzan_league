@@ -672,6 +672,26 @@ func TestSpecials(t *testing.T) {
 	if b.Alive || a.Kills != 1 || len(s.Shrooms) != 0 {
 		t.Errorf("the shroom: alive %v, kills %d, shrooms %d", b.Alive, a.Kills, len(s.Shrooms))
 	}
+	// Her own shroom: safe while she stands on it, hers to spring once she
+	// stepped off and came back (nobody's kill); the fire after it is hers
+	// to die in as well (three players so the match goes on).
+	s = NewOn(&Maps[0], []int64{1, 2, 3})
+	s.SetChampion(1, ChampTeemo)
+	a, b = s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y, s.Players[2].X, s.Players[2].Y = 0, 0, 6, 4, -6, -4
+	s.SetInput(1, Input{Special: true})
+	s.Step()
+	steps(s, int(ShroomArm/Tick)+2)
+	if !a.Alive {
+		t.Fatal("Teemo died standing on her fresh shroom")
+	}
+	a.X = -3
+	s.Step()
+	a.X = 0
+	s.Step()
+	if a.Alive || a.Kills != 0 || b.Alive != true {
+		t.Errorf("her own shroom: alive %v, kills %d", a.Alive, a.Kills)
+	}
 
 	// Jinx's rocket: flies straight, blows near the target.
 	s, a, b = pair(ChampJinx, ChampTeemo)

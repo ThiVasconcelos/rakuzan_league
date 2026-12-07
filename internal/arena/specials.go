@@ -51,12 +51,13 @@ const (
 
 // Shroom is Teemo's trap on the floor.
 type Shroom struct {
-	ID    int64   `json:"id"`
-	Owner int64   `json:"owner"`
-	X     float64 `json:"x"`
-	Y     float64 `json:"y"`
-	life  float64 // seconds left
-	arm   float64 // seconds before it is live
+	ID       int64   `json:"id"`
+	Owner    int64   `json:"owner"`
+	X        float64 `json:"x"`
+	Y        float64 `json:"y"`
+	life     float64 // seconds left
+	arm      float64 // seconds before it is live
+	ownerOff bool    // the owner has stepped off it: from then on it is hers to spring too
 }
 
 // Rocket is Jinx's, flying straight until it hits something or runs out.
@@ -73,7 +74,8 @@ type Rocket struct {
 // its own fuse; Teemo's shroom going off. The flash is drawn BlastShow,
 // then the ground burns BurnTime more (the user, 2026-12-07: "fica
 // pegando fogo essa área"): whoever steps into the fire dies, the owner
-// aside.
+// included (the user, 2026-12-07: "se a Jinx passar no próprio fogo ela
+// também morre").
 type Blast struct {
 	ID    int64   `json:"id"`
 	Owner int64   `json:"owner"`
@@ -106,7 +108,7 @@ func (s *Sim) tickBlasts(dt float64) {
 		if b.Burn {
 			owner := s.player(b.Owner)
 			for _, q := range s.Players {
-				if q.ID == b.Owner || !q.Alive || q.dash > 0 {
+				if !q.Alive || q.dash > 0 {
 					continue
 				}
 				if math.Hypot(q.X-b.X, q.Y-b.Y) <= b.R*0.8 {
@@ -270,8 +272,14 @@ func (s *Sim) tickShrooms(dt float64) {
 		sprung := false
 		if m.arm == 0 {
 			owner := s.player(m.Owner)
+			// The owner springs it too, once she has stepped off it (the
+			// user, 2026-12-07: "se o Teemo passar no próprio cogumelo
+			// ele também morre").
+			if owner != nil && !m.ownerOff && math.Hypot(owner.X-m.X, owner.Y-m.Y) > ShroomReach+PlayerRadius {
+				m.ownerOff = true
+			}
 			for _, q := range s.Players {
-				if q.ID == m.Owner || !q.Alive || q.dash > 0 {
+				if (q.ID == m.Owner && !m.ownerOff) || !q.Alive || q.dash > 0 {
 					continue
 				}
 				if math.Hypot(q.X-m.X, q.Y-m.Y) <= ShroomReach {

@@ -85,7 +85,7 @@
       },
       "touch": {
         "key": "Phone",
-        "does": "Left stick moves; the right one aims and charges (release to throw; empty-handed, hold to pull); Q, Slash and Dash buttons."
+        "does": "Left stick moves; the right one aims and charges (release to throw; empty-handed, hold to pull); Q and Slash are small sticks (drag to aim, release to use); a Dash button."
       }
     },
     "modeRengar": "Rengar's passive",
@@ -187,7 +187,9 @@
     "special": "Q",
     "full": "Full screen",
     "exitFull": "Exit full screen",
-    "rotate": "Turn your phone sideways"
+    "rotate": "Turn your phone sideways",
+    "specialAim": "Special (Q): drag to aim, release to use",
+    "slashAim": "Slash: drag to turn, release to slash"
   },
   "found": {
     "title": "Match found!",

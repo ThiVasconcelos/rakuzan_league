@@ -85,7 +85,7 @@
       },
       "touch": {
         "key": "Celular",
-        "does": "Direcional da esquerda anda; o da direita mira e carrega (solte para arremessar; sem o bumerangue, segura para puxar); botões Q, Corte e Dash."
+        "does": "Direcional da esquerda anda; o da direita mira e carrega (solte para arremessar; sem o bumerangue, segura para puxar); Q e Corte são mini-direcionais (arraste para mirar, solte para usar); botão Dash."
       }
     },
     "modeRengar": "Passiva do Rengar",
@@ -187,7 +187,9 @@
     "special": "Q",
     "full": "Tela cheia",
     "exitFull": "Sair da tela cheia",
-    "rotate": "Vire o celular de lado"
+    "rotate": "Vire o celular de lado",
+    "specialAim": "Especial (Q): arraste para mirar, solte para usar",
+    "slashAim": "Corte: arraste para virar, solte para cortar"
   },
   "found": {
     "title": "Partida encontrada!",

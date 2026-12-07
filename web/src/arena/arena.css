@@ -840,6 +840,8 @@
 }
 
 .arena__touch-btn {
+  display: grid;
+  place-items: center;
   width: 64px;
   height: 64px;
   border: 2px solid color-mix(in srgb, var(--color-neon-pink) 60%, transparent);
@@ -853,6 +855,16 @@
 
 .arena__touch-btn--dash {
   border-color: color-mix(in srgb, var(--color-neon-cyan) 60%, transparent);
+}
+
+/* The Q and slash sticks' knob: the label, which follows the finger. */
+.arena__touch-knob {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-neon-pink) 35%, transparent);
 }
 
 /* A phone on its side has no room for a column: the buttons sit in a row
