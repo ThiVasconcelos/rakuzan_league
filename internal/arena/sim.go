@@ -20,8 +20,8 @@ const (
 	PlayerSpeed  = 6.0 // m/s
 
 	BoomRadius = 0.3
-	BoomSpeed  = 14.0 // m/s at full energy (half as much at none)
-	BoomFlight = 2.2  // seconds out, at a full charge, before it turns back
+	BoomSpeed  = 9.8 // m/s at full energy (half as much at none); 14 until 2026-12-07 ("tá muito rápido, reduz 30%")
+	BoomFlight = 2.2 // seconds out, at a full charge, before it turns back
 
 	// The throw charges while the button is held (the user, 2026-12-07:
 	// "dá pra carregar o boomerang e soltar mais fraco ou mais forte"):

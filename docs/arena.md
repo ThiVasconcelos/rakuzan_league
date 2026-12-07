@@ -156,7 +156,7 @@ unlimited as in training; the dead are back at a spawn after
 - Everyone is the same: the champion picked in the lobby is the circular
   icon on the billboard (Data Dragon's square cut round) and the
   boomerang's colour. Same hitbox (radius 0.4 m), same speed (6 m/s), same
-  boomerang (radius 0.3 m, 14 m/s). The hitbox is the ring drawn on the
+  boomerang (radius 0.3 m, 9.8 m/s — 14 until the user's 30% cut of 2026-12-07). The hitbox is the ring drawn on the
   floor (radius 0.5 m; the icon is 1 m wide, the same), so what looks hit
   is hit (the user, 2026-12-07: "melhorar o hitbox"). Specials come in
   milestone 3, power-ups in milestone 4.
@@ -231,7 +231,7 @@ unlimited as in training; the dead are back at a spawn after
   button held with the boomerang in hand charges for up to 0.6 s (the
   ring swells, the boomerang in hand rises and spins); released, it
   throws at a power from 0.5 (a tap) to 1 (full). The power is the
-  boomerang's **energy**: speed 7–14 m/s with it, and it flies out
+  boomerang's **energy**: speed 4.9–9.8 m/s with it, and it flies out
   2.2 s × power before turning home on its own. A dash or a slash while
   charging cancels it ("para cancelar é com dash ou com corte"): the
   dash or slash happens, the release throws nothing.
