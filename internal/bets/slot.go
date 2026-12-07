@@ -126,7 +126,8 @@ func DefaultSlotRules() SlotRules {
 		JackpotSeed: 500, JackpotFeed: 1, JackpotLossShare: 100, JackpotDaily: 100,
 		// Penalties doubled on 2026-12-07 ("as punições agora o dobro, e no
 		// MAX também": MaxTimes doubles them again there).
-		Big: 100, Mid: 25, Small: 10, TaxPercent: 10, TaxGold: 20, Sivir: 70,
+		// Mid 25 until 2026-12-07 (the user: "buffar o Rengarzinho, Kai'Sa dourada 50").
+		Big: 100, Mid: 50, Small: 10, TaxPercent: 10, TaxGold: 20, Sivir: 70,
 		BonusSpins:  3,
 		Pity:        30,
 		Chances:     [9]int{2, 20, 100, 180, 20, 40, 20, 30, 7}, // the penalties' chances doubled too (2026-12-07)
