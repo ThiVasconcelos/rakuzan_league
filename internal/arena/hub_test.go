@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"math"
 	"sync"
 	"testing"
 	"time"
@@ -202,5 +203,90 @@ func TestHubDisconnect(t *testing.T) {
 	end := read(t, a, "end", 3*time.Second)
 	if end["winner"].(float64) != 1 {
 		t.Errorf("end = %v, want A", end)
+	}
+}
+
+// Training: a room for one with the dummy, no money; the queue is open
+// from it, and a filled queue pulls the player out into the real match.
+func TestHubTraining(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	money := &fakeMoney{}
+	h := NewHub(ctx, money, rules, 10, slog.New(slog.DiscardHandler))
+	a, b := h.Connect(Seat{ID: 1, Nickname: "A"}), h.Connect(Seat{ID: 2, Nickname: "B"})
+	fan := h.Connect(Seat{})
+	if err := h.Train(fan); err != ErrNotParticipant {
+		t.Errorf("a watcher trains: %v, want %v", err, ErrNotParticipant)
+	}
+	if err := h.Train(a); err != nil {
+		t.Fatal(err)
+	}
+	start := read(t, a, "start", time.Second)
+	if start["training"] != true || len(start["players"].([]any)) != 2 {
+		t.Errorf("training start = %v", start)
+	}
+	room := int(start["room"].(float64))
+	if err := h.Watch(fan, room); err != ErrNoRoom {
+		t.Errorf("watching a training room: %v, want %v", err, ErrNoRoom)
+	}
+	// Kill the dummy (it strolls: aim at where it is, throw whenever the
+	// boomerang is back in hand): it comes back.
+	deadline := time.After(10 * time.Second)
+	killed, back := false, false
+	var lastX, lastY float64
+	for !back {
+		select {
+		case raw := <-a.Out():
+			var m map[string]any
+			_ = json.Unmarshal(raw, &m)
+			if players, ok := m["players"].([]any); ok && len(players) == 2 {
+				me, dummy := players[0].(map[string]any), players[1].(map[string]any)
+				dx, dy := dummy["x"].(float64), dummy["y"].(float64)
+				// Lead the target: where it will be when the boomerang arrives.
+				vx, vy := (dx-lastX)*30, (dy-lastY)*30
+				lastX, lastY = dx, dy
+				flight := math.Hypot(dx-me["x"].(float64), dy-me["y"].(float64)) / BoomSpeed
+				aim := [2]float64{dx + vx*flight - me["x"].(float64), dy + vy*flight - me["y"].(float64)}
+				// Throw only in hand: empty-handed, the button recalls.
+				h.Handle(a, ClientMsg{Type: "input", Aim: aim, Throw: me["holding"] == true})
+			}
+			if evs, ok := m["events"].([]any); ok {
+				for _, e := range evs {
+					kind := e.(map[string]any)["kind"]
+					if kind == "kill" {
+						killed = true
+					}
+					if kind == "respawn" && killed {
+						back = true
+					}
+				}
+			}
+		case <-deadline:
+			t.Fatalf("no kill and respawn in training (killed %v)", killed)
+		}
+	}
+	// Queue from training; B fills it: the training ends, the match starts.
+	if err := h.Queue(a, 2, false); err != nil {
+		t.Fatalf("queue from training: %v", err)
+	}
+	if err := h.Queue(b, 2, false); err != nil {
+		t.Fatal(err)
+	}
+	s2 := read(t, a, "start", 2*time.Second)
+	if s2["training"] == true || int(s2["room"].(float64)) == room {
+		t.Errorf("after the queue filled: start = %v, want a real room", s2)
+	}
+	if len(money.charged) != 1 {
+		t.Errorf("charged %v, want once for the real match", money.charged)
+	}
+	time.Sleep(100 * time.Millisecond)
+	money.mu.Lock()
+	paid := len(money.paid)
+	money.mu.Unlock()
+	if paid != 0 {
+		t.Errorf("the training room settled money: %d", paid)
+	}
+	if h.Rooms() != 1 {
+		t.Errorf("rooms = %d, want the real one alone", h.Rooms())
 	}
 }

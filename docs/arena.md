@@ -47,6 +47,21 @@ is never money (docs/tavern.md, the rules there apply).
 - A player who disconnects stays in the match as a sitting duck for 5 s,
   then is eliminated. A room whose players all left ends as a draw.
 
+## Training
+
+A room for one (the user, 2026-12-06: "um modo treino, pra testar as
+coisas enquanto espera na fila"; "só com o player e um boneco de teste"):
+the player and a **dummy** (`DummyID` −1, Teemo's icon, named by the
+client) that strolls a loop around the pillars, aims at the player and
+never attacks. No clock, no stake, no prize; whoever dies — the dummy or
+the player — is back at their spawn 2 s later (`RespawnTime`), holding.
+Nobody can watch a training room and it is not listed in the lobby, but
+it counts toward `ARENA_ROOMS`. The player may **queue from training**
+(the lobby offers "Train while waiting"): when the queue fills, the
+training room is stopped and the real match starts in its place. `train`
+opens it, `leave` closes it; the `start` and `end` messages carry
+`training: true`. Future power-ups are tried here first.
+
 ## The game
 
 - Arena: one map for now — a 16 × 10 m rectangle with four pillars, in
@@ -58,8 +73,9 @@ is never money (docs/tavern.md, the rules there apply).
   boomerang (radius 0.3 m, 14 m/s). Specials come in milestone 3,
   power-ups in milestone 4.
 - Controls: WASD or arrows (8 directions), the mouse aims, left click
-  throws (always a throw), right click or Space recalls the boomerang in
-  a straight line, Shift dashes (0.25 s, 2.5× speed, invulnerable, 2 s
+  throws — and, with the hand empty, **recalls** (the user, 2026-12-06:
+  "o botão de jogar é o mesmo que puxa"); right click or Space recall
+  too, in a straight line; Shift dashes (0.25 s, 2.5× speed, invulnerable, 2 s
   cooldown). **F (or the middle button) is the slash** (the user,
   2026-12-06: "deixa o corte ser um botão fixo"): with the boomerang in
   hand it eliminates anyone within 1.2 m and knocks projectiles back;
@@ -69,7 +85,10 @@ is never money (docs/tavern.md, the rules there apply).
 - The boomerang flies 2.2 s out and comes back on its own, bouncing off
   walls and pillars; it hits anyone but its owner, out or back; the owner
   catches it on touch once it is coming back. One hit eliminates. A
-  dashing player is not hit.
+  dashing player is not hit. **Two boomerangs that meet in the air both
+  drop where they are** (the user, 2026-12-06): they lie on the floor,
+  hurt nobody and fly nowhere until their owner recalls them or walks
+  over them.
 
 ## Architecture
 
@@ -90,7 +109,8 @@ is never money (docs/tavern.md, the rules there apply).
   |---|---|
   | `hello` | `{champion}` — the icon chosen |
   | `queue` | `{size, klepto}` (2 in milestone 1) — join a queue, with Kleptomancy or not (the stake is taken when the match starts) |
-  | `leave` | leave the queue |
+  | `leave` | leave the queue, stop watching, or close the training room |
+  | `train` | open a training room (Training above) |
   | `watch` | `{room}` — spectate |
   | `input` | `{seq, move: [x, y], aim: [x, y], throw, recall, dash}` — held keys as -1/0/1 and buttons as booleans, sent at most 30×/s |
 

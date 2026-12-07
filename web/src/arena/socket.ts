@@ -45,6 +45,7 @@ export interface StartMsg {
   room: number
   players: Seat[]
   watching: boolean
+  training: boolean // one player and the dummy; no clock, no prize
   width: number
   height: number
   pillars: Pillar[]
@@ -67,10 +68,11 @@ export interface BoomState {
   x: number
   y: number
   returning: boolean
+  stopped: boolean // on the floor after a clash
 }
 
 export interface ArenaEvent {
-  kind: 'kill' | 'throw' | 'catch' | 'slash' | 'punch' | 'bounce' | 'sudden' | 'end'
+  kind: 'kill' | 'throw' | 'catch' | 'slash' | 'punch' | 'bounce' | 'sudden' | 'end' | 'respawn' | 'clash'
   player?: number
   by?: number
 }
@@ -93,6 +95,7 @@ export interface EndMsg {
   winner: number
   won: number
   draw: boolean
+  training: boolean
 }
 
 export interface ErrorMsg {
@@ -117,6 +120,7 @@ export type ClientMsg =
   | { type: 'hello'; champion: string }
   | { type: 'queue'; size: number; klepto: boolean }
   | { type: 'leave' }
+  | { type: 'train' }
   | { type: 'watch'; room: number }
   | InputMsg
 

@@ -77,15 +77,14 @@ export class ArenaScene {
     this.observer.observe(host)
     this.pixel.observeSize((width, height) => {
       this.camera.aspect = width / height
-      this.camera.updateProjectionMatrix()
+      this.fit(start.width, start.height)
     })
     this.pixel.setLook(LOOK)
     this.pixel.resize()
     this.build(start)
     this.zone = this.buildZone()
     this.scene.add(this.zone)
-    this.camera.position.set(0, 26, 19)
-    this.camera.lookAt(0, 0, -0.5)
+    this.fit(start.width, start.height)
     this.pixel.compile(this.scene, this.camera)
     this.frame = requestAnimationFrame(this.tick)
   }
@@ -134,6 +133,28 @@ export class ArenaScene {
     }
 
     for (const seat of start.players) this.puppets.set(seat.id, this.makePuppet(seat))
+  }
+
+  // fit backs the camera off just enough for the whole arena to fill the
+  // frame (the user, 2026-12-06: "o mapa tá muito pequeno"), from a fixed
+  // isometric-ish angle, at any aspect.
+  private fit(width: number, height: number) {
+    const camera = this.camera
+    camera.fov = 30
+    const dir = new THREE.Vector3(0, 1.15, 0.85).normalize() // the view's elevation
+    const half = THREE.MathUtils.degToRad(camera.fov / 2)
+    const tanV = Math.tan(half)
+    const tanH = tanV * camera.aspect
+    // Half-extents to fit, with a margin: the width as is; the depth
+    // foreshortened by the elevation, plus the walls' and sprites' height.
+    const margin = 1.08
+    const halfW = (width / 2 + 0.6) * margin
+    const halfD = ((height / 2 + 0.6) * dir.y + 1.2) * margin
+    const distance = Math.max(halfW / tanH, halfD / tanV)
+    camera.position.copy(dir).multiplyScalar(distance)
+    camera.position.z += 0.3
+    camera.lookAt(0, 0.3, -0.3)
+    camera.updateProjectionMatrix()
   }
 
   private buildZone() {
@@ -243,8 +264,8 @@ export class ArenaScene {
         this.booms.set(b.owner, boom)
       }
       const from = prevBooms.get(b.owner) ?? b
-      boom.mesh.position.set(from.x + (b.x - from.x) * k, 0.8, -(from.y + (b.y - from.y) * k))
-      if (this.motion) boom.mesh.rotation.y += delta * 18
+      boom.mesh.position.set(from.x + (b.x - from.x) * k, b.stopped ? 0.12 : 0.8, -(from.y + (b.y - from.y) * k))
+      if (this.motion && !b.stopped) boom.mesh.rotation.y += delta * 18
     }
     for (const [owner, boom] of this.booms) {
       if (!seen.has(owner)) {

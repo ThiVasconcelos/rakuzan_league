@@ -31,7 +31,12 @@
     "watch": "Assistir",
     "stopWatching": "Parar de assistir",
     "controls": "Controles",
-    "controlsList": "WASD ou setas andam. O mouse mira. Clique esquerdo arremessa. F (ou botão do meio) corta com o bumerangue na mão e elimina quem estiver perto; sem ele, é um soco que empurra. Clique direito ou Espaço puxa o bumerangue. Shift dá o dash (invencível por um instante)."
+    "controlsList": "WASD ou setas andam. O mouse mira. Clique esquerdo arremessa; sem o bumerangue na mão, o mesmo clique puxa ele de volta (Espaço e botão direito também). F (ou botão do meio) corta com o bumerangue na mão e elimina quem estiver perto; sem ele, é um soco que empurra. Shift dá o dash (invencível por um instante). Dois bumerangues que se batem caem no chão até alguém puxar.",
+    "training": "Treino",
+    "trainingHint": "Uma sala só sua com um boneco de teste: ande, arremesse, corte, dê o dash. Sem relógio e sem Krakens; quem morre volta em 2 s.",
+    "train": "Treinar",
+    "trainWhileWaiting": "Treinar enquanto espera",
+    "stopTraining": "Sair do treino"
   },
   "match": {
     "left": "{{s}}",
@@ -48,7 +53,10 @@
       "kill": "{{by}} eliminou {{name}}",
       "zone": "{{name}} ficou fora da zona",
       "sudden": "Morte súbita! A zona está fechando."
-    }
+    },
+    "training": "TREINO",
+    "dummy": "Boneco",
+    "trainingQueued": "Você está na fila: a partida abre sozinha quando ela encher."
   },
   "errors": {
     "arena_full": "Todas as salas estão cheias. Tente daqui a pouco.",

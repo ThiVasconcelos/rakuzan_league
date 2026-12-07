@@ -130,12 +130,22 @@ func (h *Hub) Handle(c *Client, m ClientMsg) {
 	case "leave":
 		h.mu.Lock()
 		h.dequeueLocked(c)
+		var training *Room
 		if c.room != nil && c.room.isWatcher(c) {
 			c.room.unwatch(c)
 			c.room = nil
+		} else if c.room != nil && c.room.training {
+			training = c.room
 		}
 		h.mu.Unlock()
+		if training != nil {
+			training.stop()
+		}
 		h.broadcastLobby()
+	case "train":
+		if err := h.Train(c); err != nil {
+			c.Send(ErrorMsg{Type: "error", Code: codeOf(err)})
+		}
 	case "watch":
 		if err := h.Watch(c, m.Room); err != nil {
 			c.Send(ErrorMsg{Type: "error", Code: codeOf(err)})
@@ -186,7 +196,8 @@ func (h *Hub) Queue(c *Client, size int, klepto bool) error {
 		return ErrBadSize
 	}
 	h.mu.Lock()
-	if c.room != nil && !c.room.isWatcher(c) || c.queued != 0 {
+	// Training does not count as a match: one may queue from it.
+	if c.room != nil && !c.room.isWatcher(c) && !c.room.training || c.queued != 0 {
 		h.mu.Unlock()
 		return ErrInMatch
 	}
@@ -194,7 +205,7 @@ func (h *Hub) Queue(c *Client, size int, klepto bool) error {
 		h.mu.Unlock()
 		return ErrFull
 	}
-	if c.room != nil { // watching: stop
+	if c.room != nil && c.room.isWatcher(c) { // watching: stop
 		c.room.unwatch(c)
 		c.room = nil
 	}
@@ -217,9 +228,50 @@ func (h *Hub) Queue(c *Client, size int, klepto bool) error {
 	return nil
 }
 
+// Train opens a training room for the client alone (docs/arena.md,
+// Training): no stake, no prize, the dummy as company.
+func (h *Hub) Train(c *Client) error {
+	if c.ID == 0 {
+		return ErrNotParticipant
+	}
+	h.mu.Lock()
+	if c.room != nil && !c.room.isWatcher(c) {
+		h.mu.Unlock()
+		return ErrInMatch
+	}
+	if len(h.rooms) >= h.maxRooms {
+		h.mu.Unlock()
+		return ErrFull
+	}
+	if c.room != nil {
+		c.room.unwatch(c)
+	}
+	h.nextRoom++
+	room := newTraining(h, h.nextRoom, c)
+	h.rooms[room.id] = room
+	c.room = room
+	h.mu.Unlock()
+	go room.run(h.ctx)
+	h.broadcastLobby()
+	return nil
+}
+
 // start takes the stakes and opens the party's room; a refusal (someone
-// broke) sends everyone the code and leaves them out of the queue.
+// broke) sends everyone the code and leaves them out of the queue. A
+// member still training is pulled out of it first.
 func (h *Hub) start(party []*Client) {
+	h.mu.Lock()
+	var trainings []*Room
+	for _, p := range party {
+		if p.room != nil && p.room.training {
+			trainings = append(trainings, p.room)
+			p.room = nil
+		}
+	}
+	h.mu.Unlock()
+	for _, t := range trainings {
+		t.stop()
+	}
 	if err := h.bank.Charge(h.ctx, entrants(party), h.now()); err != nil {
 		h.log.Warn("arena stakes refused", "err", err)
 		for _, p := range party {
@@ -242,7 +294,7 @@ func (h *Hub) start(party []*Client) {
 func (h *Hub) Watch(c *Client, id int) error {
 	h.mu.Lock()
 	room, ok := h.rooms[id]
-	if !ok {
+	if !ok || room.training {
 		h.mu.Unlock()
 		return ErrNoRoom
 	}
@@ -283,11 +335,15 @@ func entrants(party []*Client) []bets.Entrant {
 	return out
 }
 
-// ended closes a room: its players are free again, the winner is paid.
+// ended closes a room: its players are free again, the winner is paid
+// (a training room pays nothing).
 func (h *Hub) ended(room *Room, winner int64, draw bool) {
-	won, err := h.bank.Settle(h.ctx, entrants(room.players), winner, room.started, h.now())
-	if err != nil {
-		h.log.Error("arena prize not paid", "room", room.id, "winner", winner, "err", err)
+	var won int64
+	if !room.training {
+		var err error
+		if won, err = h.bank.Settle(h.ctx, entrants(room.players), winner, room.started, h.now()); err != nil {
+			h.log.Error("arena prize not paid", "room", room.id, "winner", winner, "err", err)
+		}
 	}
 	h.mu.Lock()
 	delete(h.rooms, room.id)
@@ -302,7 +358,7 @@ func (h *Hub) ended(room *Room, winner int64, draw bool) {
 		}
 	}
 	h.mu.Unlock()
-	end := EndMsg{Type: "end", Room: room.id, Winner: winner, Won: won, Draw: draw}
+	end := EndMsg{Type: "end", Room: room.id, Winner: winner, Won: won, Draw: draw, Training: room.training}
 	for _, p := range room.players {
 		p.Send(end)
 	}
@@ -327,6 +383,9 @@ func (h *Hub) lobbyLocked(c *Client) LobbyMsg {
 		m.Queues = append(m.Queues, q)
 	}
 	for _, room := range h.rooms {
+		if room.training {
+			continue // nobody watches a training room
+		}
 		m.Rooms = append(m.Rooms, room.info())
 	}
 	return m

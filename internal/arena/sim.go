@@ -92,7 +92,10 @@ type Boomerang struct {
 	X, Y      float64
 	VX, VY    float64
 	Returning bool
-	flight    float64 // seconds since the throw
+	// Stopped: it hit another boomerang and lies where it fell (the user,
+	// 2026-12-06); the owner's recall or touch brings it back.
+	Stopped bool
+	flight  float64 // seconds since the throw
 }
 
 // Event is something the clients show: a kill, a throw, a catch, a slash.
@@ -113,7 +116,17 @@ type Sim struct {
 	Events     []Event // this step's; cleared by Step
 	// Sudden death shrinks the playable half-extents.
 	HalfW, HalfH float64
+	// Training (docs/arena.md, Training): no clock, no end; whoever dies
+	// comes back at their spawn after RespawnTime.
+	Training bool
+	respawn  map[int64]float64 // seconds until a dead player is back
 }
+
+// DummyID is the training dummy's player id: no account behind it.
+const DummyID int64 = -1
+
+// RespawnTime is how long a dead player waits in training.
+const RespawnTime = 2.0
 
 // New starts a match with the players at their spawns.
 func New(ids []int64) *Sim {
@@ -176,8 +189,76 @@ func (s *Sim) Step() {
 		p.input.Throw, p.input.Recall, p.input.Dash, p.input.Slash = false, false, false, false
 	}
 	s.moveBoomerangs(dt)
+	if s.Training {
+		s.respawnDead(dt)
+		return
+	}
 	s.shrink()
 	s.judge()
+}
+
+// respawnDead brings training's dead back at their spawn, holding.
+func (s *Sim) respawnDead(dt float64) {
+	if s.respawn == nil {
+		s.respawn = map[int64]float64{}
+	}
+	for i, p := range s.Players {
+		if p.Alive {
+			continue
+		}
+		left, waiting := s.respawn[p.ID]
+		if !waiting {
+			s.respawn[p.ID] = RespawnTime
+			continue
+		}
+		left -= dt
+		if left > 0 {
+			s.respawn[p.ID] = left
+			continue
+		}
+		delete(s.respawn, p.ID)
+		sp := Spawns[i%len(Spawns)]
+		p.X, p.Y, p.Dir = sp[0], sp[1], math.Atan2(-sp[1], -sp[0])
+		p.Alive, p.Holding = true, true
+		p.dash, p.cooldown, p.kb = 0, 0, 0
+		// The boomerang still flying is theirs again on catch; a lost one
+		// is replaced.
+		has := false
+		for _, b := range s.Boomerangs {
+			if b.Owner == p.ID {
+				has = true
+			}
+		}
+		if has {
+			p.Holding = false
+		}
+		s.Events = append(s.Events, Event{Kind: "respawn", Player: p.ID})
+	}
+}
+
+// DummyInput is the training dummy's move this tick: it walks a loop
+// around the pillars and aims at the player, never attacking.
+func (s *Sim) DummyInput() Input {
+	d := s.player(DummyID)
+	if d == nil || !d.Alive {
+		return Input{}
+	}
+	// The loop's corners, visited in turn by time.
+	loop := [][2]float64{{5, 3.5}, {-5, 3.5}, {-5, -3.5}, {5, -3.5}}
+	target := loop[int(s.Time/4)%len(loop)]
+	dx, dy := target[0]-d.X, target[1]-d.Y
+	if l := math.Hypot(dx, dy); l > 0.3 {
+		dx, dy = dx/l*0.3, dy/l*0.3 // a stroll, not a sprint: a target, not an escape
+	} else {
+		dx, dy = 0, 0
+	}
+	in := Input{MoveX: dx, MoveY: dy}
+	for _, p := range s.Players {
+		if p.ID != DummyID && p.Alive {
+			in.AimX, in.AimY = p.X-d.X, p.Y-d.Y
+		}
+	}
+	return in
 }
 
 func (s *Sim) movePlayer(p *Player, dt float64) {
@@ -244,10 +325,13 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 // never a throw that turned into one.
 func (s *Sim) act(p *Player) {
 	in := p.input
-	if in.Recall {
+	// The throw button recalls when the hand is empty (the user,
+	// 2026-12-06: "o botão de jogar é o mesmo que puxa ele de volta").
+	if in.Recall || (in.Throw && !p.Holding) {
 		for _, b := range s.Boomerangs {
 			if b.Owner == p.ID && !b.Returning {
 				b.Returning = true
+				b.Stopped = false
 			}
 		}
 	}
@@ -319,9 +403,32 @@ func (s *Sim) parry(p *Player, radius float64) {
 }
 
 func (s *Sim) moveBoomerangs(dt float64) {
+	// Two boomerangs that meet in the air both drop where they are.
+	for i, b := range s.Boomerangs {
+		for _, c := range s.Boomerangs[i+1:] {
+			if b.Stopped || c.Stopped || math.Hypot(b.X-c.X, b.Y-c.Y) > 2*BoomRadius {
+				continue // one on the floor clashes with nothing
+			}
+			for _, x := range []*Boomerang{b, c} {
+				x.VX, x.VY, x.Stopped, x.Returning = 0, 0, true, false
+			}
+			s.Events = append(s.Events, Event{Kind: "clash", Player: b.Owner, By: c.Owner})
+		}
+	}
 	kept := s.Boomerangs[:0]
 	for _, b := range s.Boomerangs {
 		owner := s.player(b.Owner)
+		if b.Stopped {
+			// Lying there: it hurts nobody, flies nowhere, and the owner picks
+			// it up by touch (or recalls it).
+			if owner != nil && owner.Alive && math.Hypot(owner.X-b.X, owner.Y-b.Y) <= PlayerRadius+BoomRadius {
+				owner.Holding = true
+				s.Events = append(s.Events, Event{Kind: "catch", Player: owner.ID})
+				continue
+			}
+			kept = append(kept, b)
+			continue
+		}
 		b.flight += dt
 		if !b.Returning && b.flight >= BoomFlight {
 			b.Returning = true

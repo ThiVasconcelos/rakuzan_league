@@ -9,10 +9,12 @@ import (
 // Room is one match: its players, its watchers, the simulation, and the
 // goroutine that steps it at 30 Hz and sends every tick to everyone.
 type Room struct {
-	id      int
-	hub     *Hub
-	players []*Client
-	started time.Time
+	id       int
+	hub      *Hub
+	players  []*Client
+	started  time.Time
+	training bool // one player and the dummy; no money, no end
+	stopped  chan struct{}
 
 	mu       sync.Mutex
 	sim      *Sim
@@ -26,20 +28,45 @@ func newRoom(h *Hub, id int, players []*Client) *Room {
 	for i, p := range players {
 		ids[i] = p.ID
 	}
-	return &Room{id: id, hub: h, players: players, started: h.now(), sim: New(ids),
+	return &Room{id: id, hub: h, players: players, started: h.now(), sim: New(ids), stopped: make(chan struct{}),
 		inputs: map[int64]Input{}, watchers: map[*Client]struct{}{}, dropped: map[int64]time.Time{}}
 }
 
+// newTraining is a room for one player and the dummy (docs/arena.md,
+// Training).
+func newTraining(h *Hub, id int, player *Client) *Room {
+	r := newRoom(h, id, []*Client{player})
+	r.sim = New([]int64{player.ID, DummyID})
+	r.sim.Training = true
+	r.training = true
+	return r
+}
+
+// stop ends a training room from outside (the player left, or their
+// real match starts). Idempotent.
+func (r *Room) stop() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	select {
+	case <-r.stopped:
+	default:
+		close(r.stopped)
+	}
+}
+
 func (r *Room) seats() []Seat {
-	out := make([]Seat, len(r.players))
-	for i, p := range r.players {
-		out[i] = p.Seat
+	out := make([]Seat, 0, len(r.players)+1)
+	for _, p := range r.players {
+		out = append(out, p.Seat)
+	}
+	if r.training {
+		out = append(out, Seat{ID: DummyID, Champion: "Teemo"}) // the dummy: the client names it
 	}
 	return out
 }
 
 func (r *Room) startMsg(watching bool) StartMsg {
-	return StartMsg{Type: "start", Room: r.id, Players: r.seats(), Watching: watching, Width: Width, Height: Height, Pillars: Pillars}
+	return StartMsg{Type: "start", Room: r.id, Players: r.seats(), Watching: watching, Training: r.training, Width: Width, Height: Height, Pillars: Pillars}
 }
 
 // info is the lobby's view (called under the hub's lock; the sim's clock
@@ -112,10 +139,16 @@ func (r *Room) run(ctx context.Context) {
 		case <-ctx.Done():
 			r.finish(0, true)
 			return
+		case <-r.stopped:
+			r.finish(0, true)
+			return
 		case <-ticker.C:
 		}
 		r.mu.Lock()
 		now := r.hub.now()
+		if r.training {
+			r.sim.SetInput(DummyID, r.sim.DummyInput())
+		}
 		for id, at := range r.dropped {
 			if now.Sub(at) >= DisconnectGrace {
 				r.sim.Kill(id)

@@ -5,7 +5,7 @@ package arena
 
 // ClientMsg is anything a client sends.
 type ClientMsg struct {
-	Type     string     `json:"type"` // hello, queue, leave, watch, input
+	Type     string     `json:"type"` // hello, queue, leave, watch, input, train
 	Champion string     `json:"champion,omitempty"`
 	Size     int        `json:"size,omitempty"`
 	Klepto   bool       `json:"klepto,omitempty"` // queue with Kleptomancy: a stake for a bigger prize
@@ -65,6 +65,7 @@ type StartMsg struct {
 	Room     int      `json:"room"`
 	Players  []Seat   `json:"players"`
 	Watching bool     `json:"watching"`
+	Training bool     `json:"training"` // one player and the dummy; no clock, no prize
 	Width    float64  `json:"width"`
 	Height   float64  `json:"height"`
 	Pillars  []Pillar `json:"pillars"`
@@ -89,6 +90,7 @@ type BoomState struct {
 	X         float64 `json:"x"`
 	Y         float64 `json:"y"`
 	Returning bool    `json:"returning"`
+	Stopped   bool    `json:"stopped"` // lies on the floor after a clash
 }
 
 // StateMsg is one tick.
@@ -106,11 +108,12 @@ type StateMsg struct {
 
 // EndMsg closes a match.
 type EndMsg struct {
-	Type   string `json:"type"`
-	Room   int    `json:"room"`
-	Winner int64  `json:"winner"` // 0: a draw
-	Won    int64  `json:"won"`    // what the winner got
-	Draw   bool   `json:"draw"`
+	Type     string `json:"type"`
+	Room     int    `json:"room"`
+	Winner   int64  `json:"winner"` // 0: a draw
+	Won      int64  `json:"won"`    // what the winner got
+	Draw     bool   `json:"draw"`
+	Training bool   `json:"training"` // a training room closed: nothing to show
 }
 
 // ErrorMsg is a refusal, by code.
@@ -135,7 +138,7 @@ func Snapshot(s *Sim) StateMsg {
 		m.Players = append(m.Players, PlayerState{ID: p.ID, X: p.X, Y: p.Y, Dir: p.Dir, Alive: p.Alive, Holding: p.Holding, Dashing: p.dash > 0, Slash: p.slash > 0, Kills: p.Kills})
 	}
 	for _, b := range s.Boomerangs {
-		m.Boomerangs = append(m.Boomerangs, BoomState{Owner: b.Owner, X: b.X, Y: b.Y, Returning: b.Returning})
+		m.Boomerangs = append(m.Boomerangs, BoomState{Owner: b.Owner, X: b.X, Y: b.Y, Returning: b.Returning, Stopped: b.Stopped})
 	}
 	if len(s.Events) > 0 {
 		m.Events = append([]Event(nil), s.Events...)

@@ -134,7 +134,7 @@ function Arena() {
             setScreen((s) => (s.kind === 'match' || s.kind === 'end' ? { ...s, lobby: m } : { kind: 'lobby', lobby: m }))
             break
           case 'start':
-            names.current = new Map(m.players.map((p) => [p.id, p.nickname]))
+            names.current = new Map(m.players.map((p) => [p.id, p.id < 0 ? t('match.dummy') : p.nickname]))
             setFeed([])
             setState(null)
             setScreen({ kind: 'match', start: m, lobby: lobbyRef.current })
@@ -145,7 +145,9 @@ function Arena() {
             if (m.events) setFeed((f) => [...m.events!.map((e) => line(e)).filter(Boolean), ...f].slice(0, 4))
             break
           case 'end':
-            setScreen((s) => (s.kind === 'match' ? { kind: 'end', start: s.start, end: m, lobby: s.lobby } : s))
+            // A training room's end shows nothing: the lobby, or the real
+            // match's start that follows at once.
+            setScreen((s) => (s.kind === 'match' && !m.training ? { kind: 'end', start: s.start, end: m, lobby: s.lobby } : s.kind === 'match' && m.training && lobbyRef.current ? { kind: 'lobby', lobby: lobbyRef.current } : s))
             break
           case 'error':
             setError(errorCode(m.code))
@@ -184,6 +186,10 @@ function Arena() {
     send(ws.current, { type: 'queue', size: 2, klepto })
   }
   const leave = () => send(ws.current, { type: 'leave' })
+  const train = () => {
+    setError(null)
+    send(ws.current, { type: 'train' })
+  }
   const watch = (room: number) => {
     setError(null)
     send(ws.current, { type: 'watch', room })
@@ -228,6 +234,7 @@ function Arena() {
           onQueue={queue}
           onLeave={leave}
           onWatch={watch}
+          onTrain={train}
         />
       </Shell>
     )
@@ -262,11 +269,12 @@ function Arena() {
           </button>
         </div>
       )}
-      {start.watching && (
+      {(start.watching || start.training) && (
         <button className="btn btn--ghost btn--sm arena__stop" type="button" onClick={backToLobby}>
-          {t('lobby.stopWatching')}
+          {start.training ? t('lobby.stopTraining') : t('lobby.stopWatching')}
         </button>
       )}
+      {start.training && screen.lobby?.queued ? <p className="arena__training-note">{t('match.trainingQueued')}</p> : null}
     </main>
   )
 }
@@ -280,9 +288,10 @@ interface LobbyProps {
   onQueue: (klepto: boolean) => void
   onLeave: () => void
   onWatch: (room: number) => void
+  onTrain: () => void
 }
 
-function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, onWatch }: LobbyProps) {
+function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, onWatch, onTrain }: LobbyProps) {
   const { t, i18n } = useTranslation('arena')
   const n = (value: number) => formatNumber(value, i18n.language)
   const canPlay = !!lobby.me && desktop
@@ -328,9 +337,14 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
           (lobby.queued ? (
             <>
               <p className="arena__aside">{t('lobby.youWait')}</p>
-              <button className="btn btn--ghost btn--sm" type="button" onClick={onLeave}>
-                {t('lobby.leave')}
-              </button>
+              <div className="arena__queue">
+                <button className="btn btn--ghost btn--sm" type="button" onClick={onLeave}>
+                  {t('lobby.leave')}
+                </button>
+                <button className="btn btn--primary btn--sm" type="button" onClick={onTrain}>
+                  {t('lobby.trainWhileWaiting')}
+                </button>
+              </div>
             </>
           ) : (
             <div className="arena__queue">
@@ -350,6 +364,18 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
           </p>
         )}
       </section>
+
+      {canPlay && !lobby.queued && (
+        <section className="arena__section" aria-labelledby="arena-train-title">
+          <h2 id="arena-train-title" className="arena__section-title">
+            {t('lobby.training')}
+          </h2>
+          <p className="arena__aside">{t('lobby.trainingHint')}</p>
+          <button className="btn btn--ghost" type="button" onClick={onTrain}>
+            {t('lobby.train')}
+          </button>
+        </section>
+      )}
 
       <section className="arena__section" aria-labelledby="arena-rooms-title">
         <h2 id="arena-rooms-title" className="arena__section-title">
@@ -499,7 +525,13 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
     >
       <div className="arena__hud" aria-live="polite">
         <div className="arena__clock" data-sudden={state?.phase === 'sudden' || undefined}>
-          {state?.phase === 'sudden' ? t('match.sudden') : null} <span className="arena__clock-value">{t('match.left', { s: left })}</span>
+          {start.training ? (
+            t('match.training')
+          ) : (
+            <>
+              {state?.phase === 'sudden' ? t('match.sudden') : null} <span className="arena__clock-value">{t('match.left', { s: left })}</span>
+            </>
+          )}
         </div>
         <ul className="arena__scores">
           {start.players.map((p) => {
@@ -508,7 +540,7 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
               <li key={p.id} className="arena__score" data-dead={ps && !ps.alive ? '' : undefined} style={{ '--champ': champColor(p.champion) } as React.CSSProperties}>
                 <img src={championIcon(p.champion)} alt="" />
                 <span>
-                  {p.nickname}
+                  {p.id < 0 ? t('match.dummy') : p.nickname}
                   {p.id === mine && ` (${t('match.you')})`}
                   {p.klepto && <img className="arena__klepto-mark" src={KLEPTO_ICON} alt="Kleptomancy" />}
                 </span>

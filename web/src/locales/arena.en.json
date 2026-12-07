@@ -31,7 +31,12 @@
     "watch": "Watch",
     "stopWatching": "Stop watching",
     "controls": "Controls",
-    "controlsList": "WASD or arrows move. The mouse aims. Left click throws. F (or the middle button) slashes with the boomerang in hand, eliminating whoever is close; without it, a punch that shoves. Right click or Space recalls the boomerang. Shift dashes (invulnerable for an instant)."
+    "controlsList": "WASD or arrows move. The mouse aims. Left click throws; with no boomerang in hand, the same click recalls it (Space and right click too). F (or the middle button) slashes with the boomerang in hand, eliminating whoever is close; without it, a punch that shoves. Shift dashes (invulnerable for an instant). Two boomerangs that collide drop to the floor until recalled.",
+    "training": "Training",
+    "trainingHint": "A room of your own with a test dummy: move, throw, slash, dash. No clock, no Krakens; whoever dies is back in 2 s.",
+    "train": "Train",
+    "trainWhileWaiting": "Train while waiting",
+    "stopTraining": "Leave training"
   },
   "match": {
     "left": "{{s}}",
@@ -48,7 +53,10 @@
       "kill": "{{by}} eliminated {{name}}",
       "zone": "{{name}} stood outside the zone",
       "sudden": "Sudden death! The zone is closing."
-    }
+    },
+    "training": "TRAINING",
+    "dummy": "Dummy",
+    "trainingQueued": "You are in the queue: the match opens by itself when it fills."
   },
   "errors": {
     "arena_full": "Every room is full. Try again in a bit.",

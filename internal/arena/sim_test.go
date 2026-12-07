@@ -226,3 +226,33 @@ func TestCollisions(t *testing.T) {
 		t.Errorf("left the arena: %.2f, %.2f", a.X, a.Y)
 	}
 }
+
+// Two boomerangs that meet drop where they are, hurt nobody, and come
+// back on a recall (or a touch).
+func TestClash(t *testing.T) {
+	s := New([]int64{1, 2})
+	a, b := s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y = -4, 0, 4, 0
+	s.SetInput(1, Input{AimX: 1, Throw: true})
+	s.SetInput(2, Input{AimX: -1, Throw: true})
+	s.Step()
+	clashed := false
+	for i := 0; i < 40 && !clashed; i++ {
+		s.Step()
+		clashed = has(s, "clash")
+	}
+	if !clashed || len(s.Boomerangs) != 2 || !s.Boomerangs[0].Stopped || !s.Boomerangs[1].Stopped {
+		t.Fatalf("clash %v, boomerangs %+v", clashed, s.Boomerangs)
+	}
+	steps(s, 90) // they stay put; nobody dies; nothing comes back by itself
+	if !a.Alive || !b.Alive || len(s.Boomerangs) != 2 || a.Holding || b.Holding {
+		t.Errorf("after the clash: alive %v %v, boomerangs %d, holding %v %v", a.Alive, b.Alive, len(s.Boomerangs), a.Holding, b.Holding)
+	}
+	s.SetInput(1, Input{Recall: true})
+	for i := 0; i < 60 && !a.Holding; i++ {
+		s.Step()
+	}
+	if !a.Holding || b.Holding {
+		t.Errorf("after the recall: holding %v %v, want a alone", a.Holding, b.Holding)
+	}
+}
