@@ -232,6 +232,12 @@
   object-fit: cover;
 }
 
+/* An admin's card image is a 4:3 photo: the face sits high, as on the
+   mini card. */
+.compare__face-photo {
+  object-position: center 30%;
+}
+
 /* The picker: name search, team badges, the thumbnails. */
 .compare__picker {
   display: grid;

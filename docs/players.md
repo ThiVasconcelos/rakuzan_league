@@ -41,7 +41,8 @@ of the tabs; the state is in the URL, so a link shares it and Back walks
 it (`web/src/players/Compare.tsx`). Two **slots** with a VS between them
 (each shows the chosen player's thumbnail, name as a link to their page,
 team, and "Trocar"); the active slot is filled by tapping a **thumbnail**
-(the main champion's icon ringed in the team's colour, the nickname) in
+(ringed in the team's colour: the card image an admin uploaded, else
+the main champion's icon, else the initials; then the nickname) in
 a picker with a name search and a **team filter** (the team badges, "Todos"
 and free agents; the user, 2026-12-07: "escolher pela miniatura",
 "filtro por logo do time"); after one pick the picker moves to the empty

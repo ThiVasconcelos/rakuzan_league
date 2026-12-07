@@ -202,17 +202,27 @@ export function Compare({ list, a, b, view, role, onPick, onView, onRole, onClos
   )
 }
 
-// A player's thumbnail: the main champion's square icon (the role's when
-// it has one) ringed in the team's colour; initials with no champion.
+// A player's thumbnail, ringed in the team's colour: the card image an
+// admin uploaded, else the main champion's icon, else the initials (the
+// user, 2026-12-07: "a imagem que os admins colocaram; se não tiver,
+// o main"). A photo that fails to load falls back to the champion.
 function Thumb({ player, big }: { player: PlayerSummary; big?: boolean }) {
-  const champion = player.role?.champion ?? player.mainChampion
+  const [broken, setBroken] = useState(false)
+  const champion = player.mainChampion ?? player.role?.champion
+  const photo = player.imageUrl && !broken ? player.imageUrl : null
   return (
     <span
       className={big ? 'compare__face compare__face--big' : 'compare__face'}
       style={{ '--team': player.team?.color ?? 'var(--color-text-muted)' } as CSSProperties}
       aria-hidden="true"
     >
-      {champion ? <img src={championIcon(champion.id)} alt="" loading="lazy" /> : <span>{player.nickname.slice(0, 2).toUpperCase()}</span>}
+      {photo ? (
+        <img className="compare__face-photo" src={photo} alt="" loading="lazy" onError={() => setBroken(true)} />
+      ) : champion ? (
+        <img src={championIcon(champion.id)} alt="" loading="lazy" />
+      ) : (
+        <span>{player.nickname.slice(0, 2).toUpperCase()}</span>
+      )}
     </span>
   )
 }
