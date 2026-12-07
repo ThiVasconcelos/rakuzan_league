@@ -325,6 +325,7 @@ function Walk({ onFail, table }: { onFail: () => void; table: TableHandle }) {
       <SystemWindow
         open={systemOpen}
         onClose={() => setSystemOpen(false)}
+        persistent={!INTERIOR}
         tab={tab}
         {...table}
         skip={{
@@ -371,7 +372,7 @@ function Fallback({ table }: { table: TableHandle }) {
           {t('system.reopen')}
         </button>
       )}
-      <SystemWindow open={open} onClose={() => setOpen(false)} note={t('fallback.note')} {...table} />
+      <SystemWindow open={open} onClose={() => setOpen(false)} persistent note={t('fallback.note')} {...table} />
     </main>
   )
 }

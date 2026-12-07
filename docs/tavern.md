@@ -95,7 +95,9 @@ Movement is point to point (click or arrow keys), not free WASD.
    on that dark, and Back fades the alley's door in again):
    `INTERIOR = false` in `Tavern.tsx` — through
    the door, Sivir's robbery plays if due, then the system window opens
-   at once, as on a phone; the walk's stops, company and cabinet stay in
+   at once, as on a phone, and **stays open** (the user, 2026-12-07:
+   no close button, Esc does nothing; its footer's "Voltar ao site" is
+   the way out — the phone fallback too); the walk's stops, company and cabinet stay in
    the code for when the models improve. What follows describes them.
    Each stop has **company to talk to** (the user, 2026-12-06: better flow
    and choices inside the bar, no free movement): a "Talk to X" button per

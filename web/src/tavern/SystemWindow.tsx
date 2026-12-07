@@ -18,12 +18,16 @@ interface Props extends TableProps {
   note?: string
   // The skip toggle; omitted until it is available.
   skip?: { on: boolean; onChange: (on: boolean) => void }
+  // Stays open: no close button, Esc does nothing, the way out is a link
+  // back to the site (the user, 2026-12-07: "deixa a janela do sistema
+  // aberta sempre, já que a taverna tá pausada").
+  persistent?: boolean
 }
 
 // The isekai "system window" at Garen's table (docs/tavern.md): a real
 // modal dialog over the scene, so it is readable and keyboard friendly.
 // The bet screen mounts each time it opens, on the view asked for.
-export function SystemWindow({ open, onClose, tab, note, skip, state, show, retry }: Props) {
+export function SystemWindow({ open, onClose, tab, note, skip, persistent, state, show, retry }: Props) {
   const { t, i18n } = useTranslation(['tavern', 'translation'])
   const n = (value: number) => formatNumber(value, i18n.language)
   const money = state.status === 'ready' ? state.table.rules.arena : ARENA_FALLBACK
@@ -49,7 +53,15 @@ export function SystemWindow({ open, onClose, tab, note, skip, state, show, retr
   }, [open])
 
   return (
-    <dialog ref={dialog} className="system-window" aria-labelledby={titleId} onClose={onClose}>
+    <dialog
+      ref={dialog}
+      className="system-window"
+      aria-labelledby={titleId}
+      onClose={onClose}
+      onCancel={(e) => {
+        if (persistent) e.preventDefault() // Esc: the window stays
+      }}
+    >
       <p className="system-window__tag">{t('system.tag')}</p>
       <h2 id={titleId} ref={title} className="system-window__title" tabIndex={-1}>
         {t('system.title')}
@@ -102,9 +114,15 @@ export function SystemWindow({ open, onClose, tab, note, skip, state, show, retr
       )}
 
       <div className="system-window__actions">
-        <button className="btn btn--ghost" type="button" onClick={() => dialog.current?.close()}>
-          {t('system.close')}
-        </button>
+        {persistent ? (
+          <Link className="btn btn--ghost" to="/">
+            {t('exit')}
+          </Link>
+        ) : (
+          <button className="btn btn--ghost" type="button" onClick={() => dialog.current?.close()}>
+            {t('system.close')}
+          </button>
+        )}
       </div>
       <p className="system-window__legal">{t('footer.legal', { ns: 'translation' })}</p>
     </dialog>
