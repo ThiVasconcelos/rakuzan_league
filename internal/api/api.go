@@ -93,7 +93,8 @@ func newServer(db *sql.DB, log *slog.Logger, signIn auth.Config) *server {
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.health)
-	s.arenaRoutes(mux) // arena.go
+	s.arenaRoutes(mux)       // arena.go
+	s.playerGradeRoutes(mux) // playergrades.go
 	mux.HandleFunc("GET /api/season", s.season)
 	mux.HandleFunc("GET /api/players/{id}/card", s.playerCard)    // cards.go
 	mux.HandleFunc("GET /api/auth/discord/login", s.discordLogin) // auth.go

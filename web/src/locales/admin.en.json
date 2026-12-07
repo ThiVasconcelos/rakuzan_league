@@ -419,7 +419,12 @@
         "image": {
           "upload": "uploaded the card image of",
           "remove": "removed the card image of"
-        }
+        },
+        "grade": {
+          "set": "set a provisional rating for",
+          "remove": "removed the provisional rating of"
+        },
+        "krakens": "adjusted the Krakens of"
       },
       "claim": {
         "approve": "approved a claim",
@@ -685,7 +690,9 @@
     "accounts_rejected": "Riot rejected the players' accounts: they were linked under another key. The next collection links them again; try later.",
     "match_not_rift": "That match was not on Summoner's Rift.",
     "refresh_busy": "Another refresh is running. Wait for it to finish.",
-    "refresh_cooldown": "This player was refreshed a moment ago. Wait a few minutes: the rest comes with the automatic collection."
+    "refresh_cooldown": "This player was refreshed a moment ago. Wait a few minutes: the rest comes with the automatic collection.",
+    "invalid_grade": "A provisional rating is 55 to 99.",
+    "invalid_amount": "The adjustment must not be zero."
   },
   "admins": {
     "title": "Admins",
@@ -817,5 +824,22 @@
     "guaranteed": "guaranteed",
     "empty": "No ticket yet.",
     "urn": "Urn"
+  },
+  "tools": {
+    "grade": "Provisional rating",
+    "gradeOf": "{{nickname}}'s provisional rating",
+    "gradeHint": "55 to 99. Shown as the Rakuzan rating on the card only while {{nickname}} has no championship game.",
+    "gradeSave": "Save rating",
+    "gradeRemove": "Remove rating",
+    "gradeSaved": "{{nickname}}'s provisional rating: {{grade}}.",
+    "gradeRemoved": "{{nickname}}'s provisional rating removed.",
+    "krakens": "Krakens",
+    "balance": "Tavern balance: {{n}}",
+    "noBalance": "No tavern wallet yet.",
+    "amount": "Adjustment (+ gives, − takes)",
+    "reason": "Reason",
+    "reasonHint": "Goes to the activity log.",
+    "apply": "Apply",
+    "applied": "{{nickname}}: {{amount}} Krakens. Balance now: {{balance}}."
   }
 }

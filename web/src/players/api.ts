@@ -36,9 +36,9 @@ export const VIEWS = ['ranked', 'league'] as const
 export type View = (typeof VIEWS)[number]
 
 // The Nota Rakuzan: championship games only (docs/riot_data.md, Nota Rakuzan).
-export type OverallStatus = 'no_games' | 'few_games' | 'few_peers' | 'provisional' | 'ok'
+export type OverallStatus = 'no_games' | 'few_games' | 'few_peers' | 'provisional' | 'ok' | 'admin'
 export interface Overall {
-  value: number | null // 55–99; set only while provisional or ok
+  value: number | null // 55–99; set while provisional or ok, or an admin's provisional grade (admin)
   status: OverallStatus
   position: Lane | null // the league position: most championship lines this season
   games: number // championship games at that position

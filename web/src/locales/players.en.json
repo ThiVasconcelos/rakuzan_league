@@ -731,7 +731,8 @@
       "provisional_one": "Provisional: {{count}} game as {{position}}, weighed against {{peers}} players there; settled from 6.",
       "provisional_other": "Provisional: {{count}} games as {{position}}, weighed against {{peers}} players there; settled from 6.",
       "ok_one": "{{count}} game as {{position}}, weighed against {{peers}} players there.",
-      "ok_other": "{{count}} games as {{position}}, weighed against {{peers}} players there."
+      "ok_other": "{{count}} games as {{position}}, weighed against {{peers}} players there.",
+      "admin": "A provisional rating, set by the admins before the first championship game. The first game replaces it with the computed one."
     }
   },
   "info": {

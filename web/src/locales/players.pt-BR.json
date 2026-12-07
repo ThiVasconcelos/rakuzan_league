@@ -731,7 +731,8 @@
       "provisional_one": "Provisória: {{count}} jogo como {{position}}, comparada com {{peers}} jogadores da posição; firma a partir de 6.",
       "provisional_other": "Provisória: {{count}} jogos como {{position}}, comparada com {{peers}} jogadores da posição; firma a partir de 6.",
       "ok_one": "{{count}} jogo como {{position}}, comparada com {{peers}} jogadores da posição.",
-      "ok_other": "{{count}} jogos como {{position}}, comparada com {{peers}} jogadores da posição."
+      "ok_other": "{{count}} jogos como {{position}}, comparada com {{peers}} jogadores da posição.",
+      "admin": "Nota provisória, dada pelos admins antes do primeiro jogo do campeonato. O primeiro jogo troca pela nota calculada."
     }
   },
   "info": {

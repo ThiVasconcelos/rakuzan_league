@@ -266,6 +266,26 @@ go to the audit log (`player.image.upload|remove`). Anyone loads it from
 front (`GET /api/players`, a player's profile) carries `imageUrl` — that
 URL with the image's version — only when there is one.
 
+**Provisional grade** (the user, 2026-12-06: "os admins no elenco colocar
+nota provisória Rakuzan, só aparece enquanto não tem jogo do camp"): an
+admin sets a Nota Rakuzan by hand for a roster player, 55–99 (the Nota's
+range), from the Rosters tab under the player's row. The card — the big
+one and the mini card — shows it as the Nota, tagged "Provisória", **only
+while the player has no championship game this season**; the first game
+replaces it with the computed Nota (`cards.Overall` with status `admin`,
+docs/players.md). Only the Nota: no axes, no radar. `PUT|DELETE
+/api/admin/players/{id}/grade` (`{"grade": 72}`; 400 `invalid_grade`),
+audit `player.grade.set|remove`; `player_grades` (migration 0025).
+
+**Krakens by hand** (the user, 2026-12-06: "o admin pode dar Krakens… e
+remover, punição por mau comportamento"): an admin gives or takes Krakens
+from any participant from the same row, with a reason that goes to the
+activity log (`player.krakens`: amount, reason, the balance after). A
+take never goes below zero. The ledger row is a `refund` up or a `fine`
+down (docs/tavern.md, Engine). `PUT /api/admin/players/{id}/krakens`
+(`{"amount": -50, "reason": "…"}`, 200 `{"balance"}`; 400
+`invalid_amount`, 409 `not_participant`).
+
 ## Roles
 
 Everyone signs in with Discord. Admins are the root allowlist

@@ -24,6 +24,8 @@ export interface RosterPlayer extends PlayerRef {
   proposedAt: string | null
   pendingRiotId: string | null // a president's Riot ID waiting for an admin
   imageUrl: string | null // the card image an admin uploaded
+  grade: number | null // an admin's provisional Nota Rakuzan
+  balance: number | null // the tavern balance this season; null before the grant
 }
 
 export interface Roster {
@@ -304,6 +306,10 @@ export const admin = {
   logo: (teamId: number, png: Blob) => call<void>('PUT', `/api/admin/teams/${teamId}/logo`, png), // teamlogos.go
   playerImage: (playerId: number, png: Blob) => call<void>('PUT', `/api/admin/players/${playerId}/image`, png), // playerimages.go
   removePlayerImage: (playerId: number) => call<void>('DELETE', `/api/admin/players/${playerId}/image`),
+  setPlayerGrade: (playerId: number, grade: number) => call<void>('PUT', `/api/admin/players/${playerId}/grade`, { grade }),
+  removePlayerGrade: (playerId: number) => call<void>('DELETE', `/api/admin/players/${playerId}/grade`),
+  adjustKrakens: (playerId: number, amount: number, reason: string) =>
+    call<{ balance: number }>('PUT', `/api/admin/players/${playerId}/krakens`, { amount, reason }),
   removeLogo: (teamId: number) => call<void>('DELETE', `/api/admin/teams/${teamId}/logo`),
   // Managing teams (internal/api/teams.go).
   applications: () =>

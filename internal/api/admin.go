@@ -132,6 +132,9 @@ var panelErrors = []struct {
 	{league.ErrInvalidLogo, http.StatusBadRequest, "invalid_image"},  // teamlogos.go
 	{league.ErrInvalidImage, http.StatusBadRequest, "invalid_image"}, // playerimages.go
 	{league.ErrPlayerNotFound, http.StatusNotFound, codePlayerNotFound},
+	{league.ErrInvalidGrade, http.StatusBadRequest, "invalid_grade"}, // playergrades.go
+	{bets.ErrBadAmount, http.StatusBadRequest, "invalid_amount"},
+	{bets.ErrNotParticipant, http.StatusConflict, codeNotParticipant},
 }
 
 // writePanel answers a panel request like writeAccounts, with the panels'

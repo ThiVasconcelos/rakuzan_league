@@ -1007,6 +1007,11 @@ card's art alike: `object-fit: cover`, framed a little above center
 Nota corner, the team tag, the position and the "Main · champion"
 caption as before. Without one, the champion art as today.
 
+- **Admin tools (`.player-tools`):** after the image editor, under the
+  same row: a "Nota provisória" number field (55–99) with Salvar and
+  Remover (ghost `sm`), and a Krakens block — the tavern balance as a
+  caption, a signed amount field, a reason field, Aplicar (primary
+  `sm`) — each with its status line. Both are admin only.
 - **Admin (`.card-image`):** under each approved player's controls in
   the Rosters tab, "Imagem da carta" (ghost, `sm`; "Trocar imagem da
   carta" once there is one) and "Remover imagem". The upload opens a

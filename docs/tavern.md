@@ -345,6 +345,11 @@ does; deleting the season removes everything.
 - **Leaderboard:** season balances, richest first, ties by nickname.
 - **Conservation:** grants + alms + loans + slot credits = balances + pot
   + repaid debt + stakes on unsettled series + spins + slot penalties. The
+  **Admins' adjustments** (`bets.Engine.Adjust`, `PUT
+  /api/admin/players/{id}/krakens`, docs/league_rules.md → Krakens by
+  hand): one `refund` (up) or `fine` (down, never below zero) row per
+  adjustment, the reason in the audit log; like the reset below, the
+  house creates or burns the difference.
   **The one deliberate break:** `server tavern-reset AMOUNT` (the admin,
   on the VM) sets every participant's balance to AMOUNT with one adjusting
   row each (`refund` up, `fine` down, no series, no pot side) — the house

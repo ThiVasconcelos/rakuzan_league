@@ -56,6 +56,10 @@ The big card has one face, no flip, the radar on its front (the user,
 - **Back to the list** returns to the same tab, team and scroll position
   (browser history when the visitor came from the list, a link
   otherwise).
+- An admin's **provisional grade** (docs/league_rules.md) shows as the
+  Nota with the "Provisória" tag while the player has no championship
+  game (`overall.status` `admin`, `value` the grade, `position` the
+  roster's); the first game replaces it.
 - The details column also holds the **Nota Rakuzan** block (the value or
   "–", captioned "Calculada só com jogos da Rakuzan League. Não é ranking
   da Riot nem MMR.") and the "Mais detalhes" button. The data note names

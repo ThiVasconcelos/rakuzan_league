@@ -32,6 +32,9 @@ const ACTIONS = [
   'player.unlink',
   'player.image.upload', // playerimages.go
   'player.image.remove',
+  'player.grade.set', // playergrades.go
+  'player.grade.remove',
+  'player.krakens',
   'player.approve',
   'player.reject',
   'claim.approve',
@@ -125,6 +128,9 @@ export function Activity({ entries, season, teams, rosters }: Props) {
     if (d.doubleWalkover === true) return t('score.bothNoShow')
     if (d.scoreA !== undefined && d.scoreB !== undefined) return `${n(d.scoreA)}–${n(d.scoreB)}`
     if ('scheduledAt' in d) return typeof d.scheduledAt === 'string' ? when(d.scheduledAt) : t('audit.noTime')
+    if (typeof d.grade === 'number') return n(d.grade)
+    if (typeof d.amount === 'number' && entry.action === 'player.krakens')
+      return `${d.amount > 0 ? '+' : ''}${n(d.amount)}${typeof d.reason === 'string' && d.reason ? ` · ${d.reason}` : ''}`
     if (typeof d.nickname === 'string') return d.nickname
     // A team created, edited or removed: its tag and name.
     if (typeof d.tag === 'string' && typeof d.name === 'string') return `${d.tag} · ${d.name}`

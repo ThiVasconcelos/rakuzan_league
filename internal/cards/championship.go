@@ -82,6 +82,7 @@ const (
 	OverallFewPeers    OverallStatus = "few_peers"   // fewer than 3 players with 3+ games there
 	OverallProvisional OverallStatus = "provisional" // 3–5 games
 	OverallOK          OverallStatus = "ok"          // 6+ games
+	OverallAdmin       OverallStatus = "admin"       // an admin's provisional grade, no championship game yet
 )
 
 // Overall is the Nota Rakuzan, from championship games only.
@@ -102,10 +103,14 @@ type Overall struct {
 // championship is the season's championship lines, scored.
 type championship struct {
 	b         *Benchmarks
-	lines     map[int64][]Row                            // every counting line, by player
-	positions map[int64]league.Position                  // league position, by player
-	aggs      map[int64]map[league.Position][]*aggregate // by player, at each lane they have lines at
-	priors    map[league.Position][]float64              // μ per Metrics entry
+	lines     map[int64][]Row           // every counting line, by player
+	positions map[int64]league.Position // league position, by player
+	grades    map[int64]int             // admins' provisional grades, by player
+	// rosterPositions is each approved roster entry's position, for a
+	// provisional grade's position.
+	rosterPositions map[int64]league.Position
+	aggs            map[int64]map[league.Position][]*aggregate // by player, at each lane they have lines at
+	priors          map[league.Position][]float64              // μ per Metrics entry
 }
 
 // loadChampionship scores every counting championship line of the season.
@@ -124,6 +129,10 @@ func loadChampionship(ctx context.Context, db *sql.DB, b *Benchmarks, seasonID i
 	for id, rows := range c.lines {
 		c.positions[id] = leaguePosition(rows, roster[id])
 	}
+	if c.grades, err = league.PlayerGrades(ctx, db); err != nil {
+		return nil, err
+	}
+	c.rosterPositions = roster
 	for _, l := range lanes {
 		c.priors[l.position] = c.prior(l.position)
 	}
@@ -416,6 +425,15 @@ func (c *championship) played(playerID int64) []championTotals {
 func (c *championship) overall(playerID int64, role league.Position) Overall {
 	pos, ok := c.at(playerID, role)
 	if !ok {
+		// No championship game this season: an admin's provisional grade
+		// stands in (docs/league_rules.md, Card images and grades).
+		if grade, set := c.grades[playerID]; set {
+			o := Overall{Value: &grade, Status: OverallAdmin}
+			if p, has := c.rosterPositions[playerID]; has {
+				o.Position = ptr(string(p))
+			}
+			return o
+		}
 		return Overall{Status: OverallNoGames}
 	}
 	var peers []int64

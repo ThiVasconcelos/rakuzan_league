@@ -45,6 +45,10 @@ type RosterPlayer struct {
 	PendingRiotID *string `json:"pendingRiotId"`
 	// ImageURL is the card image an admin uploaded (league.PlayerImageURL); null without one.
 	ImageURL *string `json:"imageUrl"`
+	// Grade is an admin's provisional Nota Rakuzan; null without one.
+	Grade *int `json:"grade"`
+	// Balance is the tavern balance this season; null before the grant.
+	Balance *int64 `json:"balance"`
 }
 
 // Roster is a team of the current season with every entry, pending ones
@@ -948,7 +952,9 @@ func (s *Service) rosterRows(ctx context.Context, where string, args ...any) ([]
 		       u.id, u.discord_id, u.name, pb.id, pb.discord_id, pb.name,
 		       (SELECT q.riot_game_name || '#' || q.riot_tag_line FROM riot_id_requests q
 		        WHERE q.player_id = p.id AND q.status = 'pending'),
-		       (SELECT i.version FROM player_images i WHERE i.player_id = p.id)
+		       (SELECT i.version FROM player_images i WHERE i.player_id = p.id),
+		       (SELECT g.grade FROM player_grades g WHERE g.player_id = p.id),
+		       (SELECT SUM(l.amount) FROM ledger l WHERE l.player_id = p.id AND l.season_id = t.season_id)
 		FROM teams t
 		LEFT JOIN roster_entries r ON r.team_id = t.id
 		LEFT JOIN players p ON p.id = r.player_id
@@ -967,6 +973,7 @@ func (s *Service) rosterRows(ctx context.Context, where string, args ...any) ([]
 			nickname, riotID, position, status sql.NullString
 			proposedAt, pendingRiotID          sql.NullString
 			imageVersion                       sql.NullString
+			grade, balance                     sql.NullInt64
 			riotLinked, president              sql.NullBool
 			userID, proposerID                 sql.NullInt64
 			discordID, userName                sql.NullString
@@ -975,7 +982,7 @@ func (s *Service) rosterRows(ctx context.Context, where string, args ...any) ([]
 		if err := rows.Scan(&r.Team.ID, &r.Team.Tag, &r.Team.Name, &r.Team.Color,
 			&playerID, &nickname, &riotID, &riotLinked, &position, &president, &status, &proposedAt,
 			&userID, &discordID, &userName, &proposerID, &proposerDiscordID, &proposerName,
-			&pendingRiotID, &imageVersion); err != nil {
+			&pendingRiotID, &imageVersion, &grade, &balance); err != nil {
 			return nil, err
 		}
 		if playerID.Valid {
@@ -984,6 +991,14 @@ func (s *Service) rosterRows(ctx context.Context, where string, args ...any) ([]
 			r.RiotLinked, r.President, r.Status = riotLinked.Bool, president.Bool, Status(status.String)
 			r.ProposedAt, r.PendingRiotID = nullable(proposedAt), nullable(pendingRiotID)
 			r.ImageURL = league.PlayerImageURL(playerID.Int64, imageVersion.String)
+			if grade.Valid {
+				g := int(grade.Int64)
+				r.Grade = &g
+			}
+			if balance.Valid {
+				b := balance.Int64
+				r.Balance = &b
+			}
 			if position.Valid {
 				pos := league.Position(position.String)
 				r.Position = &pos

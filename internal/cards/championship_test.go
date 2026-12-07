@@ -190,6 +190,10 @@ func TestOverall(t *testing.T) {
 	add(5, "mid", 3, 60) // a top player's 3 mid lines: a mid peer
 	add(6, "top", 3, 40)
 	add(7, "top", 3, 70)
+	// Player 9 never played: an admin's provisional grade stands in, at
+	// the roster's position (docs/league_rules.md).
+	c.grades = map[int64]int{9: 72, 1: 60} // player 1's is ignored: they played
+	c.rosterPositions = map[int64]league.Position{9: "bot"}
 	// The floor of q peers whose lowest is low; a score's points over it.
 	floor := func(low float64, q int) float64 { return (float64(q)*low + 4*45) / float64(q+4) }
 	points := func(s, floor float64) int { return int(math.Round(55 + 44*(s-floor)/(99-floor))) }
@@ -215,6 +219,8 @@ func TestOverall(t *testing.T) {
 		{2, "jungle", OverallFewGames, 0, "jungle", 0, 0},
 		{8, "", OverallNoGames, 0, "", 0, 0},
 		{8, "mid", OverallNoGames, 0, "", 0, 0},
+		{9, "", OverallAdmin, 72, "bot", 0, 0},
+		{9, "mid", OverallAdmin, 72, "bot", 0, 0},
 	}
 	for _, tt := range tests {
 		o := c.overall(tt.id, tt.role)

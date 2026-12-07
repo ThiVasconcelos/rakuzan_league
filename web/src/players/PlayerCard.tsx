@@ -121,7 +121,7 @@ function OverallCorner({ overall }: { overall: Overall }) {
           <strong>{label}</strong> {t('overall.tip')} <em>{status}</em> {t('overall.caption')}
         </InfoTip>
       </span>
-      {overall.status === 'provisional' && <span className="overall__tag">{t('overall.provisional')}</span>}
+      {(overall.status === 'provisional' || overall.status === 'admin') && <span className="overall__tag">{t('overall.provisional')}</span>}
       {overall.value === null && <span className="sr-only">{status}</span>}
     </div>
   )

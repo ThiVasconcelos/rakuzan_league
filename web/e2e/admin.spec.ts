@@ -74,6 +74,8 @@ function rosterPlayer(id: number, nickname: string, extra: object = {}) {
     proposedBy: null,
     proposedAt: null,
     imageUrl: null,
+    grade: null,
+    balance: 500,
     pendingRiotId: null,
     ...extra,
   }
