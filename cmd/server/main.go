@@ -190,6 +190,7 @@ func serve(ctx context.Context, cfg config.Config, conn *sql.DB, logger *slog.Lo
 		})
 	}
 	tavern := bets.New(conn, bets.DefaultRules())
+	tavern.Strength = func(ctx context.Context) (map[int64]float64, error) { return cards.TeamStrengths(ctx, conn) }
 	wg.Go(func() {
 		every(ctx, "bets sync", func(ctx context.Context) error {
 			if err := tavern.Sync(ctx, time.Now()); !errors.Is(err, league.ErrNoSeason) {

@@ -165,12 +165,24 @@ Movement is point to point (click or arrow keys), not free WASD.
   Saturday 00:00 when there is none *(proposed)*.
 - **Missed bet — the alley fine:** Sivir steals the minimum stake. The
   player sees a notification the next time they open the bet screen.
-- **Payout (pari-mutuel):** winners get their stake back plus a share of
-  the losing side's pool proportional to their stake. Example: on side A,
-  João bet 40 and Mike 60; side B lost 500 → João gets 200 (40%) and Mike
-  300 (60%), plus their stakes.
-- Nobody bet on the winning side: the losing pool goes to the alley pot,
-  shared by the final's winners *(proposed)*. Sivir's fines go there too
+- **Payout: house odds** (decided 2026-12-07; the user: with pari-mutuel
+  "se todo mundo apostar em 1, ninguém ganha nada"; before, winners
+  shared the losing pool). Each side shows **odds** (`bets.OddsRules`,
+  `odds.go`): the fair price from the teams' **strength** — the mean card
+  overall of each roster (`cards.TeamStrengths`: the championship Nota
+  Rakuzan, an admin's provisional grade, or the ranked-derived card until
+  there is championship data; a team with no number counts as even) on an
+  Elo-like scale (`Scale` 20: a 10-point edge ≈ 76%), less the house's
+  `MarginPercent` (5), **nudged by the crowd** (`CrowdPercent` 30: a side
+  everyone backs pays 15% less, one nobody backs 15% more; the bettor's
+  own earlier bet is left out), bounded `Min` 1.15 – `Max` 6.00, rounded
+  to hundredths. **The odds lock on the bet when placed** (`bets.odds`,
+  migration 0027; bets from before got 1.90) and **the house pays** stake
+  × odds, floored, to every winning bet regardless of the pools; the
+  losing stakes go to the alley pot. Nothing per player is shown: the bet
+  screen has the two numbers, never a lane-by-lane comparison (Riot
+  policy, docs/players.md).
+- Sivir's fines go to the alley pot, shared by the final's winners
   *(proposed)*.
 - Walkovers count as normal results *(proposed)*.
 - The final has no special rule: whoever went broke stays broke.
@@ -337,10 +349,9 @@ does; deleting the season removes everything.
   time before Monday, a result in before the window opened) fines nobody.
 - **Settlement.** Each bet counts as it stood before the window closed:
   what a later change raised it by is refunded, and a bet placed only
-  after the close is refunded whole. Each winning bet gets stake +
-  ⌊losing pool × stake ÷ winning pool⌋. What the flooring leaves goes to
-  the pot; so does the whole losing pool when nobody backed the winner.
-  With nobody on the losing side, stakes come back. A bet on a team that
+  after the close is refunded whole. Each winning bet gets ⌊stake × its
+  odds⌋ from the house (Bets above); the whole losing pool goes to the
+  pot. A bet on a team that
   no longer plays the series (the bracket moved, an admin changed the
   pairings) is refunded, and so is a bet against the player's own team
   (a pairings change brought it into the series after the bet). Walkovers
@@ -374,8 +385,9 @@ does; deleting the season removes everything.
   again.
 - **Leaderboard:** season balances plus tickets held at the ticket price,
   richest total first, ties by nickname.
-- **Conservation:** grants + alms + loans + slot credits = balances + pot
-  + repaid debt + stakes on unsettled series + spins + slot penalties. The
+- **Conservation:** grants + alms + loans + slot credits + the house's
+  bet payouts (on settled series: stakes + payouts + refunds) = balances +
+  pot + repaid debt + stakes on unsettled series + spins + slot penalties. The
   **Admins' adjustments** (`bets.Engine.Adjust`, `PUT
   /api/admin/players/{id}/krakens`, docs/league_rules.md → Krakens by
   hand): one `refund` (up) or `fine` (down, never below zero) row per
@@ -428,13 +440,15 @@ The table (`bets.Table`):
   20 per purchase).
 - `series`: the ones taking bets, in calendar order — `{seriesId,
   closesAt, sides, myBet, ownTeam, minStake, maxStake}`. `sides` is team A
-  then team B, each `{teamId, pool, bettors}`; `myBet` a bet (below) or
+  then team B, each `{teamId, pool, bettors, odds}` (`odds` what a bet
+  placed now gets, hundredths); `myBet` a bet (below) or
   null; `ownTeam` the player's team in the series, the only side they may
   back, omitted when they play neither; `minStake`..`maxStake` what they
   may stake now (a change starts at the stake placed; `minStake` 0: broke).
 - `nextOpens`: when the next window opens while none is open, else null.
 - `bets`: the player's this season, in calendar order — `{seriesId,
-  teamId, stake, outcome, returned}`. `outcome` is `pending` (not settled),
+  teamId, stake, odds, outcome, returned}` (`odds` as locked when placed).
+  `outcome` is `pending` (not settled),
   `won`, `lost` (what was raised after the close came back) or `refunded`
   (all of it came back: placed after the close, on a team that left the
   series, or against the player's own team), judged on the bet as it stood

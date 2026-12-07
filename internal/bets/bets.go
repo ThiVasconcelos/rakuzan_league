@@ -68,6 +68,10 @@ type Engine struct {
 	db    *sql.DB
 	rules Rules
 	rand  func() *rand.Rand // the slot machine's dice; tests seed it
+	// Strength, when set, gives each team's strength by id for the odds
+	// (cards.TeamStrengths); nil: every series is even. Cached a while.
+	Strength func(ctx context.Context) (map[int64]float64, error)
+	strength strengthCache
 }
 
 func New(db *sql.DB, rules Rules) *Engine {
@@ -139,9 +143,19 @@ func (e *Engine) PlaceBet(ctx context.Context, playerID, seriesID, teamID, stake
 			return ErrStakeTooHigh
 		}
 
+		// The odds are locked now, from the strengths and the crowd so
+		// far (the player's own earlier bet left out).
+		odds, err := o.odds(s, playerID)
+		if err != nil {
+			return err
+		}
+		side := 0
+		if teamID == s.TeamB {
+			side = 1
+		}
 		if _, err := o.tx.ExecContext(o.ctx,
-			`INSERT INTO bets (player_id, series_id, team_id, stake, placed_at) VALUES (?, ?, ?, ?, ?)`,
-			playerID, seriesID, teamID, stake, o.at); err != nil {
+			`INSERT INTO bets (player_id, series_id, team_id, stake, odds, placed_at) VALUES (?, ?, ?, ?, ?, ?)`,
+			playerID, seriesID, teamID, stake, odds[side], o.at); err != nil {
 			return fmt.Errorf("place bet: %w", err)
 		}
 		_, err = o.add(entry{player: playerID, series: seriesID, kind: KindStake, amount: old - stake})
@@ -237,6 +251,7 @@ type Bet struct {
 	SeriesID int64   `json:"seriesId"`
 	TeamID   int64   `json:"teamId"`
 	Stake    int64   `json:"stake"`
+	Odds     int64   `json:"odds"` // locked when placed, in hundredths (190 = 1.90×)
 	Outcome  Outcome `json:"outcome"`
 	// Returned is what settling paid back: the stake and winnings, refunds
 	// and a share of the pot, before Vel'Koz takes his part.
@@ -318,7 +333,7 @@ func (r Rules) wallet(ctx context.Context, q querier, player, season int64) (Wal
 
 func playerBets(ctx context.Context, q querier, player, season int64) ([]Bet, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT b.series_id, b.team_id, b.stake, COALESCE(bs.settled_at IS NOT NULL, 0),
+		SELECT b.series_id, b.team_id, b.stake, b.odds, COALESCE(bs.settled_at IS NOT NULL, 0),
 			COALESCE(se.walkover AND se.score_a = se.score_b, 0), -- a double walkover: never settled, lost
 			(SELECT COALESCE(SUM(amount), 0) FROM ledger
 			 WHERE player_id = ?1 AND series_id = b.series_id AND kind IN (?3, ?5)),
@@ -340,7 +355,7 @@ func playerBets(ctx context.Context, q querier, player, season int64) ([]Bet, er
 			settled, doubleWalkover bool
 			won, refunded           int64
 		)
-		if err := rows.Scan(&b.SeriesID, &b.TeamID, &b.Stake, &settled, &doubleWalkover, &won, &refunded); err != nil {
+		if err := rows.Scan(&b.SeriesID, &b.TeamID, &b.Stake, &b.Odds, &settled, &doubleWalkover, &won, &refunded); err != nil {
 			return nil, err
 		}
 		b.Returned = won + refunded

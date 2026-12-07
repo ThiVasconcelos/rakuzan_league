@@ -7,7 +7,7 @@ import { stageTitle } from '../../season'
 import { type OpenSeries, placeBet, type Table } from './api'
 import { type Fixtures, useFixtureName } from './fixtures'
 import { type Write, WriteStatus } from './WriteStatus'
-import { payout } from './payout'
+import { formatOdds, payout } from './payout'
 
 interface Props {
   series: OpenSeries
@@ -70,7 +70,7 @@ export function SeriesBet({ series, table, fixtures, write }: Props) {
         {myBet && (
           <span className="chip chip--accent bet-series__mine">
             <Icon name="check" />
-            {t('open.current', { n: n(myBet.stake), team: myTeam?.tag ?? '' })}
+            {t('open.current', { n: n(myBet.stake), team: myTeam?.tag ?? '', odds: formatOdds(myBet.odds, i18n.language) })}
           </span>
         )}
       </header>
@@ -90,9 +90,8 @@ export function SeriesBet({ series, table, fixtures, write }: Props) {
             />
             {side.team && <TeamTag team={side.team} />}
             <span className="bet-side__name">{side.team?.name}</span>
-            <span className="bet-side__pool">
-              {t('open.pool', { n: n(side.pool) })} · {t('open.bettors', { count: side.bettors, n: n(side.bettors) })}
-            </span>
+            <span className="bet-side__odds">{formatOdds(side.odds, i18n.language)}</span>
+            <span className="bet-side__pool">{t('open.bettors', { count: side.bettors, n: n(side.bettors) })}</span>
             <span className="bet-side__mark" aria-hidden="true">
               <Icon name="check" />
             </span>
@@ -168,7 +167,7 @@ export function SeriesBet({ series, table, fixtures, write }: Props) {
         (picked ? (
           back > 0 && (
             <p className="bet-series__payout">
-              {t('open.payout', { team: picked.team?.tag ?? '', n: n(back) })}
+              {t('open.payout', { team: picked.team?.tag ?? '', n: n(back), stake: n(stake), odds: formatOdds(picked.odds, i18n.language) })}
               <span className="bet-screen__aside">{t('open.payoutHint')}</span>
             </p>
           )

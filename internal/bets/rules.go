@@ -19,6 +19,7 @@ type Rules struct {
 	Slot            SlotRules   `json:"slot"`   // the slot machine
 	Ticket          TicketRules `json:"ticket"` // the lucky tickets
 	Arena           ArenaRules  `json:"arena"`  // Gnar Fu
+	Odds            OddsRules   `json:"odds"`   // the house's odds on the series
 }
 
 // ArenaRules are the arena's money (docs/arena.md): the queue is free.
@@ -45,6 +46,7 @@ func DefaultRules() Rules {
 		Slot:            DefaultSlotRules(),
 		Ticket:          DefaultTicketRules(),
 		Arena:           ArenaRules{Prize: 10, KleptoStake: 25, KleptoPrize: 50, RengarStake: 10, RengarKill: 15},
+		Odds:            DefaultOddsRules(),
 	}
 }
 

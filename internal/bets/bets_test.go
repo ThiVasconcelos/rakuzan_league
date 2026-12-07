@@ -60,6 +60,7 @@ type fixture struct {
 func testRules() bets.Rules {
 	r := bets.DefaultRules()
 	r.StartingBalance = 300
+	r.Odds.CrowdPercent = 0 // even odds, 1.90, unless a test sets strengths or the crowd
 	return r
 }
 
@@ -228,6 +229,12 @@ func (f *fixture) checkConservation() {
 	in := f.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind IN ('grant', 'alms', 'loan', 'slot_win')`)
 	spent := -f.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind IN ('slot_spin', 'slot_loss', 'ticket', 'arena_entry')`)
 	in += f.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind = 'arena_pot'`)
+	// The house pays the winners (docs/tavern.md, Bets): on settled series,
+	// stakes + payouts (players' and the pot's) + refunds is what it made.
+	in += f.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind IN ('payout', 'refund')`)
+	in += f.scalar(`
+		SELECT COALESCE(SUM(l.amount), 0) FROM ledger l JOIN bet_series bs ON bs.series_id = l.series_id
+		WHERE l.kind = 'stake' AND bs.winner_id IS NOT NULL`)
 	repaid := -f.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE kind = 'loan_repayment'`)
 	open := f.scalar(`
 		SELECT COALESCE(SUM(b.stake), 0) FROM bets b
@@ -385,7 +392,7 @@ func TestChangeBet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []bets.Bet{{SeriesID: series, TeamID: f.team("JDG"), Stake: 300, Outcome: bets.OutcomePending}}; !slices.Equal(placed, want) {
+	if want := []bets.Bet{{SeriesID: series, TeamID: f.team("JDG"), Stake: 300, Odds: 190, Outcome: bets.OutcomePending}}; !slices.Equal(placed, want) {
 		t.Errorf("Bets() = %+v, want %+v", placed, want)
 	}
 }
@@ -404,16 +411,16 @@ func TestSettle(t *testing.T) {
 		want   map[string]int64
 	}{
 		{
-			name:   "pari-mutuel: João 40 and Mike 60 share the 500 lost",
+			name:   "the house pays stake × 1.90; the losing stakes go to the pot",
 			bets:   []placed{{"João", "JDG", 40}, {"Mike", "JDG", 60}, {"Brandao", "MDP", 250}, {"Eduzy", "MDP", 250}},
 			result: league.Result{ScoreA: 2, ScoreB: 1},
-			want:   map[string]int64{"João": 40 + 200, "Mike": 60 + 300},
+			want:   map[string]int64{"João": 76, "Mike": 114, "pot": 500},
 		},
 		{
-			name:   "flooring leftover goes to the pot",
+			name:   "the payout is floored",
 			bets:   []placed{{"Brandao", "JDG", 30}, {"Eduzy", "JDG", 30}, {"Ikki", "JDG", 30}, {"Koba", "MDP", 100}},
 			result: league.Result{ScoreA: 2, ScoreB: 0},
-			want:   map[string]int64{"Brandao": 30 + 33, "Eduzy": 30 + 33, "Ikki": 30 + 33, "pot": 1},
+			want:   map[string]int64{"Brandao": 57, "Eduzy": 57, "Ikki": 57, "pot": 100},
 		},
 		{
 			name:   "nobody backed the winner: the losing pool goes to the pot",
@@ -422,16 +429,16 @@ func TestSettle(t *testing.T) {
 			want:   map[string]int64{"pot": 150},
 		},
 		{
-			name:   "nobody backed the loser: stakes come back",
+			name:   "nobody backed the loser: the house still pays",
 			bets:   []placed{{"Koba", "JDG", 50}},
 			result: league.Result{ScoreA: 2, ScoreB: 0},
-			want:   map[string]int64{"Koba": 50},
+			want:   map[string]int64{"Koba": 95},
 		},
 		{
 			name:   "walkover is a normal result",
 			bets:   []placed{{"Brandao", "MDP", 30}, {"Sato", "JDG", 40}},
 			result: league.Result{ScoreA: 0, ScoreB: 2, Walkover: true},
-			want:   map[string]int64{"Brandao": 30 + 40},
+			want:   map[string]int64{"Brandao": 57, "pot": 40},
 		},
 		{
 			name:   "double walkover: no winner, every bet lost, nothing paid",
@@ -667,7 +674,7 @@ func TestLateAgreedTime(t *testing.T) {
 		{
 			name:    "placed before the agreed time",
 			bets:    func(f *fixture, s int64) { f.bet("Brandao", s, "JDG", 300, wednesday(20)) },
-			payouts: map[string]int64{"Brandao": 300 + 30},
+			payouts: map[string]int64{"Brandao": 570, "pot": 30},
 			outcome: bets.OutcomeWon,
 		},
 		{
@@ -725,8 +732,8 @@ func TestLateAgreedTime(t *testing.T) {
 			// What came back, and what the history says about it.
 			back := tt.payouts["Brandao"] + tt.refunds["Brandao"]
 			for nickname, want := range map[string]bets.Bet{
-				"Brandao": {SeriesID: series, TeamID: f.team("JDG"), Stake: 300, Outcome: tt.outcome, Returned: back},
-				"Koba":    {SeriesID: series, TeamID: f.team("MDP"), Stake: 30, Outcome: bets.OutcomeLost},
+				"Brandao": {SeriesID: series, TeamID: f.team("JDG"), Stake: 300, Odds: 190, Outcome: tt.outcome, Returned: back},
+				"Koba":    {SeriesID: series, TeamID: f.team("MDP"), Stake: 30, Odds: 190, Outcome: bets.OutcomeLost},
 			} {
 				got, err := f.e.Bets(t.Context(), f.player(nickname))
 				if err != nil || !slices.Equal(got, []bets.Bet{want}) {
@@ -902,6 +909,7 @@ func TestPotAtFinal(t *testing.T) {
 			backed: [3]string{"JDG", "JDG", "MKOI"},
 			result: league.Result{ScoreA: 3, ScoreB: 1},
 			want: func(pot int64) (map[string]int64, int64) {
+				pot += 90 // Vitinho's losing stake went in first
 				koba, leo := pot*30/90, pot*60/90
 				return map[string]int64{"Koba": koba, "Leo": leo, "pot": -(koba + leo)}, pot - koba - leo
 			},
@@ -948,14 +956,15 @@ func TestCorrectionAfterFinal(t *testing.T) {
 	f.result(final, &league.Result{ScoreA: 3, ScoreB: 0})
 	f.sync(finalSun)
 
-	// ACC actually beat KONO: Brandao takes his 50 back from the pot, and
-	// the final shares what is left. The bracket does not move.
+	// ACC actually beat KONO: Brandao's 50 leaves the pot and the house
+	// pays him 95 (50 × 1.90); the final shares what is left, Vitinho's
+	// 90 included. The bracket does not move.
 	f.result(accKono, &league.Result{ScoreA: 2, ScoreB: 1})
 	f.sync(finalSun.Add(time.Hour))
 
-	pot -= 50
+	pot += 90 - 50
 	koba, leo := pot*30/90, pot*60/90
-	if got, want := f.flows(accKono, bets.KindPayout), map[string]int64{"Brandao": 50}; !maps.Equal(got, want) {
+	if got, want := f.flows(accKono, bets.KindPayout), map[string]int64{"Brandao": 95}; !maps.Equal(got, want) {
 		t.Errorf("ACC vs KONO payouts = %v, want %v", got, want)
 	}
 	if got, want := f.flows(final, bets.KindPotPayout), map[string]int64{"Koba": koba, "Leo": leo, "pot": -(koba + leo)}; !maps.Equal(got, want) {
@@ -1003,15 +1012,15 @@ func TestLoan(t *testing.T) {
 	}
 	f.sync(round2Sun)
 
-	// Each payout pays Vel'Koz first: all 50 of round 1's payout, then the
-	// other 25 of the 75 from round 2's 120.
+	// Each payout pays Vel'Koz first: all 38 of round 1's payout (20 ×
+	// 1.90), then the other 37 of the 75 from round 2's 38.
 	jdgMdp, mkoiGen := f.series("JDG", "MDP"), f.series("MKOI", "GEN")
 	tests := []struct {
 		series        int64
 		payout, repay int64
 	}{
-		{jdgMdp, 20 + 30, 50},
-		{mkoiGen, 20 + 100, 25},
+		{jdgMdp, 38, 38},
+		{mkoiGen, 38, 37},
 	}
 	for _, tt := range tests {
 		if got := f.flows(tt.series, bets.KindPayout)["Koba"]; got != tt.payout {
@@ -1021,7 +1030,7 @@ func TestLoan(t *testing.T) {
 			t.Errorf("series %d: repaid %d, want %d", tt.series, got, tt.repay)
 		}
 	}
-	if got, want := f.wallet("Koba"), (bets.Wallet{Balance: 120 - 25}); got != want {
+	if got, want := f.wallet("Koba"), (bets.Wallet{Balance: 38 + 38 - 75}); got != want {
 		t.Errorf("wallet = %+v, want %+v", got, want)
 	}
 	f.checkConservation()
@@ -1272,7 +1281,7 @@ func TestTable(t *testing.T) {
 		return tb
 	}
 	side := func(tag string, pool int64, bettors int) bets.Side {
-		return bets.Side{TeamID: f.team(tag), Pool: pool, Bettors: bettors}
+		return bets.Side{TeamID: f.team(tag), Pool: pool, Bettors: bettors, Odds: 190}
 	}
 
 	before := table("Koba", at(2026, time.December, 1, 12))
@@ -1292,7 +1301,7 @@ func TestTable(t *testing.T) {
 		{SeriesID: mkoiKono, ClosesAt: round1Sat.UTC(), Sides: [2]bets.Side{side("MKOI", 300, 1), side("KONO", 0, 0)},
 			MinStake: 20, MaxStake: 200},
 		{SeriesID: genAcc, ClosesAt: round1Sat.UTC(), Sides: [2]bets.Side{side("GEN", 100, 1), side("ACC", 0, 0)},
-			MyBet: &bets.Bet{SeriesID: genAcc, TeamID: f.team("GEN"), Stake: 100, Outcome: bets.OutcomePending}, OwnTeam: f.team("GEN"),
+			MyBet: &bets.Bet{SeriesID: genAcc, TeamID: f.team("GEN"), Stake: 100, Odds: 190, Outcome: bets.OutcomePending}, OwnTeam: f.team("GEN"),
 			MinStake: 100, MaxStake: 300}, // a change keeps at least the stake placed
 	}
 	if !reflect.DeepEqual(open.Series, want) || open.NextOpens != nil {
@@ -1317,9 +1326,9 @@ func TestTable(t *testing.T) {
 
 	f.result(jdgMdp, &league.Result{ScoreA: 2, ScoreB: 1})
 	settled := table("Leo", round1Sun)
-	if len(settled.Bets) != 1 || settled.Bets[0] != (bets.Bet{SeriesID: jdgMdp, TeamID: f.team("JDG"), Stake: 60,
-		Outcome: bets.OutcomeWon, Returned: 100}) {
-		t.Errorf("Leo's bets = %+v, want 60 on JDG settled for 100", settled.Bets)
+	if len(settled.Bets) != 1 || settled.Bets[0] != (bets.Bet{SeriesID: jdgMdp, TeamID: f.team("JDG"), Stake: 60, Odds: 190,
+		Outcome: bets.OutcomeWon, Returned: 114}) {
+		t.Errorf("Leo's bets = %+v, want 60 on JDG at 1.90 settled for 114", settled.Bets)
 	}
 	if len(settled.Leaderboard) == 0 || settled.Pot != f.pot() {
 		t.Errorf("leaderboard %v, pot %d; want rows and the pot %d", settled.Leaderboard, settled.Pot, f.pot())
@@ -1453,8 +1462,8 @@ func TestPairingsChanged(t *testing.T) {
 	if got, want := f.flows(series, bets.KindRefund), map[string]int64{"Koba": 50, "Vitinho": 30}; !maps.Equal(got, want) {
 		t.Errorf("refunds = %v, want %v", got, want)
 	}
-	// Nobody backed KONO: the stakes on JDG come back as payouts.
-	if got, want := f.flows(series, bets.KindPayout), map[string]int64{"Leo": 40, "Sato": 30}; !maps.Equal(got, want) {
+	// Nobody backed KONO: the house still pays the stakes on JDG × 1.90.
+	if got, want := f.flows(series, bets.KindPayout), map[string]int64{"Leo": 76, "Sato": 57}; !maps.Equal(got, want) {
 		t.Errorf("payouts = %v, want %v", got, want)
 	}
 	for nickname, stake := range map[string]int64{"Koba": 50, "Vitinho": 30} {
@@ -1465,6 +1474,53 @@ func TestPairingsChanged(t *testing.T) {
 		if len(mine) != 1 || mine[0].Outcome != bets.OutcomeRefunded || mine[0].Returned != stake {
 			t.Errorf("%s's bets = %+v, want the one placed refunded", nickname, mine)
 		}
+	}
+	f.checkConservation()
+}
+
+// TestOdds: the house's odds — even at 1.90 without strengths, the
+// favourite shorter and the underdog longer by the strengths, nudged by
+// the crowd, bounded; and the odds locked on a bet pay it.
+func TestOdds(t *testing.T) {
+	r := bets.DefaultOddsRules()
+	if got := r.Odds(nil, nil, 0, 0); got != (bets.Odds{190, 190}) {
+		t.Errorf("even: %v", got)
+	}
+	a, b := 70.0, 60.0 // a 10-point edge: ~76% for A
+	if got := r.Odds(&a, &b, 0, 0); got != (bets.Odds{125, 395}) {
+		t.Errorf("favourite: %v, want {125 395}", got)
+	}
+	if got := r.Odds(&a, &b, 10, 0); got[0] != 115 || got[1] != 455 {
+		t.Errorf("crowd on A: %v, want A at the floor 1.15, B longer (4.55)", got)
+	}
+	big := 99.0
+	small := 1.0
+	if got := r.Odds(&big, &small, 0, 0); got != (bets.Odds{115, 600}) {
+		t.Errorf("bounds: %v", got)
+	}
+
+	// Placed at the strengths' odds, the crowd then moves the next bet's.
+	f := newFixture(t)
+	f.e.Strength = func(context.Context) (map[int64]float64, error) {
+		return map[int64]float64{f.team("JDG"): 70, f.team("MDP"): 60}, nil
+	}
+	series := f.series("JDG", "MDP")
+	table, err := f.e.Table(t.Context(), f.player("Koba"), round1Tue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := table.Series[0].Sides; got[0].Odds != 125 || got[1].Odds != 395 {
+		t.Fatalf("odds shown = %+v, want 1.25 and 3.95", got)
+	}
+	f.bet("Koba", series, "MDP", 100, round1Tue)
+	f.result(series, &league.Result{ScoreA: 0, ScoreB: 2})
+	f.sync(round1Sun)
+	if got := f.flows(series, bets.KindPayout); got["Koba"] != 395 {
+		t.Errorf("Koba's payout = %v, want 395 (100 × 3.95)", got)
+	}
+	mine, _ := f.e.Bets(t.Context(), f.player("Koba"))
+	if len(mine) != 1 || mine[0].Odds != 395 || mine[0].Returned != 395 {
+		t.Errorf("Koba's bet = %+v, want odds 395 returned 395", mine)
 	}
 	f.checkConservation()
 }

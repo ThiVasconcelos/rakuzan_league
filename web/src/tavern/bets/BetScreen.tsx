@@ -10,6 +10,7 @@ import { JOIN_PATH } from '../../routes'
 import { useTavernSeat } from '../access'
 import { type ErrorCode, errorOf, type Notification, type Outcome, type Table, type TableState, takeAlms, takeLoan } from './api'
 import { type Fixtures, fixturesOf, useFixtureName } from './fixtures'
+import { formatOdds } from './payout'
 import { Leaderboard } from './Leaderboard'
 import { SeriesBet } from './SeriesBet'
 import { SlotMachine } from './SlotMachine'
@@ -371,7 +372,7 @@ function History({ table, fixtures }: { table: Table; fixtures: Fixtures }) {
             <li key={bet.seriesId} className="bet-history__row">
               <span className="bet-history__fixture">{name(bet.seriesId)}</span>
               <span className="bet-history__bet">
-                {t('mine.bet', { n: n(bet.stake), team: fixtures.teams.get(bet.teamId)?.tag ?? '' })}
+                {t('mine.bet', { n: n(bet.stake), team: fixtures.teams.get(bet.teamId)?.tag ?? '', odds: formatOdds(bet.odds, i18n.language) })}
               </span>
               <span className={`chip ${outcome.chip}`}>
                 <Icon name={outcome.icon} />

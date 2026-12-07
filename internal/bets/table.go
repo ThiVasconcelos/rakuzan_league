@@ -40,11 +40,13 @@ type OpenSeries struct {
 	MaxStake int64 `json:"maxStake"`
 }
 
-// Side is one team's pool on a series.
+// Side is one team's pool on a series, and the odds the viewer would get
+// on it now (hundredths; locked on the bet when placed).
 type Side struct {
 	TeamID  int64 `json:"teamId"`
 	Pool    int64 `json:"pool"` // every stake on this team
 	Bettors int   `json:"bettors"`
+	Odds    int64 `json:"odds"`
 }
 
 // Table syncs, then returns the player's view of the tavern and marks
@@ -110,9 +112,14 @@ func (o *op) openSeries(p participant, balance int64) ([]OpenSeries, *time.Time,
 				return nil, nil, err
 			}
 			v := OpenSeries{SeriesID: s.ID, ClosesAt: closes.UTC(), Sides: [2]Side{{TeamID: s.TeamA}, {TeamID: s.TeamB}}}
+			odds, err := o.odds(s, p.id)
+			if err != nil {
+				return nil, nil, err
+			}
+			v.Sides[0].Odds, v.Sides[1].Odds = odds[0], odds[1]
 			for _, b := range placed {
 				if b.player == p.id {
-					v.MyBet = &Bet{SeriesID: s.ID, TeamID: b.team, Stake: b.stake, Outcome: OutcomePending}
+					v.MyBet = &Bet{SeriesID: s.ID, TeamID: b.team, Stake: b.stake, Odds: b.odds, Outcome: OutcomePending}
 				}
 				for i := range v.Sides {
 					if v.Sides[i].TeamID == b.team {

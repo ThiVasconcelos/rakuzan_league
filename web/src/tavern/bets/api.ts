@@ -19,6 +19,7 @@ export interface Bet {
   seriesId: number
   teamId: number
   stake: number
+  odds: number // locked when placed, in hundredths (190 = 1.90×)
   outcome: Outcome
   returned: number // what settling paid back, before Vel'Koz's cut
 }
@@ -27,6 +28,7 @@ export interface Side {
   teamId: number
   pool: number
   bettors: number
+  odds: number // what a bet placed now would get, in hundredths
 }
 
 export interface OpenSeries {
@@ -94,6 +96,7 @@ export interface Rules {
   slot: SlotRules
   ticket: TicketRules
   arena: { prize: number; kleptoStake: number; kleptoPrize: number } // Gnar Fu's money (docs/arena.md)
+  odds: { scale: number; marginPercent: number; crowdPercent: number; min: number; max: number } // the house's odds
 }
 
 // One face on a reel.

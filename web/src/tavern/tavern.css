@@ -470,6 +470,13 @@
   overflow-wrap: anywhere;
 }
 
+/* The side's odds: the number that sells it. */
+.bet-side__odds {
+  color: var(--color-gold);
+  font: var(--font-score);
+  font-variant-numeric: tabular-nums;
+}
+
 .bet-side__pool {
   color: var(--color-text-muted);
   font: var(--font-caption);

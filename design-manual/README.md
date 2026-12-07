@@ -1711,8 +1711,10 @@ readable HTML, never part of the 3D render. Styles: `web/src/tavern/tavern.css`.
   replaces the caption until the next stop.
 - **Series card:** the stage as an accent caption, the fixture by tags
   ("JDG × MDP") in `--font-title`, the closing time with the clock icon,
-  and the player's bet as an `accent` chip. Then the sides: two radio
-  tiles (team tag, name, pool and bettors) — the radio fills its tile,
+  and the player's bet as an `accent` chip (stake, team and the odds it
+  locked). Then the sides: two radio tiles (team tag, name, **the odds in
+  gold `--font-score`**, "1,90×", and how many back it — never the pool,
+  never a player comparison) — the radio fills its tile,
   invisible; picked: accent border, accent tint, a faint glow and a check
   mark; a side the player may not back (they play the other one): dashed
   border, faded tag and name, with the reason under the tiles. Then the
@@ -1720,8 +1722,9 @@ readable HTML, never part of the 3D render. Styles: `web/src/tavern/tavern.css`.
   red when out of range) with a slider beside it for pointers (hidden from
   screen readers), and quick picks Minimum / Half / All in (`aria-pressed`)
   — both left out when the range is a single value. Then what the bet
-  would pay back, in gold, with "the pools move" under it; with no side
-  picked, a line asking for one. Place or Change (primary `sm`) and the
+  would pay back, in gold ("200 Krakens back (100 × 2,00×)"), with "the
+  odds lock when you bet; the house pays" under it; with no side picked,
+  a line asking for one. Place or Change (primary `sm`) and the
   panel status line.
 - **Broke:** while broke, a `warning`-edged panel above the series:
   Samira's alms and Vel'Koz's tab (the tab's button stays disabled while

@@ -21,6 +21,8 @@ type op struct {
 	at      string // now, as stored
 	players []participant
 	books   map[int64]book
+	// strength is each team's strength for the odds; nil: all even.
+	strength map[int64]float64
 }
 
 // book is a series' betting state, as bet_series stores it.
@@ -50,6 +52,34 @@ type participant struct {
 // changes placed afterwards raised the stake by.
 type bet struct {
 	player, team, stake, late int64
+	odds                      int64 // the bet's, as placed (hundredths)
+}
+
+// odds of a series now, for a player about to bet: the strengths and the
+// crowd so far, their own earlier bet left out of the counts.
+func (o *op) odds(s league.Series, player int64) (Odds, error) {
+	placed, err := o.bets(s.ID, "~") // every bet as it stands
+	if err != nil {
+		return Odds{}, err
+	}
+	var a, b int
+	for _, p := range placed {
+		switch {
+		case p.player == player || p.stake == 0:
+		case p.team == s.TeamA:
+			a++
+		case p.team == s.TeamB:
+			b++
+		}
+	}
+	var sa, sb *float64
+	if v, ok := o.strength[s.TeamA]; ok {
+		sa = &v
+	}
+	if v, ok := o.strength[s.TeamB]; ok {
+		sb = &v
+	}
+	return o.rules.Odds.Odds(sa, sb, a, b), nil
 }
 
 // entry is a ledger row to add. A zero player is the alley pot; a zero
@@ -64,9 +94,12 @@ type entry struct {
 // (league.SeasonTx: the season is loaded just before it, and again if the
 // league changed in between).
 func (e *Engine) run(ctx context.Context, now time.Time, fn func(*op) error) error {
+	// The strengths are read before the transaction: their source queries
+	// the database too, and the one connection is the transaction's.
+	strength := e.strengths(ctx)
 	return league.SeasonTx(ctx, e.db, func(tx *sql.Tx, season league.Season) error {
 		league.ResolveBracket(season.Stages, league.Standings(season.Teams, season.Stages))
-		o := &op{ctx: ctx, tx: tx, rules: e.rules, season: season, now: now, at: stamp(now)}
+		o := &op{ctx: ctx, tx: tx, rules: e.rules, season: season, now: now, at: stamp(now), strength: strength}
 		if err := o.sync(); err != nil {
 			return err
 		}
@@ -433,13 +466,12 @@ func (o *op) reverse(series int64) error {
 
 // pay settles s for want, pari-mutuel, counting each bet as it stood before
 // the window closed: each winning bet gets its stake back plus a share of
-// the losing pool in proportion to its stake, floored. The flooring's
-// leftover, or the whole pool when nobody backed the winner, goes to the
-// pot. Refunded: what bets rose by after the close, bets on a team no
-// longer in the series, and bets against the player's own team, which a
-// pairings change brought into the series after the bet (docs/league_rules.md,
-// Changing a round's pairings). The final then shares the pot among its
-// winners.
+// the house: stake × the odds locked on the bet, floored (odds.go). The
+// losing stakes go to the pot. Refunded: what bets rose by after the
+// close, bets on a team no longer in the series, and bets against the
+// player's own team, which a pairings change brought into the series after
+// the bet (docs/league_rules.md, Changing a round's pairings). The final
+// then shares the pot among its winners.
 func (o *op) pay(st league.Stage, s league.Series, want settlement) error {
 	placed, err := o.bets(s.ID, want.until)
 	if err != nil {
@@ -466,13 +498,16 @@ func (o *op) pay(st league.Stage, s league.Series, want settlement) error {
 			return err
 		}
 	}
-	shares, rest := split(pool, stakes)
-	for i, b := range winners {
-		if err := o.credit(b.player, s.ID, KindPayout, b.stake+shares[i]); err != nil {
+	for _, b := range winners {
+		odds := b.odds
+		if odds == 0 {
+			odds = 100 // never placed with odds: the stake back
+		}
+		if err := o.credit(b.player, s.ID, KindPayout, pays(b.stake, odds)); err != nil {
 			return err
 		}
 	}
-	if _, err := o.add(entry{series: s.ID, kind: KindPayout, amount: rest}); err != nil {
+	if _, err := o.add(entry{series: s.ID, kind: KindPayout, amount: pool}); err != nil {
 		return err
 	}
 	if st.Kind == league.StageFinal {
@@ -598,7 +633,7 @@ func (o *op) notifications(player int64) ([]Notification, error) {
 // bets returns the bets on series as they stood before until, by player.
 func (o *op) bets(series int64, until string) ([]bet, error) {
 	rows, err := o.tx.QueryContext(o.ctx,
-		`SELECT player_id, team_id, stake, placed_at FROM bets WHERE series_id = ? ORDER BY player_id, id`, series)
+		`SELECT player_id, team_id, stake, odds, placed_at FROM bets WHERE series_id = ? ORDER BY player_id, id`, series)
 	if err != nil {
 		return nil, fmt.Errorf("load bets: %w", err)
 	}
@@ -606,10 +641,10 @@ func (o *op) bets(series int64, until string) ([]bet, error) {
 	var out []bet
 	for rows.Next() {
 		var (
-			player, team, stake int64
-			placed              string
+			player, team, stake, odds int64
+			placed                    string
 		)
-		if err := rows.Scan(&player, &team, &stake, &placed); err != nil {
+		if err := rows.Scan(&player, &team, &stake, &odds, &placed); err != nil {
 			return nil, err
 		}
 		if n := len(out); n == 0 || out[n-1].player != player {
@@ -617,7 +652,7 @@ func (o *op) bets(series int64, until string) ([]bet, error) {
 		}
 		b := &out[len(out)-1]
 		if placed < until {
-			b.team, b.stake = team, stake
+			b.team, b.stake, b.odds = team, stake, odds
 		}
 		b.late = stake - b.stake
 	}
