@@ -1741,10 +1741,14 @@ readable HTML, never part of the 3D render. Styles: `web/src/tavern/tavern.css`.
   and the urn's totals. Admin side: the panel's Taverna tab opens or
   closes the sale (a confirm question first) and lists the urn in a
   `.table` (number, holder, origin).
-- **The alley's rich:** a `.table` — rank (ties share it), player, Krakens
-  in gold, right-aligned; the only richest gets a `gold` "Baron of
-  Bilgewater, for now" chip, the viewer's row an accent tint and a "You"
-  chip; the pot under the table.
+- **The alley's rich:** a `.table` — rank (ties share it, by total),
+  player, Krakens, tickets (the lucky tickets held) and the total in gold,
+  numbers right-aligned in tabular figures; the only richest by total gets
+  a `gold` "Baron of Bilgewater, for now" chip, the viewer's row an accent
+  tint and a "You" chip, a zero balance the "Broke" chip. The table sits
+  in `.bet-rich__scroll`: at most ten rows tall (`max-height`), scrolling
+  inside with a sticky header, so the window stays short. Under it, the
+  ticket's worth ("1 bilhete vale 100 Krakens") and the pot.
 - **Gates:** signed out — one line and the Discord sign-in button, with a
   text link to the join page; signed in without a player on a roster — one
   line and a primary button to the join page; a failed load — the error

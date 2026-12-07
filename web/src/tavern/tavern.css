@@ -633,9 +633,34 @@
   margin-left: auto;
 }
 
-/* The alley's rich. */
+/* The alley's rich: ten rows tall, then it scrolls inside. */
+.bet-rich__scroll {
+  max-height: 420px;
+  overflow: auto; /* ten rows tall; five columns on a narrow phone slide sideways */
+  overscroll-behavior: contain;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-accent) var(--tint-bold), transparent);
+  scrollbar-color: var(--color-border-control) transparent;
+  scrollbar-width: thin;
+}
+
+.bet-rich thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-surface-2);
+}
+
 .bet-rich :is(th, td) {
   border-color: color-mix(in srgb, var(--color-accent) var(--tint-bold), transparent);
+}
+
+.bet-rich__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.bet-rich td.bet-rich__num {
+  color: var(--color-text-soft);
 }
 
 .bet-rich tbody th {

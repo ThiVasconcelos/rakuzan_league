@@ -78,6 +78,18 @@ func TestTickets(t *testing.T) {
 	if err != nil || len(holders) != 3 {
 		t.Errorf("holders = %+v, %v; want 3", holders, err)
 	}
+	// The rich table counts tickets at their price: Leo, 100 Krakens and
+	// two tickets, totals 300 and ranks with the untouched 300s by name;
+	// Koba, 300 and the free ticket, totals 400 and leads alone.
+	board := f.leaderboard()
+	if board[0].Nickname != "Koba" || board[0].Tickets != 1 || board[0].Total != 400 {
+		t.Errorf("richest = %+v, want Koba with 1 ticket, total 400", board[0])
+	}
+	for _, r := range board {
+		if r.Nickname == "Leo" && (r.Balance != 100 || r.Tickets != 2 || r.Total != 300) {
+			t.Errorf("Leo = %+v, want 100 + 2 tickets = 300", r)
+		}
+	}
 	for _, h := range holders {
 		if h.Number == 4821 && h.PlayerID != koba {
 			t.Errorf("4821 handed out twice: %+v", holders)

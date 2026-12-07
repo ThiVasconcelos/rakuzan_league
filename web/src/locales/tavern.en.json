@@ -187,7 +187,7 @@
   },
   "rich": {
     "title": "The alley's rich",
-    "caption": "Balances this season, richest first",
+    "caption": "The season's Krakens, tickets and total, richest to poorest",
     "rank": "#",
     "rankLong": "Rank",
     "player": "Player",
@@ -195,7 +195,10 @@
     "you": "You",
     "baron": "Baron of Bilgewater, for now",
     "pot_one": "The alley pot holds {{n}} Kraken — Sivir's fines and unclaimed pools — for the final's winners.",
-    "pot_other": "The alley pot holds {{n}} Krakens — Sivir's fines and unclaimed pools — for the final's winners."
+    "pot_other": "The alley pot holds {{n}} Krakens — Sivir's fines and unclaimed pools — for the final's winners.",
+    "tickets": "Tickets",
+    "total": "Total",
+    "ticketWorth": "Each lucky ticket counts {{n}} Krakens toward the total."
   },
   "machine": {
     "title": "Rengarzinho's game",

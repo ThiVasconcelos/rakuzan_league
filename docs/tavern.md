@@ -259,7 +259,10 @@ rules live in `bets.SlotRules`; every value is adjustable.
 
 ## Leaderboard
 
-- "The alley's rich" ranking of balances.
+- "The alley's rich" ranking: Krakens, lucky tickets and the **total**
+  (balance + tickets × the ticket price, 100) — the rank is by total (the
+  user, 2026-12-07: "1 bilhete é equivalente a 100 krakens"). The table
+  scrolls inside the window (sticky header).
 - The richest at the end gets the title "Baron of Bilgewater" on their
   profile *(proposed)*.
 
@@ -342,7 +345,8 @@ does; deleting the season removes everything.
   none of them changes nothing; settling twice changes nothing. A
   correction can leave a balance below zero: broke until it is positive
   again.
-- **Leaderboard:** season balances, richest first, ties by nickname.
+- **Leaderboard:** season balances plus tickets held at the ticket price,
+  richest total first, ties by nickname.
 - **Conservation:** grants + alms + loans + slot credits = balances + pot
   + repaid debt + stakes on unsettled series + spins + slot penalties. The
   **Admins' adjustments** (`bets.Engine.Adjust`, `PUT
@@ -409,7 +413,8 @@ The table (`bets.Table`):
 - `notifications`: this season's, `{kind, amount, seriesId, at}`, the
   amount signed (a fine is negative). Any an earlier season left unseen
   are marked seen without being shown.
-- `leaderboard`: `{playerId, nickname, balance}`, richest first.
+- `leaderboard`: `{playerId, nickname, balance, tickets, total}`, richest
+  total first (`total = balance + tickets × rules.ticket.price`).
 - `pot`, and `rules` (`bets.Rules`), so the screen states the numbers
   without repeating them.
 

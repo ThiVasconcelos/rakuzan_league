@@ -187,7 +187,7 @@
   },
   "rich": {
     "title": "Os ricos do beco",
-    "caption": "Saldos da temporada, do mais rico ao mais pobre",
+    "caption": "Krakens, bilhetes e total da temporada, do mais rico ao mais pobre",
     "rank": "#",
     "rankLong": "Posição",
     "player": "Jogador",
@@ -195,7 +195,10 @@
     "you": "Você",
     "baron": "Barão de Águas de Sentina, por enquanto",
     "pot_one": "O pote do beco guarda {{n}} Kraken — multas da Sivir e potes sem dono — para quem acertar a final.",
-    "pot_other": "O pote do beco guarda {{n}} Krakens — multas da Sivir e potes sem dono — para quem acertar a final."
+    "pot_other": "O pote do beco guarda {{n}} Krakens — multas da Sivir e potes sem dono — para quem acertar a final.",
+    "tickets": "Bilhetes",
+    "total": "Total",
+    "ticketWorth": "Cada bilhete da sorte vale {{n}} Krakens no total."
   },
   "machine": {
     "title": "O jogo do Rengarzinho",

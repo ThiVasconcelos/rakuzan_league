@@ -273,16 +273,19 @@ type Rich struct {
 	PlayerID int64  `json:"playerId"`
 	Nickname string `json:"nickname"`
 	Balance  int64  `json:"balance"`
+	Tickets  int    `json:"tickets"` // lucky tickets held (the free one included)
+	Total    int64  `json:"total"`   // balance + tickets × the ticket price: the rank
 }
 
-// Leaderboard ranks the current season's players by balance, richest
-// first, ties by nickname.
+// Leaderboard ranks the current season's players by total — balance plus
+// the lucky tickets held at the ticket price (the user, 2026-12-07: "1
+// bilhete é equivalente a 100 krakens") — richest first, ties by nickname.
 func (e *Engine) Leaderboard(ctx context.Context) ([]Rich, error) {
 	season, err := league.CurrentSeasonID(ctx, e.db)
 	if err != nil {
 		return nil, err
 	}
-	return leaderboard(ctx, e.db, season)
+	return leaderboard(ctx, e.db, season, e.rules.Ticket.Price)
 }
 
 // Pot is the alley pot: what fines and unclaimed pools put in, minus what
@@ -362,13 +365,14 @@ func playerBets(ctx context.Context, q querier, player, season int64) ([]Bet, er
 	return out, rows.Err()
 }
 
-func leaderboard(ctx context.Context, q querier, season int64) ([]Rich, error) {
+func leaderboard(ctx context.Context, q querier, season int64, ticketPrice int64) ([]Rich, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT p.id, p.nickname, SUM(l.amount) AS balance
+		SELECT p.id, p.nickname, SUM(l.amount) AS balance,
+			(SELECT COUNT(*) FROM tavern_tickets t WHERE t.season_id = l.season_id AND t.player_id = p.id) AS tickets
 		FROM ledger l JOIN players p ON p.id = l.player_id
 		WHERE l.season_id = ?
 		GROUP BY p.id
-		ORDER BY balance DESC, p.nickname`, season)
+		ORDER BY balance + tickets * ? DESC, p.nickname`, season, ticketPrice)
 	if err != nil {
 		return nil, fmt.Errorf("load leaderboard: %w", err)
 	}
@@ -376,9 +380,10 @@ func leaderboard(ctx context.Context, q querier, season int64) ([]Rich, error) {
 	out := []Rich{}
 	for rows.Next() {
 		var r Rich
-		if err := rows.Scan(&r.PlayerID, &r.Nickname, &r.Balance); err != nil {
+		if err := rows.Scan(&r.PlayerID, &r.Nickname, &r.Balance, &r.Tickets); err != nil {
 			return nil, err
 		}
+		r.Total = r.Balance + int64(r.Tickets)*ticketPrice
 		out = append(out, r)
 	}
 	return out, rows.Err()

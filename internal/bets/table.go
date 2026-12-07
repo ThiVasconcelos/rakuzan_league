@@ -82,7 +82,7 @@ func (e *Engine) Table(ctx context.Context, playerID int64, now time.Time) (Tabl
 		if t.Notifications, err = o.notifications(playerID); err != nil {
 			return err
 		}
-		if t.Leaderboard, err = leaderboard(o.ctx, o.tx, o.season.ID); err != nil {
+		if t.Leaderboard, err = leaderboard(o.ctx, o.tx, o.season.ID, o.rules.Ticket.Price); err != nil {
 			return err
 		}
 		t.Pot, err = o.scalar(potSQL)

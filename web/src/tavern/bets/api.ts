@@ -49,6 +49,8 @@ export interface Rich {
   playerId: number
   nickname: string
   balance: number
+  tickets: number // lucky tickets held
+  total: number // balance + tickets × rules.ticket.price: the rank
 }
 
 // The slot machine's numbers (bets.SlotRules; docs/tavern.md, Slot machine).
