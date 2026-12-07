@@ -164,36 +164,35 @@ Decided 2026-12-06 (the user: "um algoritmo viciante e divertido", "com
 luzes e barulhos legais", "3 Garen tira % do total, tipo imposto"). The
 rules live in `bets.SlotRules`; every value is adjustable.
 
-- **A spin costs 5 Krakens per coin, one to three coins** (the user,
-  2026-12-06: "colocar mais moedas"), and the coins are tiers, not just a
-  multiplier (the user, later that night):
+- **A spin costs 5 Krakens (one coin) or 15 (MAX, three coins)** — the
+  two-coin tier was dropped (the user, 2026-12-06, late: "simplificar,
+  tirar o 2x"). **The roulette is the same at both tiers**: the same
+  chances of every three of a kind (the jackpot's included) and the same
+  amounts. What MAX buys is the pairs:
   - **1 coin (5):** only three of a kind pays; a pair is a near miss —
-    except **two Rengar, one free spin at any coins** (the user,
-    2026-12-06).
-  - **2 coins (10):** prizes ×2 (`PrizeTimes`), **penalties ×3**
-    (`PenaltyTimes`: −30, −105, the taxes 15% and 30%); a good three of a
-    kind is **25% likelier** (`BoostPercent`), a bad one **50% likelier**
-    (`BadBoostPercent`) — the user: "a ruim é 3x na ficha de 10, e as
-    coisas ruins ficam com chance maior".
-  - **3 coins, MAX (15):** the **plain roulette** — one coin's odds and
-    amounts, no boosts (the user: "é a roleta normal, sendo que 2 matches
-    já valem ao invés de 3") — where **a pair already counts**: a good
-    pair pays **half** of what three would (`PairShare` 50: two Gragas 50,
-    two golden Kai'Sa 12), a bad pair takes **twice the penalty**
-    (`PairPenaltyTimes` 2: −20, −70, 10%, 20%); two Vel'Koz pay **10%** of
-    the week's pot (at least 10), two Rengar one free spin, two balls
-    nothing. Three of a kind still pays its plain amount.
-  The jackpot's chance is per coin on top (three coins, three times it);
-  the ball still pays the spin back (5 per coin).
-  Three reels. The **first spin of each day is free** (one coin; the day
-  in the season's time zone): a reason to come back.
+    except **two golden Kai'Sa, a third of three** (`PairThirdPercent`:
+    8) and **two Rengar, one free spin**. Two Vel'Koz pay nothing here
+    ("no 1x melhor não deixar tirar prêmio com 2 Vel'Koz, só com 3").
+  - **MAX (15):** an edge and a high risk (the user: "uma vantagem e um
+    risco alto"): every three of a kind pays or takes **×2** (`MaxTimes`:
+    Gragas 200, golden Kai'Sa 50, Teemo −20, Sivir −70, Garen 10%, golden
+    Garen 20%). Three Vel'Koz take the queued jackpot as always; **two
+    Vel'Koz pay 5% of this week's pot, at least 200 and at most 500**
+    (`PairVelkozPercent/Min/Max`); a good pair pays **half of MAX's three**
+    (`PairShare` 50: two Gragas 100, two golden Kai'Sa 25), a bad pair
+    takes **twice the base penalty** (`PairPenaltyTimes` 2); two Rengar
+    one free spin, two balls nothing.
+  The Vel'Koz pair is rarer than the others (`PairWeights`: Vel'Koz 3%
+  of pairs, the user: "a prob de vir 2 Vel no 3x tá muito alta"). The
+  **first spin of each day is free** (one coin; the day in the season's
+  time zone): a reason to come back.
 - **Symbols and payouts** (the credit comes on top of the spin's cost,
   which is already gone; "per coin" means × the coins played). Positive
   chances were raised and negative ones cut on 2026-12-06 ("dopamina
   pura"):
   | Three of a kind | Pays | Chance per spin |
   |---|---|---|
-  | Vel'Koz, money face | the **progressive jackpot** | 0.2% per coin |
+  | Vel'Koz, money face | the **progressive jackpot** | 0.2% |
   | Gragas | 100 per coin | 2% |
   | golden Kai'Sa | 25 per coin | 10% |
   | basketball | the spin back (what it cost: nothing on a free spin) | 18% |
@@ -207,12 +206,11 @@ rules live in `bets.SlotRules`; every value is adjustable.
   **Pairs** (the user, 2026-12-06: "se cair 2 iguais ganhar um percentual
   do prêmio e se cair 2 negativos perde igual"): of the spins with no
   three of a kind, 40% show two of a kind with the third face one notch
-  off. Which pair: Vel'Koz 10%, Gragas 15%, golden Kai'Sa 20%, Rengar
-  10%, the ball 10%, a negative symbol (the golden Garen included) 35%
-  (`PairWeights`). A pair is
-  recorded as the prize `pair-<symbol>` at any coins; it pays or takes
-  only at MAX (above) — the screen says "with MAX that would have paid"
-  otherwise.
+  off. Which pair: Vel'Koz 3%, Gragas 17%, golden Kai'Sa 22%, Rengar
+  10%, the ball 10%, a negative symbol (the golden Garen included) 38%
+  (`PairWeights`). A pair is recorded as the prize `pair-<symbol>` at any
+  coins; what it pays is the tier's (above) — at one coin the screen says
+  "with MAX that would have paid" for the pairs that pay nothing there.
 - **Weekly jackpots** (the user, 2026-12-06: "jackpot da semana"; one
   queue for the league): every week (Monday 00:00 in the season's time
   zone) has its own pot, which starts at 500 and grows **1 Kraken per

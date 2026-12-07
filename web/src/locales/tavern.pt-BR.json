@@ -199,7 +199,7 @@
   },
   "machine": {
     "title": "O jogo do Rengarzinho",
-    "lead": "Três rolos, três iguais paga. Cada ficha custa {{cost}} Krakens, e mais fichas mudam as regras (veja abaixo). O primeiro giro do dia é por conta da casa.",
+    "lead": "Três rolos, três iguais paga. Uma ficha custa {{cost}} Krakens; com MAX os pares também valem (veja abaixo). O primeiro giro do dia é por conta da casa.",
     "jackpot": "Jackpot da semana",
     "queue_one": "Na fila: {{count}} jackpot de semana fechada ({{list}}). O próximo acerto leva o mais antigo.",
     "queue_other": "Na fila: {{count}} jackpots de semanas fechadas ({{list}}). O próximo acerto leva o mais antigo.",
@@ -217,9 +217,8 @@
     "coin_other": "{{count}} fichas",
     "max": "MAX",
     "tiers": {
-      "one": "Só três iguais paga. Dois iguais é só um \"quase\" — menos dois Rengar: 1 giro grátis.",
-      "more": "Prêmios ×{{times}}, castigos ×{{penalty}}. Trinca boa {{boost}}% mais fácil, trinca ruim {{bad}}% mais fácil.",
-      "max": "Roleta normal (chances e valores de 1 ficha), mas dois iguais já valem: a boa paga metade do prêmio, a ruim cobra {{pairPenalty}}× o castigo, dois Vel'Koz pagam {{velkoz}}% do jackpot, duas bolas nada."
+      "one": "Só trinca paga. Dois iguais é só um \"quase\" — menos duas Kai'Sa douradas ({{third}}) e dois Rengar (1 giro grátis).",
+      "max": "Mesmas chances, prêmios e castigos ×{{times}}. Dois iguais valem: par bom paga metade da trinca do MAX, par ruim cobra {{pairPenalty}}× o castigo, dois Vel'Koz pagam {{velkoz}}% do jackpot (de {{min}} a {{max}}), duas bolas nada."
     },
     "pull": "Girar ({{cost}} Krakens)",
     "pullFree": "Girar de graça",
@@ -273,7 +272,7 @@
     },
     "pays": {
       "jackpot": "o jackpot da fila",
-      "jackpotPair": "{{n}}% do jackpot",
+      "jackpotPair": "{{n}}% do jackpot ({{min}}–{{max}})",
       "plus": "+{{n}}",
       "minus": "−{{n}}",
       "refund": "o giro de volta",
@@ -282,7 +281,7 @@
       "spins_one": "{{count}} giro grátis",
       "spins_other": "{{count}} giros grátis"
     },
-    "paytableNote": "Cada semana tem seu jackpot: começa em {{n}} e cresce com todo mundo — 1 Kraken por giro, tudo que a máquina toma e mais {{daily}} por dia. Quando a semana fecha, o pote vai pra fila; três Vel'Koz levam o mais antigo da fila. Fila vazia? Paga {{n}} fixos, e o pote da semana segue crescendo. Com 3 fichas a chance de jackpot é o triplo. Com 2 fichas, trinca boa paga ×{{times}} e trinca ruim cobra ×{{penalty}}.",
+    "paytableNote": "Cada semana tem seu jackpot: começa em {{n}} e cresce com todo mundo — 1 Kraken por giro, tudo que a máquina toma e mais {{daily}} por dia. Quando a semana fecha, o pote vai pra fila; três Vel'Koz levam o mais antigo da fila. Fila vazia? Paga {{n}} fixos, e o pote da semana segue crescendo. As chances de trinca são as mesmas com 1 ficha ou MAX. No MAX, trinca paga e cobra ×2.",
     "season_zero": "Você ainda não girou nesta temporada.",
     "season_one": "{{spins}} giro nesta temporada, saldo com a máquina: {{net}}.",
     "season_other": "{{spins}} giros nesta temporada, saldo com a máquina: {{net}}."

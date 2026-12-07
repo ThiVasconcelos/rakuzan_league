@@ -199,7 +199,7 @@
   },
   "machine": {
     "title": "Rengarzinho's game",
-    "lead": "Three reels, three of a kind pays. A coin costs {{cost}} Krakens, and more coins change the rules (below). The first spin each day is on the house.",
+    "lead": "Three reels, three of a kind pays. A coin costs {{cost}} Krakens; with MAX the pairs count too (below). The first spin each day is on the house.",
     "jackpot": "This week's jackpot",
     "queue_one": "Queued: {{count}} closed week's jackpot ({{list}}). The next hit takes the oldest.",
     "queue_other": "Queued: {{count}} closed weeks' jackpots ({{list}}). The next hit takes the oldest.",
@@ -217,9 +217,8 @@
     "coin_other": "{{count}} coins",
     "max": "MAX",
     "tiers": {
-      "one": "Only three of a kind pays. A pair is just a near miss — except two Rengar: 1 free spin.",
-      "more": "Prizes ×{{times}}, penalties ×{{penalty}}. A good three of a kind {{boost}}% likelier, a bad one {{bad}}% likelier.",
-      "max": "The plain roulette (one coin's odds and amounts), but a pair already counts: a good one pays half the prize, a bad one takes {{pairPenalty}}× the penalty, two Vel'Koz pay {{velkoz}}% of the jackpot, two balls nothing."
+      "one": "Only three of a kind pays. A pair is just a near miss — except two golden Kai'Sa ({{third}}) and two Rengar (1 free spin).",
+      "max": "Same odds, prizes and penalties ×{{times}}. Pairs count: a good pair pays half of MAX's three, a bad one takes {{pairPenalty}}× the penalty, two Vel'Koz pay {{velkoz}}% of the jackpot ({{min}} to {{max}}), two balls nothing."
     },
     "pull": "Spin ({{cost}} Krakens)",
     "pullFree": "Spin for free",
@@ -273,7 +272,7 @@
     },
     "pays": {
       "jackpot": "the queued jackpot",
-      "jackpotPair": "{{n}}% of the jackpot",
+      "jackpotPair": "{{n}}% of the jackpot ({{min}}–{{max}})",
       "plus": "+{{n}}",
       "minus": "−{{n}}",
       "refund": "the spin back",
@@ -282,7 +281,7 @@
       "spins_one": "{{count}} free spin",
       "spins_other": "{{count}} free spins"
     },
-    "paytableNote": "Every week has its own jackpot: it starts at {{n}} and grows with everyone — 1 Kraken a spin, everything the machine takes and {{daily}} more a day. When the week closes, its pot joins the queue; three Vel'Koz take the oldest queued one. Empty queue? It pays a flat {{n}}, and the week's pot keeps growing. With 3 coins the jackpot chance triples. With 2 coins a good three of a kind pays ×{{times}} and a bad one takes ×{{penalty}}.",
+    "paytableNote": "Every week has its own jackpot: it starts at {{n}} and grows with everyone — 1 Kraken a spin, everything the machine takes and {{daily}} more a day. When the week closes, its pot joins the queue; three Vel'Koz take the oldest queued one. Empty queue? It pays a flat {{n}}, and the week's pot keeps growing. The odds of three of a kind are the same with 1 coin or MAX. At MAX, three of a kind pays and takes ×2.",
     "season_zero": "You have not spun this season yet.",
     "season_one": "{{spins}} spin this season, {{net}} against the machine.",
     "season_other": "{{spins}} spins this season, {{net}} against the machine."

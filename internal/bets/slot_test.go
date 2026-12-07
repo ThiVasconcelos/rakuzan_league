@@ -31,8 +31,14 @@ func TestSlot(t *testing.T) {
 	// Tuesday noon: the week's pot has grown a day since Monday 00:00; the
 	// run lasts under a day more.
 	pool := rules.JackpotSeed + rules.JackpotDaily
+	times := rules.MaxTimes // MAX: prizes and penalties doubled
 	for i := 0; i < spins; i++ {
 		now := start.Add(time.Duration(i) * 2 * time.Second)
+		// The taxes eat a fat wallet fast at MAX: top it up (as alms) so
+		// the run never stops; conservation counts alms as money in.
+		if f.wallet("Koba").Balance < 5000 {
+			f.exec(`INSERT INTO ledger (player_id, season_id, kind, amount, created_at) VALUES (?, 1, 'alms', 100000, ?)`, koba, now.Add(-time.Second).UTC().Format(time.RFC3339))
+		}
 		s, err := f.e.SpinSlot(t.Context(), koba, coins, now)
 		if err != nil {
 			t.Fatalf("spin %d: %v", i, err)
@@ -78,12 +84,8 @@ func TestSlot(t *testing.T) {
 				t.Fatalf("spin %d: pair of %s on %v", i, pair, s.Reels)
 			}
 		}
-		after := s.Balance - s.Credit                  // the balance once the spin was paid for
-		prizeTimes, penaltyTimes := int64(1), int64(1) // MAX plays the plain roulette
-		if s.Coins == 2 {
-			prizeTimes, penaltyTimes = rules.PrizeTimes, rules.PenaltyTimes
-		}
-		shown := pool // the pool as the machine showed it before this spin
+		after := s.Balance - s.Credit // the balance once the spin was paid for
+		shown := pool                 // the pool as the machine showed it before this spin
 		pool += rules.JackpotFeed + (cost-min(s.Credit, 0))*rules.JackpotLossShare/100
 		switch s.Prize {
 		case bets.PrizeJackpot:
@@ -94,11 +96,11 @@ func TestSlot(t *testing.T) {
 				t.Fatalf("spin %d: jackpot paid %d, want the seed %d", i, s.Credit, rules.JackpotSeed)
 			}
 		case bets.PrizeBig:
-			if s.Credit != rules.Big*prizeTimes {
+			if s.Credit != rules.Big*times {
 				t.Fatalf("spin %d: big paid %d at %d coins", i, s.Credit, s.Coins)
 			}
 		case bets.PrizeMid:
-			if s.Credit != rules.Mid*prizeTimes {
+			if s.Credit != rules.Mid*times {
 				t.Fatalf("spin %d: mid paid %d at %d coins", i, s.Credit, s.Coins)
 			}
 		case bets.PrizeRefund:
@@ -111,19 +113,19 @@ func TestSlot(t *testing.T) {
 				t.Fatalf("spin %d: rengar paid %d, bonus left %d, want %d", i, s.Credit, s.BonusLeft, bonusLeft)
 			}
 		case bets.PrizeLose:
-			if s.Credit != -rules.Lose*penaltyTimes {
+			if s.Credit != -rules.Lose*times {
 				t.Fatalf("spin %d: lose took %d at %d coins", i, s.Credit, s.Coins)
 			}
 		case bets.PrizeTax:
-			if want := -max(after*rules.TaxPercent*penaltyTimes/100, 1); s.Credit != want {
+			if want := -max(after*rules.TaxPercent*times/100, 1); s.Credit != want {
 				t.Fatalf("spin %d: tax took %d of %d, want %d", i, s.Credit, after, want)
 			}
 		case bets.PrizeTaxGold:
-			if want := -max(after*rules.TaxGold*penaltyTimes/100, 1); s.Credit != want {
+			if want := -max(after*rules.TaxGold*times/100, 1); s.Credit != want {
 				t.Fatalf("spin %d: golden tax took %d of %d, want %d", i, s.Credit, after, want)
 			}
 		case bets.PrizeSivir:
-			if s.Credit != -rules.Sivir*penaltyTimes {
+			if s.Credit != -rules.Sivir*times {
 				t.Fatalf("spin %d: sivir took %d at %d coins", i, s.Credit, s.Coins)
 			}
 		case bets.PrizeNone:
@@ -136,13 +138,15 @@ func TestSlot(t *testing.T) {
 			switch {
 			case pair == bets.SymbolRengar: // a spin at any coins
 				bonusLeft++
+			case s.Coins < rules.MaxCoins && pair == bets.SymbolKaisa:
+				want = rules.Mid * rules.PairThirdPercent / 100
 			case s.Coins < rules.MaxCoins:
 			case pair == bets.SymbolVelkoz:
-				want = max(shown*rules.PairVelkozPercent/100, rules.PairVelkozMin)
+				want = min(max(shown*rules.PairVelkozPercent/100, rules.PairVelkozMin), rules.PairVelkozMax)
 			case pair == bets.SymbolGragas:
-				want = rules.Big * prizeTimes * rules.PairShare / 100
+				want = rules.Big * times * rules.PairShare / 100
 			case pair == bets.SymbolKaisa:
-				want = rules.Mid * prizeTimes * rules.PairShare / 100
+				want = rules.Mid * times * rules.PairShare / 100
 			case pair == bets.SymbolBall:
 			case pair == bets.SymbolGaren:
 				want = -max(after*rules.TaxPercent*rules.PairPenaltyTimes/100, 1)
@@ -174,13 +178,10 @@ func TestSlot(t *testing.T) {
 	if longestDry > rules.Pity {
 		t.Errorf("longest dry streak = %d, want <= %d (the pity timer)", longestDry, rules.Pity)
 	}
-	// Chances within a few points of the table (the pity timer adds Mids;
-	// three coins triple the jackpot's, nothing else: the plain roulette).
+	// Chances within a few points of the table (the pity timer adds Mids):
+	// the same roulette at every tier.
 	for i, p := range []bets.Prize{bets.PrizeJackpot, bets.PrizeBig, bets.PrizeMid, bets.PrizeRefund, bets.PrizeRengar, bets.PrizeLose, bets.PrizeTax, bets.PrizeSivir, bets.PrizeTaxGold} {
 		want := float64(rules.Chances[i]) / 1000
-		if i == 0 {
-			want *= coins
-		}
 		got := float64(counts[p]) / spins
 		if got < want*0.5-0.005 || got > want*1.5+0.02 {
 			t.Errorf("%s landed %.3f of spins, table says %.3f", p, got, want)
@@ -243,6 +244,9 @@ func TestSlotQueue(t *testing.T) {
 	week3 := at(2026, time.December, 22, 12)
 	var hits []bets.Spin
 	for i := 0; len(hits) < 3 && i < 20000; i++ {
+		if i%200 == 0 {
+			f.exec(`INSERT INTO ledger (player_id, season_id, kind, amount, created_at) VALUES (?, 1, 'alms', 100000, ?)`, koba, week3.Add(time.Duration(i)*time.Second-time.Second).UTC().Format(time.RFC3339))
+		}
 		s, err := f.e.SpinSlot(t.Context(), koba, 3, week3.Add(time.Duration(i)*time.Second))
 		if err != nil {
 			t.Fatal(err)
@@ -292,7 +296,7 @@ func TestSlotPaceAndBroke(t *testing.T) {
 	if _, err := f.e.SpinSlot(t.Context(), 0, 1, now); !errors.Is(err, bets.ErrNotParticipant) {
 		t.Errorf("nobody spins: %v, want %v", err, bets.ErrNotParticipant)
 	}
-	for _, coins := range []int{0, 4} {
+	for _, coins := range []int{0, 2, 4} {
 		if _, err := f.e.SpinSlot(t.Context(), koba, coins, now); !errors.Is(err, bets.ErrBadCoins) {
 			t.Errorf("%d coins: %v, want %v", coins, err, bets.ErrBadCoins)
 		}
@@ -304,12 +308,12 @@ func TestSlotPaceAndBroke(t *testing.T) {
 	if _, err := f.e.SpinSlot(t.Context(), koba, 1, now.Add(500*time.Millisecond)); !errors.Is(err, bets.ErrSlowDown) {
 		t.Errorf("half a second later: %v, want %v", err, bets.ErrSlowDown)
 	}
-	second, err := f.e.SpinSlot(t.Context(), koba, 2, now.Add(time.Second))
+	second, err := f.e.SpinSlot(t.Context(), koba, 3, now.Add(time.Second))
 	if err != nil || second.Free || (second.Bonus != (first.BonusLeft > 0)) {
 		t.Fatalf("a second later = %+v, %v; want a paid spin (or Rengar's)", second, err)
 	}
-	if !second.Bonus && second.Cost != 10 {
-		t.Errorf("two coins cost %d, want 10", second.Cost)
+	if !second.Bonus && second.Cost != 15 {
+		t.Errorf("three coins cost %d, want 15", second.Cost)
 	}
 	if got := f.wallet("Koba").Balance; got != second.Balance || got != 300+first.Credit-second.Cost+second.Credit {
 		t.Errorf("balance = %d, spin said %d, want %d", got, second.Balance, 300+first.Credit-second.Cost+second.Credit)
@@ -341,7 +345,7 @@ func TestResetBalances(t *testing.T) {
 	koba := f.player("Koba")
 	now := at(2026, time.December, 8, 12)
 	f.bet("Koba", f.series("JDG", "MDP"), "JDG", 100, now) // 200 left, 100 at stake
-	if _, err := f.e.SpinSlot(t.Context(), koba, 2, now); err != nil {
+	if _, err := f.e.SpinSlot(t.Context(), koba, 3, now); err != nil {
 		t.Fatal(err)
 	}
 	moved, err := f.e.ResetBalances(t.Context(), 500, now.Add(time.Minute))

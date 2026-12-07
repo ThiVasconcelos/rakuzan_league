@@ -222,7 +222,7 @@ export function SlotMachine({ table, onTable }: Props) {
             {t('machine.coins')}
           </span>
           <div className="segmented" role="group" aria-labelledby="slot-coins-label">
-            {Array.from({ length: rules.slot.maxCoins }, (_, i) => i + 1).map((c) => (
+            {[1, rules.slot.maxCoins].map((c) => (
               <button
                 key={c}
                 className="segmented__option"
@@ -242,18 +242,17 @@ export function SlotMachine({ table, onTable }: Props) {
             ))}
           </div>
           <ul className="slot__tiers">
-            {Array.from({ length: rules.slot.maxCoins }, (_, i) => i + 1).map((c) => (
+            {[1, rules.slot.maxCoins].map((c) => (
               <li key={c} className="slot__tier" aria-current={coinsShown === c ? 'true' : undefined}>
                 <span className="slot__tier-cost">{n(rules.slot.spin * c)}</span>
                 <span>
-                  {t(`machine.tiers.${c === 1 ? 'one' : c === rules.slot.maxCoins ? 'max' : 'more'}`, {
-                    times: n(rules.slot.prizeTimes),
-                    penalty: n(rules.slot.penaltyTimes),
-                    boost: n(rules.slot.boostPercent),
-                    bad: n(rules.slot.badBoostPercent),
-                    share: n(rules.slot.pairShare),
+                  {t(`machine.tiers.${c === 1 ? 'one' : 'max'}`, {
+                    times: n(rules.slot.maxTimes),
+                    third: n(Math.floor((rules.slot.mid * rules.slot.pairThirdPercent) / 100)),
                     pairPenalty: n(rules.slot.pairPenaltyTimes),
                     velkoz: n(rules.slot.pairVelkozPercent),
+                    min: n(rules.slot.pairVelkozMin),
+                    max: n(rules.slot.pairVelkozMax),
                   })}
                 </span>
               </li>
@@ -341,8 +340,8 @@ function Result({ spin, n, rules }: { spin: Spin; n: (v: number) => string; rule
       {(spin.prize === 'rengar' || spin.prize === 'pair-rengar') && (
         <span className="slot__banner slot__banner--bonus">{t('machine.bonusBanner')}</span>
       )}
-      {pairOf(spin.prize) !== null && spin.prize !== 'pair-rengar' && spin.coins < rules.maxCoins
-        ? t('machine.prizes.pairClose') // a pair pays at MAX only (two Rengar aside); below, it is just close
+      {pairOf(spin.prize) !== null && spin.coins < rules.maxCoins && spin.credit === 0 && spin.prize !== 'pair-rengar'
+        ? t('machine.prizes.pairClose') // at one coin only Kai'Sa and Rengar pairs pay; the rest is just close
         : t(`machine.prizes.${spin.prize}`, { n: amount, spins: n(rules.bonusSpins) })}
       {spin.free && <span className="chip chip--accent">{t('machine.free')}</span>}
       {spin.bonus && <span className="chip chip--success">{t('machine.bonus')}</span>}
@@ -357,13 +356,13 @@ function Paytable({ table, n }: { table: Table; n: (v: number) => string }) {
   const { t } = useTranslation('tavern')
   const r = table.rules.slot
   const pct = (tenths: number) => n(tenths / 10) + '%'
-  // Three at one coin (×prizeTimes / ×penaltyTimes at two coins); a pair
-  // at MAX (the plain amounts): a good one its share of three, a bad one
-  // ×pairPenaltyTimes.
+  // Three at any coins; a pair at MAX: a good one its share of three, a
+  // bad one ×pairPenaltyTimes (one coin: only golden Kai'Sa's third and
+  // Rengar's spin, said in the tier lines).
   const rows: { symbol: Symbol; three: string; two: string; chance: string }[] = [
-    { symbol: 'velkoz', three: t('machine.pays.jackpot'), two: t('machine.pays.jackpotPair', { n: n(r.pairVelkozPercent) }), chance: pct(r.chances[0]) },
-    { symbol: 'gragas', three: t('machine.pays.plus', { n: n(r.big) }), two: t('machine.pays.plus', { n: n(Math.floor((r.big * r.pairShare) / 100)) }), chance: pct(r.chances[1]) },
-    { symbol: 'kaisa', three: t('machine.pays.plus', { n: n(r.mid) }), two: t('machine.pays.plus', { n: n(Math.floor((r.mid * r.pairShare) / 100)) }), chance: pct(r.chances[2]) },
+    { symbol: 'velkoz', three: t('machine.pays.jackpot'), two: t('machine.pays.jackpotPair', { n: n(r.pairVelkozPercent), min: n(r.pairVelkozMin), max: n(r.pairVelkozMax) }), chance: pct(r.chances[0]) },
+    { symbol: 'gragas', three: t('machine.pays.plus', { n: n(r.big) }), two: t('machine.pays.plus', { n: n(Math.floor((r.big * r.maxTimes * r.pairShare) / 100)) }), chance: pct(r.chances[1]) },
+    { symbol: 'kaisa', three: t('machine.pays.plus', { n: n(r.mid) }), two: t('machine.pays.plus', { n: n(Math.floor((r.mid * r.maxTimes * r.pairShare) / 100)) }), chance: pct(r.chances[2]) },
     { symbol: 'ball', three: t('machine.pays.refund'), two: t('machine.pays.nothing'), chance: pct(r.chances[3]) },
     { symbol: 'rengar', three: t('machine.pays.spins', { count: r.bonusSpins }), two: t('machine.pays.spins', { count: 1 }), chance: pct(r.chances[4]) },
     { symbol: 'teemo', three: t('machine.pays.minus', { n: n(r.lose) }), two: t('machine.pays.minus', { n: n(r.lose * r.pairPenaltyTimes) }), chance: pct(r.chances[5]) },
@@ -399,9 +398,7 @@ function Paytable({ table, n }: { table: Table; n: (v: number) => string }) {
           </li>
         ))}
       </ul>
-      <p className="bet-screen__aside">
-        {t('machine.paytableNote', { n: n(r.jackpotSeed), daily: n(r.jackpotDaily), times: n(r.prizeTimes), penalty: n(r.penaltyTimes) })}
-      </p>
+      <p className="bet-screen__aside">{t('machine.paytableNote', { n: n(r.jackpotSeed), daily: n(r.jackpotDaily) })}</p>
     </details>
   )
 }

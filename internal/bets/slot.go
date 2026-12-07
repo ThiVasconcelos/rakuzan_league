@@ -97,23 +97,24 @@ type SlotRules struct {
 	// PairWeights pick the pair's symbol: velkoz, gragas, kaisa, rengar,
 	// ball, then the five negatives together (one of them at random).
 	PairWeights [6]int `json:"pairWeights"`
-	// The coin tiers (the user, 2026-12-06): one coin, only three of a
-	// kind pays. Two coins: the prizes are PrizeTimes, the penalties
-	// PenaltyTimes, a good three of a kind BoostPercent likelier and a bad
-	// one BadBoostPercent likelier. MaxCoins: the plain roulette (one
-	// coin's odds and amounts), but a pair already counts: a good pair pays
-	// PairShare percent of what three would, a bad pair takes
-	// PairPenaltyTimes the penalty; two Vel'Koz pay PairVelkozPercent of
-	// the week's pot (at least PairVelkozMin), two Rengar one free spin, two
-	// balls nothing.
-	PrizeTimes        int64 `json:"prizeTimes"`
-	PenaltyTimes      int64 `json:"penaltyTimes"`
-	BoostPercent      int   `json:"boostPercent"`
-	BadBoostPercent   int   `json:"badBoostPercent"`
+	// The coin tiers (the user, 2026-12-06, settled that night): one coin
+	// (Spin) or MaxCoins coins, the same roulette — the same chances of
+	// every three of a kind, the same amounts. The difference is the
+	// pairs. One coin: two golden Kai'Sa pay PairThirdPercent of three,
+	// two Rengar one free spin, nothing else. MaxCoins: a good pair pays
+	// PairShare percent of three, a bad pair takes PairPenaltyTimes the
+	// penalty, two Vel'Koz pay PairVelkozPercent of the week's pot clamped
+	// to [PairVelkozMin, PairVelkozMax], two Rengar one free spin, two
+	// balls nothing. Coins between (two) are not on offer. MAX is an edge
+	// and a high risk (the user, 2026-12-06): every three of a kind pays
+	// or takes MaxTimes what one coin does.
+	MaxTimes          int64 `json:"maxTimes"`
+	PairThirdPercent  int64 `json:"pairThirdPercent"`
 	PairShare         int64 `json:"pairShare"`
 	PairPenaltyTimes  int64 `json:"pairPenaltyTimes"`
 	PairVelkozPercent int64 `json:"pairVelkozPercent"`
 	PairVelkozMin     int64 `json:"pairVelkozMin"`
+	PairVelkozMax     int64 `json:"pairVelkozMax"`
 	// MinInterval between two spins of a player.
 	MinInterval time.Duration `json:"-"`
 }
@@ -126,8 +127,8 @@ func DefaultSlotRules() SlotRules {
 		BonusSpins:  3,
 		Pity:        30,
 		Chances:     [9]int{2, 20, 100, 180, 20, 40, 10, 15, 3},
-		PairPercent: 40, PairWeights: [6]int{10, 15, 20, 10, 10, 35},
-		PrizeTimes: 2, PenaltyTimes: 3, BoostPercent: 25, BadBoostPercent: 50, PairShare: 50, PairPenaltyTimes: 2, PairVelkozPercent: 10, PairVelkozMin: 10,
+		PairPercent: 40, PairWeights: [6]int{3, 17, 22, 10, 10, 38},
+		MaxTimes: 2, PairThirdPercent: 33, PairShare: 50, PairPenaltyTimes: 2, PairVelkozPercent: 5, PairVelkozMin: 200, PairVelkozMax: 500,
 		MinInterval: time.Second,
 	}
 }
@@ -214,22 +215,13 @@ func symbolOf(o Prize, r *rand.Rand) Symbol {
 	return ""
 }
 
-// draw picks a prize from the chances: two coins or more make a good three
-// of a kind BoostPercent likelier and a bad one BadBoostPercent likelier,
-// and the jackpot's chance is per coin, all taken from the rest's share;
-// forced makes it at least Mid. What pays no three of a kind is a pair
+// draw picks a prize from the chances, the same at every tier; forced
+// makes it at least Mid. What pays no three of a kind is a pair
 // PairPercent of the time, else nothing.
-func (sr SlotRules) draw(r *rand.Rand, coins int, forced bool) Prize {
+func (sr SlotRules) draw(r *rand.Rand, forced bool) Prize {
 	roll := r.IntN(1000)
 	acc := 0
 	for i, c := range sr.Chances {
-		if i == 0 {
-			c *= coins
-		} else if coins == 2 && prizes[i].bad() {
-			c = c * (100 + sr.BadBoostPercent) / 100
-		} else if coins == 2 {
-			c = c * (100 + sr.BoostPercent) / 100
-		}
 		acc += c
 		if roll < acc {
 			o := prizes[i]
@@ -293,7 +285,7 @@ func indexOf(s Symbol) int {
 	return 0
 }
 
-// SpinSlot pulls the lever for the player with coins in (1..MaxCoins).
+// SpinSlot pulls the lever for the player with coins in (1 or MaxCoins).
 // Rengar's bonus spins play first, free, at the coins that won them; then
 // the day's free spin (one coin); then a paid one, which needs the
 // Krakens. Spins are at least MinInterval apart. The prize is drawn, the
@@ -306,7 +298,7 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 			return ErrNotParticipant
 		}
 		sr := o.rules.Slot
-		if coins < 1 || coins > sr.MaxCoins {
+		if coins != 1 && coins != sr.MaxCoins {
 			return ErrBadCoins
 		}
 		var lastAt sql.NullString
@@ -349,7 +341,7 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 			return err
 		}
 		r := e.rand()
-		prize := sr.draw(r, coins, dry >= sr.Pity)
+		prize := sr.draw(r, dry >= sr.Pity)
 		reels := sr.render(prize, r)
 		pool, err := o.weekPot(o.weekStart(), false)
 		if err != nil {
@@ -361,51 +353,53 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 			}
 		}
 		after := balance - cost
-		// From two coins on, the prizes and the penalties are multiplied.
-		prizeTimes, penaltyTimes := int64(1), int64(1)
-		if coins == 2 {
-			prizeTimes, penaltyTimes = sr.PrizeTimes, sr.PenaltyTimes
+		times := int64(1)
+		if coins == sr.MaxCoins {
+			times = sr.MaxTimes
 		}
 		take := func(amount int64) int64 { return -min(amount, max(after, 0)) }
 		tax := func(percent int64) int64 { return max(after*percent/100, 1) }
 		var credit int64
 		switch prize {
 		case PrizeBig:
-			credit = sr.Big * prizeTimes
+			credit = sr.Big * times
 		case PrizeMid:
-			credit = sr.Mid * prizeTimes
+			credit = sr.Mid * times
 		case PrizeRefund:
 			credit = cost // the spin back: nothing on a free one (the user, 2026-12-06)
 		case PrizeRengar:
 			bonusLeft += sr.BonusSpins
 		case PrizeLose:
-			credit = take(sr.Lose * penaltyTimes)
+			credit = take(sr.Lose * times)
 		case PrizeTax:
-			credit = take(tax(sr.TaxPercent * penaltyTimes))
+			credit = take(tax(sr.TaxPercent * times))
 		case PrizeTaxGold:
-			credit = take(tax(sr.TaxGold * penaltyTimes))
+			credit = take(tax(sr.TaxGold * times))
 		case PrizeSivir:
-			credit = take(sr.Sivir * penaltyTimes)
+			credit = take(sr.Sivir * times)
 		default:
-			// A pair counts at MaxCoins only; below, it is the near miss. A
-			// good pair pays its share of three, a bad one PairPenaltyTimes
-			// the penalty (the user, 2026-12-06: "2 matches já valem").
-			// Two Rengar give a spin at any coins (the user, 2026-12-06);
-			// the other pairs count at MaxCoins only.
-			if PairOf(prize) == SymbolRengar {
+			// Pairs (the user, 2026-12-06). Two Rengar give a spin at any
+			// coins. One coin: two golden Kai'Sa pay a third of three, nothing
+			// else. MAX: a good pair pays its share of three, a bad pair takes
+			// PairPenaltyTimes the penalty, two Vel'Koz a slice of the pot.
+			pair := PairOf(prize)
+			if pair == SymbolRengar {
 				bonusLeft++
 				break
 			}
 			if coins < sr.MaxCoins {
+				if pair == SymbolKaisa {
+					credit = max(sr.Mid*sr.PairThirdPercent/100, 1)
+				}
 				break
 			}
-			switch PairOf(prize) {
+			switch pair {
 			case SymbolVelkoz:
-				credit = max(pool*sr.PairVelkozPercent/100, sr.PairVelkozMin)
+				credit = min(max(pool*sr.PairVelkozPercent/100, sr.PairVelkozMin), sr.PairVelkozMax)
 			case SymbolGragas:
-				credit = max(sr.Big*prizeTimes*sr.PairShare/100, 1)
+				credit = max(sr.Big*times*sr.PairShare/100, 1)
 			case SymbolKaisa:
-				credit = max(sr.Mid*prizeTimes*sr.PairShare/100, 1)
+				credit = max(sr.Mid*times*sr.PairShare/100, 1)
 			case SymbolTeemo, SymbolKaisaX:
 				credit = take(sr.Lose * sr.PairPenaltyTimes)
 			case SymbolGaren:
