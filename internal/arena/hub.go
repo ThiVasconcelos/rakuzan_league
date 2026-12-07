@@ -114,9 +114,10 @@ type Hub struct {
 	nextRoom int
 	any      []*Client        // waiting for the first queue that fills
 	ranking  []bets.ArenaRank // the season's, refreshed after each match
-	// PickMap chooses a match's map; the lobby draws one at random, tests
-	// pin one.
-	PickMap func() *Map
+	// PickMap chooses a match's map by the party's size: the two small
+	// ones at random for a pair, the docks for three and four; tests pin
+	// one.
+	PickMap func(size int) *Map
 	ctx     context.Context
 }
 
@@ -125,7 +126,12 @@ func NewHub(ctx context.Context, bank Bank, rules bets.ArenaRules, maxRooms int,
 	money := Money{Prize: rules.Prize, KleptoStake: rules.KleptoStake, KleptoPrize: rules.KleptoPrize, RengarStake: rules.RengarStake, RengarKill: rules.RengarKill}
 	h := &Hub{bank: bank, money: money, maxRooms: maxRooms, log: log, now: time.Now, ranking: []bets.ArenaRank{},
 		clients: map[*Client]struct{}{}, queues: map[int][]*Client{}, rooms: map[int]*Room{}, ctx: ctx,
-		PickMap: func() *Map { return &Maps[rand.IntN(len(Maps))] }}
+		PickMap: func(size int) *Map {
+			if size >= 3 {
+				return &Maps[2]
+			}
+			return &Maps[rand.IntN(2)]
+		}}
 	go h.ticker()
 	h.refreshRanking()
 	return h
@@ -378,7 +384,7 @@ func (h *Hub) start(party []*Client) {
 	}
 	h.mu.Lock()
 	h.nextRoom++
-	room := newRoom(h, h.nextRoom, party, h.PickMap())
+	room := newRoom(h, h.nextRoom, party, h.PickMap(len(party)))
 	h.rooms[room.id] = room
 	for _, p := range party {
 		p.room = room

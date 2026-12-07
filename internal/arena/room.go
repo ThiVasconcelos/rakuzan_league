@@ -74,7 +74,7 @@ func (r *Room) seats() []Seat {
 func (r *Room) startMsg(watching bool) StartMsg {
 	m := r.sim.Map
 	return StartMsg{Type: "start", Room: r.id, Players: r.seats(), Watching: watching, Training: r.training,
-		Map: m.Name, Width: m.Width, Height: m.Height, Pillars: m.Pillars, Holes: m.Holes}
+		Map: m.Name, Width: m.Width, Height: m.Height, Pillars: m.Pillars, Holes: m.Holes, Bridges: m.Bridges()}
 }
 
 // info is the lobby's view (called under the hub's lock; the sim's clock

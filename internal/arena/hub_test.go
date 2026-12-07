@@ -89,7 +89,7 @@ func TestHubMatch(t *testing.T) {
 	defer cancel()
 	money := &fakeMoney{}
 	h := NewHub(ctx, money, rules, 10, slog.New(slog.DiscardHandler))
-	h.PickMap = func() *Map { return &Maps[0] } // the alley: a straight shot between the spawns
+	h.PickMap = func(int) *Map { return &Maps[0] } // the alley: a straight shot between the spawns
 	koba := h.Connect(Seat{ID: 1, Nickname: "Koba", Champion: "Garen"})
 	leo := h.Connect(Seat{ID: 2, Nickname: "Leo", Champion: "Teemo"})
 	fan := h.Connect(Seat{})
@@ -370,7 +370,7 @@ func TestHubQueues(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	h := NewHub(ctx, &fakeMoney{}, rules, 10, slog.New(slog.DiscardHandler))
-	h.PickMap = func() *Map { return &Maps[0] }
+	h.PickMap = func(int) *Map { return &Maps[0] }
 	a, b, c := h.Connect(Seat{ID: 1, Nickname: "A"}), h.Connect(Seat{ID: 2, Nickname: "B"}), h.Connect(Seat{ID: 3, Nickname: "C"})
 	for _, cl := range []*Client{a, b} {
 		if err := h.Queue(cl, 3, false, false); err != nil {

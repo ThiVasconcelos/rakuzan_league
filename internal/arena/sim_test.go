@@ -738,3 +738,31 @@ func TestDashSettle(t *testing.T) {
 		t.Errorf("the slash should go once settled: events %v", s.Events)
 	}
 }
+
+// The docks: walking into the river falls; the bridge carries across.
+func TestDocks(t *testing.T) {
+	docks := &Maps[2]
+	s := NewOn(docks, []int64{1, 2, 3})
+	a := s.Players[0]
+	a.X, a.Y = -10, 3
+	for i := 0; i < 60 && a.Alive; i++ {
+		s.SetInput(1, Input{MoveY: -1})
+		s.Step()
+	}
+	if a.Alive {
+		t.Errorf("walking into the river should fall")
+	}
+	s = NewOn(docks, []int64{1, 2, 3})
+	a = s.Players[0]
+	a.X, a.Y = -6.5, 3 // on the western bridge's line
+	for i := 0; i < 60; i++ {
+		s.SetInput(1, Input{MoveY: -1})
+		s.Step()
+	}
+	if !a.Alive || a.Y > -2.5 {
+		t.Errorf("the bridge should carry across: alive %v, y %.1f", a.Alive, a.Y)
+	}
+	if len(docks.Bridges()) != 2 || len(Maps[0].Bridges()) != 0 {
+		t.Errorf("bridges: docks %d, alley %d", len(docks.Bridges()), len(Maps[0].Bridges()))
+	}
+}

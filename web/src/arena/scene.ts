@@ -103,9 +103,10 @@ export class ArenaScene {
   private build(start: StartMsg) {
     const { width, height, pillars, holes } = start
     const pit = start.map.startsWith('Po')
-    this.scene.background = new THREE.Color(pit ? '#0a0612' : '#0b0e0a')
-    this.scene.add(new THREE.HemisphereLight(pit ? '#b58cff' : '#9fc2ff', pit ? '#1a0f2a' : '#2a3a1a', 0.9))
-    const sun = new THREE.DirectionalLight(pit ? '#d9b8ff' : '#ffe6b0', 1.6)
+    const docks = start.map.startsWith('Cais')
+    this.scene.background = new THREE.Color(pit ? '#0a0612' : docks ? '#06090f' : '#0b0e0a')
+    this.scene.add(new THREE.HemisphereLight(pit ? '#b58cff' : docks ? '#8fb8d8' : '#9fc2ff', pit ? '#1a0f2a' : docks ? '#14202c' : '#2a3a1a', 0.9))
+    const sun = new THREE.DirectionalLight(pit ? '#d9b8ff' : docks ? '#ffd9a0' : '#ffe6b0', 1.6)
     sun.position.set(6, 14, 8)
     this.scene.add(sun)
 
@@ -114,10 +115,19 @@ export class ArenaScene {
       map: canvasTexture(
         64,
         (ctx, rand) => {
-          ctx.fillStyle = pit ? '#2a1f3a' : '#3b3431'
+          ctx.fillStyle = pit ? '#2a1f3a' : docks ? '#5a4631' : '#3b3431'
           ctx.fillRect(0, 0, 64, 64)
+          if (docks) {
+            // Quay planks: long boards with dark seams.
+            for (let y = 0; y < 64; y += 8) {
+              ctx.fillStyle = '#3e3022'
+              ctx.fillRect(0, y, 64, 1)
+              ctx.fillStyle = rand() < 0.5 ? '#66503a' : '#4f3d2c'
+              ctx.fillRect(Math.floor(rand() * 64), y + 1, 12, 7)
+            }
+          }
           for (let i = 0; i < 900; i++) {
-            ctx.fillStyle = pit ? (rand() < 0.5 ? '#36284a' : '#1f1630') : rand() < 0.5 ? '#4a423e' : '#2b2624'
+            ctx.fillStyle = pit ? (rand() < 0.5 ? '#36284a' : '#1f1630') : docks ? (rand() < 0.5 ? '#6a5540' : '#473624') : rand() < 0.5 ? '#4a423e' : '#2b2624'
             ctx.fillRect(Math.floor(rand() * 64), Math.floor(rand() * 64), 1, 1)
           }
         },
@@ -125,7 +135,7 @@ export class ArenaScene {
       ),
     })
     this.scene.add(place(box(width, 0.2, height, floor), 0, -0.1, 0))
-    if (!pit) {
+    if (!pit && !docks) {
       // The alley's worn path, a cross of planks.
       const lane = new THREE.MeshLambertMaterial({ color: '#5b4c30' })
       this.scene.add(place(box(width, 0.02, 1.2, lane), 0, 0.011, 0))
@@ -133,7 +143,7 @@ export class ArenaScene {
     }
 
     // Walls: low stone, so the camera sees over them.
-    const stone = new THREE.MeshLambertMaterial({ color: pit ? '#4a3a66' : '#7a7074' })
+    const stone = new THREE.MeshLambertMaterial({ color: pit ? '#4a3a66' : docks ? '#4c3a2a' : '#7a7074' })
     const wallH = 0.7
     this.scene.add(place(box(width + 0.6, wallH, 0.3, stone), 0, wallH / 2, -height / 2 - 0.15))
     this.scene.add(place(box(width + 0.6, wallH, 0.3, stone), 0, wallH / 2, height / 2 + 0.15))
@@ -141,18 +151,46 @@ export class ArenaScene {
     this.scene.add(place(box(0.3, wallH, height + 0.6, stone), width / 2 + 0.15, wallH / 2, 0))
 
     // Pillars: crates and tables in the alley; void shards in the pit.
-    const block = new THREE.MeshLambertMaterial({ color: pit ? '#5a3f8f' : '#6e4e2e' })
+    const block = new THREE.MeshLambertMaterial({ color: pit ? '#5a3f8f' : docks ? '#7a5a36' : '#6e4e2e' })
     for (const p of pillars) {
-      const h = pit ? 1.6 : p.H < 1 ? 0.8 : 1.2
+      const barrel = docks && p.W === 1.4
+      const post = docks && p.W === 1.2
+      const h = pit ? 1.6 : post ? 2.2 : barrel ? 1.3 : p.H < 1 ? 0.8 : 1.2
+      if (barrel) {
+        // A barrel: a round cask with iron hoops.
+        this.scene.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, h, 10), block), p.X, h / 2, -p.Y))
+        for (const y of [0.3, h - 0.3]) this.scene.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.08, 10), new THREE.MeshLambertMaterial({ color: '#2b2622' })), p.X, y, -p.Y))
+        continue
+      }
+      if (post) {
+        // A lantern post: a dark pole with a warm light on top.
+        this.scene.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, h, 6), new THREE.MeshLambertMaterial({ color: '#2b2622' })), p.X, h / 2, -p.Y))
+        this.scene.add(place(box(0.5, 0.5, 0.5, glow('#ffb347', 1.1)), p.X, h + 0.2, -p.Y))
+        const lamp = new THREE.PointLight('#ffb347', 1.2, 7)
+        lamp.position.set(p.X, h + 0.2, -p.Y)
+        this.scene.add(lamp)
+        continue
+      }
       this.scene.add(place(box(p.W, h, p.H, block), p.X, h / 2, -p.Y))
       this.scene.add(place(box(p.W * 0.6, 0.1, p.H * 0.6, glow(pit ? '#b58cff' : '#c9a15a', pit ? 1.4 : 0.6)), p.X, h + 0.05, -p.Y))
     }
 
-    // Holes: the floor is gone, a faint rim glows at the edge.
-    const dark = new THREE.MeshBasicMaterial({ color: '#05030a' })
+    // Holes: the floor is gone — a faint rim glows at the edge; at the
+    // docks the holes are the river, dark water with a lit foam line.
+    const dark = new THREE.MeshBasicMaterial({ color: docks ? '#0e1c2c' : '#05030a' })
     for (const h of holes ?? []) {
       this.scene.add(place(box(h.W, 0.3, h.H, dark), h.X, -0.05, -h.Y))
-      this.scene.add(place(box(h.W + 0.16, 0.02, h.H + 0.16, glow('#7a4fd1', 0.9)), h.X, 0.012, -h.Y))
+      this.scene.add(place(box(h.W + 0.16, 0.02, h.H + 0.16, glow(docks ? '#3f7fb0' : '#7a4fd1', docks ? 0.6 : 0.9)), h.X, 0.012, -h.Y))
+      if (docks) this.scene.add(place(box(h.W - 0.4, 0.02, 0.3, glow('#9fd8ff', 0.5)), h.X, -0.02, -h.Y))
+    }
+    // Bridges: plank decks on posts, a hand rail each side.
+    const plank = new THREE.MeshLambertMaterial({ color: '#8a6a44' })
+    for (const b of start.bridges ?? []) {
+      this.scene.add(place(box(b.W + 1.2, 0.14, b.H + 0.4, plank), b.X, 0.07, -b.Y))
+      for (const side of [-1, 1]) {
+        this.scene.add(place(box(b.W + 1.2, 0.06, 0.08, plank), b.X, 0.45, -(b.Y + (side * (b.H + 0.4)) / 2)))
+        for (const dx of [-0.5, 0.5]) this.scene.add(place(box(0.08, 0.5, 0.08, plank), b.X + dx, 0.25, -(b.Y + (side * (b.H + 0.4)) / 2)))
+      }
     }
 
     for (const seat of start.players) this.puppets.set(seat.id, this.makePuppet(seat))

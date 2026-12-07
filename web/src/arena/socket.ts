@@ -71,6 +71,7 @@ export interface StartMsg {
   height: number
   pillars: Pillar[]
   holes: Pillar[] // no floor: a player's centre over one falls
+  bridges?: Pillar[] // planks drawn over the river (the docks)
 }
 
 export interface PlayerState {

@@ -99,7 +99,8 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   as key → action rows.
 - **The maps** (the user, 2026-12-07: "melhora o primeiro mapa, se der
   coloca 2, se inspira no universo do LoL e do Rakuzan"; `arena.Maps`,
-  one drawn at random per match, the first for training):
+  a pair gets one of the two small ones at random, three or four the
+  docks, the first for training):
   - **Beco do Kraken** — the alley behind the tavern, 20 × 12 m: cobbles
     with a cross of planks, four crates at the corners of the cross and
     two long tables across the lanes; spawns at the ends (±9) and the
@@ -107,6 +108,15 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   - **Poço do Vel'Koz** — 22 × 12 m of void-purple stone: the four
     corners are gone (3 × 3 m holes), a 2.2 × 2.4 m chasm opens in the
     middle (a dash clears it), two shards to hide behind; spawns at ±8 and ±4.6.
+  - **Cais de Sentina** — Bilgewater's docks, 36 × 20 m, twice the
+    alley, **the map of every match of three or four** (the user,
+    2026-12-07: "um mapa 2x maior para o x3 e x4, mais bonitinho, com
+    ponte"): quay planks, a river 2.8 m wide across the middle in three
+    stretches of water with **two plank bridges** (at x ±6.5, railed)
+    between them, four barrels by the quays, two crates along the walls,
+    two lantern posts facing the bridges (a warm light each); spawns at
+    the four corners. `Map.Bridges` tells the clients where the planks
+    are; the river is holes like the pit's.
   - **Holes** ("mapas que desse para cair em alguns cantos ou ser
     empurrado"): a player whose centre crosses a hole falls (event
     `fall`); shoved there within 0.6 s of a punch, the puncher gets the

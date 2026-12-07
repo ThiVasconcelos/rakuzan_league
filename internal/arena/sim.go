@@ -102,6 +102,30 @@ var Maps = []Map{
 		},
 		Spawns: [][2]float64{{-8, 0}, {8, 0}, {0, -4.6}, {0, 4.6}},
 	},
+	{
+		// Bilgewater's docks, twice the alley, for the queues of three and
+		// four (the user, 2026-12-07: "um mapa 2x maior para o x3 e x4,
+		// mais bonitinho, com ponte"): a river runs across the middle, two
+		// plank bridges cross it, barrels and crates line the quays, a
+		// lantern post at each corner. Spawns at the four corners.
+		Name: "Cais de Sentina", Width: 36, Height: 20,
+		Pillars: []Pillar{
+			{-13, 6, 1.4, 1.4}, {13, 6, 1.4, 1.4}, {-13, -6, 1.4, 1.4}, {13, -6, 1.4, 1.4}, // barrels by the quays
+			{-5, 6.5, 3, 1}, {5, -6.5, 3, 1}, // crates along the walls
+			{0, 5.5, 1.2, 1.2}, {0, -5.5, 1.2, 1.2}, // posts facing the bridges
+		},
+		// The river: three stretches of water, the bridges between them.
+		Holes:  []Pillar{{-12.25, 0, 11.5, 2.8}, {0, 0, 6, 2.8}, {12.25, 0, 11.5, 2.8}},
+		Spawns: [][2]float64{{-15, -7.5}, {15, 7.5}, {-15, 7.5}, {15, -7.5}},
+	},
+}
+
+// Bridges of a map's river (the floor between its water), for the clients.
+func (m *Map) Bridges() []Pillar {
+	if m.Name != "Cais de Sentina" {
+		return nil
+	}
+	return []Pillar{{-6.5, 0, 0.5, 2.8}, {6.5, 0, 0.5, 2.8}}
 }
 
 // Pillars and Spawns of the first map, for the tests and the dummy.

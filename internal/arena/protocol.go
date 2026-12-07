@@ -93,6 +93,7 @@ type StartMsg struct {
 	Height   float64  `json:"height"`
 	Pillars  []Pillar `json:"pillars"`
 	Holes    []Pillar `json:"holes"`
+	Bridges  []Pillar `json:"bridges,omitempty"` // planks drawn over the river's gaps
 }
 
 // PlayerState is a player this tick.
