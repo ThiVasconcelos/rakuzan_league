@@ -616,7 +616,7 @@ func TestSpecials(t *testing.T) {
 		t.Errorf("the early T should reach the side")
 	}
 	s, a, b = pair(ChampVelkoz, ChampTeemo)
-	a.X, a.Y, b.X, b.Y = -6, 0, 2.3, 3 // on an arm of the T (the split past x = 2)
+	a.X, a.Y, b.X, b.Y = -8, 0, 3.3, 3 // on an arm of the T (the split past x = 3: BoltRange 11 from -8, clear of the pillars at x = 5)
 	s.SetInput(1, Input{AimX: 1, Special: true})
 	s.Step()
 	for i := 0; i < 60 && b.Alive; i++ {
