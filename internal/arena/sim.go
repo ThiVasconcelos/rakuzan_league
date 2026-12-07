@@ -44,7 +44,7 @@ const (
 
 	DashTime     = 0.25 // seconds, invulnerable
 	DashSpeed    = 2.5  // × PlayerSpeed
-	DashCooldown = 2.0
+	DashCooldown = 1.0  // the user, 2026-12-07: "reduzir pela metade, tá muito grande"
 
 	SlashRadius = 1.2
 	SlashTime   = 0.25 // the arc shows, and the guard holds, this long
@@ -180,6 +180,9 @@ type Boomerang struct {
 	pulled bool    // coming back by the owner's pull (held), not on its own
 	pull   float64 // seconds the pull has been held
 }
+
+// DashCooldownLeft is how much of the dash's wait is left, 0–1.
+func (p *Player) DashCooldownLeft() float64 { return p.cooldown / DashCooldown }
 
 // boomSpeed is a boomerang's speed at an energy.
 func boomSpeed(energy float64) float64 { return BoomSpeed * (0.5 + 0.5*energy) }
@@ -418,15 +421,18 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 // never a throw that turned into one.
 func (s *Sim) act(p *Player) {
 	in := p.input
-	// The pull: held, the boomerang comes home gaining speed; let go
-	// before it is back, it stops where it is. (The throw button is the
-	// recall when the hand is empty: the client sends it as the pull.)
+	// The pull: held while standing still, the boomerang comes home
+	// gaining speed; let go, or move, before it is back and it stops where
+	// it is (the user, 2026-12-07: "pra puxar precisa ficar parado, como
+	// no Boomerang Fu"). The throw button is the recall when the hand is
+	// empty: the client sends it as the pull.
+	pulling := in.Recall && in.MoveX == 0 && in.MoveY == 0 && p.dash == 0 && p.kb == 0
 	for _, b := range s.Boomerangs {
 		if b.Owner != p.ID {
 			continue
 		}
 		switch {
-		case in.Recall:
+		case pulling:
 			if !b.pulled {
 				b.pulled, b.pull = true, 0
 				b.Energy = 1 // a fresh flight home

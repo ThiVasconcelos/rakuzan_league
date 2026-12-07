@@ -587,6 +587,32 @@
   color: var(--color-text-muted);
 }
 
+/* The dash's wait: a bar that empties as the cooldown runs out. */
+.arena__dash {
+  position: relative;
+  justify-self: center;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-nav-bg);
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+  letter-spacing: 0.04em;
+  overflow: hidden;
+}
+
+.arena__dash[data-ready] {
+  color: var(--color-neon-cyan);
+}
+
+.arena__dash-bar {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(var(--left, 0));
+  transform-origin: left;
+  background: color-mix(in srgb, var(--color-neon-cyan) 25%, transparent);
+}
+
 .arena__feed {
   justify-self: center;
   display: grid;

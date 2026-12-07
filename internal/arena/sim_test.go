@@ -105,6 +105,12 @@ func TestPull(t *testing.T) {
 	if !bm.Stopped || bm.VX != 0 {
 		t.Fatalf("let go: stopped %v, vx %.1f", bm.Stopped, bm.VX)
 	}
+	// Moving while holding the button pulls nothing: one must stand still.
+	s.SetInput(1, Input{Recall: true, MoveY: 1})
+	s.Step()
+	if !bm.Stopped || bm.pulled {
+		t.Fatalf("a pull on the move: stopped %v, pulled %v; want it to stay put", bm.Stopped, bm.pulled)
+	}
 	// Held again: it gains speed tick by tick until it is home.
 	last := 0.0
 	for i := 0; i < 60 && !a.Holding; i++ {

@@ -65,15 +65,15 @@
         "does": "Segure para carregar e solte para arremessar: quanto mais carga, mais longe e mais ricochetes aguenta."
       },
       "recall": {
-        "key": "Clique esquerdo / Espaço / Botão do meio",
-        "does": "Sem o bumerangue na mão, segure para puxar: ele ganha força e vem; soltou antes de chegar, ele para onde está."
+        "key": "Clique esquerdo / Botão do meio",
+        "does": "Sem o bumerangue na mão e parado, segure para puxar: ele ganha força e vem. Soltou, ou andou, antes de chegar e ele para onde está."
       },
       "slash": {
         "key": "Clique direito / F",
         "does": "Com o bumerangue na mão, corta: elimina quem está perto e bloqueia cortes e bumerangues por um instante. Sem ele, um soco que empurra."
       },
       "dash": {
-        "key": "Shift",
+        "key": "Espaço / Shift",
         "does": "Dash: invencível por um instante. Dash ou corte no meio da carga cancela o arremesso."
       },
       "bounce": {
@@ -108,9 +108,11 @@
     "trainingQueued": "Você está na fila: a partida abre sozinha quando ela encher.",
     "holding": "Bumerangue na mão",
     "thrown": "Bumerangue fora",
-    "thrownHint": "Bumerangue fora — clique para puxar",
+    "thrownHint": "Bumerangue fora — pare e segure o clique para puxar",
     "charging": "Carregando o arremesso…",
-    "fastLane": "canal rápido (WebRTC)"
+    "fastLane": "canal rápido (WebRTC)",
+    "dashReady": "Dash pronto (Espaço)",
+    "dashWait": "Dash recarregando…"
   },
   "errors": {
     "arena_full": "Todas as salas estão cheias. Tente daqui a pouco.",

@@ -68,6 +68,7 @@ export interface PlayerState {
   slash: boolean
   kills: number
   charge?: number // the throw charging, 0–1
+  cooldown?: number // the dash's wait left, 0–1
 }
 
 export interface BoomState {

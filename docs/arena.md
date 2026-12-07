@@ -118,14 +118,19 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   dos champs").
 - Controls: WASD or arrows (8 directions), the mouse aims, left click
   throws — and, with the hand empty, **recalls** (the user, 2026-12-06:
-  "o botão de jogar é o mesmo que puxa"); Space or the middle button
-  recall too — and **the recall is held** (the user, 2026-12-07): the
+  "o botão de jogar é o mesmo que puxa"); the middle button recalls
+  too — and **the recall is held, standing still** (the user,
+  2026-12-07, "como no Boomerang Fu": a move input, a dash or a shove
+  cancels the pull like a release): the
   pull starts at 30% speed and reaches full speed in 0.35 s ("relativamente
   rápido, o game dura só 60 s"); let go before the boomerang is back and
   it stops where it is, grey, until pulled again or picked up; a
   boomerang coming home on its own (after its flight) is not stopped by
-  a release unless it was pulled; Shift dashes (0.25 s, 2.5× speed,
-  invulnerable, 2 s cooldown). **Right click (or F) is the slash** (the
+  a release unless it was pulled; **Space (or Shift) dashes** (the user,
+  2026-12-07: "o dash no espaço"; 0.25 s, 2.5× speed, invulnerable, **1 s
+  cooldown** — halved the same day, "tá muito grande"; the HUD shows a
+  bar emptying while it recharges and "Dash pronto" after, from
+  `cooldown` on the player's state). **Right click (or F) is the slash** (the
   user, 2026-12-06: "deixa o corte ser um botão fixo", then "botão direito
   é o corte"): with the boomerang in hand it eliminates anyone within
   1.2 m, knocks projectiles within reach back, and **guards** while its
@@ -212,7 +217,7 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   |---|---|
   | `lobby` | `{rooms: [{id, map, players: [{id, nickname, champion, klepto, rengar}], left, phase}], queues: [{size, waiting: [...]}], me, queued, money: {prize, kleptoStake, kleptoPrize, rengarStake, rengarKill}}` |
   | `start` | `{room, players, watching, training, map, width, height, pillars, holes}` — the match the client is in (or watches) |
-  | `state` | one per tick: `{t, left, phase, players: [{id, x, y, dir, alive, holding, dashing, slash, kills, charge}], boomerangs: [{owner, x, y, returning, stopped}]}` |
+  | `state` | one per tick: `{t, left, phase, players: [{id, x, y, dir, alive, holding, dashing, slash, kills, charge, cooldown}], boomerangs: [{owner, x, y, returning, stopped}]}` |
   | `event` | `{kind: kill|throw|catch|slash|end, ...}` |
   | `end` | `{room, winner, won, draw}` |
   | `error` | `{code}` — `arena_full`, `broke`, `not_participant`, `in_match`, `invalid_queue`, `room_not_found` |

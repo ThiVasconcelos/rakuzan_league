@@ -565,7 +565,7 @@ function Match({ start, state, motion, playing, fast, mine, feed, sceneRef, send
   const keys = useRef(new Set<string>())
   const aim = useRef<[number, number]>([1, 0])
   const pressed = useRef({ throw: false, dash: false, slash: false })
-  const recalling = useRef(false) // the recall held: Space, the middle button, or the left one empty-handed
+  const recalling = useRef(false) // the recall held: the middle button, or the left one empty-handed
   const charging = useRef(false) // the left button held with the boomerang in hand
   const holding = useRef(false)
 
@@ -602,18 +602,15 @@ function Match({ start, state, motion, playing, fast, mine, feed, sceneRef, send
     const down = (e: KeyboardEvent) => {
       if (e.repeat) return
       keys.current.add(e.key.toLowerCase())
-      if (e.key === ' ') {
-        recalling.current = true
+      // Space (or Shift) dashes (the user, 2026-12-07: "o dash no espaço").
+      if (e.key === ' ' || e.key === 'Shift') {
+        pressed.current.dash = true
         e.preventDefault()
       }
-      if (e.key === 'Shift') pressed.current.dash = true
       if (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'e') pressed.current.slash = true
       if (pressed.current.dash || pressed.current.slash) charging.current = false // cancels the charge
     }
-    const up = (e: KeyboardEvent) => {
-      keys.current.delete(e.key.toLowerCase())
-      if (e.key === ' ') recalling.current = false
-    }
+    const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase())
     // The left button released anywhere: the charged throw goes; a pull
     // let go (left empty-handed, or the middle button) stops.
     const release = (e: PointerEvent) => {
@@ -733,6 +730,12 @@ function Match({ start, state, motion, playing, fast, mine, feed, sceneRef, send
         {me?.alive && (
           <p className="arena__boom-state" data-held={me.holding || undefined}>
             {me.holding ? ((me.charge ?? 0) > 0 ? t('match.charging') : t('match.holding')) : t('match.thrownHint')}
+          </p>
+        )}
+        {me?.alive && (
+          <p className="arena__dash" data-ready={!(me.cooldown ?? 0) || undefined} style={{ '--left': me.cooldown ?? 0 } as React.CSSProperties}>
+            <span className="arena__dash-bar" aria-hidden="true" />
+            {(me.cooldown ?? 0) > 0 ? t('match.dashWait') : t('match.dashReady')}
           </p>
         )}
       </div>

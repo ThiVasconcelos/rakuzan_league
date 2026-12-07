@@ -65,15 +65,15 @@
         "does": "Hold to charge, release to throw: the more charge, the farther it goes and the more bounces it takes."
       },
       "recall": {
-        "key": "Left click / Space / Middle button",
-        "does": "With no boomerang in hand, hold to pull: it gathers speed and comes; let go before it is back and it stops where it is."
+        "key": "Left click / Middle button",
+        "does": "With no boomerang in hand and standing still, hold to pull: it gathers speed and comes. Let go, or move, before it is back and it stops where it is."
       },
       "slash": {
         "key": "Right click / F",
         "does": "With the boomerang in hand, a slash: eliminates whoever is close and blocks slashes and boomerangs for an instant. Without it, a punch that shoves."
       },
       "dash": {
-        "key": "Shift",
+        "key": "Space / Shift",
         "does": "Dash: invulnerable for an instant. A dash or a slash mid-charge cancels the throw."
       },
       "bounce": {
@@ -108,9 +108,11 @@
     "trainingQueued": "You are in the queue: the match opens by itself when it fills.",
     "holding": "Boomerang in hand",
     "thrown": "Boomerang out",
-    "thrownHint": "Boomerang out — click to recall",
+    "thrownHint": "Boomerang out — stand still and hold the click to recall",
     "charging": "Charging the throw…",
-    "fastLane": "fast lane (WebRTC)"
+    "fastLane": "fast lane (WebRTC)",
+    "dashReady": "Dash ready (Space)",
+    "dashWait": "Dash recharging…"
   },
   "errors": {
     "arena_full": "Every room is full. Try again in a bit.",
