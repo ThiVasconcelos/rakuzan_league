@@ -175,7 +175,7 @@ func Snapshot(s *Sim) StateMsg {
 	}
 	for _, p := range s.Players {
 		m.Players = append(m.Players, PlayerState{ID: p.ID, X: p.X, Y: p.Y, Dir: p.Dir, Alive: p.Alive, Holding: p.Holding, Dashing: p.dash > 0, Slash: p.slash > 0, Kills: p.Kills, Charge: p.charge / ChargeTime, Cooldown: p.DashCooldownLeft(),
-			Specials: p.Specials, SpecialCd: p.specialCd / SpecialCooldown, Spin: p.spin > 0, Shield: p.shield > 0, Stealth: p.stealth > 0})
+			Specials: p.Specials, SpecialCd: p.specialCd / SpecialCooldown, Spin: p.spin > 0, Shield: p.shield > 0, Stealth: p.Hidden()})
 	}
 	for _, b := range s.Boomerangs {
 		m.Boomerangs = append(m.Boomerangs, BoomState{Owner: b.Owner, X: b.X, Y: b.Y, Returning: b.Returning, Stopped: b.Stopped, Big: b.ricochet})

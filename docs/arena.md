@@ -280,7 +280,10 @@ opens it, `leave` closes it; the `start` and `end` messages carry
      Nothing disarms it, and **the other players do not see it** (the
      user): the state carries every shroom, the client draws only the
      viewer's own while they play; watchers see them all. Drawn as a
-     mushroom: pale stem, red cap, white spots.
+     mushroom: pale stem, red cap, white spots. **Her passive** (the
+     user, 2026-12-07): standing still for 2 s hides her from the others
+     like Kai'Sa's stealth (faded to herself); a step, a dash, a shove or
+     any button shows her. No shield with it.
    - **Jinx — Rocket:** flies straight at 12 m/s for up to 2.5 s; a wall,
      a pillar or an enemy within 0.8 m sets it off: everyone but Jinx
      within 1.5 m dies (a dash saves). The explosion is drawn (`blasts`

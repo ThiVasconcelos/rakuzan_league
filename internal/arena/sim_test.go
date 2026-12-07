@@ -816,3 +816,39 @@ func TestDocks(t *testing.T) {
 		t.Errorf("bridges: docks %d, alley %d", len(docks.Bridges()), len(Maps[0].Bridges()))
 	}
 }
+
+// Teemo's passive: still for two seconds and she is hidden; a step, a
+// button or a dash shows her.
+func TestTeemoStill(t *testing.T) {
+	s := New([]int64{1, 2})
+	s.SetChampion(1, ChampTeemo)
+	a := s.Players[0]
+	steps(s, int(math.Ceil(TeemoStill/Tick))-2)
+	if a.Hidden() {
+		t.Fatalf("hidden too soon")
+	}
+	steps(s, 3)
+	if !a.Hidden() {
+		t.Fatalf("still for %.0f s should hide her", TeemoStill)
+	}
+	s.SetInput(1, Input{MoveX: 1})
+	s.Step()
+	if a.Hidden() {
+		t.Errorf("a step should show her")
+	}
+	steps(s, int(math.Ceil(TeemoStill/Tick))+1)
+	if !a.Hidden() {
+		t.Fatalf("still again should hide her")
+	}
+	s.SetInput(1, Input{AimX: 1, Slash: true})
+	s.Step()
+	if a.Hidden() {
+		t.Errorf("a slash should show her")
+	}
+	s2 := New([]int64{1, 2})
+	s2.SetChampion(1, ChampGaren)
+	steps(s2, int(math.Ceil(TeemoStill/Tick))+1)
+	if s2.Players[0].Hidden() {
+		t.Errorf("only Teemo hides by standing still")
+	}
+}

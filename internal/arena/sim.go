@@ -196,6 +196,13 @@ type Player struct {
 	spin      float64 // Garen: seconds left spinning
 	shield    float64 // Sivir, Kai'Sa: seconds no damage lands
 	stealth   float64 // Kai'Sa: seconds the others do not see her
+	still     float64 // Teemo: seconds standing still (TeemoStill of them and she vanishes)
+}
+
+// Hidden reports whether the others do not see the player: Kai'Sa's
+// special, or Teemo's passive after TeemoStill seconds without moving.
+func (p *Player) Hidden() bool {
+	return p.stealth > 0 || (p.Champion == ChampTeemo && p.still >= TeemoStill)
 }
 
 // Boomerang in flight.
@@ -434,6 +441,13 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 	if l := math.Hypot(mx, my); l > 1 {
 		mx, my = mx/l, my/l
 	}
+	// Teemo's passive: standing still long enough hides her; any move,
+	// dash, shove or button (act) shows her again.
+	if mx == 0 && my == 0 && p.dash == 0 && p.kb == 0 && p.spin == 0 {
+		p.still += dt
+	} else {
+		p.still = 0
+	}
 	speed := PlayerSpeed
 	if p.dash > 0 {
 		speed *= DashSpeed
@@ -518,8 +532,9 @@ func (s *Sim) act(p *Player) {
 	// Kai'Sa shows herself: anything but walking — charging or throwing,
 	// dashing, slashing, pulling — ends the stealth (the user, 2026-12-07:
 	// "em si ela só pode andar"); the shield stays.
-	if p.stealth > 0 && (in.Charge || in.Dash || in.Throw || in.Slash || in.Recall) {
-		p.stealth = 0
+	if in.Charge || in.Dash || in.Throw || in.Slash || in.Recall || in.Special {
+		p.stealth = 0 // Kai'Sa shows herself
+		p.still = 0   // and so does Teemo
 	}
 	switch {
 	case p.cancel:
