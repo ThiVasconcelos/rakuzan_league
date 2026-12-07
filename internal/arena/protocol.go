@@ -14,6 +14,7 @@ type ClientMsg struct {
 	Move     [2]float64 `json:"move,omitempty"`
 	Aim      [2]float64 `json:"aim,omitempty"`
 	Throw    bool       `json:"throw,omitempty"`
+	Charge   bool       `json:"charge,omitempty"` // the throw button held
 	Recall   bool       `json:"recall,omitempty"`
 	Dash     bool       `json:"dash,omitempty"`
 	Slash    bool       `json:"slash,omitempty"`
@@ -82,6 +83,7 @@ type PlayerState struct {
 	Dashing bool    `json:"dashing"`
 	Slash   bool    `json:"slash"`
 	Kills   int     `json:"kills"`
+	Charge  float64 `json:"charge,omitempty"` // the throw charging, 0–1
 }
 
 // BoomState is a boomerang this tick.
@@ -135,7 +137,7 @@ func Snapshot(s *Sim) StateMsg {
 		m.Left = 0
 	}
 	for _, p := range s.Players {
-		m.Players = append(m.Players, PlayerState{ID: p.ID, X: p.X, Y: p.Y, Dir: p.Dir, Alive: p.Alive, Holding: p.Holding, Dashing: p.dash > 0, Slash: p.slash > 0, Kills: p.Kills})
+		m.Players = append(m.Players, PlayerState{ID: p.ID, X: p.X, Y: p.Y, Dir: p.Dir, Alive: p.Alive, Holding: p.Holding, Dashing: p.dash > 0, Slash: p.slash > 0, Kills: p.Kills, Charge: p.charge / ChargeTime})
 	}
 	for _, b := range s.Boomerangs {
 		m.Boomerangs = append(m.Boomerangs, BoomState{Owner: b.Owner, X: b.X, Y: b.Y, Returning: b.Returning, Stopped: b.Stopped})

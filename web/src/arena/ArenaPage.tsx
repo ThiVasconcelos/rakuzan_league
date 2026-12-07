@@ -5,7 +5,7 @@ import { DiscordMark } from '../auth/DiscordMark'
 import { rememberSignInPage, SIGN_IN_URL, useMe } from '../auth/useMe'
 import { formatNumber } from '../format'
 import { championIcon } from '../players/card'
-import { TAVERN_PATH } from '../routes'
+import { JOIN_PATH, TAVERN_PATH } from '../routes'
 import { ArenaScene, champColor } from './scene'
 import {
   type ArenaEvent,
@@ -300,7 +300,15 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
   return (
     <div className="arena__lobby">
       <p className="arena__lead">{t('lead', { prize: n(lobby.money.prize) })}</p>
-      {!lobby.me && <p className="notice notice--warning">{t('gate.watchOnly')}</p>}
+      {!lobby.me && (
+        <div className="notice notice--warning arena__register" role="group" aria-label={t('gate.registerTitle')}>
+          <strong className="notice__title">{t('gate.registerTitle')}</strong>
+          <p>{t('gate.watchOnly')}</p>
+          <Link className="btn btn--primary btn--sm" to={JOIN_PATH}>
+            {t('gate.register')}
+          </Link>
+        </div>
+      )}
       {lobby.me && !desktop && <p className="notice notice--warning">{t('gate.desktop')}</p>}
 
       {canPlay && (
@@ -436,6 +444,8 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
   const keys = useRef(new Set<string>())
   const aim = useRef<[number, number]>([1, 0])
   const pressed = useRef({ throw: false, recall: false, dash: false, slash: false })
+  const charging = useRef(false) // the left button held with the boomerang in hand
+  const holding = useRef(false)
 
   useEffect(() => {
     if (!host.current) return
@@ -476,10 +486,20 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
       }
       if (e.key === 'Shift') pressed.current.dash = true
       if (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'e') pressed.current.slash = true
+      if (pressed.current.dash || pressed.current.slash) charging.current = false // cancels the charge
     }
     const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase())
+    // The left button released anywhere: the charged throw goes.
+    const release = (e: PointerEvent) => {
+      if (e.button === 0 && charging.current) {
+        charging.current = false
+        pressed.current.throw = true
+      }
+    }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
+    window.addEventListener('pointerup', release)
+    window.addEventListener('pointercancel', release)
     let seq = 0
     const timer = window.setInterval(() => {
       const k = keys.current
@@ -494,6 +514,7 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
         move,
         aim: aim.current,
         throw: p.throw || undefined,
+        charge: charging.current || undefined,
         recall: p.recall || undefined,
         dash: p.dash || undefined,
         slash: p.slash || undefined,
@@ -503,11 +524,18 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
     return () => {
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
+      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointercancel', release)
       window.clearInterval(timer)
+      charging.current = false
     }
   }, [playing, sendInput])
 
   const me = state?.players.find((p) => p.id === mine)
+  const inHand = !!me?.holding
+  useEffect(() => {
+    holding.current = inHand
+  }, [inHand])
   const left = Math.ceil(state?.left ?? 60)
   return (
     <div
@@ -517,9 +545,16 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
       onPointerDown={(e) => {
         if (!playing) return
         onPointer(e)
-        if (e.button === 0) pressed.current.throw = true
+        // Left: in hand it charges until released; empty-handed it recalls.
+        if (e.button === 0) {
+          if (holding.current) charging.current = true
+          else pressed.current.throw = true
+        }
         if (e.button === 1) pressed.current.recall = true
-        if (e.button === 2) pressed.current.slash = true
+        if (e.button === 2) {
+          pressed.current.slash = true
+          charging.current = false // cancels the charge
+        }
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -565,7 +600,7 @@ function Match({ start, state, motion, playing, mine, feed, sceneRef, sendInput,
         {me && !me.alive && <p className="arena__watching">{t('match.dead')}</p>}
         {me?.alive && (
           <p className="arena__boom-state" data-held={me.holding || undefined}>
-            {me.holding ? t('match.holding') : t('match.thrownHint')}
+            {me.holding ? ((me.charge ?? 0) > 0 ? t('match.charging') : t('match.holding')) : t('match.thrownHint')}
           </p>
         )}
       </div>

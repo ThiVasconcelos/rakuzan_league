@@ -61,6 +61,7 @@ export interface PlayerState {
   dashing: boolean
   slash: boolean
   kills: number
+  charge?: number // the throw charging, 0–1
 }
 
 export interface BoomState {
@@ -72,7 +73,7 @@ export interface BoomState {
 }
 
 export interface ArenaEvent {
-  kind: 'kill' | 'throw' | 'catch' | 'slash' | 'punch' | 'block' | 'bounce' | 'sudden' | 'end' | 'respawn' | 'clash'
+  kind: 'kill' | 'throw' | 'catch' | 'slash' | 'punch' | 'block' | 'bounce' | 'drop' | 'sudden' | 'end' | 'respawn' | 'clash'
   player?: number
   by?: number
 }
@@ -111,6 +112,7 @@ export interface InputMsg {
   move: [number, number]
   aim: [number, number]
   throw?: boolean
+  charge?: boolean // the throw button held
   recall?: boolean
   dash?: boolean
   slash?: boolean

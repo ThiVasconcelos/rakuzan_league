@@ -126,7 +126,10 @@ func TestHubMatch(t *testing.T) {
 	}
 	read(t, fan, "state", time.Second)
 
-	// Koba throws at Leo across the arena: spawns (-7,0) and (7,0).
+	// Koba charges a full throw at Leo across the arena: spawns (-7,0)
+	// and (7,0); a tap would not reach.
+	h.Handle(koba, ClientMsg{Type: "input", Aim: [2]float64{1, 0}, Charge: true})
+	time.Sleep(time.Duration(ChargeTime*1.5*1000) * time.Millisecond)
 	h.Handle(koba, ClientMsg{Type: "input", Aim: [2]float64{1, 0}, Throw: true})
 	end := read(t, leo, "end", 5*time.Second)
 	if end["winner"].(float64) != 1 || end["won"].(float64) != 50 {
@@ -231,8 +234,12 @@ func TestHubTraining(t *testing.T) {
 	}
 	// Kill the dummy (it strolls: aim at where it is, throw whenever the
 	// boomerang is back in hand): it comes back.
-	deadline := time.After(10 * time.Second)
+	// The dummy's loop passes behind the pillars for most of its first
+	// 9 s; the clean shot comes late, and the respawn takes 2 s more.
+	deadline := time.After(20 * time.Second)
 	killed, back := false, false
+	held := 0 // ticks the throw has charged
+	thrown := false
 	var lastX, lastY float64
 	for !back {
 		select {
@@ -247,8 +254,29 @@ func TestHubTraining(t *testing.T) {
 				lastX, lastY = dx, dy
 				flight := math.Hypot(dx-me["x"].(float64), dy-me["y"].(float64)) / BoomSpeed
 				aim := [2]float64{dx + vx*flight - me["x"].(float64), dy + vy*flight - me["y"].(float64)}
-				// Throw only in hand: empty-handed, the button recalls.
-				h.Handle(a, ClientMsg{Type: "input", Aim: aim, Throw: me["holding"] == true})
+				// Charge a full throw (the dummy spawns 14 m away), then
+				// release once the dummy will keep its heading for the whole
+				// flight (it turns every 4 s); empty-handed, the button would
+				// only recall, so the press goes out once.
+				if me["holding"] == true {
+					held++
+				} else {
+					held = 0
+				}
+				steady := 4-math.Mod(m["t"].(float64), 4) > flight+0.3
+				clear := lineClear(me["x"].(float64), me["y"].(float64), aim)
+				throw := held >= 25 && steady && clear && !thrown
+				if throw {
+					thrown = true
+				}
+				if me["holding"] != true {
+					thrown = false
+					// A fallen boomerang (a pillar in the way): the press recalls it.
+					if booms, _ := m["boomerangs"].([]any); len(booms) == 1 && booms[0].(map[string]any)["stopped"] == true {
+						throw = true
+					}
+				}
+				h.Handle(a, ClientMsg{Type: "input", Aim: aim, Charge: held > 0 && !throw, Throw: throw})
 			}
 			if evs, ok := m["events"].([]any); ok {
 				for _, e := range evs {
@@ -289,4 +317,18 @@ func TestHubTraining(t *testing.T) {
 	if h.Rooms() != 1 {
 		t.Errorf("rooms = %d, want the real one alone", h.Rooms())
 	}
+}
+
+// lineClear: no pillar on the straight line from (x, y) along aim.
+func lineClear(x, y float64, aim [2]float64) bool {
+	l := math.Hypot(aim[0], aim[1])
+	for d := 0.0; d <= l; d += 0.2 {
+		px, py := x+aim[0]/l*d, y+aim[1]/l*d
+		for _, p := range Pillars {
+			if math.Abs(px-p.X) < p.W/2+BoomRadius+0.1 && math.Abs(py-p.Y) < p.H/2+BoomRadius+0.1 {
+				return false
+			}
+		}
+	}
+	return true
 }

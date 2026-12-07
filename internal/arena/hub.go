@@ -155,7 +155,7 @@ func (h *Hub) Handle(c *Client, m ClientMsg) {
 		room := c.room
 		h.mu.Unlock()
 		if room != nil {
-			room.input(c.ID, Input{MoveX: m.Move[0], MoveY: m.Move[1], AimX: m.Aim[0], AimY: m.Aim[1], Throw: m.Throw, Recall: m.Recall, Dash: m.Dash, Slash: m.Slash})
+			room.input(c.ID, Input{MoveX: m.Move[0], MoveY: m.Move[1], AimX: m.Aim[0], AimY: m.Aim[1], Throw: m.Throw, Charge: m.Charge, Recall: m.Recall, Dash: m.Dash, Slash: m.Slash})
 		}
 	}
 }

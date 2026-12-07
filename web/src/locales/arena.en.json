@@ -6,11 +6,13 @@
   "lead": "One arena, one boomerang each, one hit eliminates. Queuing is free; the last one standing wins {{prize}} Krakens.",
   "gate": {
     "signedOut": "Sign in with Discord to enter the arena.",
-    "watchOnly": "Your account is not linked to a league player: you can watch, not play.",
+    "watchOnly": "Your Discord account is not linked to a league player, so you can watch, not play. Register your LoL account to queue (an admin adding your nick is not enough: the registration is yours).",
     "desktop": "Playing needs a desktop with a mouse and keyboard. From here you watch.",
     "offline": "The arena is off right now.",
     "lost": "The connection to the arena dropped.",
-    "retry": "Reconnect"
+    "retry": "Reconnect",
+    "registerTitle": "You are not in the league yet",
+    "register": "Register in the league"
   },
   "lobby": {
     "champion": "Your icon",
@@ -31,7 +33,7 @@
     "watch": "Watch",
     "stopWatching": "Stop watching",
     "controls": "Controls",
-    "controlsList": "WASD or arrows move. The mouse aims. Left click throws; with no boomerang in hand, the same click recalls it (Space and the middle button too). Right click (or F) slashes: with the boomerang in hand it eliminates whoever is close and, for an instant, blocks slashes and boomerangs; without it, just a punch that shoves. Shift dashes (invulnerable for an instant). Two boomerangs that collide drop to the floor until recalled.",
+    "controlsList": "WASD or arrows move. The mouse aims. Hold the left button to charge and release to throw: the more charge, the farther it goes and the more bounces it takes. Every wall hit costs momentum; out of it, the boomerang drops to the floor, grey, hurting nobody, until you recall or pick it up. With no boomerang in hand, the same click recalls it (Space and the middle button too). Right click (or F) slashes: with the boomerang in hand it eliminates whoever is close and, for an instant, blocks slashes and boomerangs; without it, just a punch that shoves. Shift dashes (invulnerable for an instant). A dash or a slash mid-charge cancels the throw. Two boomerangs that collide drop to the floor until recalled.",
     "training": "Training",
     "trainingHint": "A room of your own with a test dummy: move, throw, slash, dash. No clock, no Krakens; whoever dies is back in 2 s.",
     "train": "Train",
@@ -59,7 +61,8 @@
     "trainingQueued": "You are in the queue: the match opens by itself when it fills.",
     "holding": "Boomerang in hand",
     "thrown": "Boomerang out",
-    "thrownHint": "Boomerang out — click to recall"
+    "thrownHint": "Boomerang out — click to recall",
+    "charging": "Charging the throw…"
   },
   "errors": {
     "arena_full": "Every room is full. Try again in a bit.",

@@ -6,11 +6,13 @@
   "lead": "Uma arena, um bumerangue por cabeça, um acerto elimina. Entrar na fila é de graça; quem sobrar ganha {{prize}} Krakens.",
   "gate": {
     "signedOut": "Entre com o Discord para entrar na arena.",
-    "watchOnly": "Sua conta não está ligada a um jogador da liga: dá para assistir, não para jogar.",
+    "watchOnly": "Sua conta do Discord não está ligada a um jogador da liga, então dá para assistir, não para jogar. Registre sua conta do LoL para entrar na fila (um admin ter colocado seu nick não basta: o registro é seu).",
     "desktop": "Jogar é só no computador, com mouse e teclado. Daqui você assiste.",
     "offline": "A arena está desligada agora.",
     "lost": "A conexão com a arena caiu.",
-    "retry": "Reconectar"
+    "retry": "Reconectar",
+    "registerTitle": "Você ainda não está na liga",
+    "register": "Registrar na liga"
   },
   "lobby": {
     "champion": "Seu ícone",
@@ -31,7 +33,7 @@
     "watch": "Assistir",
     "stopWatching": "Parar de assistir",
     "controls": "Controles",
-    "controlsList": "WASD ou setas andam. O mouse mira. Clique esquerdo arremessa; sem o bumerangue na mão, o mesmo clique puxa ele de volta (Espaço e botão do meio também). Clique direito (ou F) corta: com o bumerangue na mão elimina quem estiver perto e, por um instante, bloqueia cortes e bumerangues; sem ele, é só um soco que empurra. Shift dá o dash (invencível por um instante). Dois bumerangues que se batem caem no chão até alguém puxar.",
+    "controlsList": "WASD ou setas andam. O mouse mira. Segure o clique esquerdo para carregar e solte para arremessar: quanto mais carga, mais longe ele vai e mais ricochetes aguenta. Cada batida na parede gasta impulso; sem impulso ele cai no chão, cinza, sem machucar ninguém, até você puxar ou pegar. Sem o bumerangue na mão, o mesmo clique puxa ele de volta (Espaço e botão do meio também). Clique direito (ou F) corta: com o bumerangue na mão elimina quem estiver perto e, por um instante, bloqueia cortes e bumerangues; sem ele, é só um soco que empurra. Shift dá o dash (invencível por um instante). Dash ou corte no meio da carga cancela o arremesso. Dois bumerangues que se batem caem no chão até alguém puxar.",
     "training": "Treino",
     "trainingHint": "Uma sala só sua com um boneco de teste: ande, arremesse, corte, dê o dash. Sem relógio e sem Krakens; quem morre volta em 2 s.",
     "train": "Treinar",
@@ -59,7 +61,8 @@
     "trainingQueued": "Você está na fila: a partida abre sozinha quando ela encher.",
     "holding": "Bumerangue na mão",
     "thrown": "Bumerangue fora",
-    "thrownHint": "Bumerangue fora — clique para puxar"
+    "thrownHint": "Bumerangue fora — clique para puxar",
+    "charging": "Carregando o arremesso…"
   },
   "errors": {
     "arena_full": "Todas as salas estão cheias. Tente daqui a pouco.",

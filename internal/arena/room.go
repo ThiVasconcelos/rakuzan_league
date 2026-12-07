@@ -157,7 +157,7 @@ func (r *Room) run(ctx context.Context) {
 		}
 		for id, in := range r.inputs {
 			r.sim.SetInput(id, in)
-			r.inputs[id] = Input{MoveX: in.MoveX, MoveY: in.MoveY, AimX: in.AimX, AimY: in.AimY}
+			r.inputs[id] = Input{MoveX: in.MoveX, MoveY: in.MoveY, AimX: in.AimX, AimY: in.AimY, Charge: in.Charge} // levels stay, presses are spent
 		}
 		r.sim.Step()
 		state := Snapshot(r.sim)

@@ -36,6 +36,7 @@ const COLORS: Record<string, string> = {
   Kaisa: '#8752b5',
 }
 export const champColor = (champion: string) => COLORS[champion] ?? '#e8e2dc'
+const FALLEN = new THREE.Color('#6b6b6b')
 
 const TICK = 1 / 30
 
@@ -51,6 +52,7 @@ interface Puppet {
 
 interface Boom {
   mesh: THREE.Mesh
+  color: THREE.Color
 }
 
 export class ArenaScene {
@@ -200,7 +202,7 @@ export class ArenaScene {
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.7), new THREE.MeshBasicMaterial({ color }))
     mesh.add(blade)
     this.scene.add(mesh)
-    return { mesh }
+    return { mesh, color }
   }
 
   // A state from the server: becomes the target; the previous one stays
@@ -255,11 +257,14 @@ export class ArenaScene {
       puppet.group.position.set(x, 0, -y)
       puppet.group.visible = p.alive
       puppet.icon.material.opacity = p.dashing ? 0.45 : 1
-      puppet.ring.scale.setScalar(p.holding ? 1 : 0.8)
+      // Charging a throw: the ring swells and the boomerang in hand rises
+      // and spins faster.
+      const charge = p.charge ?? 0
+      puppet.ring.scale.setScalar((p.holding ? 1 : 0.8) * (1 + charge * 0.5))
       ;(puppet.ring.material as THREE.MeshBasicMaterial).opacity = p.holding ? 1 : 0.45
       puppet.held.visible = p.holding
-      puppet.held.position.set(Math.cos(p.dir) * 0.55, 0.55, -Math.sin(p.dir) * 0.55)
-      if (this.motion) puppet.held.rotation.y = now / 400
+      puppet.held.position.set(Math.cos(p.dir) * 0.55, 0.55 + charge * 0.35, -Math.sin(p.dir) * 0.55)
+      if (this.motion) puppet.held.rotation.y = (now / 400) * (1 + charge * 6)
       puppet.slash.visible = p.slash
       puppet.slash.rotation.z = p.dir - Math.PI * 0.45
       if (this.motion && p.alive) puppet.icon.position.y = 0.9 + Math.sin(now / 180 + p.id) * 0.03
@@ -277,6 +282,10 @@ export class ArenaScene {
       const from = prevBooms.get(b.owner) ?? b
       boom.mesh.position.set(from.x + (b.x - from.x) * k, b.stopped ? 0.12 : 0.8, -(from.y + (b.y - from.y) * k))
       if (this.motion && !b.stopped) boom.mesh.rotation.y += delta * 18
+      // Fallen: grey, a thing on the floor.
+      const tint = b.stopped ? FALLEN : boom.color
+      ;(boom.mesh.material as THREE.MeshBasicMaterial).color.copy(tint)
+      for (const blade of boom.mesh.children) ((blade as THREE.Mesh).material as THREE.MeshBasicMaterial).color.copy(tint)
     }
     for (const [owner, boom] of this.booms) {
       if (!seen.has(owner)) {

@@ -12,7 +12,11 @@ is never money (docs/tavern.md, the rules there apply).
 - From the tavern's system window: a "Jogar Gnar Fu — Shubba!" button
   under Garen's greeting leads to the arena page (the room's walk is off
   for now, docs/tavern.md → The walk, so the window is where everything
-  is). Phones can watch, not play (no touch controls yet).
+  is). Phones can watch, not play (no touch controls yet). A signed-in
+  user with no league player sees, in the lobby, a warning notice with a
+  "Registrar na liga" button to `/participar` instead of the queue (Mike,
+  2026-12-06: an admin typing the nick is not enough, the player has to
+  register the account; "aparecer uma msg e um botão redirecionando").
 - Route: `/beco-escuro-do-perigo/taverna-do-kraken/gnar-fu` (hidden like
   the tavern, never in the nav). Lazy chunk `web/src/arena`.
 - Playing needs a signed-in participant (docs/tavern.md → Access): the
@@ -90,13 +94,26 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   side only while holding, its floor ring dims otherwise; each score row
   has a marker (full in the player's colour in hand, dim while out), and
   the player's own HUD line says "Bumerangue fora — clique para puxar".
-- The boomerang flies 2.2 s out and comes back on its own, bouncing off
-  walls and pillars; it hits anyone but its owner, out or back; the owner
-  catches it on touch once it is coming back. One hit eliminates. A
-  dashing player is not hit. **Two boomerangs that meet in the air both
-  drop where they are** (the user, 2026-12-06): they lie on the floor,
-  hurt nobody and fly nowhere until their owner recalls them or walks
-  over them.
+- **The throw charges** (the user, 2026-12-07, after Boomerang Fu: "dá
+  pra carregar o boomerang e soltar mais fraco ou mais forte"): the left
+  button held with the boomerang in hand charges for up to 0.6 s (the
+  ring swells, the boomerang in hand rises and spins); released, it
+  throws at a power from 0.5 (a tap) to 1 (full). The power is the
+  boomerang's **energy**: speed 7–14 m/s with it, and it flies out
+  2.2 s × power before turning home on its own. A dash or a slash while
+  charging cancels it ("para cancelar é com dash ou com corte"): the
+  dash or slash happens, the release throws nothing.
+- **Bounces cost energy, not a fixed count**: every wall or pillar
+  reflects the angle and takes 0.3 energy; below 0.25 the boomerang
+  **falls** where it is (event `drop`), grey on the floor, hurting nobody
+  — a thing to collect. So a tap falls on its first bounce, a full charge
+  takes two (three in a corridor would need more energy than it has) and
+  comes home. The recall lifts a fallen boomerang with full energy; the
+  owner's touch also picks it up.
+- In the air it hits anyone but its owner, out or back; the owner catches
+  it on touch once it is coming back. One hit eliminates. A dashing
+  player is not hit. **Two boomerangs that meet in the air both drop
+  where they are** (the user, 2026-12-06), like one out of energy.
 
 ## Architecture
 
@@ -120,14 +137,14 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   | `leave` | leave the queue, stop watching, or close the training room |
   | `train` | open a training room (Training above) |
   | `watch` | `{room}` — spectate |
-  | `input` | `{seq, move: [x, y], aim: [x, y], throw, recall, dash}` — held keys as -1/0/1 and buttons as booleans, sent at most 30×/s |
+  | `input` | `{seq, move: [x, y], aim: [x, y], throw, charge, recall, dash, slash}` — held keys as -1/0/1, buttons as presses, `charge` the throw button held, sent at most 30×/s |
 
   Server → client:
   | `type` | fields |
   |---|---|
   | `lobby` | `{rooms: [{id, players: [{id, nickname, champion, klepto}], left, phase}], queues: [{size, waiting: [...]}], me, queued, money: {prize, kleptoStake, kleptoPrize}}` |
   | `start` | `{room, players, watching, width, height, pillars}` — the match the client is in (or watches) |
-  | `state` | one per tick: `{t, left, phase, players: [{id, x, y, dir, alive, holding, dashing, kills}], boomerangs: [{owner, x, y, dir, returning}]}` |
+  | `state` | one per tick: `{t, left, phase, players: [{id, x, y, dir, alive, holding, dashing, slash, kills, charge}], boomerangs: [{owner, x, y, returning, stopped}]}` |
   | `event` | `{kind: kill|throw|catch|slash|end, ...}` |
   | `end` | `{room, winner, won, draw}` |
   | `error` | `{code}` — `arena_full`, `broke`, `not_participant`, `in_match`, `invalid_queue`, `room_not_found` |

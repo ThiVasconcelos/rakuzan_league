@@ -19,8 +19,20 @@ const (
 	PlayerSpeed  = 6.0 // m/s
 
 	BoomRadius = 0.3
-	BoomSpeed  = 14.0 // m/s
-	BoomFlight = 2.2  // seconds out before it turns back on its own
+	BoomSpeed  = 14.0 // m/s at full energy (half as much at none)
+	BoomFlight = 2.2  // seconds out, at a full charge, before it turns back
+
+	// The throw charges while the button is held (the user, 2026-12-07:
+	// "dá pra carregar o boomerang e soltar mais fraco ou mais forte"):
+	// a tap throws at BoomMinPower, ChargeTime held throws at 1. The
+	// power is the boomerang's energy; every wall or pillar takes
+	// BounceCost, and below BoomDrop it falls to the floor, harmless
+	// (Boomerang Fu: one or two bounces, three at full power in a
+	// corridor).
+	BoomMinPower = 0.5
+	ChargeTime   = 0.6
+	BounceCost   = 0.3
+	BoomDrop     = 0.25
 
 	DashTime     = 0.25 // seconds, invulnerable
 	DashSpeed    = 2.5  // × PlayerSpeed
@@ -65,6 +77,7 @@ type Input struct {
 	MoveX, MoveY float64
 	AimX, AimY   float64
 	Throw        bool
+	Charge       bool // the throw button held: the throw charges (a level, not a press)
 	Recall       bool
 	Dash         bool
 	Slash        bool // the slash with the boomerang in hand, a punch without
@@ -83,6 +96,8 @@ type Player struct {
 	slash    float64 // seconds the slash arc still shows
 	kb       float64 // seconds of a shove left
 	kbX, kbY float64 // the shove's direction (unit)
+	charge   float64 // seconds the throw has charged
+	cancel   bool    // the charge was cancelled: the release throws nothing
 	input    Input
 }
 
@@ -92,15 +107,22 @@ type Boomerang struct {
 	X, Y      float64
 	VX, VY    float64
 	Returning bool
-	// Stopped: it hit another boomerang and lies where it fell (the user,
-	// 2026-12-06); the owner's recall or touch brings it back.
+	// Stopped: it hit another boomerang or ran out of energy and lies
+	// where it fell; the owner's recall or touch brings it back.
 	Stopped bool
-	flight  float64 // seconds since the throw
+	// Energy: the throw's power at first (BoomMinPower–1), less
+	// BounceCost per bounce; the speed follows it.
+	Energy float64
+	power  float64 // the throw's power, for how long it flies out
+	flight float64 // seconds since the throw
 }
+
+// boomSpeed is a boomerang's speed at an energy.
+func boomSpeed(energy float64) float64 { return BoomSpeed * (0.5 + 0.5*energy) }
 
 // Event is something the clients show: a kill, a throw, a catch, a slash.
 type Event struct {
-	Kind   string `json:"kind"` // kill, throw, catch, slash, punch, block, clash, bounce, respawn, sudden, end
+	Kind   string `json:"kind"` // kill, throw, catch, slash, punch, block, clash, bounce, drop, respawn, sudden, end
 	Player int64  `json:"player,omitempty"`
 	By     int64  `json:"by,omitempty"` // the killer
 }
@@ -332,8 +354,26 @@ func (s *Sim) act(p *Player) {
 			if b.Owner == p.ID && !b.Returning {
 				b.Returning = true
 				b.Stopped = false
+				b.Energy = 1 // the pull gives it a fresh flight home
 			}
 		}
+	}
+	// The throw charges while held; released (or never held), it resets.
+	// A dash or a slash while charging cancels it (the user, 2026-12-07:
+	// "para cancelar é com dash ou com corte"): the release throws nothing.
+	if (in.Dash || in.Slash) && (p.charge > 0 || in.Charge) {
+		p.charge, p.cancel = 0, true
+	}
+	switch {
+	case p.cancel:
+		if !in.Charge {
+			p.cancel = false // released: the next press charges anew
+		}
+		in.Throw = false
+	case p.Holding && in.Charge:
+		p.charge = math.Min(ChargeTime, p.charge+Tick)
+	case !in.Throw:
+		p.charge = 0
 	}
 	if in.Slash {
 		if p.Holding {
@@ -343,11 +383,14 @@ func (s *Sim) act(p *Player) {
 		}
 	}
 	if in.Throw && p.Holding {
+		power := BoomMinPower + (1-BoomMinPower)*p.charge/ChargeTime
+		p.charge = 0
 		dx, dy := math.Cos(p.Dir), math.Sin(p.Dir)
 		p.Holding = false
 		s.Boomerangs = append(s.Boomerangs, &Boomerang{
 			Owner: p.ID, X: p.X + dx*(PlayerRadius+BoomRadius+0.05), Y: p.Y + dy*(PlayerRadius+BoomRadius+0.05),
-			VX: dx * BoomSpeed, VY: dy * BoomSpeed,
+			VX: dx * boomSpeed(power), VY: dy * boomSpeed(power),
+			Energy: power, power: power,
 		})
 		s.Events = append(s.Events, Event{Kind: "throw", Player: p.ID})
 	}
@@ -418,6 +461,22 @@ func (s *Sim) guarding(q *Player) bool {
 	return q.Holding && (q.slash > 0 || q.input.Slash)
 }
 
+// wear is a bounce: the angle reflects (done by the caller) but the
+// energy drops; out of energy, the boomerang falls where it is.
+func (s *Sim) wear(b *Boomerang) {
+	s.Events = append(s.Events, Event{Kind: "bounce", Player: b.Owner})
+	b.Energy -= BounceCost
+	if b.Energy < BoomDrop {
+		b.VX, b.VY, b.Stopped, b.Returning = 0, 0, true, false
+		s.Events = append(s.Events, Event{Kind: "drop", Player: b.Owner})
+		return
+	}
+	speed := boomSpeed(b.Energy)
+	if v := math.Hypot(b.VX, b.VY); v > 0 {
+		b.VX, b.VY = b.VX/v*speed, b.VY/v*speed
+	}
+}
+
 func (s *Sim) moveBoomerangs(dt float64) {
 	// Two boomerangs that meet in the air both drop where they are.
 	for i, b := range s.Boomerangs {
@@ -446,13 +505,13 @@ func (s *Sim) moveBoomerangs(dt float64) {
 			continue
 		}
 		b.flight += dt
-		if !b.Returning && b.flight >= BoomFlight {
+		if !b.Returning && b.flight >= BoomFlight*b.power {
 			b.Returning = true
 		}
 		if b.Returning && owner != nil && owner.Alive {
 			dx, dy := owner.X-b.X, owner.Y-b.Y
 			if d := math.Hypot(dx, dy); d > 0 {
-				b.VX, b.VY = dx/d*BoomSpeed, dy/d*BoomSpeed
+				b.VX, b.VY = dx/d*boomSpeed(b.Energy), dy/d*boomSpeed(b.Energy)
 			}
 		}
 		b.X += b.VX * dt
@@ -462,17 +521,21 @@ func (s *Sim) moveBoomerangs(dt float64) {
 		if b.X < -s.HalfW+BoomRadius || b.X > s.HalfW-BoomRadius {
 			b.X = clamp(b.X, -s.HalfW+BoomRadius, s.HalfW-BoomRadius)
 			b.VX = -b.VX
-			s.Events = append(s.Events, Event{Kind: "bounce", Player: b.Owner})
+			s.wear(b)
 		}
 		if b.Y < -s.HalfH+BoomRadius || b.Y > s.HalfH-BoomRadius {
 			b.Y = clamp(b.Y, -s.HalfH+BoomRadius, s.HalfH-BoomRadius)
 			b.VY = -b.VY
-			s.Events = append(s.Events, Event{Kind: "bounce", Player: b.Owner})
+			s.wear(b)
 		}
 		for _, pl := range Pillars {
 			if bounceOff(b, pl) {
-				s.Events = append(s.Events, Event{Kind: "bounce", Player: b.Owner})
+				s.wear(b)
 			}
+		}
+		if b.Stopped {
+			kept = append(kept, b) // it just fell: it hurts nobody from here on
+			continue
 		}
 		// Hits: anyone but the owner, unless dashing. The owner catches it
 		// on touch once it is coming back.

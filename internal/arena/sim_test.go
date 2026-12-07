@@ -11,6 +11,16 @@ func steps(s *Sim, n int) {
 	}
 }
 
+// fullThrow charges a throw for ChargeTime and releases it.
+func fullThrow(s *Sim, id int64, ax, ay float64) {
+	for i := 0; i < int(ChargeTime/Tick)+2; i++ {
+		s.SetInput(id, Input{AimX: ax, AimY: ay, Charge: true})
+		s.Step()
+	}
+	s.SetInput(id, Input{AimX: ax, AimY: ay, Throw: true})
+	s.Step()
+}
+
 func has(s *Sim, kind string) bool {
 	for _, e := range s.Events {
 		if e.Kind == kind {
@@ -45,8 +55,7 @@ func TestBounceAndCatch(t *testing.T) {
 	a := s.Players[0]
 	a.X, a.Y = 0, 0
 	s.Players[1].X, s.Players[1].Y = 0, -4 // out of the way
-	s.SetInput(1, Input{AimX: 0, AimY: 1, Throw: true})
-	s.Step()
+	fullThrow(s, 1, 0, 1)                  // a tap would fall on the bounce
 	bounced, caught := false, false
 	for i := 0; i < 120; i++ {
 		s.Step()
@@ -196,6 +205,91 @@ func TestGuard(t *testing.T) {
 	}
 	if a.Alive {
 		t.Errorf("punching should not block a boomerang: events %v", s.Events)
+	}
+}
+
+// The throw charges: a tap is weak and falls on the first bounce, a full
+// charge survives two bounces and comes home; the fallen one hurts
+// nobody and the recall brings it back.
+func TestChargeAndDrop(t *testing.T) {
+	s := New([]int64{1, 2})
+	a, b := s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y = 4, 0, 7, 0            // b stands between a and the wall, on the way back
+	s.SetInput(1, Input{AimX: 1, Throw: true}) // a tap
+	s.Step()
+	if e := s.Boomerangs[0].Energy; e != BoomMinPower {
+		t.Fatalf("a tap's energy = %.2f, want %.2f", e, BoomMinPower)
+	}
+	b.Y = 2 // out of the outbound line
+	dropped := false
+	for i := 0; i < 60 && !dropped; i++ {
+		s.Step()
+		dropped = has(s, "drop")
+	}
+	bm := s.Boomerangs[0]
+	if !dropped || !bm.Stopped || bm.VX != 0 {
+		t.Fatalf("a tap should fall on the first bounce: dropped %v, %+v", dropped, bm)
+	}
+	b.X, b.Y = bm.X, bm.Y // standing on it: nothing happens
+	steps(s, 30)
+	if !b.Alive || len(s.Boomerangs) != 1 {
+		t.Errorf("a fallen boomerang hurt: alive %v, boomerangs %d", b.Alive, len(s.Boomerangs))
+	}
+	b.X, b.Y = 0, -4
+	s.SetInput(1, Input{Recall: true})
+	for i := 0; i < 60 && !a.Holding; i++ {
+		s.Step()
+	}
+	if !a.Holding {
+		t.Errorf("the recall should bring the fallen boomerang back")
+	}
+	// A full charge: held ChargeTime, then released.
+	s = New([]int64{1, 2})
+	a, b = s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y = 0, 0, 0, -4
+	fullThrow(s, 1, 1, 0)
+	if e := s.Boomerangs[0].Energy; e != 1 {
+		t.Fatalf("a full charge's energy = %.2f, want 1", e)
+	}
+	bounces, caught := 0, false
+	for i := 0; i < 150 && !caught; i++ {
+		s.Step()
+		if has(s, "bounce") {
+			bounces++
+		}
+		if has(s, "drop") {
+			t.Fatalf("a full charge fell after %d bounces", bounces)
+		}
+		caught = has(s, "catch")
+	}
+	if bounces < 1 || !caught {
+		t.Errorf("full charge: bounces %d (want 1+), caught %v", bounces, caught)
+	}
+}
+
+// A dash or a slash while charging cancels the throw: the release
+// throws nothing, and the next press charges anew.
+func TestChargeCancel(t *testing.T) {
+	s := New([]int64{1, 2})
+	a := s.Players[0]
+	a.X, a.Y, s.Players[1].X, s.Players[1].Y = 0, 0, 0, -4
+	for i := 0; i < 5; i++ {
+		s.SetInput(1, Input{AimX: 1, Charge: true})
+		s.Step()
+	}
+	s.SetInput(1, Input{AimX: 1, Charge: true, Dash: true})
+	s.Step()
+	s.SetInput(1, Input{AimX: 1, Charge: true}) // still held after the dash
+	s.Step()
+	s.SetInput(1, Input{AimX: 1, Throw: true}) // released
+	s.Step()
+	if !a.Holding || len(s.Boomerangs) != 0 || a.charge != 0 {
+		t.Fatalf("a cancelled charge threw: holding %v, boomerangs %d, charge %.2f", a.Holding, len(s.Boomerangs), a.charge)
+	}
+	s.SetInput(1, Input{AimX: 1, Throw: true}) // a new tap throws
+	s.Step()
+	if a.Holding || len(s.Boomerangs) != 1 {
+		t.Errorf("the next press should throw: holding %v, boomerangs %d", a.Holding, len(s.Boomerangs))
 	}
 }
 
