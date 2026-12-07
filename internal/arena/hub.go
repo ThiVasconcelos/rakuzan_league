@@ -20,6 +20,8 @@ import (
 type Bank interface {
 	Charge(ctx context.Context, entrants []bets.Entrant, now time.Time) error
 	Settle(ctx context.Context, entrants []bets.Entrant, winner int64, kills map[int64]int, startedAt, now time.Time) (int64, error)
+	ArenaRanking(ctx context.Context) ([]bets.ArenaRank, error)
+	Balance(ctx context.Context, player int64) (int64, error)
 }
 
 // Errors the hub answers with, by code over the socket.
@@ -31,8 +33,12 @@ var (
 	ErrNoRoom         = errors.New("arena: no such room")
 )
 
-// Sizes of the queues on offer (milestone 1: two).
-var Sizes = []int{2}
+// Sizes of the queues on offer (milestone 2: two, three and four), and
+// AnyQueue, "the first that fills": a waiter there joins whichever sized
+// queue fills first.
+var Sizes = []int{2, 3, 4}
+
+const AnyQueue = -1
 
 const (
 	// DisconnectGrace is how long a player who dropped stays in the match
@@ -47,10 +53,13 @@ type Client struct {
 	hub    *Hub
 	send   chan []byte
 	room   *Room
-	queued int
+	queued int // the size waited in, AnyQueue, or 0
 	gone   bool
-	fastMu sync.Mutex
-	fast   FastSender // the match's lane when open (docs/arena.md, Architecture)
+	// Balance is the player's Krakens, read when they connect and after
+	// each match they played (docs/arena.md, milestone 2).
+	Balance int64
+	fastMu  sync.Mutex
+	fast    FastSender // the match's lane when open (docs/arena.md, Architecture)
 }
 
 // FastSender carries a state frame on an unreliable lane (a WebRTC data
@@ -103,6 +112,8 @@ type Hub struct {
 	queues   map[int][]*Client
 	rooms    map[int]*Room
 	nextRoom int
+	any      []*Client        // waiting for the first queue that fills
+	ranking  []bets.ArenaRank // the season's, refreshed after each match
 	// PickMap chooses a match's map; the lobby draws one at random, tests
 	// pin one.
 	PickMap func() *Map
@@ -112,11 +123,40 @@ type Hub struct {
 // NewHub makes the lobby; ctx stops every room when it ends.
 func NewHub(ctx context.Context, bank Bank, rules bets.ArenaRules, maxRooms int, log *slog.Logger) *Hub {
 	money := Money{Prize: rules.Prize, KleptoStake: rules.KleptoStake, KleptoPrize: rules.KleptoPrize, RengarStake: rules.RengarStake, RengarKill: rules.RengarKill}
-	h := &Hub{bank: bank, money: money, maxRooms: maxRooms, log: log, now: time.Now,
+	h := &Hub{bank: bank, money: money, maxRooms: maxRooms, log: log, now: time.Now, ranking: []bets.ArenaRank{},
 		clients: map[*Client]struct{}{}, queues: map[int][]*Client{}, rooms: map[int]*Room{}, ctx: ctx,
 		PickMap: func() *Map { return &Maps[rand.IntN(len(Maps))] }}
 	go h.ticker()
+	h.refreshRanking()
 	return h
+}
+
+// refreshRanking reads the season's ranking again (a failure keeps the
+// last one).
+func (h *Hub) refreshRanking() {
+	board, err := h.bank.ArenaRanking(h.ctx)
+	if err != nil {
+		h.log.Warn("arena ranking", "err", err)
+		return
+	}
+	h.mu.Lock()
+	h.ranking = board
+	h.mu.Unlock()
+}
+
+// refreshBalance reads a player's Krakens again.
+func (h *Hub) refreshBalance(c *Client) {
+	if c.ID <= 0 {
+		return
+	}
+	balance, err := h.bank.Balance(h.ctx, c.ID)
+	if err != nil {
+		h.log.Warn("arena balance", "player", c.ID, "err", err)
+		return
+	}
+	h.mu.Lock()
+	c.Balance = balance
+	h.mu.Unlock()
 }
 
 // Connect seats a socket: seat.ID 0 means a watcher (no linked player).
@@ -125,6 +165,7 @@ func (h *Hub) Connect(seat Seat) *Client {
 	h.mu.Lock()
 	h.clients[c] = struct{}{}
 	h.mu.Unlock()
+	h.refreshBalance(c)
 	h.sendLobby(c)
 	return c
 }
@@ -209,14 +250,15 @@ func codeOf(err error) string {
 	return "internal"
 }
 
-// Queue puts the client in the queue of that size, with Kleptomancy
-// and/or Rengar's passive or free; a full queue starts a match (the
-// stakes are taken then).
+// Queue puts the client in the queue of that size — or, with AnyQueue,
+// in wait for the first that fills — with Kleptomancy and/or Rengar's
+// passive or free; a full queue starts a match (the stakes are taken
+// then).
 func (h *Hub) Queue(c *Client, size int, klepto, rengar bool) error {
 	if c.ID == 0 {
 		return ErrNotParticipant
 	}
-	ok := false
+	ok := size == AnyQueue
 	for _, s := range Sizes {
 		if s == size {
 			ok = true
@@ -242,20 +284,44 @@ func (h *Hub) Queue(c *Client, size int, klepto, rengar bool) error {
 	c.queued = size
 	c.Klepto = klepto
 	c.Rengar = rengar
-	h.queues[size] = append(h.queues[size], c)
-	var party []*Client
-	if len(h.queues[size]) >= size {
-		party = h.queues[size][:size]
-		h.queues[size] = append([]*Client(nil), h.queues[size][size:]...)
-		for _, p := range party {
-			p.queued = 0
-		}
+	if size == AnyQueue {
+		h.any = append(h.any, c)
+	} else {
+		h.queues[size] = append(h.queues[size], c)
 	}
+	party := h.fillLocked()
 	h.mu.Unlock()
 	if party != nil {
 		h.start(party)
 	}
 	h.broadcastLobby()
+	return nil
+}
+
+// fillLocked starts the first queue that fills, the smallest first: its
+// own waiters, then those waiting for any, oldest first. Returns the
+// party, or nil.
+func (h *Hub) fillLocked() []*Client {
+	for _, size := range Sizes {
+		own := h.queues[size]
+		if len(own)+len(h.any) < size {
+			continue
+		}
+		var party []*Client
+		if len(own) >= size {
+			party = own[:size]
+			h.queues[size] = append([]*Client(nil), own[size:]...)
+		} else {
+			take := size - len(own)
+			party = append(append([]*Client(nil), own...), h.any[:take]...)
+			h.queues[size] = nil
+			h.any = append([]*Client(nil), h.any[take:]...)
+		}
+		for _, p := range party {
+			p.queued = 0
+		}
+		return party
+	}
 	return nil
 }
 
@@ -348,6 +414,16 @@ func (h *Hub) dequeueLocked(c *Client) {
 	if c.queued == 0 {
 		return
 	}
+	if c.queued == AnyQueue {
+		for i, other := range h.any {
+			if other == c {
+				h.any = append(h.any[:i:i], h.any[i+1:]...)
+				break
+			}
+		}
+		c.queued = 0
+		return
+	}
 	q := h.queues[c.queued]
 	for i, other := range q {
 		if other == c {
@@ -376,6 +452,12 @@ func (h *Hub) ended(room *Room, winner int64, draw bool) {
 			h.log.Error("arena prize not paid", "room", room.id, "winner", winner, "err", err)
 		}
 	}
+	if !room.training {
+		h.refreshRanking()
+		for _, p := range room.players {
+			h.refreshBalance(p)
+		}
+	}
 	h.mu.Lock()
 	delete(h.rooms, room.id)
 	for _, p := range room.players {
@@ -401,10 +483,12 @@ func (h *Hub) ended(room *Room, winner int64, draw bool) {
 
 // Lobby is the lobby as the client sees it.
 func (h *Hub) lobbyLocked(c *Client) LobbyMsg {
-	m := LobbyMsg{Type: "lobby", Rooms: []RoomInfo{}, Queues: []QueueInfo{}, Money: h.money, Queued: c.queued}
+	m := LobbyMsg{Type: "lobby", Rooms: []RoomInfo{}, Queues: []QueueInfo{}, Money: h.money, Queued: c.queued, Ranking: h.ranking}
 	if c.ID != 0 {
 		seat := c.Seat
 		m.Me = &seat
+		balance := c.Balance
+		m.Balance = &balance
 	}
 	for _, size := range Sizes {
 		q := QueueInfo{Size: size, Waiting: []Seat{}}
@@ -413,6 +497,11 @@ func (h *Hub) lobbyLocked(c *Client) LobbyMsg {
 		}
 		m.Queues = append(m.Queues, q)
 	}
+	anyQ := QueueInfo{Size: AnyQueue, Waiting: []Seat{}}
+	for _, w := range h.any {
+		anyQ.Waiting = append(anyQ.Waiting, w.Seat)
+	}
+	m.Queues = append(m.Queues, anyQ)
 	for _, room := range h.rooms {
 		if room.training {
 			continue // nobody watches a training room

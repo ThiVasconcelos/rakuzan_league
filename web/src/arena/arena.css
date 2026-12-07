@@ -133,6 +133,58 @@
   text-shadow: 0 0 var(--space-4) color-mix(in srgb, var(--color-gold) 55%, transparent);
 }
 
+/* The viewer's Krakens, under the prize. */
+.arena__balance {
+  margin: 0;
+  color: var(--color-gold);
+  font: var(--font-label);
+}
+
+/* The queue's size: a segmented control. */
+.arena__sizes {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+/* The ranking: a table that scrolls inside past ten rows; numbers right. */
+.arena__rank-scroll {
+  max-height: 420px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--color-border-control) transparent;
+  scrollbar-width: thin;
+}
+
+.arena__rank thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-bg);
+}
+
+.arena__rank :is(td, th):not(.table__start, [scope='row']) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.arena__rank tbody th {
+  font-weight: 600;
+  text-align: left;
+}
+
+.arena__rank-won {
+  color: var(--color-gold);
+}
+
+.arena__rank-lost {
+  color: var(--color-text-muted);
+}
+
+.arena__rank-me {
+  background: color-mix(in srgb, var(--color-accent) var(--tint-subtle), transparent);
+}
+
 .arena__modes {
   display: grid;
   gap: var(--space-2);

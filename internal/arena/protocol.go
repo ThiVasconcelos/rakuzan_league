@@ -1,5 +1,7 @@
 package arena
 
+import "github.com/ThiVasconcelos/rakuzan_league/internal/bets"
+
 // The messages over the socket (docs/arena.md, Architecture): JSON, one
 // object per frame, `type` first.
 
@@ -47,7 +49,8 @@ type RoomInfo struct {
 	Phase   Phase  `json:"phase"`
 }
 
-// QueueInfo is who waits for a match of this size.
+// QueueInfo is who waits for a match of this size (AnyQueue: for the
+// first that fills).
 type QueueInfo struct {
 	Size    int    `json:"size"`
 	Waiting []Seat `json:"waiting"`
@@ -60,8 +63,12 @@ type LobbyMsg struct {
 	Rooms  []RoomInfo  `json:"rooms"`
 	Queues []QueueInfo `json:"queues"`
 	Me     *Seat       `json:"me,omitempty"` // nil: watching only (no linked player)
-	Queued int         `json:"queued"`       // the size the client waits in, 0: none
+	Queued int         `json:"queued"`       // the size the client waits in, AnyQueue, or 0
 	Money  Money       `json:"money"`        // the prizes and the stake
+	// Ranking is the season's players by wins, kills and Krakens
+	// (docs/arena.md, milestone 2); Balance the viewer's Krakens.
+	Ranking []bets.ArenaRank `json:"ranking"`
+	Balance *int64           `json:"balance,omitempty"`
 }
 
 // Money is the arena's numbers for the screen (bets.ArenaRules).

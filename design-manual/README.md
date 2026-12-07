@@ -1634,7 +1634,9 @@ docs/arena.md. Styles: `web/src/arena/arena.css`. Two screens.
   columns from `lg` (3:2), one below.
   - **The play card** (left, first): a glowing card in the neon pink and
     cyan of the Gnar Fu marquee: "+10 Krakens" in gold display type with
-    "per win · free queue" after it; the **way in** as two radio tiles
+    "per win · free queue" after it, then **the viewer's Krakens** in gold
+    label type; the **queue's size** as a segmented control (2, 3, 4,
+    "First that fills"); the **way in** as two radio tiles
     (`.arena__mode`, the `.bet-side` pattern — the radio fills the tile,
     picked: accent border and tint, a check mark): "Free" (the win pays
     10) and "Kleptomancy" with the rune's icon (stake 25, the win pays
@@ -1652,6 +1654,10 @@ docs/arena.md. Styles: `web/src/arena/arena.css`. Two screens.
     one ringed and glowing in the champion's colour, `aria-pressed`, the
     picked name beside the title.
   - **Training** (left, not while queued): one line and a ghost "Train".
+  - **Season ranking** (right, first): a `.table` in a scroll box ten
+    rows tall with a sticky header — #, player, W, L, kills, won (gold),
+    lost (muted); the viewer's row tinted accent; "Nobody has played yet"
+    when empty.
   - **Rooms running** (right): `.arena__room` cards — a `success` "Live"
     chip, the room and its map's name, the players with their icons and
     a Kleptomancy mark, the clock

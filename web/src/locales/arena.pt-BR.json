@@ -49,7 +49,7 @@
     "modeFreeHint": "A vitória vale {{prize}} Krakens da casa.",
     "modeKlepto": "Cleptomancia",
     "modeKleptoHint": "Como a runa: aposta {{stake}} Krakens na entrada. Ganhou, leva {{prize}}; perdeu, perde os {{stake}}.",
-    "searching": "Procurando adversário…",
+    "searching": "Procurando partida…",
     "live": "Ao vivo",
     "keys": {
       "move": {
@@ -83,7 +83,22 @@
     },
     "modeRengar": "Passiva do Rengar",
     "modeRengarHint": "Aposta {{stake}} Krakens na entrada e cada abate seu paga {{kill}}, ganhando ou perdendo. Vale junto com a Cleptomancia.",
-    "joinStake": "Entrar na fila por {{stake}}"
+    "joinStake": "Entrar na fila por {{stake}}",
+    "balance": "Seus Krakens: {{n}}",
+    "sizeTitle": "Tamanho da fila",
+    "sizeN": "{{n}} jogadores",
+    "sizeAny": "Primeira que fechar",
+    "ranking": "Ranking da temporada",
+    "rankingCaption": "Jogadores por vitórias, abates e Krakens ganhos e perdidos na arena",
+    "noRanking": "Ninguém jogou ainda. Seja o primeiro.",
+    "rank": {
+      "player": "Jogador",
+      "wins": "V",
+      "losses": "D",
+      "kills": "Abates",
+      "won": "Ganhou",
+      "lost": "Perdeu"
+    }
   },
   "match": {
     "left": "{{s}}",

@@ -28,13 +28,29 @@ export interface Money {
   rengarKill: number
 }
 
+// A player's line in the lobby's ranking (docs/arena.md, milestone 2).
+export interface ArenaRank {
+  playerId: number
+  nickname: string
+  matches: number
+  wins: number
+  losses: number
+  kills: number
+  won: number // Krakens the arena paid
+  lost: number // Krakens staked at the door
+}
+
+export const ANY_QUEUE = -1 // "the first that fills"
+
 export interface LobbyMsg {
   type: 'lobby'
   rooms: RoomInfo[]
-  queues: { size: number; waiting: Seat[] }[]
+  queues: { size: number; waiting: Seat[] }[] // 2, 3, 4 and ANY_QUEUE
   me?: Seat
-  queued: number
+  queued: number // the size waited in, ANY_QUEUE, or 0
   money: Money
+  ranking: ArenaRank[]
+  balance?: number // the viewer's Krakens
 }
 
 export interface Pillar {

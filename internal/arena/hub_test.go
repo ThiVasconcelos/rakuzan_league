@@ -33,6 +33,11 @@ func (f *fakeMoney) Charge(_ context.Context, entrants []bets.Entrant, _ time.Ti
 	return nil
 }
 
+func (f *fakeMoney) ArenaRanking(context.Context) ([]bets.ArenaRank, error) {
+	return []bets.ArenaRank{}, nil
+}
+func (f *fakeMoney) Balance(context.Context, int64) (int64, error) { return 500, nil }
+
 func (f *fakeMoney) Settle(_ context.Context, entrants []bets.Entrant, winner int64, _ map[int64]int, _, _ time.Time) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -95,7 +100,7 @@ func TestHubMatch(t *testing.T) {
 	if err := h.Queue(fan, 2, false, false); err != ErrNotParticipant {
 		t.Errorf("a watcher queues: %v, want %v", err, ErrNotParticipant)
 	}
-	if err := h.Queue(koba, 3, false, false); err != ErrBadSize {
+	if err := h.Queue(koba, 5, false, false); err != ErrBadSize {
 		t.Errorf("queue of 3: %v, want %v", err, ErrBadSize)
 	}
 	if err := h.Queue(koba, 2, true, false); err != nil { // Koba with Kleptomancy
@@ -356,4 +361,46 @@ func lineClear(x, y float64, aim [2]float64) bool {
 		}
 	}
 	return true
+}
+
+// TestHubQueues: a queue of three fills with three; "the first that
+// fills" joins whichever sized queue completes first — two waiting for
+// any make a match of two.
+func TestHubQueues(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	h := NewHub(ctx, &fakeMoney{}, rules, 10, slog.New(slog.DiscardHandler))
+	h.PickMap = func() *Map { return &Maps[0] }
+	a, b, c := h.Connect(Seat{ID: 1, Nickname: "A"}), h.Connect(Seat{ID: 2, Nickname: "B"}), h.Connect(Seat{ID: 3, Nickname: "C"})
+	for _, cl := range []*Client{a, b} {
+		if err := h.Queue(cl, 3, false, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lobby := read(t, c, "lobby", time.Second)
+	if lobby["balance"] != 500.0 {
+		t.Errorf("lobby balance = %v, want 500", lobby["balance"])
+	}
+	if err := h.Queue(c, AnyQueue, false, false); err != nil { // the third seat of the three
+		t.Fatal(err)
+	}
+	start := read(t, a, "start", time.Second)
+	if players := start["players"].([]any); len(players) != 3 {
+		t.Fatalf("a queue of three started with %d", len(players))
+	}
+	d, e := h.Connect(Seat{ID: 4, Nickname: "D"}), h.Connect(Seat{ID: 5, Nickname: "E"})
+	_ = h.Queue(d, AnyQueue, false, false)
+	_ = h.Queue(e, AnyQueue, false, false)
+	if start := read(t, d, "start", time.Second); len(start["players"].([]any)) != 2 {
+		t.Errorf("two waiting for any should make a match of two: %v", start["players"])
+	}
+	f := h.Connect(Seat{ID: 6, Nickname: "F"})
+	_ = h.Queue(f, AnyQueue, false, false)
+	h.Handle(f, ClientMsg{Type: "leave"})
+	h.mu.Lock()
+	left := len(h.any)
+	h.mu.Unlock()
+	if left != 0 || f.queued != 0 {
+		t.Errorf("leaving the any queue: %d waiting, queued %d", left, f.queued)
+	}
 }

@@ -205,7 +205,7 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   | `type` | fields |
   |---|---|
   | `hello` | `{champion}` — the icon chosen |
-  | `queue` | `{size, klepto, rengar}` (2 in milestone 1) — join a queue, with Kleptomancy and/or Rengar's passive or free (the stakes are taken when the match starts) |
+  | `queue` | `{size, klepto, rengar}` — join the queue of that size (2, 3, 4) or, with `size` −1, the first that fills; with Kleptomancy and/or Rengar's passive or free (the stakes are taken when the match starts) |
   | `leave` | leave the queue, stop watching, or close the training room |
   | `train` | open a training room (Training above) |
   | `watch` | `{room}` — spectate |
@@ -215,7 +215,7 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   Server → client:
   | `type` | fields |
   |---|---|
-  | `lobby` | `{rooms: [{id, map, players: [{id, nickname, champion, klepto, rengar}], left, phase}], queues: [{size, waiting: [...]}], me, queued, money: {prize, kleptoStake, kleptoPrize, rengarStake, rengarKill}}` |
+  | `lobby` | `{rooms: [{id, map, players: [{id, nickname, champion, klepto, rengar}], left, phase}], queues: [{size, waiting: [...]}] (2, 3, 4 and −1), me, queued, money: {prize, kleptoStake, kleptoPrize, rengarStake, rengarKill}, ranking: [{playerId, nickname, matches, wins, losses, kills, won, lost}], balance}` |
   | `start` | `{room, players, watching, training, map, width, height, pillars, holes}` — the match the client is in (or watches) |
   | `state` | one per tick: `{t, left, phase, players: [{id, x, y, dir, alive, holding, dashing, slash, kills, charge, cooldown}], boomerangs: [{owner, x, y, returning, stopped}]}` |
   | `event` | `{kind: kill|throw|catch|slash|end, ...}` |
@@ -233,13 +233,21 @@ opens it, `leave` closes it; the `start` and `end` messages carry
 1. Rooms (≤10), queues of 2, the prize and Kleptomancy, the 30 Hz loop with movement,
    throw/recall, slash, dash, circular collisions and the clock; the page
    with lobby, fixed-camera arena, icons, input and spectating.
-2. Queues of 3 and 4, and "the first that fits"; a **ranking of the
-   players** in the lobby — wins, losses and kills this season (the user,
-   2026-12-06), which needs the kills kept per player in `arena_matches`
-   (a column or a JSON of per-player kills, a migration).
+2. DONE 2026-12-07: **queues of 2, 3 and 4, and "the first that fills"**
+   (`arena.AnyQueue`, −1: the waiter joins whichever sized queue
+   completes first, the smallest checked first, their own waiters before
+   the "any" ones, oldest first; `Hub.fillLocked`); the lobby picks the
+   size with a segmented control. A **ranking of the players** in the
+   lobby (`bets.ArenaRanking`, from `arena_matches` — migration 0028 adds
+   `kills`, a JSON of per-player kills — and the ledger's `arena_pot` /
+   `arena_entry` rows): matches, wins, losses (draws count as neither),
+   kills, Krakens won and lost; ordered by wins, kills, net, nickname;
+   refreshed after every match. The lobby also shows **the viewer's
+   Krakens** (`balance`, read on connect and after each match played).
 3. The six champions' specials (Garen, Vel'Koz, Sivir, Teemo, Jinx,
-   Kai'Sa) as the user listed them.
-4. Power-ups (explosive, triple, speed, teleport, shield).
+   Kai'Sa) as the user listed them — **two uses per match, 5 s between
+   them** (the user, 2026-12-07).
+4. Power-ups: dropped (the user, 2026-12-07: "não vamos ter o marco 4").
 
 Repo rules apply: standard library first (the one dependency is argued
 above), i18n pt-BR/en, the design manual, append-only migrations, no e2e

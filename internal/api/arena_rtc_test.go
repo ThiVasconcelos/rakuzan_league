@@ -19,6 +19,8 @@ func (noBank) Charge(context.Context, []bets.Entrant, time.Time) error { return 
 func (noBank) Settle(context.Context, []bets.Entrant, int64, map[int64]int, time.Time, time.Time) (int64, error) {
 	return 0, nil
 }
+func (noBank) ArenaRanking(context.Context) ([]bets.ArenaRank, error) { return nil, nil }
+func (noBank) Balance(context.Context, int64) (int64, error)          { return 0, nil }
 
 // TestArenaRTC: the fast lane end to end on this machine — the server's
 // offer, a browser-like pion client answering, the channel opening, a

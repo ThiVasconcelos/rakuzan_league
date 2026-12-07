@@ -2,10 +2,14 @@ package bets
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
+
+	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
 )
 
 // Gnar Fu's money (docs/arena.md, Rooms and queues; the user, 2026-12-06):
@@ -116,16 +120,156 @@ func (e *Engine) Settle(ctx context.Context, entrants []Entrant, winner int64, k
 		if err != nil {
 			return err
 		}
+		byPlayer := map[string]int{} // JSON keys are strings
+		for id, n := range kills {
+			if n > 0 {
+				byPlayer[fmt.Sprint(id)] = n
+			}
+		}
+		killsRaw, err := json.Marshal(byPlayer)
+		if err != nil {
+			return err
+		}
 		var winnerID any
 		if winner != 0 {
 			winnerID = winner
 		}
 		if _, err := o.tx.ExecContext(o.ctx, `
-			INSERT INTO arena_matches (season_id, players, winner_id, pot, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?)`,
-			o.season.ID, string(raw), winnerID, won, stamp(startedAt), o.at); err != nil {
+			INSERT INTO arena_matches (season_id, players, winner_id, pot, kills, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			o.season.ID, string(raw), winnerID, won, string(killsRaw), stamp(startedAt), o.at); err != nil {
 			return fmt.Errorf("record arena match: %w", err)
 		}
 		return nil
 	})
 	return won, err
+}
+
+// ArenaRank is a player's line in the lobby's ranking (docs/arena.md,
+// milestone 2; the user, 2026-12-07: "kills, wins, ganhos e perdas").
+type ArenaRank struct {
+	Player   int64  `json:"playerId"`
+	Nickname string `json:"nickname"`
+	Matches  int    `json:"matches"`
+	Wins     int    `json:"wins"`
+	Losses   int    `json:"losses"` // matches not won, draws left out
+	Kills    int    `json:"kills"`
+	Won      int64  `json:"won"`  // Krakens the arena paid them
+	Lost     int64  `json:"lost"` // Krakens they staked at the door
+}
+
+// ArenaRanking ranks the season's arena players: wins, then kills, then
+// what they netted, then the nickname. Only those who played.
+func (e *Engine) ArenaRanking(ctx context.Context) ([]ArenaRank, error) {
+	season, err := league.CurrentSeasonID(ctx, e.db)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := e.db.QueryContext(ctx, `SELECT players, COALESCE(winner_id, 0), kills FROM arena_matches WHERE season_id = ?`, season)
+	if err != nil {
+		return nil, fmt.Errorf("load arena matches: %w", err)
+	}
+	defer rows.Close()
+	ranks := map[int64]*ArenaRank{}
+	at := func(id int64) *ArenaRank {
+		r, ok := ranks[id]
+		if !ok {
+			r = &ArenaRank{Player: id}
+			ranks[id] = r
+		}
+		return r
+	}
+	for rows.Next() {
+		var playersRaw, killsRaw string
+		var winner int64
+		if err := rows.Scan(&playersRaw, &winner, &killsRaw); err != nil {
+			return nil, err
+		}
+		var players []int64
+		if err := json.Unmarshal([]byte(playersRaw), &players); err != nil {
+			continue
+		}
+		kills := map[string]int{}
+		_ = json.Unmarshal([]byte(killsRaw), &kills)
+		for _, id := range players {
+			r := at(id)
+			r.Matches++
+			switch {
+			case id == winner:
+				r.Wins++
+			case winner != 0:
+				r.Losses++
+			}
+			r.Kills += kills[fmt.Sprint(id)]
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(ranks) == 0 {
+		return []ArenaRank{}, nil
+	}
+	money, err := e.db.QueryContext(ctx, `
+		SELECT l.player_id, p.nickname,
+			COALESCE(SUM(CASE WHEN l.kind = ? THEN l.amount END), 0),
+			COALESCE(SUM(CASE WHEN l.kind = ? THEN -l.amount END), 0)
+		FROM ledger l JOIN players p ON p.id = l.player_id
+		WHERE l.season_id = ? AND l.kind IN (?, ?)
+		GROUP BY l.player_id`, KindArenaPot, KindArenaEntry, season, KindArenaPot, KindArenaEntry)
+	if err != nil {
+		return nil, fmt.Errorf("load arena money: %w", err)
+	}
+	defer money.Close()
+	named := map[int64]bool{}
+	for money.Next() {
+		var id, won, lost int64
+		var nickname string
+		if err := money.Scan(&id, &nickname, &won, &lost); err != nil {
+			return nil, err
+		}
+		if r, ok := ranks[id]; ok {
+			r.Nickname, r.Won, r.Lost = nickname, won, lost
+			named[id] = true
+		}
+	}
+	if err := money.Err(); err != nil {
+		return nil, err
+	}
+	// Free players with no ledger row of the arena's still need a name.
+	for id, r := range ranks {
+		if named[id] {
+			continue
+		}
+		if err := e.db.QueryRowContext(ctx, `SELECT nickname FROM players WHERE id = ?`, id).Scan(&r.Nickname); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+	}
+	out := make([]ArenaRank, 0, len(ranks))
+	for _, r := range ranks {
+		out = append(out, *r)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.Wins != b.Wins {
+			return a.Wins > b.Wins
+		}
+		if a.Kills != b.Kills {
+			return a.Kills > b.Kills
+		}
+		if a.Won-a.Lost != b.Won-b.Lost {
+			return a.Won-a.Lost > b.Won-b.Lost
+		}
+		return a.Nickname < b.Nickname
+	})
+	return out, nil
+}
+
+// Balance is a player's Krakens this season, for the arena's screen.
+func (e *Engine) Balance(ctx context.Context, player int64) (int64, error) {
+	season, err := league.CurrentSeasonID(ctx, e.db)
+	if err != nil {
+		return 0, err
+	}
+	var n int64
+	err = e.db.QueryRowContext(ctx, "SELECT "+balanceSQL, player, season).Scan(&n)
+	return n, err
 }

@@ -9,6 +9,7 @@ import { championIcon } from '../players/card'
 import { JOIN_PATH, TAVERN_PATH } from '../routes'
 import { useTavernSeat } from '../tavern/access'
 import { type FastLane, openFastLane } from './rtc'
+import { ANY_QUEUE } from './socket'
 import { ArenaScene, champColor } from './scene'
 import {
   type ArenaEvent,
@@ -191,9 +192,9 @@ function Arena() {
     send(ws.current, { type: 'hello', champion: c })
   }
 
-  const queue = (klepto: boolean, rengar: boolean) => {
+  const queue = (size: number, klepto: boolean, rengar: boolean) => {
     setError(null)
-    send(ws.current, { type: 'queue', size: 2, klepto, rengar })
+    send(ws.current, { type: 'queue', size, klepto, rengar })
   }
   const leave = () => send(ws.current, { type: 'leave' })
   const train = () => {
@@ -298,7 +299,7 @@ interface LobbyProps {
   desktop: boolean
   error: ErrorCode | null
   onChampion: (c: string) => void
-  onQueue: (klepto: boolean, rengar: boolean) => void
+  onQueue: (size: number, klepto: boolean, rengar: boolean) => void
   onLeave: () => void
   onWatch: (room: number) => void
   onTrain: () => void
@@ -347,9 +348,14 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
   const { t, i18n } = useTranslation('arena')
   const n = (value: number) => formatNumber(value, i18n.language)
   const canPlay = !!lobby.me && desktop
-  const queue = lobby.queues[0]
+  const [picked, setPicked] = useState(2) // the queue's size, or ANY_QUEUE
+  // Waiting in a queue, the seats show that one; otherwise the picked one.
+  // "Any" shows the smallest queue, the one it would fill first.
+  const shown = lobby.queued || picked
+  const queue = lobby.queues.find((q) => q.size === (shown === ANY_QUEUE ? 2 : shown)) ?? lobby.queues[0]
+  const anyWaiting = lobby.queues.find((q) => q.size === ANY_QUEUE)?.waiting ?? []
   const size = queue?.size ?? 2
-  const waiting = queue?.waiting ?? []
+  const waiting = [...(queue?.waiting ?? []), ...anyWaiting].slice(0, size)
   const [klepto, setKlepto] = useState(false) // the way in picked on the play card
   const [rengar, setRengar] = useState(false) // Rengar's passive on top
   const stake = (klepto ? lobby.money.kleptoStake : 0) + (rengar ? lobby.money.rengarStake : 0)
@@ -385,8 +391,19 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
         <h2 id="arena-play-title" className="arena__play-prize">
           <strong>{t('lobby.prize', { n: n(money.prize) })}</strong> {t('lobby.prizeLine')}
         </h2>
+        {lobby.balance !== undefined && <p className="arena__balance">{t('lobby.balance', { n: n(lobby.balance) })}</p>}
         {canPlay && !lobby.queued && (
           <>
+            <div className="arena__sizes">
+              <span className="arena__section-title">{t('lobby.sizeTitle')}</span>
+              <div className="segmented" role="group" aria-label={t('lobby.sizeTitle')}>
+                {[2, 3, 4, ANY_QUEUE].map((s) => (
+                  <button key={s} type="button" className="segmented__option" aria-pressed={picked === s} onClick={() => setPicked(s)}>
+                    {s === ANY_QUEUE ? t('lobby.sizeAny') : t('lobby.sizeN', { n: n(s) })}
+                  </button>
+                ))}
+              </div>
+            </div>
             <fieldset className="arena__modes">
               <legend className="arena__section-title">{t('lobby.modeTitle')}</legend>
               <label className="arena__mode">
@@ -414,7 +431,7 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
               <span className="arena__mode-hint">{t('lobby.modeRengarHint', { stake: n(money.rengarStake), kill: n(money.rengarKill) })}</span>
               <span className="arena__mode-mark arena__mode-mark--check" aria-hidden="true" />
             </label>
-            <button className="btn btn--primary arena__join" type="button" onClick={() => onQueue(klepto, rengar)}>
+            <button className="btn btn--primary arena__join" type="button" onClick={() => onQueue(picked, klepto, rengar)}>
               {stake > 0 ? t('lobby.joinStake', { stake: n(stake) }) : t('lobby.join')}
               <Icon name="chevron-right" />
             </button>
@@ -481,6 +498,47 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
       </div>
 
       <aside className="arena__side">
+      <section className="arena__section" aria-labelledby="arena-rank-title">
+        <h2 id="arena-rank-title" className="arena__section-title">
+          {t('lobby.ranking')}
+        </h2>
+        {lobby.ranking.length === 0 ? (
+          <p className="arena__aside">{t('lobby.noRanking')}</p>
+        ) : (
+          <div className="arena__rank-scroll">
+            <table className="table arena__rank">
+              <caption className="sr-only">{t('lobby.rankingCaption')}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col" className="table__start">
+                    {t('lobby.rank.player')}
+                  </th>
+                  <th scope="col">{t('lobby.rank.wins')}</th>
+                  <th scope="col">{t('lobby.rank.losses')}</th>
+                  <th scope="col">{t('lobby.rank.kills')}</th>
+                  <th scope="col">{t('lobby.rank.won')}</th>
+                  <th scope="col">{t('lobby.rank.lost')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lobby.ranking.map((r, i) => (
+                  <tr key={r.playerId} className={r.playerId === lobby.me?.id ? 'arena__rank-me' : undefined}>
+                    <td>{n(i + 1)}</td>
+                    <th scope="row">{r.nickname}</th>
+                    <td>{n(r.wins)}</td>
+                    <td>{n(r.losses)}</td>
+                    <td>{n(r.kills)}</td>
+                    <td className="arena__rank-won">{n(r.won)}</td>
+                    <td className="arena__rank-lost">{n(r.lost)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       <section className="arena__section" aria-labelledby="arena-rooms-title">
         <h2 id="arena-rooms-title" className="arena__section-title">
           {t('lobby.rooms')}

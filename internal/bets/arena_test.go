@@ -110,3 +110,37 @@ func TestArenaRengar(t *testing.T) {
 		t.Errorf("after the draw: Koba %d, Leo %d; want 320, 295", k, l)
 	}
 }
+
+// TestArenaRanking: wins, losses, kills and the Krakens won and lost per
+// player, from the matches recorded; the order is wins, kills, net.
+func TestArenaRanking(t *testing.T) {
+	f := newFixture(t)
+	koba, leo := f.player("Koba"), f.player("Leo")
+	now := at(2026, time.December, 8, 12)
+	if board, err := f.e.ArenaRanking(t.Context()); err != nil || len(board) != 0 {
+		t.Fatalf("empty ranking = %+v, %v", board, err)
+	}
+	hunt := []bets.Entrant{{Player: koba, Klepto: true, Rengar: true}, {Player: leo}}
+	_ = f.e.Charge(t.Context(), hunt, now)
+	if _, err := f.e.Settle(t.Context(), hunt, koba, map[int64]int{koba: 1}, now, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	_ = f.e.Charge(t.Context(), hunt, now.Add(2*time.Minute))
+	if _, err := f.e.Settle(t.Context(), hunt, leo, map[int64]int{leo: 1}, now, now.Add(3*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	board, err := f.e.ArenaRanking(t.Context())
+	if err != nil || len(board) != 2 {
+		t.Fatalf("ranking = %+v, %v", board, err)
+	}
+	// Both have one win and one kill; Koba netted 65 - 70, Leo +10.
+	if board[0].Nickname != "Leo" || board[0].Wins != 1 || board[0].Losses != 1 || board[0].Kills != 1 || board[0].Won != 10 || board[0].Lost != 0 {
+		t.Errorf("first = %+v, want Leo 1-1, 1 kill, +10", board[0])
+	}
+	if board[1].Nickname != "Koba" || board[1].Won != 65 || board[1].Lost != 70 || board[1].Matches != 2 {
+		t.Errorf("second = %+v, want Koba won 65, lost 70 over 2 matches", board[1])
+	}
+	if balance, err := f.e.Balance(t.Context(), koba); err != nil || balance != 295 {
+		t.Errorf("Koba's balance = %d, %v; want 295", balance, err)
+	}
+}

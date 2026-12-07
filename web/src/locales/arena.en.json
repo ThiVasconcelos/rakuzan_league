@@ -49,7 +49,7 @@
     "modeFreeHint": "The win pays {{prize}} Krakens from the house.",
     "modeKlepto": "Kleptomancy",
     "modeKleptoHint": "Like the rune: stake {{stake}} Krakens at the door. Win and take {{prize}}; lose and lose the {{stake}}.",
-    "searching": "Looking for an opponent…",
+    "searching": "Looking for a match…",
     "live": "Live",
     "keys": {
       "move": {
@@ -83,7 +83,22 @@
     },
     "modeRengar": "Rengar's passive",
     "modeRengarHint": "Stake {{stake}} Krakens at the door and every kill of yours pays {{kill}}, win or lose. Stacks with Kleptomancy.",
-    "joinStake": "Join the queue for {{stake}}"
+    "joinStake": "Join the queue for {{stake}}",
+    "balance": "Your Krakens: {{n}}",
+    "sizeTitle": "Queue size",
+    "sizeN": "{{n}} players",
+    "sizeAny": "First that fills",
+    "ranking": "Season ranking",
+    "rankingCaption": "Players by wins, kills and Krakens won and lost in the arena",
+    "noRanking": "Nobody has played yet. Be the first.",
+    "rank": {
+      "player": "Player",
+      "wins": "W",
+      "losses": "L",
+      "kills": "Kills",
+      "won": "Won",
+      "lost": "Lost"
+    }
   },
   "match": {
     "left": "{{s}}",
