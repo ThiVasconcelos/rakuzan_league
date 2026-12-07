@@ -164,6 +164,18 @@ unlimited as in training; the dead are back at a spawn after
 - The lobby card: "Sala aberta, sempre de pé — Templo Wuju", the
   disciples inside, **TREINAR NO TEMPLO WUJU** and **ASSISTIR**.
 
+## Patch notes
+
+From 2026-12-07 every change to the heroes ships as a patch note (the
+user: "a partir de agora ajustes nos champs entram como patch notes, com
+nerf ou buff ou lançamento de herói do beco"). The champions are called
+**heroes of the alley** ("heróis do beco") in the UI. `web/src/arena/patches.ts`
+holds each patch — version, day, and per note the hero (or `all`) and
+the kind (`buff`, `nerf`, `new`, `change`) — and the arena locales hold
+the words (`patches.<version>.notes.<i>`, pt-BR and en). The lobby shows
+the latest patch open and the older ones folded. **A change to a hero
+is not done until its note is in the next patch.**
+
 ## The game
 
 - Arena: one map for now — a 16 × 10 m rectangle with four pillars, in
@@ -428,11 +440,13 @@ unlimited as in training; the dead are back at a spawn after
    run out, only the 5 s wait holds; the training dummy has none). The original list was lost with the context; this one was
    proposed and the user corrected Garen's (2026-12-07):
    - **Garen — Spin:** 2 s spinning at 80% speed, no throw, slash or
-     dash meanwhile (the dash: the user's nerf of 2026-12-07); whoever touches the blade (1.2 m) dies unless dashing or
+     dash meanwhile; whoever touches the blade (1.2 m) dies unless dashing or
      guarding — a **shielded** one (Sivir's, Kai'Sa's) is thrown 2 m
-     clear instead (`SpinToss`; the user, 2026-12-07); every boomerang within reach is deflected; a slash on the
-     spinner throws the slasher 1.5 m back ("que corta enquanto o Garen
-     gira joga ele para longe um pouco").
+     clear instead (`SpinToss`); every boomerang within reach is
+     deflected — **and that is all it turns** (patch 1.1, the user,
+     2026-12-07: "não tanka mais skill com a ult, só o bumerangue"): a
+     slash or a special hits a spinning Garen like anyone (until then a
+     slash on him threw the slasher back).
    - **Vel'Koz — Plasma Fission** (his Q, the user: "sai reto e depois
      no final do trajeto faz um T"): a bolt (radius 0.35) straight along
      the aim at 14 m/s for 11 m, then two bolts at right angles, 8 m each

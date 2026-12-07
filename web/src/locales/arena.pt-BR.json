@@ -24,7 +24,7 @@
     "takeBack": "Jogar daqui"
   },
   "lobby": {
-    "champion": "Seu ícone",
+    "champion": "Seu herói do beco",
     "join": "Entrar na fila",
     "leave": "Sair da fila",
     "waiting_zero": "Ninguém esperando ({{size}} lugares).",
@@ -39,7 +39,7 @@
     "stopWatching": "Parar de assistir",
     "controls": "Controles",
     "training": "Treino",
-    "trainingHint": "Uma sala só sua com um boneco de teste: ande, arremesse, corte, dê o dash. Dentro, escolha seu ícone e o do boneco, e ligue o boneco arremessar e usar o Q. Sem relógio e sem Krakens; quem morre volta em 2 s.",
+    "trainingHint": "Uma sala só sua com um boneco de teste: ande, arremesse, corte, dê o dash. Dentro, escolha seu herói do beco e o do boneco, e ligue o boneco arremessar e usar o Q. Sem relógio e sem Krakens; quem morre volta em 2 s.",
     "train": "Treinar",
     "trainWhileWaiting": "Treinar enquanto espera",
     "stopTraining": "Sair do treino",
@@ -83,7 +83,7 @@
       },
       "special": {
         "key": "Q",
-        "does": "Especial do campeão: 2 por partida, 5 s entre um e outro. Cada campeão tem o seu (veja em \"Seu ícone\")."
+        "does": "Especial do herói: 2 por partida, 5 s entre um e outro. Cada herói do beco tem o seu (veja em \"Seu herói do beco\")."
       },
       "touch": {
         "key": "Celular",
@@ -165,7 +165,7 @@
   "specials": {
     "Garen": {
       "name": "Giro",
-      "does": "gira por 2 s: mata quem encostar e rebate bumerangues; sem dash enquanto gira; quem cortar o giro é jogado para longe."
+      "does": "gira por 2 s: mata quem encostar e rebate bumerangues; sem dash enquanto gira; corte e especiais acertam ele girando."
     },
     "Velkoz": {
       "name": "Fissão de Plasma",
@@ -221,11 +221,43 @@
     "clock": "TEMPLO WUJU"
   },
   "training": {
-    "panel": "Mapa, boneco e ícones",
-    "me": "Seu ícone",
-    "dummy": "Ícone do boneco",
+    "panel": "Mapa, boneco e heróis",
+    "me": "Seu herói do beco",
+    "dummy": "Herói do boneco",
     "throws": "O boneco arremessa o bumerangue",
     "special": "O boneco usa o Q",
     "map": "Mapa do treino"
+  },
+  "patches": {
+    "title": "Patch notes",
+    "kinds": {
+      "buff": "Buff",
+      "nerf": "Nerf",
+      "new": "Novo herói do beco",
+      "change": "Ajuste"
+    },
+    "all": "Todos",
+    "patch": "Patch {{version}}",
+    "1.1": {
+      "notes": [
+        "Giro: agora só rebate bumerangues. Corte e especiais acertam o Garen girando. Sem dash enquanto gira.",
+        "Escudo dura \u0001 \u0002 (era \u0001 \u0002).",
+        "Invisibilidade dura 1,\u0001 \u0002 (era \u0001 \u0002).",
+        "O raio vai 1\u0001 \u0002 (era \u0001 \u0002) e os braços do T, \u0001 \u0002 (eram \u0001 \u0002).",
+        "O cogumelo dura 2\u0001 \u0002 e todo mundo vê ele no primeiro segundo. O Teemo morre no próprio cogumelo e no próprio fogo.",
+        "A explosão do foguete é mais rápida e o fogo dura \u0001 \u0002. A Jinx morre no próprio fogo.",
+        "Bumerangue 15% mais rápido e volta com um clique. Dash recarrega em \u0001 \u0002."
+      ]
+    },
+    "1.0": {
+      "notes": [
+        "Giro: gira \u0001 \u0002 e mata quem encostar.",
+        "Fissão de Plasma: um raio reto que abre em T no fim.",
+        "Escudo: bloqueia todo dano e o bumerangue sai maior.",
+        "Cogumelo: armadilha invisível para os outros, e some parada.",
+        "Foguete: explode no que bater e deixa o chão pegando fogo.",
+        "Invisibilidade: some da vista dos outros, com escudo."
+      ]
+    }
   }
 }

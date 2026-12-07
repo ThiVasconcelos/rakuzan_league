@@ -394,7 +394,11 @@ figure {
   --chip-color: var(--color-warning);
 }
 
-.chip:is(.chip--gold, .chip--accent, .chip--success, .chip--warning) {
+.chip--danger {
+  --chip-color: var(--color-danger);
+}
+
+.chip:is(.chip--gold, .chip--accent, .chip--success, .chip--warning, .chip--danger) {
   background: color-mix(in srgb, var(--chip-color) var(--tint-strength), transparent);
 }
 

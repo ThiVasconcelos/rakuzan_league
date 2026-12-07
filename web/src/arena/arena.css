@@ -56,6 +56,7 @@
 
 .arena__lobby {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
 }
 
@@ -109,6 +110,7 @@
 /* The play card: the marquee's neon, the way in, the big join, the seats. */
 .arena__play {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   padding: var(--space-5);
   border: 1px solid color-mix(in srgb, var(--color-neon-cyan) 50%, transparent);
@@ -141,8 +143,10 @@
 }
 
 /* The queue's size: a segmented control. */
+/* The queue sizes scroll inside themselves on a phone (four don't fit 360 px). */
 .arena__sizes {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: var(--space-2);
 }
@@ -1378,6 +1382,57 @@
     bottom: calc(var(--space-6) + 36px);
     grid-auto-flow: column;
   }
+}
+
+/* The patch notes (design-manual → Patch notes). */
+.arena__patch-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  font: var(--font-title-sm);
+  cursor: default;
+}
+
+.arena__patch-head span {
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+}
+
+.arena__patch-notes {
+  display: grid;
+  grid-template-columns: 28px auto minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+/* A row on the list's columns (subgrid): the chips line up, the words too. */
+.arena__patch-note {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.arena__patch-hero,
+.arena__patch-all {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-surface-2);
+  color: var(--color-gold);
+}
+
+.arena__patch-text {
+  font: var(--font-label);
+}
+
+.arena__patch-old summary {
+  cursor: pointer;
 }
 
 /* The ready check: a card over the lobby. */

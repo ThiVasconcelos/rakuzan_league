@@ -3,13 +3,14 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { DiscordMark } from '../auth/DiscordMark'
 import { rememberSignInPage, SIGN_IN_URL, useMe } from '../auth/useMe'
-import { formatNumber } from '../format'
+import { formatDay, formatNumber } from '../format'
 import { Icon } from '../components/Icon'
 import { championIcon } from '../players/card'
 import { JOIN_PATH, TAVERN_PATH } from '../routes'
 import { useTavernSeat } from '../tavern/access'
 import { type FastLane, openFastLane } from './rtc'
 import { ANY_QUEUE, type DummyOpts, type FoundMsg } from './socket'
+import { PATCHES } from './patches'
 import { SpecialPreview } from './preview'
 import { TouchControls } from './touch'
 import { ArenaScene, champColor } from './scene'
@@ -510,6 +511,57 @@ function Rotate() {
   )
 }
 
+// The patch notes (docs/arena.md, Patch notes): the latest patch open, the
+// older ones folded; each note a hero, a kind chip and the words.
+const KIND_CHIP = { buff: 'chip--success', nerf: 'chip--danger', new: 'chip--gold', change: '' } as const
+
+function PatchNotes() {
+  const { t, i18n } = useTranslation('arena')
+  const block = (p: (typeof PATCHES)[number]) => (
+    <>
+      <ul className="arena__patch-notes">
+        {p.notes.map((note, i) => (
+          <li key={i} className="arena__patch-note">
+            {note.hero === 'all' ? (
+              <span className="arena__patch-all" aria-hidden="true">
+                ★
+              </span>
+            ) : (
+              <img className="arena__patch-hero" src={championIcon(note.hero)} alt={note.hero} />
+            )}
+            <span className={`chip ${KIND_CHIP[note.kind]}`}>{t(`patches.kinds.${note.kind}`)}</span>
+            <span className="arena__patch-text">
+              {note.hero === 'all' && <strong>{t('patches.all')}: </strong>}
+              {t(`patches.${p.version}.notes.${i}` as 'patches.title')}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+  const [latest, ...older] = PATCHES
+  const day = (d: string) => formatDay(d, i18n.language)
+  return (
+    <section className="arena__section" aria-labelledby="arena-patches-title">
+      <h2 id="arena-patches-title" className="arena__section-title">
+        {t('patches.title')}
+      </h2>
+      <p className="arena__patch-head">
+        <strong>{t('patches.patch', { version: latest.version })}</strong> <span>{day(latest.date)}</span>
+      </p>
+      {block(latest)}
+      {older.map((p) => (
+        <details key={p.version} className="arena__patch-old">
+          <summary className="arena__patch-head">
+            <strong>{t('patches.patch', { version: p.version })}</strong> <span>{day(p.date)}</span>
+          </summary>
+          {block(p)}
+        </details>
+      ))}
+    </section>
+  )
+}
+
 // The ready check (docs/arena.md, Rooms and queues): the players found,
 // how many said yes, a clock counting down, Accept and Decline.
 function Found({ found, onAccept, onDecline }: { found: { msg: FoundMsg; at: number; accepted: boolean }; onAccept: () => void; onDecline: () => void }) {
@@ -647,7 +699,7 @@ function Lobby({ lobby, champion, error, onChampion, onQueue, onLeave, onWatch, 
           <>
             <div className="arena__sizes">
               <span className="arena__section-title">{t('lobby.sizeTitle')}</span>
-              <div className="segmented" role="group" aria-label={t('lobby.sizeTitle')}>
+              <div className="segmented segmented--scroll" role="group" aria-label={t('lobby.sizeTitle')}>
                 {[2, 3, 4, ANY_QUEUE].map((s) => (
                   <button key={s} type="button" className="segmented__option" aria-pressed={picked === s} onClick={() => setPicked(s)}>
                     {s === ANY_QUEUE ? t('lobby.sizeAny') : t('lobby.sizeN', { n: n(s) })}
@@ -806,6 +858,8 @@ function Lobby({ lobby, champion, error, onChampion, onQueue, onLeave, onWatch, 
           </div>
         )}
       </section>
+
+      <PatchNotes />
 
       <section className="arena__section" aria-labelledby="arena-rooms-title">
         <h2 id="arena-rooms-title" className="arena__section-title">

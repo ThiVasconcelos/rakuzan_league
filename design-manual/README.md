@@ -241,6 +241,19 @@ standings chips open with their icon, then the label — never one alone.
 | Code game | Remake or unfinished; moved by an admin | neutral | `cross` |
 | Test game | Match read | `success` | `check` |
 | Test game | Code waiting for its game | `accent` | `hourglass` |
+| Patch note | Buff | `success` | — |
+| Patch note | Nerf | `danger` (new, 2026-12-07) | — |
+| Patch note | New hero of the alley | `gold` | — |
+| Patch note | Change (neither buff nor nerf) | neutral | — |
+
+### Patch notes
+
+Gnar Fu's lobby (docs/arena.md, Patch notes): a section titled "Patch
+notes" with each patch as a block — "Patch 1.1" in `--font-title-sm` and
+the day muted beside it; under it one row per note: the hero's round icon
+(28 px; "Todos" a neutral disc for a change to everyone), the kind's chip
+(the table above) and the note in `--font-label`. The latest patch is open;
+the older ones sit in a `<details>` each, closed.
 
 ### Icon
 

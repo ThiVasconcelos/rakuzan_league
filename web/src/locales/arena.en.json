@@ -24,7 +24,7 @@
     "takeBack": "Play from here"
   },
   "lobby": {
-    "champion": "Your icon",
+    "champion": "Your hero of the alley",
     "join": "Join the queue",
     "leave": "Leave the queue",
     "waiting_zero": "Nobody waiting ({{size}} seats).",
@@ -39,7 +39,7 @@
     "stopWatching": "Stop watching",
     "controls": "Controls",
     "training": "Training",
-    "trainingHint": "A room of your own with a test dummy: move, throw, slash, dash. Inside, pick your icon and the dummy's, and let the dummy throw and use its Q. No clock, no Krakens; whoever dies is back in 2 s.",
+    "trainingHint": "A room of your own with a test dummy: move, throw, slash, dash. Inside, pick your hero of the alley and the dummy's, and let the dummy throw and use its Q. No clock, no Krakens; whoever dies is back in 2 s.",
     "train": "Train",
     "trainWhileWaiting": "Train while waiting",
     "stopTraining": "Leave training",
@@ -83,7 +83,7 @@
       },
       "special": {
         "key": "Q",
-        "does": "The champion's special: 2 per match, 5 s between them. Each champion has their own (see 'Your icon')."
+        "does": "The hero's special: 2 per match, 5 s between them. Each hero of the alley has their own (see 'Your hero of the alley')."
       },
       "touch": {
         "key": "Phone",
@@ -165,7 +165,7 @@
   "specials": {
     "Garen": {
       "name": "Spin",
-      "does": "spins for 2 s: kills whoever touches it and deflects boomerangs; no dash while spinning; whoever slashes the spin is thrown back."
+      "does": "spins for 2 s: kills whoever touches it and deflects boomerangs; no dash while spinning; slashes and specials hit him while he spins."
     },
     "Velkoz": {
       "name": "Plasma Fission",
@@ -221,11 +221,43 @@
     "clock": "WUJU TEMPLE"
   },
   "training": {
-    "panel": "Map, dummy and icons",
-    "me": "Your icon",
-    "dummy": "The dummy's icon",
+    "panel": "Map, dummy and heroes",
+    "me": "Your hero of the alley",
+    "dummy": "The dummy's hero",
     "throws": "The dummy throws its boomerang",
     "special": "The dummy uses its Q",
     "map": "Training map"
+  },
+  "patches": {
+    "title": "Patch notes",
+    "kinds": {
+      "buff": "Buff",
+      "nerf": "Nerf",
+      "new": "New hero of the alley",
+      "change": "Change"
+    },
+    "all": "Everyone",
+    "patch": "Patch {{version}}",
+    "1.1": {
+      "notes": [
+        "Spin: now only deflects boomerangs. Slashes and specials hit a spinning Garen. No dash while spinning.",
+        "Shield lasts \u0001 \u0002 (was \u0001 \u0002).",
+        "Stealth lasts 1.\u0001 \u0002 (was \u0001 \u0002).",
+        "The bolt flies 1\u0001 \u0002 (was \u0001 \u0002) and the T's arms \u0001 \u0002 (were \u0001 \u0002).",
+        "The shroom lasts 2\u0001 \u0002 and everyone sees it for its first second. Teemo dies on his own shroom and his own fire.",
+        "The rocket's blast is quicker and the fire lasts \u0001 \u0002. Jinx dies in her own fire.",
+        "Boomerang 15% faster and back with one click. Dash recharges in \u0001 \u0002."
+      ]
+    },
+    "1.0": {
+      "notes": [
+        "Spin: \u0001 \u0002 of blades that kill on touch.",
+        "Plasma Fission: a straight bolt that opens into a T at its end.",
+        "Shield: blocks all damage and her boomerang goes out bigger.",
+        "Shroom: a trap the others cannot see, and she vanishes standing still.",
+        "Rocket: blows on whatever it hits and leaves the ground burning.",
+        "Stealth: gone from the others' sight, shielded."
+      ]
+    }
   }
 }
