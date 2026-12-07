@@ -16,15 +16,11 @@
   },
   "lobby": {
     "champion": "Your icon",
-    "queue": "Queue of {{size}}",
     "join": "Join the queue",
-    "klepto": "Kleptomancy: {{stake}} for {{prize}}",
-    "kleptoHint": "Kleptomancy, like the rune: you stake {{stake}} Krakens on entry. Win and take {{prize}}; lose and lose the {{stake}}. Without it, a win pays {{free}}.",
     "leave": "Leave the queue",
-    "waiting_zero": "Nobody waiting.",
-    "waiting_one": "{{count}} waiting: {{names}}.",
-    "waiting_other": "{{count}} waiting: {{names}}.",
-    "youWait": "You are in the queue. The match starts when it fills.",
+    "waiting_zero": "Nobody waiting ({{size}} seats).",
+    "waiting_one": "{{count}} of {{size}} waiting: {{names}}.",
+    "waiting_other": "{{count}} of {{size}} waiting: {{names}}.",
     "rooms": "Rooms running",
     "noRooms": "No match right now.",
     "room": "Room {{id}}",
@@ -33,12 +29,51 @@
     "watch": "Watch",
     "stopWatching": "Stop watching",
     "controls": "Controls",
-    "controlsList": "WASD or arrows move. The mouse aims. Hold the left button to charge and release to throw: the more charge, the farther it goes and the more bounces it takes. Every wall hit costs momentum; out of it, the boomerang drops to the floor, grey, hurting nobody, until you recall or pick it up. With no boomerang in hand, the same click recalls it (Space and the middle button too). Right click (or F) slashes: with the boomerang in hand it eliminates whoever is close and, for an instant, blocks slashes and boomerangs; without it, just a punch that shoves. Shift dashes (invulnerable for an instant). A dash or a slash mid-charge cancels the throw. Two boomerangs that collide drop to the floor until recalled.",
     "training": "Training",
     "trainingHint": "A room of your own with a test dummy: move, throw, slash, dash. No clock, no Krakens; whoever dies is back in 2 s.",
     "train": "Train",
     "trainWhileWaiting": "Train while waiting",
-    "stopTraining": "Leave training"
+    "stopTraining": "Leave training",
+    "prize": "+{{n}} Krakens",
+    "prizeLine": "per win · queuing is free",
+    "modeTitle": "The way in",
+    "modeFree": "Free",
+    "modeFreeHint": "The win pays {{prize}} Krakens from the house.",
+    "modeKlepto": "Kleptomancy",
+    "modeKleptoHint": "Like the rune: stake {{stake}} Krakens at the door. Win and take {{prize}}; lose and lose the {{stake}}.",
+    "joinKlepto": "Join the queue for {{stake}}",
+    "searching": "Looking for an opponent…",
+    "live": "Live",
+    "keys": {
+      "move": {
+        "key": "W / A / S / D",
+        "does": "Move (arrows too)."
+      },
+      "aim": {
+        "key": "Mouse",
+        "does": "Aim."
+      },
+      "throw": {
+        "key": "Left click",
+        "does": "Hold to charge, release to throw: the more charge, the farther it goes and the more bounces it takes."
+      },
+      "recall": {
+        "key": "Left click / Space / Middle button",
+        "does": "With no boomerang in hand, recalls it."
+      },
+      "slash": {
+        "key": "Right click / F",
+        "does": "With the boomerang in hand, a slash: eliminates whoever is close and blocks slashes and boomerangs for an instant. Without it, a punch that shoves."
+      },
+      "dash": {
+        "key": "Shift",
+        "does": "Dash: invulnerable for an instant. A dash or a slash mid-charge cancels the throw."
+      },
+      "bounce": {
+        "key": "Bounce",
+        "does": "Every wall hit costs momentum; out of it the boomerang drops to the floor, grey and harmless, until recalled or picked up. Two that collide drop."
+      }
+    }
   },
   "match": {
     "left": "{{s}}",

@@ -78,6 +78,10 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   boomerang's colour. Same hitbox (radius 0.4 m), same speed (6 m/s), same
   boomerang (radius 0.3 m, 14 m/s). Specials come in milestone 3,
   power-ups in milestone 4.
+- The lobby (design-manual → Arena, Lobby): the play card with the prize,
+  the way in (free or Kleptomancy) as radio tiles, the join button, the
+  queue's seats; the icon picker; training; rooms running; the controls
+  as key → action rows.
 - Controls: WASD or arrows (8 directions), the mouse aims, left click
   throws — and, with the hand empty, **recalls** (the user, 2026-12-06:
   "o botão de jogar é o mesmo que puxa"); Space or the middle button

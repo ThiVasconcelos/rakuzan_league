@@ -194,6 +194,13 @@ track (`.signin` shares `.segmented`'s rules) holding one item.
   the page the user signed in from comes back on its own (kept in this
   tab's storage for the ten minutes a sign-in may take).
 
+### Key
+
+`.kbd` — a keyboard key or mouse button named in text: `--font-caption`
+on `--color-surface-2`, a control border with a thicker bottom edge (a
+keycap), `--radius-sm`, no wrap. Several in a row are separated by text
+("W A S D" is four, "Shift" one). Used by the arena's controls list.
+
 ### Chip
 
 The state → color (and icon) mapping lives here and only here. Series and
@@ -1623,15 +1630,32 @@ docs/arena.md. Styles: `web/src/arena/arena.css`. Two screens.
 - **Lobby:** a page in the container: the `Arena` caption, the title with
   "Shubba!" in gold `--font-title-sm`, a ghost `sm` back link; the lead
   (free queue, the prize); a `warning` notice when the viewer can only
-  watch (no linked player, or a phone). Sections with accent caps
-  titles: the icon picker (56px round champion squares, the picked one
-  ringed and glowing in the champion's colour, `aria-pressed`); the
-  queue — who waits, a primary "Join the queue" and a ghost
-  "Kleptomancy: 25 for 50" with the rune's icon (Data Dragon perk image)
-  and its one-line explanation, or the leave button while waiting, and
-  the error status line; the rooms running as `.arena__room` cards
-  (name, the players with their icons and a Kleptomancy mark, the clock,
-  a ghost Watch); the controls in a paragraph.
+  watch (a phone), or the register notice (no linked player). Then two
+  columns from `lg` (3:2), one below.
+  - **The play card** (left, first): a glowing card in the neon pink and
+    cyan of the Gnar Fu marquee: "+10 Krakens" in gold display type with
+    "per win · free queue" after it; the **way in** as two radio tiles
+    (`.arena__mode`, the `.bet-side` pattern — the radio fills the tile,
+    picked: accent border and tint, a check mark): "Free" (the win pays
+    10) and "Kleptomancy" with the rune's icon (stake 25, the win pays
+    50, a loss costs the 25); the big primary "Join the queue" (full width
+    on phones); the **queue slots** — one round seat per place in the
+    queue, a champion icon in it when taken, a dashed empty one otherwise,
+    with "N of 2 waiting" beside them. While queued: a pulsing dot and
+    "Looking for an opponent…" (`role="status"`), the slots, a primary
+    "Train while waiting" and a ghost "Leave the queue". The error line
+    under it. Watchers see only the prize and the slots.
+  - **The icon picker** (left): 56px round champion squares, the picked
+    one ringed and glowing in the champion's colour, `aria-pressed`, the
+    picked name beside the title.
+  - **Training** (left, not while queued): one line and a ghost "Train".
+  - **Rooms running** (right): `.arena__room` cards — a `success` "Live"
+    chip, the players with their icons and a Kleptomancy mark, the clock
+    in tabular figures (red "sudden death"), a ghost Watch; "No match
+    right now" when empty.
+  - **Controls** (right): a `dl` of key → action rows, the keys as `.kbd`
+    (Key below): move, aim, throw (hold to charge), recall, slash or
+    punch, dash, and how bounces spend momentum.
 - **Match:** a fixed stage with the pixel canvas (the tavern's shader, a
   Rift palette) under a HUD that takes no pointer events: the clock in a
   pill (red "SUDDEN DEATH" in sudden death), one score tile per player

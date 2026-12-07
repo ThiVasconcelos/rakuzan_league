@@ -1196,6 +1196,20 @@ dialog.ballot:not([open]) {
   font: var(--font-small);
 }
 
+/* Key: a keycap in text (design-manual → Key). */
+.kbd {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-control);
+  border-bottom-width: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: var(--font-caption);
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
 /* Notice */
 
 .notice {

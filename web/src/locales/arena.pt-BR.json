@@ -16,15 +16,11 @@
   },
   "lobby": {
     "champion": "Seu ícone",
-    "queue": "Fila de {{size}}",
     "join": "Entrar na fila",
-    "klepto": "Cleptomancia: {{stake}} por {{prize}}",
-    "kleptoHint": "Cleptomancia, como a runa: você aposta {{stake}} Krakens na entrada. Ganhou, leva {{prize}}; perdeu, perde os {{stake}}. Sem ela, a vitória vale {{free}}.",
     "leave": "Sair da fila",
-    "waiting_zero": "Ninguém esperando.",
-    "waiting_one": "{{count}} esperando: {{names}}.",
-    "waiting_other": "{{count}} esperando: {{names}}.",
-    "youWait": "Você está na fila. A partida começa quando ela encher.",
+    "waiting_zero": "Ninguém esperando ({{size}} lugares).",
+    "waiting_one": "{{count}} de {{size}} esperando: {{names}}.",
+    "waiting_other": "{{count}} de {{size}} esperando: {{names}}.",
     "rooms": "Salas rolando",
     "noRooms": "Nenhuma partida agora.",
     "room": "Sala {{id}}",
@@ -33,12 +29,51 @@
     "watch": "Assistir",
     "stopWatching": "Parar de assistir",
     "controls": "Controles",
-    "controlsList": "WASD ou setas andam. O mouse mira. Segure o clique esquerdo para carregar e solte para arremessar: quanto mais carga, mais longe ele vai e mais ricochetes aguenta. Cada batida na parede gasta impulso; sem impulso ele cai no chão, cinza, sem machucar ninguém, até você puxar ou pegar. Sem o bumerangue na mão, o mesmo clique puxa ele de volta (Espaço e botão do meio também). Clique direito (ou F) corta: com o bumerangue na mão elimina quem estiver perto e, por um instante, bloqueia cortes e bumerangues; sem ele, é só um soco que empurra. Shift dá o dash (invencível por um instante). Dash ou corte no meio da carga cancela o arremesso. Dois bumerangues que se batem caem no chão até alguém puxar.",
     "training": "Treino",
     "trainingHint": "Uma sala só sua com um boneco de teste: ande, arremesse, corte, dê o dash. Sem relógio e sem Krakens; quem morre volta em 2 s.",
     "train": "Treinar",
     "trainWhileWaiting": "Treinar enquanto espera",
-    "stopTraining": "Sair do treino"
+    "stopTraining": "Sair do treino",
+    "prize": "+{{n}} Krakens",
+    "prizeLine": "por vitória · entrar na fila é de graça",
+    "modeTitle": "Como entrar",
+    "modeFree": "De graça",
+    "modeFreeHint": "A vitória vale {{prize}} Krakens da casa.",
+    "modeKlepto": "Cleptomancia",
+    "modeKleptoHint": "Como a runa: aposta {{stake}} Krakens na entrada. Ganhou, leva {{prize}}; perdeu, perde os {{stake}}.",
+    "joinKlepto": "Entrar na fila por {{stake}}",
+    "searching": "Procurando adversário…",
+    "live": "Ao vivo",
+    "keys": {
+      "move": {
+        "key": "W / A / S / D",
+        "does": "Andar (setas também)."
+      },
+      "aim": {
+        "key": "Mouse",
+        "does": "Mirar."
+      },
+      "throw": {
+        "key": "Clique esquerdo",
+        "does": "Segure para carregar e solte para arremessar: quanto mais carga, mais longe e mais ricochetes aguenta."
+      },
+      "recall": {
+        "key": "Clique esquerdo / Espaço / Botão do meio",
+        "does": "Sem o bumerangue na mão, puxa ele de volta."
+      },
+      "slash": {
+        "key": "Clique direito / F",
+        "does": "Com o bumerangue na mão, corta: elimina quem está perto e bloqueia cortes e bumerangues por um instante. Sem ele, um soco que empurra."
+      },
+      "dash": {
+        "key": "Shift",
+        "does": "Dash: invencível por um instante. Dash ou corte no meio da carga cancela o arremesso."
+      },
+      "bounce": {
+        "key": "Ricochete",
+        "does": "Cada batida na parede gasta impulso; sem impulso o bumerangue cai no chão, cinza e inofensivo, até puxar ou pegar. Dois que se batem caem."
+      }
+    }
   },
   "match": {
     "left": "{{s}}",

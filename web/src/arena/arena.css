@@ -69,6 +69,10 @@
   gap: var(--space-3);
 }
 
+.arena__section > .btn {
+  justify-self: start;
+}
+
 .arena__section-title {
   color: var(--color-accent);
   font: var(--font-caption);
@@ -78,6 +82,259 @@
 
 .arena__aside {
   color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+/* Two columns from lg: play, icons and training; rooms and controls. */
+.arena__grid,
+.arena__main,
+.arena__side {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.arena__main,
+.arena__side {
+  align-content: start;
+}
+
+@media (min-width: 1024px) {
+  .arena__grid {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
+
+/* The play card: the marquee's neon, the way in, the big join, the seats. */
+.arena__play {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid color-mix(in srgb, var(--color-neon-cyan) 50%, transparent);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--color-neon-pink) 18%, transparent), transparent 55%),
+    radial-gradient(ellipse at 100% 100%, color-mix(in srgb, var(--color-neon-cyan) 16%, transparent), transparent 55%),
+    var(--color-surface-1);
+  box-shadow: 0 0 var(--space-6) color-mix(in srgb, var(--color-neon-cyan) 25%, transparent);
+}
+
+.arena__play-prize {
+  margin: 0;
+  color: var(--color-text-soft);
+  font: var(--font-title-sm);
+}
+
+.arena__play-prize strong {
+  display: block;
+  color: var(--color-gold);
+  font: var(--font-display-lg);
+  text-shadow: 0 0 var(--space-4) color-mix(in srgb, var(--color-gold) 55%, transparent);
+}
+
+.arena__modes {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.arena__modes legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+}
+
+@media (min-width: 768px) {
+  .arena__modes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .arena__modes legend + .arena__mode {
+    grid-column: 1;
+  }
+}
+
+/* A way in: a radio tile (the bet side's pattern). */
+.arena__mode {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-10) var(--space-3) var(--space-3);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-backdrop);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.arena__mode-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.arena__mode:has(.arena__mode-input:checked) {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) var(--tint-subtle), transparent);
+}
+
+.arena__mode:has(.arena__mode-input:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.arena__mode-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--font-title-sm);
+}
+
+.arena__mode-name img {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+}
+
+.arena__mode-hint {
+  color: var(--color-text-muted);
+  font: var(--font-small);
+}
+
+.arena__mode-mark {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--color-border-control);
+  border-radius: 50%;
+}
+
+.arena__mode:has(.arena__mode-input:checked) .arena__mode-mark {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  box-shadow: inset 0 0 0 3px var(--color-surface-1);
+}
+
+.arena__join {
+  justify-self: stretch;
+  font: var(--font-score);
+  text-transform: uppercase;
+}
+
+@media (min-width: 768px) {
+  .arena__join {
+    justify-self: start;
+    padding-inline: var(--space-8);
+  }
+}
+
+/* The seats of the queue: taken ones show the icon, empty ones a dashed ring. */
+.arena__slots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.arena__seats {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.arena__seat {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--champ, var(--color-border-control));
+  border-radius: 50%;
+  background: var(--color-surface-2);
+  overflow: hidden;
+}
+
+.arena__seat img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.arena__seat--empty {
+  border-style: dashed;
+  background: transparent;
+}
+
+.arena__searching {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text);
+  font: var(--font-title-sm);
+}
+
+.arena__pulse {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-neon-cyan);
+  box-shadow: 0 0 var(--space-2) var(--color-neon-cyan);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arena__pulse {
+    animation: arena-pulse 1s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes arena-pulse {
+  from {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+
+.arena__picked {
+  margin-left: var(--space-2);
+  color: var(--color-text);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* The controls: key → action rows. */
+.arena__keys {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.arena__key {
+  display: grid;
+  gap: var(--space-1);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.arena__key dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.arena__key dd {
+  margin: 0;
+  color: var(--color-text-soft);
   font: var(--font-small);
 }
 
@@ -186,6 +443,10 @@
   color: var(--color-text-muted);
   font: var(--font-small);
   font-variant-numeric: tabular-nums;
+}
+
+.arena__room-left[data-sudden] {
+  color: var(--color-danger);
 }
 
 /* The match: the stage fills the viewport; the canvas scales by pixels. */

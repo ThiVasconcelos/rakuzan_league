@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { DiscordMark } from '../auth/DiscordMark'
 import { rememberSignInPage, SIGN_IN_URL, useMe } from '../auth/useMe'
 import { formatNumber } from '../format'
+import { Icon } from '../components/Icon'
 import { championIcon } from '../players/card'
 import { JOIN_PATH, TAVERN_PATH } from '../routes'
 import { ArenaScene, champColor } from './scene'
@@ -291,15 +292,39 @@ interface LobbyProps {
   onTrain: () => void
 }
 
+const KEYS = ['move', 'aim', 'throw', 'recall', 'slash', 'dash', 'bounce'] as const
+
 function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, onWatch, onTrain }: LobbyProps) {
   const { t, i18n } = useTranslation('arena')
   const n = (value: number) => formatNumber(value, i18n.language)
   const canPlay = !!lobby.me && desktop
   const queue = lobby.queues[0]
+  const size = queue?.size ?? 2
   const waiting = queue?.waiting ?? []
+  const [klepto, setKlepto] = useState(false) // the way in picked on the play card
+  const money = lobby.money
+  const slots = (
+    <div className="arena__slots">
+      <span className="arena__seats" aria-hidden="true">
+        {Array.from({ length: size }, (_, i) => {
+          const seat = waiting[i]
+          return seat ? (
+            <span key={seat.id} className="arena__seat" style={{ '--champ': champColor(seat.champion) } as React.CSSProperties}>
+              <img src={championIcon(seat.champion)} alt="" />
+            </span>
+          ) : (
+            <span key={`empty-${i}`} className="arena__seat arena__seat--empty" />
+          )
+        })}
+      </span>
+      <span className="arena__aside">
+        {t('lobby.waiting', { count: waiting.length, size, names: waiting.map((w) => w.nickname + (w.klepto ? ' ✦' : '')).join(', ') })}
+      </span>
+    </div>
+  )
   return (
     <div className="arena__lobby">
-      <p className="arena__lead">{t('lead', { prize: n(lobby.money.prize) })}</p>
+      <p className="arena__lead">{t('lead', { prize: n(money.prize) })}</p>
       {!lobby.me && (
         <div className="notice notice--warning arena__register" role="group" aria-label={t('gate.registerTitle')}>
           <strong className="notice__title">{t('gate.registerTitle')}</strong>
@@ -311,10 +336,66 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
       )}
       {lobby.me && !desktop && <p className="notice notice--warning">{t('gate.desktop')}</p>}
 
+      <div className="arena__grid">
+      <div className="arena__main">
+      <section className="arena__play" aria-labelledby="arena-play-title">
+        <h2 id="arena-play-title" className="arena__play-prize">
+          <strong>{t('lobby.prize', { n: n(money.prize) })}</strong> {t('lobby.prizeLine')}
+        </h2>
+        {canPlay && !lobby.queued && (
+          <>
+            <fieldset className="arena__modes">
+              <legend className="arena__section-title">{t('lobby.modeTitle')}</legend>
+              <label className="arena__mode">
+                <input className="arena__mode-input" type="radio" name="arena-mode" checked={!klepto} onChange={() => setKlepto(false)} />
+                <span className="arena__mode-name">{t('lobby.modeFree')}</span>
+                <span className="arena__mode-hint">{t('lobby.modeFreeHint', { prize: n(money.prize) })}</span>
+                <span className="arena__mode-mark" aria-hidden="true" />
+              </label>
+              <label className="arena__mode">
+                <input className="arena__mode-input" type="radio" name="arena-mode" checked={klepto} onChange={() => setKlepto(true)} />
+                <span className="arena__mode-name">
+                  <img src={KLEPTO_ICON} alt="" />
+                  {t('lobby.modeKlepto')}
+                </span>
+                <span className="arena__mode-hint">{t('lobby.modeKleptoHint', { stake: n(money.kleptoStake), prize: n(money.kleptoPrize) })}</span>
+                <span className="arena__mode-mark" aria-hidden="true" />
+              </label>
+            </fieldset>
+            <button className="btn btn--primary arena__join" type="button" onClick={() => onQueue(klepto)}>
+              {klepto ? t('lobby.joinKlepto', { stake: n(money.kleptoStake) }) : t('lobby.join')}
+              <Icon name="chevron-right" />
+            </button>
+          </>
+        )}
+        {canPlay && !!lobby.queued && (
+          <p className="arena__searching" role="status">
+            <span className="arena__pulse" aria-hidden="true" />
+            {t('lobby.searching')}
+          </p>
+        )}
+        {slots}
+        {canPlay && !!lobby.queued && (
+          <div className="arena__queue">
+            <button className="btn btn--primary" type="button" onClick={onTrain}>
+              {t('lobby.trainWhileWaiting')}
+            </button>
+            <button className="btn btn--ghost" type="button" onClick={onLeave}>
+              {t('lobby.leave')}
+            </button>
+          </div>
+        )}
+        {error && (
+          <p className="panel-status panel-status--error" role="alert">
+            {t(`errors.${error}`, { stake: n(money.kleptoStake) })}
+          </p>
+        )}
+      </section>
+
       {canPlay && (
         <section className="arena__section" aria-labelledby="arena-icon-title">
           <h2 id="arena-icon-title" className="arena__section-title">
-            {t('lobby.champion')}
+            {t('lobby.champion')} <span className="arena__picked">{champion}</span>
           </h2>
           <div className="arena__icons" role="group" aria-label={t('lobby.champion')}>
             {CHAMPIONS.map((c) => (
@@ -334,45 +415,6 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
         </section>
       )}
 
-      <section className="arena__section" aria-labelledby="arena-queue-title">
-        <h2 id="arena-queue-title" className="arena__section-title">
-          {t('lobby.queue', { size: queue?.size ?? 2 })}
-        </h2>
-        <p className="arena__aside">
-          {t('lobby.waiting', { count: waiting.length, names: waiting.map((w) => w.nickname + (w.klepto ? ' ✦' : '')).join(', ') })}
-        </p>
-        {canPlay &&
-          (lobby.queued ? (
-            <>
-              <p className="arena__aside">{t('lobby.youWait')}</p>
-              <div className="arena__queue">
-                <button className="btn btn--ghost btn--sm" type="button" onClick={onLeave}>
-                  {t('lobby.leave')}
-                </button>
-                <button className="btn btn--primary btn--sm" type="button" onClick={onTrain}>
-                  {t('lobby.trainWhileWaiting')}
-                </button>
-              </div>
-            </>
-          ) : (
-            <div className="arena__queue">
-              <button className="btn btn--primary" type="button" onClick={() => onQueue(false)}>
-                {t('lobby.join')}
-              </button>
-              <button className="btn btn--ghost arena__klepto" type="button" onClick={() => onQueue(true)}>
-                <img src={KLEPTO_ICON} alt="" />
-                {t('lobby.klepto', { stake: n(lobby.money.kleptoStake), prize: n(lobby.money.kleptoPrize) })}
-              </button>
-              <p className="arena__aside">{t('lobby.kleptoHint', { stake: n(lobby.money.kleptoStake), prize: n(lobby.money.kleptoPrize), free: n(lobby.money.prize) })}</p>
-            </div>
-          ))}
-        {error && (
-          <p className="panel-status panel-status--error" role="alert">
-            {t(`errors.${error}`, { stake: n(lobby.money.kleptoStake) })}
-          </p>
-        )}
-      </section>
-
       {canPlay && !lobby.queued && (
         <section className="arena__section" aria-labelledby="arena-train-title">
           <h2 id="arena-train-title" className="arena__section-title">
@@ -384,7 +426,9 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
           </button>
         </section>
       )}
+      </div>
 
+      <aside className="arena__side">
       <section className="arena__section" aria-labelledby="arena-rooms-title">
         <h2 id="arena-rooms-title" className="arena__section-title">
           {t('lobby.rooms')}
@@ -395,6 +439,7 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
           <ul className="arena__rooms">
             {lobby.rooms.map((room) => (
               <li key={room.id} className="arena__room">
+                <span className="chip chip--success">{t('lobby.live')}</span>
                 <span className="arena__room-name">{t('lobby.room', { id: room.id })}</span>
                 <span className="arena__room-players">
                   {room.players.map((p) => (
@@ -405,7 +450,9 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
                     </span>
                   ))}
                 </span>
-                <span className="arena__room-left">{room.phase === 'sudden' ? t('lobby.sudden') : t('lobby.left', { s: room.left })}</span>
+                <span className="arena__room-left" data-sudden={room.phase === 'sudden' || undefined}>
+                  {room.phase === 'sudden' ? t('lobby.sudden') : t('lobby.left', { s: room.left })}
+                </span>
                 <button className="btn btn--ghost btn--sm" type="button" onClick={() => onWatch(room.id)}>
                   {t('lobby.watch')}
                 </button>
@@ -419,8 +466,26 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
         <h2 id="arena-controls-title" className="arena__section-title">
           {t('lobby.controls')}
         </h2>
-        <p className="arena__aside">{t('lobby.controlsList')}</p>
+        <dl className="arena__keys">
+          {KEYS.map((k) => (
+            <div key={k} className="arena__key">
+              <dt>
+                {t(`lobby.keys.${k}.key`)
+                  .split(' / ')
+                  .map((key, i) => (
+                    <span key={key}>
+                      {i > 0 && ' / '}
+                      <kbd className="kbd">{key}</kbd>
+                    </span>
+                  ))}
+              </dt>
+              <dd>{t(`lobby.keys.${k}.does`)}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
+      </aside>
+      </div>
     </div>
   )
 }
