@@ -285,13 +285,14 @@ opens it, `leave` closes it; the `start` and `end` messages carry
      a pillar or an enemy within 0.8 m sets it off: everyone but Jinx
      within 1.5 m dies (a dash saves).
    - **Kai'Sa — Stealth** (the user, 2026-12-07: "fica invisível e ganha
-     proteção contra dano por 3 s"): 3 s unseen by the other players (the
+     proteção contra dano", then "1,5 s, 3 s tá muito"): 1.5 s unseen by
+     the other players (the
      state still carries her; the client hides her from the others and
      draws her at 35% to herself — a watcher sees everyone) and
      shielded. No dash reset. Walking is all she may do unseen: charging
      or throwing, dashing, slashing or pulling ends the stealth (the user:
      "carregar boomerang ou dar dash cancela a invisibilidade, cortar
-     também, em si ela só pode andar"); the shield runs its 3 s
+     também, em si ela só pode andar"); the shield runs its 1.5 s
      regardless.
    Also from this round: **two slashes that meet throw both back 1.2 m**
    ("igual quando é os 2 cortando"). Events: `special`, `bolt`,

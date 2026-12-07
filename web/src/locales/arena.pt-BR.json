@@ -169,7 +169,7 @@
     },
     "Kaisa": {
       "name": "Invisibilidade",
-      "does": "some da vista dos outros por 3 s (você se vê meio transparente) e nenhum dano entra; só dá para andar: arremessar, cortar, puxar ou dar dash te revela, o escudo fica."
+      "does": "some da vista dos outros por 1,5 s (você se vê meio transparente) e nenhum dano entra; só dá para andar: arremessar, cortar, puxar ou dar dash te revela, o escudo fica."
     }
   }
 }

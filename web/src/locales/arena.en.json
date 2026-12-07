@@ -169,7 +169,7 @@
     },
     "Kaisa": {
       "name": "Stealth",
-      "does": "vanishes from the others for 3 s (you see yourself faded) and no damage lands; walking only: throwing, slashing, pulling or dashing reveals you, the shield stays."
+      "does": "vanishes from the others for 1.5 s (you see yourself faded) and no damage lands; walking only: throwing, slashing, pulling or dashing reveals you, the shield stays."
     }
   }
 }

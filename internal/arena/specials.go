@@ -23,7 +23,8 @@ const (
 	RocketSpeed = 12.0 // Jinx
 	RocketLife  = 2.5  // seconds before it blows on its own
 	RocketBlast = 1.5  // metres
-	ShieldTime  = 3.0  // Sivir, Kai'Sa: seconds no damage lands (the user, 2026-12-07)
+	ShieldTime  = 3.0  // Sivir: seconds no damage lands (the user, 2026-12-07)
+	StealthTime = 1.5  // Kai'Sa: seconds unseen and shielded ("3 s tá muito")
 	BigBoom     = 1.6  // × BoomRadius for Sivir's shielded throws
 	BlockShove  = 1.2  // metres two slashes that meet throw each other back
 )
@@ -107,7 +108,7 @@ func (s *Sim) useSpecial(p *Player) {
 			VX: dx * RocketSpeed, VY: dy * RocketSpeed, life: RocketLife})
 	case ChampKaisa:
 		// Gone from the others' sight, and shielded, for a while.
-		p.shield, p.stealth = ShieldTime, ShieldTime
+		p.shield, p.stealth = StealthTime, StealthTime
 	default:
 		return // no special: nothing spent
 	}
