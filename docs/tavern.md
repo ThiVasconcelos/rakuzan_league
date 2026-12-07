@@ -233,15 +233,15 @@ rules live in `bets.SlotRules`; every value is adjustable.
   amounts. What MAX buys is the pairs:
   - **1 coin (5):** only three of a kind pays; a pair is a near miss —
     except **two golden Kai'Sa, a third of three** (`PairThirdPercent`:
-    16) and **two Rengar, one free spin**. Two Vel'Koz pay nothing here
+    11) and **two Rengar, one free spin**. Two Vel'Koz pay nothing here
     ("no 1x melhor não deixar tirar prêmio com 2 Vel'Koz, só com 3").
   - **MAX (15):** an edge and a high risk (the user: "uma vantagem e um
     risco alto"): every three of a kind pays or takes **×2** (`MaxTimes`:
-    Gragas 200, golden Kai'Sa 100, Teemo or plain Kai'Sa 20, Sivir −140,
+    Gragas 200, golden Kai'Sa 70, Teemo or plain Kai'Sa 20, Sivir −140,
     Garen 20%, golden Garen 40%). Three Vel'Koz take the queued jackpot as always; **two
     Vel'Koz pay 5% of this week's pot, at least 200 and at most 500**
     (`PairVelkozPercent/Min/Max`); a good pair pays **half of MAX's three**
-    (`PairShare` 50: two Gragas 100, two golden Kai'Sa 50, two Teemo or
+    (`PairShare` 50: two Gragas 100, two golden Kai'Sa 35, two Teemo or
     plain Kai'Sa 10), a bad pair takes **twice the base penalty**
     (`PairPenaltyTimes` 2: two Sivir −140, two Garen 20%, two golden
     Garen 40%); two Rengar one free spin, two balls nothing.
@@ -257,7 +257,7 @@ rules live in `bets.SlotRules`; every value is adjustable.
   |---|---|---|
   | Vel'Koz, money face | the **progressive jackpot** | 0.2% |
   | Gragas | 100 per coin | 2% |
-  | golden Kai'Sa | **50 per coin** (25 until the buff of 2026-12-07) | 10% |
+  | golden Kai'Sa | **35 per coin** (25 until 2026-12-07; 50 for an hour that day, which paid ~141% of a spin's cost on average) | 10% |
   | basketball | the spin back (what it cost: nothing on a free spin) | 18% |
   | Rengar | **3 free spins** (`BonusSpins`), played next, at the same coins; they can retrigger | 2% |
   | Teemo or plain Kai'Sa | 10 per coin (`Small`; they **pay** since 2026-12-07: "pagar ao invés de punir") | 4% (2% each) |
