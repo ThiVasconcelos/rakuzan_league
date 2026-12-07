@@ -9,7 +9,7 @@ import { championIcon } from '../players/card'
 import { JOIN_PATH, TAVERN_PATH } from '../routes'
 import { useTavernSeat } from '../tavern/access'
 import { type FastLane, openFastLane } from './rtc'
-import { ANY_QUEUE, type FoundMsg } from './socket'
+import { ANY_QUEUE, type DummyOpts, type FoundMsg } from './socket'
 import { SpecialPreview } from './preview'
 import { TouchControls } from './touch'
 import { ArenaScene, champColor } from './scene'
@@ -332,6 +332,14 @@ function Arena() {
           </button>
         </div>
       )}
+      {start.training && !start.watching && (
+        <TrainingPanel
+          dummy={start.dummy ?? { throws: false, special: false, champion: 'Teemo' }}
+          champion={champion}
+          onDummy={(d) => send(ws.current, { type: 'dummy', dummy: d })}
+          onChampion={pickChampion}
+        />
+      )}
       {(start.watching || start.training || start.open) && (
         <button className="btn btn--ghost btn--sm arena__stop" type="button" onClick={backToLobby}>
           {start.watching ? t('lobby.stopWatching') : start.open ? t('temple.leave') : t('lobby.stopTraining')}
@@ -357,6 +365,47 @@ interface LobbyProps {
 
 const KEYS = ['move', 'aim', 'throw', 'recall', 'slash', 'dash', 'special', 'bounce', 'touch'] as const
 const TEMPLE_SEATS = 10 // arena.OpenRoomSize
+
+// Training's panel (the user, 2026-12-07: "ativar ou desativar o boneco
+// soltar ult e boomerang", "escolher qual personagem, tanto quem tá
+// treinando quanto o boneco"): the trainee's icon, the dummy's icon, and
+// whether the dummy throws and uses its Q.
+function TrainingPanel({ dummy, champion, onDummy, onChampion }: { dummy: DummyOpts; champion: string; onDummy: (d: DummyOpts) => void; onChampion: (c: string) => void }) {
+  const { t } = useTranslation('arena')
+  const [open, setOpen] = useState(false)
+  const picker = (value: string, onPick: (c: string) => void, label: string) => (
+    <div className="arena__icons arena__icons--small" role="group" aria-label={label}>
+      {CHAMPIONS.map((c) => (
+        <button key={c} type="button" className="arena__icon" aria-pressed={value === c} style={{ '--champ': champColor(c) } as React.CSSProperties} onClick={() => onPick(c)} aria-label={c}>
+          <img src={championIcon(c)} alt="" loading="lazy" />
+        </button>
+      ))}
+    </div>
+  )
+  return (
+    <div className="arena__training-panel">
+      <button className="btn btn--ghost btn--sm" type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        {t('training.panel')}
+      </button>
+      {open && (
+        <div className="arena__training-body">
+          <p className="arena__training-label">{t('training.me')}</p>
+          {picker(champion, onChampion, t('training.me'))}
+          <p className="arena__training-label">{t('training.dummy')}</p>
+          {picker(dummy.champion, (c) => onDummy({ ...dummy, champion: c }), t('training.dummy'))}
+          <label className="arena__training-check">
+            <input type="checkbox" checked={dummy.throws} onChange={(e) => onDummy({ ...dummy, throws: e.target.checked })} />
+            {t('training.throws')}
+          </label>
+          <label className="arena__training-check">
+            <input type="checkbox" checked={dummy.special} onChange={(e) => onDummy({ ...dummy, special: e.target.checked })} />
+            {t('training.special')}
+          </label>
+        </div>
+      )}
+    </div>
+  )
+}
 
 // A button at the top of the stage that puts the match full screen (and
 // tries to lock the phone sideways); hidden where the browser has no

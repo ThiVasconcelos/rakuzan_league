@@ -459,6 +459,16 @@
   opacity: 0;
 }
 
+.arena__preview-victim--garen,
+.arena__preview-victim--velkoz {
+  transform: rotate(80deg);
+  opacity: 0.2;
+}
+
+.arena__preview-icon-spin {
+  transform: rotate(360deg);
+}
+
 .arena__preview-blast {
   transform: scale(5);
   opacity: 0;
@@ -487,7 +497,19 @@
   }
 
   .arena__preview-boom--deflect {
-    animation: arena-pv-deflect 2s ease-in-out infinite;
+    animation: arena-pv-deflect 2.8s ease-in-out infinite;
+  }
+
+  .arena__preview-icon-spin {
+    animation: arena-pv-spin 0.6s linear infinite;
+  }
+
+  .arena__preview-victim--garen {
+    animation: arena-pv-victim-garen 2.8s ease-in-out infinite;
+  }
+
+  .arena__preview-victim--velkoz {
+    animation: arena-pv-victim-velkoz 2.4s ease-in-out infinite;
   }
 
   .arena__preview-boom--big {
@@ -550,16 +572,63 @@
 }
 
 @keyframes arena-pv-deflect {
-  0% {
+  0%,
+  10% {
     transform: translateX(0);
   }
 
-  45% {
+  40% {
     transform: translateX(44px);
   }
 
+  75%,
   100% {
     transform: translateX(-30px);
+  }
+}
+
+/* A victim walks into Garen's ring from the right and keels over. */
+@keyframes arena-pv-victim-garen {
+  0%,
+  30% {
+    transform: translateX(0) rotate(0deg);
+    opacity: 1;
+  }
+
+  55% {
+    transform: translateX(-40px) rotate(0deg);
+    opacity: 1;
+  }
+
+  70% {
+    transform: translateX(-40px) rotate(80deg);
+    opacity: 1;
+  }
+
+  85%,
+  100% {
+    transform: translateX(-40px) rotate(80deg);
+    opacity: 0;
+  }
+}
+
+/* A victim beside Vel'Koz's line keels over when the T opens. */
+@keyframes arena-pv-victim-velkoz {
+  0%,
+  48% {
+    transform: rotate(0deg);
+    opacity: 1;
+  }
+
+  60% {
+    transform: rotate(80deg);
+    opacity: 1;
+  }
+
+  85%,
+  100% {
+    transform: rotate(80deg);
+    opacity: 0;
   }
 }
 
@@ -1112,6 +1181,47 @@
   bottom: var(--space-4);
   left: var(--gutter);
   background: var(--color-nav-bg);
+}
+
+/* Training's panel: a toggle above the stop button that opens the icon
+   pickers and the dummy's switches. */
+.arena__training-panel {
+  position: absolute;
+  bottom: calc(var(--space-4) + 44px);
+  left: var(--gutter);
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.arena__training-body {
+  display: grid;
+  gap: var(--space-2);
+  width: min(360px, calc(100vw - 2 * var(--gutter)));
+  padding: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-text) var(--tint-subtle), transparent);
+  border-radius: var(--radius-md);
+  background: var(--color-nav-bg);
+}
+
+.arena__training-label {
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--font-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.arena__icons--small .arena__icon {
+  width: 40px;
+  height: 40px;
+}
+
+.arena__training-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--font-label);
 }
 
 /* On a phone the HUD keeps the clock, the scores and the two bars; the

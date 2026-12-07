@@ -39,7 +39,7 @@
     "stopWatching": "Parar de assistir",
     "controls": "Controles",
     "training": "Treino",
-    "trainingHint": "Uma sala só sua com um boneco de teste: ande, arremesse, corte, dê o dash. Sem relógio e sem Krakens; quem morre volta em 2 s.",
+    "trainingHint": "Uma sala só sua com um boneco de teste: ande, arremesse, corte, dê o dash. Dentro, escolha seu ícone e o do boneco, e ligue o boneco arremessar e usar o Q. Sem relógio e sem Krakens; quem morre volta em 2 s.",
     "train": "Treinar",
     "trainWhileWaiting": "Treinar enquanto espera",
     "stopTraining": "Sair do treino",
@@ -213,5 +213,12 @@
     "seats": "{{n}} de {{max}} no templo",
     "leave": "Sair do templo",
     "clock": "TEMPLO WUJU"
+  },
+  "training": {
+    "panel": "Boneco e ícones",
+    "me": "Seu ícone",
+    "dummy": "Ícone do boneco",
+    "throws": "O boneco arremessa o bumerangue",
+    "special": "O boneco usa o Q"
   }
 }

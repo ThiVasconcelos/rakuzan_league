@@ -13,8 +13,9 @@ type Room struct {
 	hub      *Hub
 	players  []*Client
 	started  time.Time
-	training bool // one player and the dummy; no money, no end
-	open     bool // the temple: anyone in and out, no money, no end
+	training bool   // one player and the dummy; no money, no end
+	dummy    string // the dummy's champion in training (its icon)
+	open     bool   // the temple: anyone in and out, no money, no end
 	stopped  chan struct{}
 
 	mu       sync.Mutex
@@ -46,7 +47,43 @@ func newTraining(h *Hub, id int, player *Client) *Room {
 	r.sim.SetChampion(player.ID, player.Champion)
 	r.sim.Training = true
 	r.training = true
+	r.dummy = "Teemo"
+	r.sim.Dummy.Champion = r.dummy
+	r.sim.SetChampion(DummyID, r.dummy)
 	return r
+}
+
+// setDummy is the trainee's choice of what the dummy does and plays
+// (the user, 2026-12-07). A new champion means a new start for the
+// client, whose puppets are built once.
+func (r *Room) setDummy(o DummyOpts) {
+	r.mu.Lock()
+	changed := o.Champion != "" && o.Champion != r.dummy
+	if changed {
+		r.dummy = o.Champion
+		r.sim.SetChampion(DummyID, o.Champion)
+	}
+	o.Champion = r.dummy
+	r.sim.Dummy = o
+	r.mu.Unlock()
+	if changed {
+		r.restart()
+	}
+}
+
+// setChampion is the trainee's own change of icon mid-training.
+func (r *Room) setChampion(c *Client) {
+	r.mu.Lock()
+	r.sim.SetChampion(c.ID, c.Champion)
+	r.mu.Unlock()
+	r.restart()
+}
+
+// restart sends everyone the start again: the roster's icons changed.
+func (r *Room) restart() {
+	for _, c := range r.members() {
+		c.Send(r.startMsg(r.isWatcher(c)))
+	}
 }
 
 // newOpen is the temple (docs/arena.md, The Wuju Temple): a room with
@@ -141,15 +178,22 @@ func (r *Room) seats() []Seat {
 		out = append(out, p.Seat)
 	}
 	if r.training {
-		out = append(out, Seat{ID: DummyID, Champion: "Teemo"}) // the dummy: the client names it
+		out = append(out, Seat{ID: DummyID, Champion: r.dummy}) // the dummy: the client names it
 	}
 	return out
 }
 
 func (r *Room) startMsg(watching bool) StartMsg {
 	m := r.sim.Map
-	return StartMsg{Type: "start", Room: r.id, Players: r.seats(), Watching: watching, Training: r.training, Open: r.open,
+	msg := StartMsg{Type: "start", Room: r.id, Players: r.seats(), Watching: watching, Training: r.training, Open: r.open,
 		Map: m.Name, Width: m.Width, Height: m.Height, Pillars: m.Pillars, Holes: m.Holes, Bridges: m.Bridges()}
+	if r.training {
+		r.mu.Lock()
+		d := r.sim.Dummy
+		r.mu.Unlock()
+		msg.Dummy = &d
+	}
+	return msg
 }
 
 // info is the lobby's view (called under the hub's lock; the sim's clock

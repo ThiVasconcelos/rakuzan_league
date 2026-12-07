@@ -876,3 +876,32 @@ func TestTeemoStill(t *testing.T) {
 		t.Errorf("only Teemo hides by standing still")
 	}
 }
+
+// TestDummyFights: the dummy strolls and aims by default; told to, it
+// throws at the player in reach and uses its champion's special.
+func TestDummyFights(t *testing.T) {
+	s := New([]int64{1, DummyID})
+	s.Training = true
+	s.SetChampion(DummyID, ChampGaren)
+	a, d := s.Players[0], s.Players[1]
+	a.X, a.Y, d.X, d.Y = -2, 0, 2, 0
+	for i := 0; i < 90; i++ {
+		s.SetInput(DummyID, s.DummyInput())
+		s.Step()
+	}
+	if len(s.Boomerangs) != 0 || d.spin > 0 {
+		t.Fatalf("a quiet dummy threw or spun: boomerangs %d, spin %.2f", len(s.Boomerangs), d.spin)
+	}
+	s.Dummy = DummyOpts{Throws: true, Special: true, Champion: ChampGaren}
+	threw, spun := false, false
+	for i := 0; i < 150; i++ {
+		a.X, a.Y = -2, 0 // the player stays put in reach
+		s.SetInput(DummyID, s.DummyInput())
+		s.Step()
+		threw = threw || len(s.Boomerangs) > 0 || !d.Holding
+		spun = spun || d.spin > 0
+	}
+	if !threw || !spun {
+		t.Errorf("the fighting dummy: threw %v, spun %v", threw, spun)
+	}
+}

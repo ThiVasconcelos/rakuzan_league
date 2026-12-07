@@ -285,12 +285,31 @@ type Sim struct {
 	// Training (docs/arena.md, Training): no clock, no end; whoever dies
 	// comes back at their spawn after RespawnTime.
 	Training bool
-	Respawn  float64           // the wait before a dead player is back; 0 is RespawnTime
-	respawn  map[int64]float64 // seconds until a dead player is back
+	Respawn  float64 // the wait before a dead player is back; 0 is RespawnTime
+	// Dummy is what the training dummy does besides strolling (the user,
+	// 2026-12-07: "opção de ativar ou desativar o boneco soltar ult e
+	// boomerang"): throws at the player, uses its champion's special.
+	Dummy       DummyOpts
+	dummyThrew  float64           // the sim's time of its last throw
+	dummySpecal float64           // and of its last special
+	respawn     map[int64]float64 // seconds until a dead player is back
 }
 
 // DummyID is the training dummy's player id: no account behind it.
 const DummyID int64 = -1
+
+// DummyOpts is the dummy's behaviour in training, set by the trainee.
+type DummyOpts struct {
+	Throws   bool   `json:"throws"`   // throws its boomerang at the player every DummyThrowEvery
+	Special  bool   `json:"special"`  // uses its champion's special every DummySpecialEvery
+	Champion string `json:"champion"` // the champion it plays (its icon and special)
+}
+
+const (
+	DummyThrowEvery   = 2.5 // seconds between the dummy's throws
+	DummySpecialEvery = 5.0 // seconds between its specials
+	DummyReach        = 9.0 // metres: it throws within this
+)
 
 // RespawnTime is how long a dead player waits in training; in the temple
 // a little longer (the user, 2026-12-07: "morrer revive depois de N
@@ -468,10 +487,28 @@ func (s *Sim) DummyInput() Input {
 		dx, dy = 0, 0
 	}
 	in := Input{MoveX: dx, MoveY: dy}
+	var dist float64
 	for _, p := range s.Players {
 		if p.ID != DummyID && p.Alive {
 			in.AimX, in.AimY = p.X-d.X, p.Y-d.Y
+			dist = math.Hypot(in.AimX, in.AimY)
 		}
+	}
+	// Throws: a tap at the player when in reach, every so often; pulls
+	// the boomerang back meanwhile. Specials: on its own clock.
+	if s.Dummy.Throws {
+		if d.Holding {
+			if dist > 0 && dist <= DummyReach && s.Time-s.dummyThrew >= DummyThrowEvery {
+				in.Throw = true
+				s.dummyThrew = s.Time
+			}
+		} else {
+			in.Recall = true
+		}
+	}
+	if s.Dummy.Special && dist > 0 && s.Time-s.dummySpecal >= DummySpecialEvery {
+		in.Special = true
+		s.dummySpecal = s.Time
 	}
 	return in
 }

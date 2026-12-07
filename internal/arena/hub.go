@@ -293,8 +293,19 @@ func (h *Hub) Handle(c *Client, m ClientMsg) {
 	case "hello":
 		h.mu.Lock()
 		c.Champion = m.Champion
+		room := c.room
 		h.mu.Unlock()
+		if room != nil && room.training { // a new icon mid-training (the user, 2026-12-07)
+			room.setChampion(c)
+		}
 		h.broadcastLobby()
+	case "dummy":
+		h.mu.Lock()
+		room := c.room
+		h.mu.Unlock()
+		if room != nil && room.training && m.Dummy != nil {
+			room.setDummy(*m.Dummy)
+		}
 	case "queue":
 		if err := h.Queue(c, m.Size, m.Klepto, m.Rengar); err != nil {
 			c.Send(ErrorMsg{Type: "error", Code: codeOf(err)})

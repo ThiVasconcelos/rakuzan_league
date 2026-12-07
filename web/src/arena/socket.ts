@@ -22,6 +22,13 @@ export interface RoomInfo {
 }
 
 // Who sits in a room now (the temple's comings and goings).
+// The training dummy's behaviour (docs/arena.md, Training).
+export interface DummyOpts {
+  throws: boolean
+  special: boolean
+  champion: string
+}
+
 export interface SeatsMsg {
   type: 'seats'
   room: number
@@ -85,6 +92,7 @@ export interface StartMsg {
   watching: boolean
   training: boolean // one player and the dummy; no clock, no prize
   open?: boolean // the temple: no clock, no prize, the dead come back
+  dummy?: DummyOpts // training: what the dummy does now
   map: string // the map's name (docs/arena.md, The maps)
   width: number
   height: number
@@ -211,6 +219,7 @@ export type ClientMsg =
   | { type: 'leave' } // also the no to a match found
   | { type: 'accept' }
   | { type: 'train' }
+  | { type: 'dummy'; dummy: DummyOpts } // training: the dummy's behaviour and champion
   | { type: 'open' } // into the Wuju Temple
   | { type: 'watch'; room: number }
   | { type: 'rtc'; sdp?: string } // the fast lane: asked for, then the answer (rtc.ts)

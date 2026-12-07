@@ -108,9 +108,17 @@ is never money (docs/tavern.md, the rules there apply).
 
 A room for one (the user, 2026-12-06: "um modo treino, pra testar as
 coisas enquanto espera na fila"; "só com o player e um boneco de teste"):
-the player and a **dummy** (`DummyID` −1, Teemo's icon, named by the
-client) that strolls a loop around the pillars, aims at the player and
-never attacks. No clock, no stake, no prize; whoever dies — the dummy or
+the player and a **dummy** (`DummyID` −1, Teemo's icon by default, named
+by the client) that strolls a loop around the pillars and aims at the
+player. **The dummy fights when told to** (the user, 2026-12-07; the
+panel "Boneco e ícones" on the stage, message `dummy` `{throws, special,
+champion}`, echoed as `dummy` on `start`): with `throws` it taps a throw
+at the player within 9 m every 2.5 s (`DummyThrowEvery`, `DummyReach`)
+and pulls its boomerang back meanwhile; with `special` it uses its
+champion's Q every 5 s (`DummySpecialEvery`). The trainee picks **the
+dummy's champion** there and **their own** (`hello` with the new
+champion mid-training applies it); either change re-sends `start`, so
+the puppets are rebuilt with the new icons. No clock, no stake, no prize; whoever dies — the dummy or
 the player — is back at their spawn 2 s later (`RespawnTime`), holding.
 Nobody can watch a training room and it is not listed in the lobby, but
 it counts toward `ARENA_ROOMS`. The player may **queue from training**
@@ -291,6 +299,7 @@ unlimited as in training; the dead are back at a spawn after
   | `leave` | leave the queue, stop watching, close the training room, or say no to a match found |
   | `accept` | yes to the match found |
   | `train` | open a training room (Training above) |
+  | `dummy` | `{dummy: {throws, special, champion}}` — what the training dummy does (Training above) |
   | `open` | into the Wuju Temple (above) |
   | `watch` | `{room}` — spectate |
   | `input` | `{seq, move: [x, y], aim: [x, y], throw, charge, recall, dash, slash, special}` — held keys as -1/0/1, buttons as presses, `charge` the throw button held, sent at most 30×/s; over the data channel when open |

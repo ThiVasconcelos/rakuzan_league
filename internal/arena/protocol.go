@@ -7,8 +7,9 @@ import "github.com/ThiVasconcelos/rakuzan_league/internal/bets"
 
 // ClientMsg is anything a client sends.
 type ClientMsg struct {
-	Type     string     `json:"type"` // hello, queue, accept, leave, watch, input, train, open, rtc
+	Type     string     `json:"type"` // hello, queue, accept, leave, watch, input, train, open, dummy, rtc
 	Champion string     `json:"champion,omitempty"`
+	Dummy    *DummyOpts `json:"dummy,omitempty"` // dummy: what the training dummy does
 	Size     int        `json:"size,omitempty"`
 	Klepto   bool       `json:"klepto,omitempty"` // queue with Kleptomancy: a stake for a bigger prize
 	Rengar   bool       `json:"rengar,omitempty"` // queue with Rengar's passive: a stake for a bounty per kill
@@ -103,18 +104,19 @@ type Money struct {
 
 // StartMsg opens a match for its players and watchers.
 type StartMsg struct {
-	Type     string   `json:"type"`
-	Room     int      `json:"room"`
-	Players  []Seat   `json:"players"`
-	Watching bool     `json:"watching"`
-	Training bool     `json:"training"`       // one player and the dummy; no clock, no prize
-	Open     bool     `json:"open,omitempty"` // the temple: no clock, no prize, the dead come back
-	Map      string   `json:"map"`            // the map's name (docs/arena.md, The maps)
-	Width    float64  `json:"width"`
-	Height   float64  `json:"height"`
-	Pillars  []Pillar `json:"pillars"`
-	Holes    []Pillar `json:"holes"`
-	Bridges  []Pillar `json:"bridges,omitempty"` // planks drawn over the river's gaps
+	Type     string     `json:"type"`
+	Room     int        `json:"room"`
+	Players  []Seat     `json:"players"`
+	Watching bool       `json:"watching"`
+	Training bool       `json:"training"`        // one player and the dummy; no clock, no prize
+	Open     bool       `json:"open,omitempty"`  // the temple: no clock, no prize, the dead come back
+	Dummy    *DummyOpts `json:"dummy,omitempty"` // training: what the dummy does now
+	Map      string     `json:"map"`             // the map's name (docs/arena.md, The maps)
+	Width    float64    `json:"width"`
+	Height   float64    `json:"height"`
+	Pillars  []Pillar   `json:"pillars"`
+	Holes    []Pillar   `json:"holes"`
+	Bridges  []Pillar   `json:"bridges,omitempty"` // planks drawn over the river's gaps
 }
 
 // PlayerState is a player this tick.

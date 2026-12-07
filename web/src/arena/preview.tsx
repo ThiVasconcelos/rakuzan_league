@@ -1,3 +1,5 @@
+import { useId } from 'react'
+import { championIcon } from '../players/card'
 import { champColor } from './scene'
 
 // A little animation of the champion's special beside its description in
@@ -9,9 +11,9 @@ import { champColor } from './scene'
 const W = 160
 const H = 80
 
-function Puppet({ x, y, color, className }: { x: number; y: number; color: string; className?: string }) {
+function Puppet({ x, y, color, className, style }: { x: number; y: number; color: string; className?: string; style?: React.CSSProperties }) {
   return (
-    <g className={className} transform={`translate(${x} ${y})`}>
+    <g className={className} style={style} transform={`translate(${x} ${y})`}>
       <circle r="9" fill={color} />
       <rect x="-8" y="8" width="5" height="4" rx="1" fill={color} />
       <rect x="3" y="8" width="5" height="4" rx="1" fill={color} />
@@ -19,35 +21,73 @@ function Puppet({ x, y, color, className }: { x: number; y: number; color: strin
   )
 }
 
+// The caster: the champion's icon as the head (clipped round, rimmed in
+// the champion's colour) on the same two feet.
+function Hero({ x, y, champion, clip, spin }: { x: number; y: number; champion: string; clip: string; spin?: boolean }) {
+  const color = champColor(champion)
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <rect x="-8" y="8" width="5" height="4" rx="1" fill={color} />
+      <rect x="3" y="8" width="5" height="4" rx="1" fill={color} />
+      <g className={spin ? 'arena__preview-icon-spin' : undefined} style={{ transformOrigin: '0px 0px' }}>
+        <circle r="12" fill={color} />
+        <image href={championIcon(champion)} x="-11" y="-11" width="22" height="22" clipPath={`url(#${clip})`} />
+      </g>
+    </g>
+  )
+}
+
+// A victim: a grey puppet that keels over and fades when the special
+// lands (the keyframes are timed by the scene's class).
+function Victim({ x, y, className }: { x: number; y: number; className: string }) {
+  return <Puppet x={x} y={y} color="#9aa0a6" className={className} style={{ transformOrigin: `${x}px ${y + 12}px` }} />
+}
+
 export function SpecialPreview({ champion }: { champion: string }) {
   const color = champColor(champion)
   const view = `0 0 ${W} ${H}`
+  const clip = useId()
+  const defs = (
+    <defs>
+      <clipPath id={clip}>
+        <circle r="11" />
+      </clipPath>
+    </defs>
+  )
   switch (champion) {
     case 'Garen':
-      // The spin: a blade ring whirling around him; a boomerang meets it and bounces off.
+      // The spin: his icon whirls with a blade ring around it; a
+      // boomerang meets the ring and bounces back; a passer-by touches it
+      // and drops (the user, 2026-12-07: "o ícone girando e rebatendo
+      // boomerang e batendo em alguém e matando").
       return (
         <svg className="arena__preview" viewBox={view} aria-hidden="true">
-          <Puppet x={80} y={40} color={color} />
+          {defs}
+          <Victim x={140} y={40} className="arena__preview-victim arena__preview-victim--garen" />
+          <Hero x={80} y={40} champion={champion} clip={clip} spin />
           <g className="arena__preview-spin" style={{ transformOrigin: '80px 40px' }}>
-            <path d="M80 18 L86 30 L80 28 L74 30 Z" fill="#dfe6ff" />
-            <path d="M102 40 L90 46 L92 40 L90 34 Z" fill="#dfe6ff" />
-            <path d="M80 62 L74 50 L80 52 L86 50 Z" fill="#dfe6ff" />
-            <path d="M58 40 L70 34 L68 40 L70 46 Z" fill="#dfe6ff" />
+            <path d="M80 14 L86 28 L80 26 L74 28 Z" fill="#dfe6ff" />
+            <path d="M106 40 L92 46 L94 40 L92 34 Z" fill="#dfe6ff" />
+            <path d="M80 66 L74 52 L80 54 L86 52 Z" fill="#dfe6ff" />
+            <path d="M54 40 L68 34 L66 40 L68 46 Z" fill="#dfe6ff" />
           </g>
-          <circle className="arena__preview-boom arena__preview-boom--deflect" cx="20" cy="40" r="4" fill="#ffd27a" />
+          <circle className="arena__preview-boom arena__preview-boom--deflect" cx="16" cy="40" r="4" fill="#ffd27a" />
         </svg>
       )
     case 'Velkoz':
-      // The bolt flies out and splits into a T.
+      // The bolt flies out, splits into a T, and the T's arm takes someone
+      // standing beside the line.
       return (
         <svg className="arena__preview" viewBox={view} aria-hidden="true">
-          <Puppet x={24} y={40} color={color} />
+          {defs}
+          <Hero x={24} y={40} champion={champion} clip={clip} />
+          <Victim x={112} y={14} className="arena__preview-victim arena__preview-victim--velkoz" />
           <g className="arena__preview-bolt">
-            <rect x="34" y="37" width="30" height="6" rx="3" fill={color} />
+            <rect x="38" y="37" width="30" height="6" rx="3" fill={color} />
           </g>
           <g className="arena__preview-split">
-            <rect x="92" y="8" width="6" height="64" rx="3" fill={color} />
-            <rect x="92" y="37" width="40" height="6" rx="3" fill={color} />
+            <rect x="109" y="8" width="6" height="64" rx="3" fill={color} />
+            <rect x="109" y="37" width="40" height="6" rx="3" fill={color} />
           </g>
         </svg>
       )

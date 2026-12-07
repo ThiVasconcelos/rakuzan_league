@@ -146,7 +146,7 @@ func (s *Sim) useSpecial(p *Player) {
 			}
 		}
 	}
-	if (p.Specials <= 0 && !s.Training) || p.specialCd > 0 || p.spin > 0 || p.ID == DummyID {
+	if (p.Specials <= 0 && !s.Training) || p.specialCd > 0 || p.spin > 0 || (p.ID == DummyID && !s.Dummy.Special) {
 		return // in training the uses never run out (the user, 2026-12-07)
 	}
 	switch p.Champion {

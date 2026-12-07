@@ -39,7 +39,7 @@
     "stopWatching": "Stop watching",
     "controls": "Controls",
     "training": "Training",
-    "trainingHint": "A room of your own with a test dummy: move, throw, slash, dash. No clock, no Krakens; whoever dies is back in 2 s.",
+    "trainingHint": "A room of your own with a test dummy: move, throw, slash, dash. Inside, pick your icon and the dummy's, and let the dummy throw and use its Q. No clock, no Krakens; whoever dies is back in 2 s.",
     "train": "Train",
     "trainWhileWaiting": "Train while waiting",
     "stopTraining": "Leave training",
@@ -213,5 +213,12 @@
     "seats": "{{n}} of {{max}} in the temple",
     "leave": "Leave the temple",
     "clock": "WUJU TEMPLE"
+  },
+  "training": {
+    "panel": "Dummy and icons",
+    "me": "Your icon",
+    "dummy": "The dummy's icon",
+    "throws": "The dummy throws its boomerang",
+    "special": "The dummy uses its Q"
   }
 }
