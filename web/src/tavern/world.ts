@@ -38,6 +38,11 @@ export interface Stage {
 interface Options {
   // False under reduced motion: every transition jumps to its end.
   motion: boolean
+  // False while the room's walk is off (Tavern.tsx INTERIOR): the door
+  // opens onto darkness, the window comes up over it, the room is never
+  // shown (the user, 2026-12-07: "no desktop ainda mostra o fundo de
+  // dentro, é pra tá desativado").
+  interior: boolean
   // The camera arrived at a stop.
   onStop: (id: StopId) => void
   // The GPU dropped the WebGL context; the scene cannot go on.
@@ -109,13 +114,27 @@ export class World {
     this.frame = requestAnimationFrame(this.tick)
   }
 
+  // dark: through the door with the room off; the stop reads as "inside".
+  private dark = false
+
   get stop(): StopId {
-    return this.stage.stops[this.stopIndex].id
+    return this.dark ? 'inside' : this.stage.stops[this.stopIndex].id
   }
 
   // Steps to the next (1) or previous (-1) stop; false when there is none
   // or the camera is already moving.
   walk(step: 1 | -1): boolean {
+    if (this.dark && step === -1 && !this.moving) {
+      // Back out of the dark: the alley's door again.
+      this.dark = false
+      this.moving = true
+      void this.tween(0.5, (k) => (this.pixel.fade = 1 - k)).then(() => {
+        this.pixel.fade = 0
+        this.moving = false
+        this.options.onStop(this.stop)
+      })
+      return true
+    }
     const next = this.stopIndex + step
     if (this.moving || next < 0 || next >= this.stage.stops.length) return false
     this.stopIndex = next
@@ -166,6 +185,13 @@ export class World {
       this.target.lerpVectors(fromTarget, through.target, k)
       this.pixel.fade = Math.max(0, k * 2 - 1)
     })
+    if (!this.options.interior) {
+      // The room stays dark; the window opens over the black.
+      this.dark = true
+      this.moving = false
+      this.options.onStop(this.stop)
+      return
+    }
     this.enterStage(this.tavern, 0)
     await this.tween(0.7, (k) => (this.pixel.fade = 1 - k))
     this.pixel.fade = 0
@@ -182,6 +208,11 @@ export class World {
   // moment, and slips back into the shadows (the caption says how much).
   async robbery() {
     this.moving = true
+    if (!this.options.interior) {
+      await this.tween(2.4, () => {}) // in the dark: the caption alone tells it
+      this.moving = false
+      return
+    }
     await this.tween(0.9, (k) => this.tavern.sivirAt(smooth(k)))
     await this.tween(1.8, () => {})
     await this.tween(0.8, (k) => this.tavern.sivirAt(1 - smooth(k)))
@@ -190,6 +221,13 @@ export class World {
 
   // Skip mode: straight to the last stop of the tavern.
   showTable() {
+    if (!this.options.interior) {
+      this.enterStage(this.alley, this.alley.stops.length - 1)
+      this.dark = true
+      this.pixel.fade = 1
+      this.options.onStop(this.stop)
+      return
+    }
     this.enterStage(this.tavern, this.tavern.stops.length - 1)
     this.options.onStop(this.stop)
   }

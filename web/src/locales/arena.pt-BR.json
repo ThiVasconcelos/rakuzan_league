@@ -79,6 +79,10 @@
       "bounce": {
         "key": "Ricochete",
         "does": "Cada batida na parede gasta impulso; sem impulso o bumerangue cai no chão, cinza e inofensivo, até puxar ou pegar. Dois que se batem caem."
+      },
+      "special": {
+        "key": "Q",
+        "does": "Especial do campeão: 2 por partida, 5 s entre um e outro. Cada campeão tem o seu (veja em \"Seu ícone\")."
       }
     },
     "modeRengar": "Passiva do Rengar",
@@ -116,7 +120,8 @@
       "zone": "{{name}} ficou fora da zona",
       "sudden": "Morte súbita! A zona está fechando.",
       "fall": "{{name}} caiu no buraco",
-      "pushed": "{{by}} empurrou {{name}} no buraco"
+      "pushed": "{{by}} empurrou {{name}} no buraco",
+      "special": "{{name}} usou o especial"
     },
     "training": "TREINO",
     "dummy": "Boneco",
@@ -127,7 +132,10 @@
     "charging": "Carregando o arremesso…",
     "fastLane": "canal rápido (WebRTC)",
     "dashReady": "Dash pronto (Espaço)",
-    "dashWait": "Dash recarregando…"
+    "dashWait": "Dash recarregando…",
+    "specialReady": "Q: {{what}} ({{n}} restante)",
+    "specialWait": "Especial recarregando… ({{n}} restante)",
+    "specialSpent": "Especiais usados"
   },
   "errors": {
     "arena_full": "Todas as salas estão cheias. Tente daqui a pouco.",
@@ -137,5 +145,31 @@
     "invalid_queue": "Essa fila não existe.",
     "room_not_found": "Essa sala já acabou.",
     "internal": "A arena bugou. Tente de novo."
+  },
+  "specials": {
+    "Garen": {
+      "name": "Giro",
+      "does": "gira por 2 s: mata quem encostar e rebate bumerangues; quem cortar o giro é jogado para longe."
+    },
+    "Velkoz": {
+      "name": "Fissão de Plasma",
+      "does": "o Q dele: um raio reto que, no fim do trajeto, se divide num T para os dois lados."
+    },
+    "Sivir": {
+      "name": "Ricochete",
+      "does": "o próximo arremesso ricocheteia sem gastar impulso."
+    },
+    "Teemo": {
+      "name": "Cogumelo",
+      "does": "planta um cogumelo invisível para os outros onde está; quem pisar em 10 s é eliminado."
+    },
+    "Jinx": {
+      "name": "Foguete",
+      "does": "um foguete reto que explode num raio de 1,5 m ao bater em algo."
+    },
+    "Kaisa": {
+      "name": "Sobrecarga",
+      "does": "2 s muito mais rápida e o dash recarregado na hora."
+    }
   }
 }

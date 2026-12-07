@@ -657,6 +657,14 @@
   color: var(--color-neon-cyan);
 }
 
+.arena__special[data-ready] {
+  color: var(--color-neon-pink);
+}
+
+.arena__special .arena__dash-bar {
+  background: color-mix(in srgb, var(--color-neon-pink) 25%, transparent);
+}
+
 .arena__dash-bar {
   position: absolute;
   inset: 0;

@@ -88,7 +88,12 @@ Movement is point to point (click or arrow keys), not free WASD.
    - Garen at the table.
    **The room's walk is off for now** (the user, 2026-12-06: "tirar o
    interior da taverna e fazer só a UI… desativar por enquanto que não
-   melhoramos os modelos"): `INTERIOR = false` in `Tavern.tsx` — through
+   melhoramos os modelos"; on desktop the room is never drawn either —
+   the user, 2026-12-07: "no desktop ainda mostra o fundo de dentro, é
+   pra tá desativado" — `World.enter` fades to black past the door and
+   stays dark, Sivir's robbery is the caption alone, the skip mode lands
+   on that dark, and Back fades the alley's door in again):
+   `INTERIOR = false` in `Tavern.tsx` — through
    the door, Sivir's robbery plays if due, then the system window opens
    at once, as on a phone; the walk's stops, company and cabinet stay in
    the code for when the models improve. What follows describes them.

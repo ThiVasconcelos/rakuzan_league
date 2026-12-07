@@ -209,7 +209,7 @@ opens it, `leave` closes it; the `start` and `end` messages carry
   | `leave` | leave the queue, stop watching, or close the training room |
   | `train` | open a training room (Training above) |
   | `watch` | `{room}` — spectate |
-  | `input` | `{seq, move: [x, y], aim: [x, y], throw, charge, recall, dash, slash}` — held keys as -1/0/1, buttons as presses, `charge` the throw button held, sent at most 30×/s; over the data channel when open |
+  | `input` | `{seq, move: [x, y], aim: [x, y], throw, charge, recall, dash, slash, special}` — held keys as -1/0/1, buttons as presses, `charge` the throw button held, sent at most 30×/s; over the data channel when open |
   | `rtc` | `{}` asks for the fast lane; `{sdp}` is the client's answer (above) |
 
   Server → client:
@@ -244,9 +244,37 @@ opens it, `leave` closes it; the `start` and `end` messages carry
    kills, Krakens won and lost; ordered by wins, kills, net, nickname;
    refreshed after every match. The lobby also shows **the viewer's
    Krakens** (`balance`, read on connect and after each match played).
-3. The six champions' specials (Garen, Vel'Koz, Sivir, Teemo, Jinx,
-   Kai'Sa) as the user listed them — **two uses per match, 5 s between
-   them** (the user, 2026-12-07).
+3. DONE 2026-12-07: **the six champions' specials** (`specials.go`; Q;
+   **two uses per match, 5 s between them**; the training dummy has
+   none). The original list was lost with the context; this one was
+   proposed and the user corrected Garen's (2026-12-07):
+   - **Garen — Spin:** 2 s spinning at 80% speed, no throw or slash
+     meanwhile; whoever touches the blade (1.2 m) dies unless dashing or
+     guarding; every boomerang within reach is deflected; a slash on the
+     spinner throws the slasher 1.5 m back ("que corta enquanto o Garen
+     gira joga ele para longe um pouco").
+   - **Vel'Koz — Plasma Fission** (his Q, the user: "sai reto e depois
+     no final do trajeto faz um T"): a bolt (radius 0.35) straight along
+     the aim at 14 m/s for 8 m, then two bolts at right angles, 6 m each;
+     a wall or a pillar ends a bolt; whoever a bolt touches dies (a dash
+     saves).
+   - **Sivir — Ricochet:** the next throw's boomerang loses no energy on
+     its bounces out (it still comes home after its flight).
+   - **Teemo — Shroom:** a trap where she stands, live after 0.5 s for
+     10 s; an enemy within 0.7 m sets it off and dies (the owner's kill).
+     Nothing disarms it, and **the other players do not see it** (the
+     user): the state carries every shroom, the client draws only the
+     viewer's own while they play; watchers see them all.
+   - **Jinx — Rocket:** flies straight at 12 m/s for up to 2.5 s; a wall,
+     a pillar or an enemy within 0.8 m sets it off: everyone but Jinx
+     within 1.5 m dies (a dash saves).
+   - **Kai'Sa — Supercharge:** 2 s at 1.7× speed and the dash's cooldown
+     cleared.
+   Also from this round: **two slashes that meet throw both back 1.2 m**
+   ("igual quando é os 2 cortando"). Events: `special`, `bolt`,
+   `shroom`, `boom`; the state carries `specials`, `specialCd`, `spin`,
+   `boost`, `ricochet` per player and the `shrooms`, `rockets` and
+   `bolts` lists.
 4. Power-ups: dropped (the user, 2026-12-07: "não vamos ter o marco 4").
 
 Repo rules apply: standard library first (the one dependency is argued

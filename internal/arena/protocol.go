@@ -21,7 +21,8 @@ type ClientMsg struct {
 	Recall   bool       `json:"recall,omitempty"` // the recall button held: the pull lasts as long
 	Dash     bool       `json:"dash,omitempty"`
 	Slash    bool       `json:"slash,omitempty"`
-	SDP      string     `json:"sdp,omitempty"` // rtc: the client's answer (the API handles it)
+	Special  bool       `json:"special,omitempty"` // Q: the champion's special
+	SDP      string     `json:"sdp,omitempty"`     // rtc: the client's answer (the API handles it)
 }
 
 // RTCMsg is the server's offer for the match's fast lane (docs/arena.md,
@@ -107,6 +108,13 @@ type PlayerState struct {
 	Kills    int     `json:"kills"`
 	Charge   float64 `json:"charge,omitempty"`   // the throw charging, 0–1
 	Cooldown float64 `json:"cooldown,omitempty"` // the dash's wait left, 0–1 (the HUD's bar)
+	// The special: uses left, the wait before the next (0–1), and the
+	// effects running (specials.go).
+	Specials  int     `json:"specials"`
+	SpecialCd float64 `json:"specialCd,omitempty"`
+	Spin      bool    `json:"spin,omitempty"`
+	Boost     bool    `json:"boost,omitempty"`
+	Ricochet  bool    `json:"ricochet,omitempty"` // Sivir's next throw
 }
 
 // BoomState is a boomerang this tick.
@@ -128,6 +136,9 @@ type StateMsg struct {
 	HalfH      float64       `json:"halfH"`
 	Players    []PlayerState `json:"players"`
 	Boomerangs []BoomState   `json:"boomerangs"`
+	Shrooms    []Shroom      `json:"shrooms,omitempty"` // the clients show a shroom to its owner and to watchers only
+	Rockets    []Rocket      `json:"rockets,omitempty"`
+	Bolts      []Bolt        `json:"bolts,omitempty"`
 	Events     []Event       `json:"events,omitempty"`
 }
 
@@ -160,10 +171,20 @@ func Snapshot(s *Sim) StateMsg {
 		m.Left = 0
 	}
 	for _, p := range s.Players {
-		m.Players = append(m.Players, PlayerState{ID: p.ID, X: p.X, Y: p.Y, Dir: p.Dir, Alive: p.Alive, Holding: p.Holding, Dashing: p.dash > 0, Slash: p.slash > 0, Kills: p.Kills, Charge: p.charge / ChargeTime, Cooldown: p.DashCooldownLeft()})
+		m.Players = append(m.Players, PlayerState{ID: p.ID, X: p.X, Y: p.Y, Dir: p.Dir, Alive: p.Alive, Holding: p.Holding, Dashing: p.dash > 0, Slash: p.slash > 0, Kills: p.Kills, Charge: p.charge / ChargeTime, Cooldown: p.DashCooldownLeft(),
+			Specials: p.Specials, SpecialCd: p.specialCd / SpecialCooldown, Spin: p.spin > 0, Boost: p.boost > 0, Ricochet: p.ricochet})
 	}
 	for _, b := range s.Boomerangs {
 		m.Boomerangs = append(m.Boomerangs, BoomState{Owner: b.Owner, X: b.X, Y: b.Y, Returning: b.Returning, Stopped: b.Stopped})
+	}
+	for _, sh := range s.Shrooms {
+		m.Shrooms = append(m.Shrooms, *sh)
+	}
+	for _, r := range s.Rockets {
+		m.Rockets = append(m.Rockets, *r)
+	}
+	for _, b := range s.Bolts {
+		m.Bolts = append(m.Bolts, *b)
 	}
 	if len(s.Events) > 0 {
 		m.Events = append([]Event(nil), s.Events...)

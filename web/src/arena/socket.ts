@@ -85,6 +85,31 @@ export interface PlayerState {
   kills: number
   charge?: number // the throw charging, 0–1
   cooldown?: number // the dash's wait left, 0–1
+  specials: number // uses of the special left
+  specialCd?: number // the wait before the next, 0–1
+  spin?: boolean // Garen spinning
+  boost?: boolean // Kai'Sa boosted
+  ricochet?: boolean // Sivir's next throw
+}
+
+// What the specials leave behind (docs/arena.md, Specials).
+export interface ShroomState {
+  id: number
+  owner: number
+  x: number
+  y: number
+}
+export interface RocketState {
+  id: number
+  owner: number
+  x: number
+  y: number
+}
+export interface BoltState {
+  id: number
+  owner: number
+  x: number
+  y: number
 }
 
 export interface BoomState {
@@ -96,7 +121,7 @@ export interface BoomState {
 }
 
 export interface ArenaEvent {
-  kind: 'kill' | 'fall' | 'throw' | 'catch' | 'slash' | 'punch' | 'block' | 'bounce' | 'drop' | 'sudden' | 'end' | 'respawn' | 'clash'
+  kind: 'kill' | 'fall' | 'special' | 'bolt' | 'shroom' | 'boom' | 'throw' | 'catch' | 'slash' | 'punch' | 'block' | 'bounce' | 'drop' | 'sudden' | 'end' | 'respawn' | 'clash'
   player?: number
   by?: number
 }
@@ -110,6 +135,9 @@ export interface StateMsg {
   halfH: number
   players: PlayerState[]
   boomerangs: BoomState[]
+  shrooms?: ShroomState[] // shown to the owner and to watchers only
+  rockets?: RocketState[]
+  bolts?: BoltState[]
   events?: ArenaEvent[]
 }
 
@@ -144,6 +172,7 @@ export interface InputMsg {
   recall?: boolean // held: the pull lasts as long
   dash?: boolean
   slash?: boolean
+  special?: boolean // Q
 }
 
 export type ClientMsg =

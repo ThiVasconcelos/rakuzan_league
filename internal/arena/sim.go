@@ -141,6 +141,7 @@ type Input struct {
 	Recall       bool // the recall button held: the pull lasts as long (a level too)
 	Dash         bool
 	Slash        bool // the slash with the boomerang in hand, a punch without
+	Special      bool // the champion's special (specials.go)
 }
 
 // Player is one of the match.
@@ -161,6 +162,14 @@ type Player struct {
 	charge   float64 // seconds the throw has charged
 	cancel   bool    // the charge was cancelled: the release throws nothing
 	input    Input
+	// The special (specials.go): the champion it belongs to, the uses
+	// left, the wait before the next, and what is running.
+	Champion  string
+	Specials  int
+	specialCd float64
+	spin      float64 // Garen: seconds left spinning
+	boost     float64 // Kai'Sa: seconds left at BoostSpeed
+	ricochet  bool    // Sivir: the next throw bounces for free
 }
 
 // Boomerang in flight.
@@ -174,11 +183,12 @@ type Boomerang struct {
 	Stopped bool
 	// Energy: the throw's power at first (BoomMinPower–1), less
 	// BounceCost per bounce; the speed follows it.
-	Energy float64
-	power  float64 // the throw's power, for how long it flies out
-	flight float64 // seconds since the throw
-	pulled bool    // coming back by the owner's pull (held), not on its own
-	pull   float64 // seconds the pull has been held
+	Energy   float64
+	power    float64 // the throw's power, for how long it flies out
+	flight   float64 // seconds since the throw
+	pulled   bool    // coming back by the owner's pull (held), not on its own
+	pull     float64 // seconds the pull has been held
+	ricochet bool    // Sivir's: bounces cost no energy on the way out
 }
 
 // DashCooldownLeft is how much of the dash's wait is left, 0–1.
@@ -189,7 +199,7 @@ func boomSpeed(energy float64) float64 { return BoomSpeed * (0.5 + 0.5*energy) }
 
 // Event is something the clients show: a kill, a throw, a catch, a slash.
 type Event struct {
-	Kind   string `json:"kind"` // kill, fall, throw, catch, slash, punch, block, clash, bounce, drop, respawn, sudden, end
+	Kind   string `json:"kind"` // kill, fall, throw, catch, slash, punch, block, clash, bounce, drop, respawn, sudden, end, special, bolt, shroom, boom
 	Player int64  `json:"player,omitempty"`
 	By     int64  `json:"by,omitempty"` // the killer
 }
@@ -199,11 +209,16 @@ type Sim struct {
 	Map        *Map
 	Players    []*Player
 	Boomerangs []*Boomerang
-	Time       float64 // seconds since the start
-	Phase      Phase
-	Winner     int64 // 0 while playing, and on a draw
-	Draw       bool
-	Events     []Event // this step's; cleared by Step
+	// What the specials left behind (specials.go).
+	Shrooms []*Shroom
+	Rockets []*Rocket
+	Bolts   []*Bolt
+	nextID  int64
+	Time    float64 // seconds since the start
+	Phase   Phase
+	Winner  int64 // 0 while playing, and on a draw
+	Draw    bool
+	Events  []Event // this step's; cleared by Step
 	// Sudden death shrinks the playable half-extents.
 	HalfW, HalfH float64
 	// Training (docs/arena.md, Training): no clock, no end; whoever dies
@@ -226,9 +241,16 @@ func NewOn(m *Map, ids []int64) *Sim {
 	s := &Sim{Map: m, Phase: PhasePlay, HalfW: m.Width / 2, HalfH: m.Height / 2}
 	for i, id := range ids {
 		sp := m.Spawn(i)
-		s.Players = append(s.Players, &Player{ID: id, X: sp[0], Y: sp[1], Dir: math.Atan2(-sp[1], -sp[0]), Alive: true, Holding: true})
+		s.Players = append(s.Players, &Player{ID: id, X: sp[0], Y: sp[1], Dir: math.Atan2(-sp[1], -sp[0]), Alive: true, Holding: true, Specials: SpecialUses})
 	}
 	return s
+}
+
+// SetChampion names a player's champion, which picks their special.
+func (s *Sim) SetChampion(id int64, champion string) {
+	if p := s.player(id); p != nil {
+		p.Champion = champion
+	}
 }
 
 // SetInput records a player's input for the next step. Buttons latch
@@ -241,6 +263,7 @@ func (s *Sim) SetInput(id int64, in Input) {
 	in.Throw = in.Throw || p.input.Throw
 	in.Dash = in.Dash || p.input.Dash
 	in.Slash = in.Slash || p.input.Slash
+	in.Special = in.Special || p.input.Special
 	p.input = in
 }
 
@@ -279,9 +302,10 @@ func (s *Sim) Step() {
 		if p.Alive {
 			s.act(p)
 		}
-		p.input.Throw, p.input.Recall, p.input.Dash, p.input.Slash = false, false, false, false
+		p.input.Throw, p.input.Recall, p.input.Dash, p.input.Slash, p.input.Special = false, false, false, false, false
 	}
 	s.moveBoomerangs(dt)
+	s.tickSpecials(dt)
 	if s.Training {
 		s.respawnDead(dt)
 		return
@@ -313,6 +337,7 @@ func (s *Sim) respawnDead(dt float64) {
 		sp := s.Map.Spawn(i)
 		p.X, p.Y, p.Dir = sp[0], sp[1], math.Atan2(-sp[1], -sp[0])
 		p.Alive, p.Holding = true, true
+		p.Specials, p.specialCd, p.spin, p.boost, p.ricochet = SpecialUses, 0, 0, 0, false
 		p.dash, p.cooldown, p.kb = 0, 0, 0
 		// The boomerang still flying is theirs again on catch; a lost one
 		// is replaced.
@@ -376,6 +401,12 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 	if p.dash > 0 {
 		speed *= DashSpeed
 		p.dash = math.Max(0, p.dash-dt)
+	}
+	if p.spin > 0 {
+		speed *= SpinSpeed
+	}
+	if p.boost > 0 {
+		speed *= BoostSpeed
 	}
 	if mx != 0 || my != 0 {
 		p.X += mx * speed * dt
@@ -460,6 +491,12 @@ func (s *Sim) act(p *Player) {
 	case !in.Throw:
 		p.charge = 0
 	}
+	if in.Special {
+		s.useSpecial(p)
+	}
+	if p.spin > 0 {
+		return // spinning: no slash, no throw
+	}
 	if in.Slash {
 		if p.Holding {
 			s.slash(p)
@@ -475,8 +512,9 @@ func (s *Sim) act(p *Player) {
 		s.Boomerangs = append(s.Boomerangs, &Boomerang{
 			Owner: p.ID, X: p.X + dx*(PlayerRadius+BoomRadius+0.05), Y: p.Y + dy*(PlayerRadius+BoomRadius+0.05),
 			VX: dx * boomSpeed(power), VY: dy * boomSpeed(power),
-			Energy: power, power: power,
+			Energy: power, power: power, ricochet: p.ricochet,
 		})
+		p.ricochet = false
 		s.Events = append(s.Events, Event{Kind: "throw", Player: p.ID})
 	}
 }
@@ -491,7 +529,18 @@ func (s *Sim) slash(p *Player) {
 		if math.Hypot(q.X-p.X, q.Y-p.Y) > SlashRadius+PlayerRadius || q.dash > 0 {
 			continue
 		}
+		if q.spin > 0 {
+			// A slash on a spinning Garen: the slasher is thrown back
+			// (the user, 2026-12-07).
+			s.shove(p, q.X, q.Y, SpinShove)
+			s.Events = append(s.Events, Event{Kind: "block", Player: q.ID, By: p.ID})
+			continue
+		}
 		if s.guarding(q) {
+			// Two slashes that meet throw both back a little ("igual
+			// quando é os 2 cortando").
+			s.shove(p, q.X, q.Y, BlockShove)
+			s.shove(q, p.X, p.Y, BlockShove)
 			s.Events = append(s.Events, Event{Kind: "block", Player: q.ID, By: p.ID})
 			continue
 		}
@@ -544,13 +593,16 @@ func (s *Sim) deflect(b *Boomerang) {
 // ou boomerang"). A slash pressed this same tick counts, so two players
 // who cut at once both block.
 func (s *Sim) guarding(q *Player) bool {
-	return q.Holding && (q.slash > 0 || q.input.Slash)
+	return q.spin > 0 || (q.Holding && (q.slash > 0 || q.input.Slash))
 }
 
 // wear is a bounce: the angle reflects (done by the caller) but the
 // energy drops; out of energy, the boomerang falls where it is.
 func (s *Sim) wear(b *Boomerang) {
 	s.Events = append(s.Events, Event{Kind: "bounce", Player: b.Owner})
+	if b.ricochet && !b.Returning {
+		return // Sivir's: the angle reflects, the energy stays
+	}
 	b.Energy -= BounceCost
 	if b.Energy < BoomDrop {
 		b.VX, b.VY, b.Stopped, b.Returning = 0, 0, true, false

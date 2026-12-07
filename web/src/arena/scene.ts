@@ -62,6 +62,9 @@ export class ArenaScene {
   private readonly camera = new THREE.PerspectiveCamera(22, 1, 0.1, 90)
   private readonly puppets = new Map<number, Puppet>()
   private readonly booms = new Map<number, Boom>()
+  private readonly props = new Map<string, THREE.Object3D>() // shrooms, rockets, bolts by key
+  // viewer: the playing viewer's id (their shrooms alone are drawn); undefined for a watcher.
+  viewer: number | undefined
   private readonly zone: THREE.LineSegments
   private prev: StateMsg | null = null
   private next: StateMsg | null = null
@@ -286,7 +289,10 @@ export class ArenaScene {
       puppet.held.visible = p.holding
       puppet.held.position.set(Math.cos(p.dir) * 0.55, 0.55 + charge * 0.35, -Math.sin(p.dir) * 0.55)
       if (this.motion) puppet.held.rotation.y = (now / 400) * (1 + charge * 6)
-      puppet.slash.visible = p.slash
+      // Garen's spin keeps the arc turning; Kai'Sa's boost pulses the ring.
+      puppet.slash.visible = p.slash || !!p.spin
+      if (p.spin) puppet.slash.rotation.z = now / 60
+      if (p.boost) puppet.ring.scale.multiplyScalar(1 + 0.15 * Math.sin(now / 80))
       puppet.slash.rotation.z = p.dir - Math.PI * 0.45
       if (this.motion && p.alive) puppet.icon.position.y = 1.15 + Math.sin(now / 180 + p.id) * 0.03
     }
@@ -314,6 +320,7 @@ export class ArenaScene {
         this.booms.delete(owner)
       }
     }
+    this.drawProps(next, now)
     // Sudden death's zone: a red rectangle closing in.
     this.zone.visible = next.phase === 'sudden'
     if (this.zone.visible) {
@@ -325,6 +332,60 @@ export class ArenaScene {
       ]
       corners.forEach(([x, y], i) => pos.setXYZ(i, x, 0.06, -y))
       pos.needsUpdate = true
+    }
+  }
+
+  // What the specials leave behind: shrooms (a cap in the owner's colour),
+  // rockets (a bright stick), beams (a thin line while warning, a wide
+  // bright one when fired). Keyed by kind and id; gone when the state
+  // drops them.
+  private drawProps(next: StateMsg, now: number) {
+    const live = new Set<string>()
+    const colorOf = (owner: number) => this.puppets.get(owner)?.color ?? new THREE.Color('#e8e2dc')
+    for (const m of next.shrooms ?? []) {
+      // A shroom is Teemo's secret: a playing viewer sees only their own.
+      if (this.viewer !== undefined && m.owner !== this.viewer) continue
+      const key = `shroom-${m.id}`
+      live.add(key)
+      let obj = this.props.get(key)
+      if (!obj) {
+        const g = new THREE.Group()
+        g.add(place(box(0.5, 0.2, 0.5, new THREE.MeshLambertMaterial({ color: colorOf(m.owner) })), 0, 0.3, 0))
+        g.add(place(box(0.16, 0.25, 0.16, new THREE.MeshLambertMaterial({ color: '#e8e2dc' })), 0, 0.12, 0))
+        obj = g
+        this.scene.add(obj)
+        this.props.set(key, obj)
+      }
+      obj.position.set(m.x, 0, -m.y)
+    }
+    for (const r of next.rockets ?? []) {
+      const key = `rocket-${r.id}`
+      live.add(key)
+      let obj = this.props.get(key)
+      if (!obj) {
+        obj = place(box(0.5, 0.2, 0.2, glow('#ff8ad1', 1.6)), 0, 0.8, 0)
+        this.scene.add(obj)
+        this.props.set(key, obj)
+      }
+      obj.position.set(r.x, 0.8, -r.y)
+    }
+    for (const b of next.bolts ?? []) {
+      const key = `bolt-${b.id}`
+      live.add(key)
+      let obj = this.props.get(key)
+      if (!obj) {
+        obj = place(box(0.5, 0.5, 0.5, glow('#b58cff', 2.0)), 0, 0.7, 0)
+        this.scene.add(obj)
+        this.props.set(key, obj)
+      }
+      obj.position.set(b.x, 0.7, -b.y)
+      if (this.motion) obj.rotation.y = now / 120
+    }
+    for (const [key, obj] of this.props) {
+      if (!live.has(key)) {
+        this.scene.remove(obj)
+        this.props.delete(key)
+      }
     }
   }
 

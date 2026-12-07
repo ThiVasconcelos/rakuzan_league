@@ -29,7 +29,11 @@ func newRoom(h *Hub, id int, players []*Client, m *Map) *Room {
 	for i, p := range players {
 		ids[i] = p.ID
 	}
-	return &Room{id: id, hub: h, players: players, started: h.now(), sim: NewOn(m, ids), stopped: make(chan struct{}),
+	sim := NewOn(m, ids)
+	for _, p := range players {
+		sim.SetChampion(p.ID, p.Champion)
+	}
+	return &Room{id: id, hub: h, players: players, started: h.now(), sim: sim, stopped: make(chan struct{}),
 		inputs: map[int64]Input{}, seqs: map[int64]int{}, watchers: map[*Client]struct{}{}, dropped: map[int64]time.Time{}}
 }
 
@@ -38,6 +42,7 @@ func newRoom(h *Hub, id int, players []*Client, m *Map) *Room {
 func newTraining(h *Hub, id int, player *Client) *Room {
 	r := newRoom(h, id, []*Client{player}, &Maps[0]) // the training ground: the first map
 	r.sim = New([]int64{player.ID, DummyID})
+	r.sim.SetChampion(player.ID, player.Champion)
 	r.sim.Training = true
 	r.training = true
 	return r
@@ -113,6 +118,7 @@ func (r *Room) input(player int64, seq int, in Input) {
 	}
 	prev := r.inputs[player]
 	in.Throw = in.Throw || prev.Throw
+	in.Special = in.Special || prev.Special
 	in.Dash = in.Dash || prev.Dash
 	in.Slash = in.Slash || prev.Slash
 	r.inputs[player] = in

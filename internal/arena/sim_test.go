@@ -508,3 +508,162 @@ func TestClash(t *testing.T) {
 		t.Errorf("after the recall: holding %v %v, want a alone", a.Holding, b.Holding)
 	}
 }
+
+// TestSpecials: each champion's special, two uses a match with a wait
+// between them (specials.go).
+func TestSpecials(t *testing.T) {
+	pair := func(a, b string) (*Sim, *Player, *Player) {
+		s := New([]int64{1, 2})
+		s.SetChampion(1, a)
+		s.SetChampion(2, b)
+		return s, s.Players[0], s.Players[1]
+	}
+	// Two uses, five seconds apart.
+	s, a, b := pair(ChampKaisa, ChampGaren)
+	s.SetInput(1, Input{Special: true})
+	s.Step()
+	if a.Specials != 1 || a.boost == 0 || !has(s, "special") {
+		t.Fatalf("first use: left %d, boost %.1f, events %v", a.Specials, a.boost, s.Events)
+	}
+	s.SetInput(1, Input{Special: true})
+	s.Step()
+	if a.Specials != 1 {
+		t.Fatalf("a second use within the cooldown spent a use")
+	}
+	steps(s, int(SpecialCooldown/Tick)+1)
+	s.SetInput(1, Input{Special: true})
+	s.Step()
+	s.SetInput(1, Input{Special: true})
+	s.Step()
+	steps(s, int(SpecialCooldown/Tick)+1)
+	s.SetInput(1, Input{Special: true})
+	s.Step()
+	if a.Specials != 0 {
+		t.Errorf("uses left after two: %d", a.Specials)
+	}
+	_ = b
+
+	// Garen spins: a touch kills, a boomerang coming in is deflected, a
+	// slash on him throws the slasher back.
+	s, a, b = pair(ChampGaren, ChampSivir)
+	a.X, a.Y, b.X, b.Y = 0, 0, 4, 0
+	s.SetInput(1, Input{Special: true})
+	s.Step()
+	if a.spin == 0 {
+		t.Fatalf("Garen should spin")
+	}
+	fullThrow(s, 2, -1, 0)
+	for i := 0; i < 30 && s.Boomerangs[0].VX < 0; i++ {
+		s.Step()
+	}
+	if !a.Alive || len(s.Boomerangs) == 0 || s.Boomerangs[0].VX <= 0 {
+		t.Errorf("the spin should deflect the boomerang: alive %v, vx %.1f", a.Alive, s.Boomerangs[0].VX)
+	}
+	b.X, b.Y = 1.3, 0
+	b.Holding, s.Boomerangs = true, nil // the blade back in hand: a slash, not a punch
+	s.SetInput(2, Input{AimX: -1, Slash: true})
+	s.Step()
+	if !has(s, "block") || b.kb == 0 || b.kbX <= 0 {
+		t.Errorf("a slash on the spinner should throw the slasher back: events %v, kb %.2f dir %.1f", s.Events, b.kb, b.kbX)
+	}
+	b.X, b.kb = 1.0, 0                         // shoved off, then back against the blade
+	steps(s, int(math.Ceil(SlashTime/Tick))+3) // once her own guard (the slash's arc) is over
+	if b.Alive {
+		t.Errorf("standing by the spinner should kill")
+	}
+
+	// Two slashes that meet throw both back.
+	s, a, b = pair(ChampSivir, ChampSivir)
+	a.X, a.Y, b.X, b.Y = 0, 0, 1.2, 0
+	s.SetInput(1, Input{AimX: 1, Slash: true})
+	s.SetInput(2, Input{AimX: -1, Slash: true})
+	s.Step()
+	if a.kb == 0 || b.kb == 0 || a.kbX >= 0 || b.kbX <= 0 {
+		t.Errorf("mutual slash: a kb %.2f dir %.1f, b kb %.2f dir %.1f; want both shoved apart", a.kb, a.kbX, b.kb, b.kbX)
+	}
+
+	// Vel'Koz's plasma: straight ahead, and at the end of its path a T.
+	s, a, b = pair(ChampVelkoz, ChampTeemo)
+	a.X, a.Y, b.X, b.Y = -6, 0, 0, 0.3 // on the straight path
+	s.SetInput(1, Input{AimX: 1, Special: true})
+	s.Step()
+	if len(s.Bolts) != 1 {
+		t.Fatalf("no bolt")
+	}
+	for i := 0; i < 40 && b.Alive; i++ {
+		s.Step()
+	}
+	if b.Alive || a.Kills != 1 {
+		t.Errorf("the bolt should kill on its line: alive %v, kills %d", b.Alive, a.Kills)
+	}
+	s, a, b = pair(ChampVelkoz, ChampTeemo)
+	a.X, a.Y, b.X, b.Y = -6, 0, 2.3, 3 // on an arm of the T (the split past x = 2)
+	s.SetInput(1, Input{AimX: 1, Special: true})
+	s.Step()
+	for i := 0; i < 60 && b.Alive; i++ {
+		s.Step()
+	}
+	if b.Alive || a.Kills != 1 {
+		t.Errorf("the T should reach the side: alive %v, kills %d", b.Alive, a.Kills)
+	}
+
+	// Sivir's ricochet: the next throw bounces without losing energy.
+	s, a, b = pair(ChampSivir, ChampTeemo)
+	a.X, a.Y, b.X, b.Y = 0, 0, 0, -4
+	s.SetInput(1, Input{Special: true})
+	s.Step()
+	fullThrow(s, 1, 1, 0)
+	for i := 0; i < 60 && !has(s, "bounce"); i++ {
+		s.Step()
+	}
+	if e := s.Boomerangs[0].Energy; e != 1 {
+		t.Errorf("Sivir's bounce cost energy: %.2f", e)
+	}
+
+	// Teemo's shroom: live after a moment, kills whoever steps on it.
+	s, a, b = pair(ChampTeemo, ChampJinx)
+	a.X, a.Y, b.X, b.Y = 0, 0, 3, 0
+	s.SetInput(1, Input{Special: true})
+	s.Step()
+	if len(s.Shrooms) != 1 {
+		t.Fatalf("no shroom")
+	}
+	a.X = -4 // Teemo walks off; Jinx walks in
+	steps(s, int(ShroomArm/Tick)+1)
+	for i := 0; i < 40 && b.Alive; i++ {
+		s.SetInput(2, Input{MoveX: -1})
+		s.Step()
+	}
+	if b.Alive || a.Kills != 1 || len(s.Shrooms) != 0 {
+		t.Errorf("the shroom: alive %v, kills %d, shrooms %d", b.Alive, a.Kills, len(s.Shrooms))
+	}
+
+	// Jinx's rocket: flies straight, blows near the target.
+	s, a, b = pair(ChampJinx, ChampTeemo)
+	a.X, a.Y, b.X, b.Y = -6, 0, 4, 0.5
+	s.SetInput(1, Input{AimX: 1, Special: true})
+	s.Step()
+	if len(s.Rockets) != 1 {
+		t.Fatalf("no rocket")
+	}
+	for i := 0; i < 60 && b.Alive; i++ {
+		s.Step()
+	}
+	if b.Alive || !has(s, "boom") || a.Kills != 1 {
+		t.Errorf("the rocket: alive %v, events %v, kills %d", b.Alive, s.Events, a.Kills)
+	}
+
+	// Kai'Sa: faster for a while and the dash back at once.
+	s, a, b = pair(ChampKaisa, ChampTeemo)
+	a.X, a.Y, b.X, b.Y = 0, 0, 0, -4
+	s.SetInput(1, Input{MoveX: 1, Dash: true})
+	s.Step()
+	if a.cooldown == 0 {
+		t.Fatalf("the dash should start its cooldown")
+	}
+	s.SetInput(1, Input{Special: true})
+	s.Step()
+	if a.cooldown != 0 || a.boost == 0 {
+		t.Errorf("Kai'Sa's special: cooldown %.1f, boost %.1f", a.cooldown, a.boost)
+	}
+}

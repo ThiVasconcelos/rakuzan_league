@@ -30,6 +30,9 @@ import './arena.css'
 // watch), then the match — the scene with a HUD over it — and the end.
 
 const CHAMPIONS = ['Garen', 'Velkoz', 'Sivir', 'Teemo', 'Jinx', 'Kaisa'] as const
+type Champ = (typeof CHAMPIONS)[number]
+// The champion as a locale key (specials.*), Garen for anything unknown.
+const champKey = (c: string): Champ => (CHAMPIONS.includes(c as Champ) ? (c as Champ) : 'Garen')
 const DESKTOP = '(min-width: 768px) and (pointer: fine)'
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
 const KLEPTO_ICON = 'https://ddragon.leagueoflegends.com/cdn/img/perk-images/Styles/Inspiration/Kleptomancy/Kleptomancy.png'
@@ -123,6 +126,10 @@ function Arena() {
           return e.by ? t('match.events.kill', { by: name(e.by), name: name(e.player) }) : t('match.events.zone', { name: name(e.player) })
         case 'fall':
           return e.by ? t('match.events.pushed', { by: name(e.by), name: name(e.player) }) : t('match.events.fall', { name: name(e.player) })
+        case 'special':
+          return t('match.events.special', { name: name(e.player) })
+        case 'bolt':
+          return ''
         case 'sudden':
           return t('match.events.sudden')
         default:
@@ -305,7 +312,7 @@ interface LobbyProps {
   onTrain: () => void
 }
 
-const KEYS = ['move', 'aim', 'throw', 'recall', 'slash', 'dash', 'bounce'] as const
+const KEYS = ['move', 'aim', 'throw', 'recall', 'slash', 'dash', 'special', 'bounce'] as const
 
 // No seat (docs/tavern.md, Access): register when the tavern is closed,
 // ask under approval, wait while pending; a rejected guest only watches.
@@ -466,6 +473,9 @@ function Lobby({ lobby, champion, desktop, error, onChampion, onQueue, onLeave, 
           <h2 id="arena-icon-title" className="arena__section-title">
             {t('lobby.champion')} <span className="arena__picked">{champion}</span>
           </h2>
+          <p className="arena__aside">
+            <strong>{t(`specials.${champKey(champion)}.name`)}</strong> — {t(`specials.${champKey(champion)}.does`)}
+          </p>
           <div className="arena__icons" role="group" aria-label={t('lobby.champion')}>
             {CHAMPIONS.map((c) => (
               <button
@@ -622,7 +632,7 @@ function Match({ start, state, motion, playing, fast, mine, feed, sceneRef, send
   const host = useRef<HTMLDivElement>(null)
   const keys = useRef(new Set<string>())
   const aim = useRef<[number, number]>([1, 0])
-  const pressed = useRef({ throw: false, dash: false, slash: false })
+  const pressed = useRef({ throw: false, dash: false, slash: false, special: false })
   const recalling = useRef(false) // the recall held: the middle button, or the left one empty-handed
   const charging = useRef(false) // the left button held with the boomerang in hand
   const holding = useRef(false)
@@ -666,6 +676,7 @@ function Match({ start, state, motion, playing, fast, mine, feed, sceneRef, send
         e.preventDefault()
       }
       if (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'e') pressed.current.slash = true
+      if (e.key.toLowerCase() === 'q') pressed.current.special = true // the champion's special
       if (pressed.current.dash || pressed.current.slash) charging.current = false // cancels the charge
     }
     const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase())
@@ -700,8 +711,9 @@ function Match({ start, state, motion, playing, fast, mine, feed, sceneRef, send
         recall: recalling.current || undefined,
         dash: p.dash || undefined,
         slash: p.slash || undefined,
+        special: p.special || undefined,
       })
-      pressed.current = { throw: false, dash: false, slash: false }
+      pressed.current = { throw: false, dash: false, slash: false, special: false }
     }, 1000 / INPUT_HZ)
     return () => {
       window.removeEventListener('keydown', down)
@@ -714,7 +726,12 @@ function Match({ start, state, motion, playing, fast, mine, feed, sceneRef, send
     }
   }, [playing, sendInput])
 
+  // A player sees their own shrooms alone; a watcher sees them all.
+  useEffect(() => {
+    if (sceneRef.current) sceneRef.current.viewer = playing ? mine : undefined
+  }, [sceneRef, playing, mine])
   const me = state?.players.find((p) => p.id === mine)
+  const champion = start.players.find((p) => p.id === mine)?.champion ?? 'Garen'
   const inHand = !!me?.holding
   useEffect(() => {
     holding.current = inHand
@@ -794,6 +811,16 @@ function Match({ start, state, motion, playing, fast, mine, feed, sceneRef, send
           <p className="arena__dash" data-ready={!(me.cooldown ?? 0) || undefined} style={{ '--left': me.cooldown ?? 0 } as React.CSSProperties}>
             <span className="arena__dash-bar" aria-hidden="true" />
             {(me.cooldown ?? 0) > 0 ? t('match.dashWait') : t('match.dashReady')}
+          </p>
+        )}
+        {me?.alive && (
+          <p className="arena__dash arena__special" data-ready={(me.specials > 0 && !(me.specialCd ?? 0)) || undefined} style={{ '--left': me.specialCd ?? 0 } as React.CSSProperties}>
+            <span className="arena__dash-bar" aria-hidden="true" />
+            {me.specials === 0
+              ? t('match.specialSpent')
+              : (me.specialCd ?? 0) > 0
+                ? t('match.specialWait', { n: n(me.specials) })
+                : t('match.specialReady', { n: n(me.specials), what: t(`specials.${champKey(champion)}.name`) })}
           </p>
         )}
       </div>

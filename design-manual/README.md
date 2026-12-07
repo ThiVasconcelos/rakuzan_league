@@ -1652,7 +1652,8 @@ docs/arena.md. Styles: `web/src/arena/arena.css`. Two screens.
     under it. Watchers see only the prize and the slots.
   - **The icon picker** (left): 56px round champion squares, the picked
     one ringed and glowing in the champion's colour, `aria-pressed`, the
-    picked name beside the title.
+    picked name beside the title and, under the icons, the champion's
+    special in one line (its name in bold).
   - **Training** (left, not while queued): one line and a ghost "Train".
   - **Season ranking** (right, first): a `.table` in a scroll box ten
     rows tall with a sticky header — #, player, W, L, kills, won (gold),
@@ -1670,7 +1671,10 @@ docs/arena.md. Styles: `web/src/arena/arena.css`. Two screens.
   alley in cobbles and wood, Vel'Koz's pit in void purple with black holes
   rimmed in a faint glow; the puppets little figures in the champion's
   colour with the icon as the head) under a HUD that takes no pointer
-  events: the map's name as a muted caption, the clock in a pill (red "SUDDEN DEATH" in sudden death), one score tile per player
+  events: the map's name as a muted caption, the clock in a pill; under
+  the score tiles the player's own lines: the boomerang's state, the dash
+  bar (cyan when ready) and the special's bar (pink when ready, the
+  special's name and uses left) (red "SUDDEN DEATH" in sudden death), one score tile per player
   (icon, name, kills or "Eliminated", a left border in their colour,
   struck through when dead), a four-line event feed, "Watching room N"
   for spectators and a ghost "Stop watching" at the bottom left. The end

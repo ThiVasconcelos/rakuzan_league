@@ -83,6 +83,7 @@ function Walk({ onFail, table }: { onFail: () => void; table: TableHandle }) {
     try {
       created = new World(stage.current!, {
         motion: !matchMedia(REDUCED_MOTION).matches,
+        interior: INTERIOR,
         onStop: (id) => {
           setStop(id)
           setMoving(false)

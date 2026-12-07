@@ -79,6 +79,10 @@
       "bounce": {
         "key": "Bounce",
         "does": "Every wall hit costs momentum; out of it the boomerang drops to the floor, grey and harmless, until recalled or picked up. Two that collide drop."
+      },
+      "special": {
+        "key": "Q",
+        "does": "The champion's special: 2 per match, 5 s between them. Each champion has their own (see 'Your icon')."
       }
     },
     "modeRengar": "Rengar's passive",
@@ -116,7 +120,8 @@
       "zone": "{{name}} stood outside the zone",
       "sudden": "Sudden death! The zone is closing.",
       "fall": "{{name}} fell into the hole",
-      "pushed": "{{by}} shoved {{name}} into the hole"
+      "pushed": "{{by}} shoved {{name}} into the hole",
+      "special": "{{name}} used the special"
     },
     "training": "TRAINING",
     "dummy": "Dummy",
@@ -127,7 +132,10 @@
     "charging": "Charging the throw…",
     "fastLane": "fast lane (WebRTC)",
     "dashReady": "Dash ready (Space)",
-    "dashWait": "Dash recharging…"
+    "dashWait": "Dash recharging…",
+    "specialReady": "Q: {{what}} ({{n}} left)",
+    "specialWait": "Special recharging… ({{n}} left)",
+    "specialSpent": "Specials spent"
   },
   "errors": {
     "arena_full": "Every room is full. Try again in a bit.",
@@ -137,5 +145,31 @@
     "invalid_queue": "No such queue.",
     "room_not_found": "That room is over.",
     "internal": "The arena broke. Try again."
+  },
+  "specials": {
+    "Garen": {
+      "name": "Spin",
+      "does": "spins for 2 s: kills on touch and deflects boomerangs; whoever slashes the spin is thrown back."
+    },
+    "Velkoz": {
+      "name": "Plasma Fission",
+      "does": "his Q: a straight bolt that splits into a T at the end of its path."
+    },
+    "Sivir": {
+      "name": "Ricochet",
+      "does": "the next throw bounces without spending momentum."
+    },
+    "Teemo": {
+      "name": "Shroom",
+      "does": "plants a shroom, invisible to the others, where you stand; whoever steps on it within 10 s is out."
+    },
+    "Jinx": {
+      "name": "Rocket",
+      "does": "a straight rocket that blows in a 1.5 m radius when it hits anything."
+    },
+    "Kaisa": {
+      "name": "Supercharge",
+      "does": "2 s much faster and the dash back at once."
+    }
   }
 }
