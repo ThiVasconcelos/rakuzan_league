@@ -356,7 +356,8 @@ unlimited as in training; the dead are back at a spawn after
      saves). **Q again while the bolt flies splits it there**, spending
      nothing (the user: "reapertado explode para os lados mais cedo").
    - **Sivir — Shield** (the user, 2026-12-07, replacing a ricochet-only
-     special): 3 s in which no blow lands (`block` events); while it
+     special): 2 s in which no blow lands (`block` events; 3 s until the
+     user's nerf of 2026-12-07); while it
      lasts, each throw's boomerang is **bigger** (radius × 1.6, hits and
      catches alike) and loses no energy on its bounces out.
    - **Teemo — Shroom:** a trap where she stands, live after 0.5 s for

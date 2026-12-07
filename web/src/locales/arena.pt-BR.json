@@ -167,7 +167,7 @@
     },
     "Sivir": {
       "name": "Escudo",
-      "does": "escudo de 3 s que bloqueia todo dano; enquanto dura, o bumerangue dela sai maior e ricocheteia sem perder impulso."
+      "does": "escudo de 2 s que bloqueia todo dano; enquanto dura, o bumerangue dela sai maior e ricocheteia sem perder impulso."
     },
     "Teemo": {
       "name": "Cogumelo",

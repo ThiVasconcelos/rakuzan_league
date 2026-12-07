@@ -24,7 +24,7 @@ const (
 	RocketSpeed = 12.0 // Jinx
 	RocketLife  = 2.5  // seconds before it blows on its own
 	RocketBlast = 1.5  // metres
-	ShieldTime  = 3.0  // Sivir: seconds no damage lands (the user, 2026-12-07)
+	ShieldTime  = 2.0  // Sivir: seconds no damage lands (3 until the user's nerf of 2026-12-07)
 	TeemoStill  = 1.0  // Teemo's passive: seconds standing still before she vanishes (2 s first, "1 s parado" the same day)
 	StealthTime = 1.5  // Kai'Sa: seconds unseen and shielded ("3 s tá muito")
 	BigBoom     = 1.6  // × BoomRadius for Sivir's shielded throws
