@@ -377,12 +377,21 @@ export class ArenaScene {
         }
     }
     // The crab's cage, set into the wall: a dark box with bronze bars.
-    if (start.cage) {
-      const [cx, cy] = start.cage
-      const inward = cy > 0 ? -1 : 1 // the cage's open side faces the arena
-      this.scene.add(place(box(2.2, 1.3, 1.2, new THREE.MeshLambertMaterial({ color: '#2a2018' })), cx, 0.65, -(cy - inward * 0.2)))
-      for (const dx of [-0.8, -0.4, 0, 0.4, 0.8]) this.scene.add(place(box(0.08, 1.2, 0.08, new THREE.MeshLambertMaterial({ color: '#c08a3a' })), cx + dx, 0.6, -(cy + inward * 0.5)))
-      this.scene.add(place(box(2.2, 0.1, 0.1, new THREE.MeshLambertMaterial({ color: '#c08a3a' })), cx, 1.25, -(cy + inward * 0.5)))
+    for (const [cx, cy] of start.cages ?? []) {
+      // A side wall's cage opens along x, a top or bottom one along y.
+      const side = Math.abs(cx) >= width / 2 - 0.01
+      const inward = side ? (cx > 0 ? -1 : 1) : cy > 0 ? -1 : 1 // the open side faces the arena
+      const dark = new THREE.MeshLambertMaterial({ color: '#2a2018' })
+      const bronze = new THREE.MeshLambertMaterial({ color: '#c08a3a' })
+      if (side) {
+        this.scene.add(place(box(1.2, 1.3, 2.2, dark), cx - inward * 0.2, 0.65, -cy))
+        for (const dy of [-0.8, -0.4, 0, 0.4, 0.8]) this.scene.add(place(box(0.08, 1.2, 0.08, bronze), cx + inward * 0.5, 0.6, -(cy + dy)))
+        this.scene.add(place(box(0.1, 0.1, 2.2, bronze), cx + inward * 0.5, 1.25, -cy))
+      } else {
+        this.scene.add(place(box(2.2, 1.3, 1.2, dark), cx, 0.65, -(cy - inward * 0.2)))
+        for (const dx of [-0.8, -0.4, 0, 0.4, 0.8]) this.scene.add(place(box(0.08, 1.2, 0.08, bronze), cx + dx, 0.6, -(cy + inward * 0.5)))
+        this.scene.add(place(box(2.2, 0.1, 0.1, bronze), cx, 1.25, -(cy + inward * 0.5)))
+      }
     }
 
     // The tide cave's boat, left in the pool.

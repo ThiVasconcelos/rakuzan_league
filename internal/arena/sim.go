@@ -76,8 +76,8 @@ type Map struct {
 	// Spawns for up to four players: the ends, then the sides, facing the
 	// centre; the first two see each other.
 	Spawns [][2]float64 `json:"-"`
-	// Cage, on a wall, is where the colosseum's crab comes out (crab.go).
-	Cage *[2]float64 `json:"cage,omitempty"`
+	// Cages, on the walls, are where the colosseum's crab comes out, in turn (crab.go).
+	Cages [][2]float64 `json:"cages,omitempty"`
 	// Trash is how many cans the map scatters at the start (trash.go).
 	Trash int `json:"-"`
 	// Rifts: the map gets void rifts; Gates: the crossings that flood with
@@ -159,7 +159,7 @@ var Maps = []Map{
 		},
 		Holes:  []Pillar{{-4.4, 3, 1.8, 1.8}, {4.4, 3, 1.8, 1.8}, {-4.4, -3, 1.8, 1.8}, {4.4, -3, 1.8, 1.8}}, // the spike pits
 		Spawns: [][2]float64{{-10.5, 0}, {10.5, 0}, {-10.5, 5.5}, {10.5, -5.5}},
-		Cage:   &[2]float64{0, 7}, // the crab's cage in the top wall (crab.go)
+		Cages:  [][2]float64{{-12, 0}, {12, 0}}, // the crab's cages in the side walls, in turn (crab.go)
 	},
 	{
 		// Ornn's forge (the same day, after a lava arena): four basalt
@@ -453,6 +453,7 @@ type Sim struct {
 	riftIn     float64  // seconds since the last rift
 	gateIn     float64  // seconds since the last crossing closed
 	crabIn     float64  // seconds the cage has been shut
+	cageNext   int      // the cage the next crab comes out of
 	seed       uint64   // the sim's own dice (rand01), deterministic per sim
 	Players    []*Player
 	Boomerangs []*Boomerang

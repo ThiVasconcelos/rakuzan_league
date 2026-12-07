@@ -1013,7 +1013,7 @@ func TestCrab(t *testing.T) {
 	if s.Crab != nil || b.Alive || a.Kills != 1 || len(s.Blasts) != 1 {
 		t.Errorf("the blast: crab %v, b alive %v, a kills %d, blasts %d", s.Crab != nil, b.Alive, a.Kills, len(s.Blasts))
 	}
-	if NewOn(&Maps[0], []int64{1, 2}).Map.Cage != nil {
+	if len(NewOn(&Maps[0], []int64{1, 2}).Map.Cages) != 0 {
 		t.Error("the alley has no cage")
 	}
 }
@@ -1109,5 +1109,25 @@ func TestHazards(t *testing.T) {
 	steps(f, int(GateClosed/Tick)+2)
 	if g.Phase != "open" {
 		t.Errorf("the crossing should open again: %s", g.Phase)
+	}
+}
+
+// TestCanNoLoop: a boomerang thrown at a can bounces once and comes home;
+// it never sticks bouncing between the can and its owner.
+func TestCanNoLoop(t *testing.T) {
+	s := New([]int64{1, 2})
+	a, b := s.Players[0], s.Players[1]
+	c := s.Cans[0]
+	c.X, c.Y = -6, -4.5
+	b.X, b.Y = 9, 5
+	a.X, a.Y = c.X-3, c.Y
+	s.SetInput(1, Input{Throw: true, AimX: 1})
+	s.Step()
+	for i := 0; i < 200 && !a.Holding; i++ {
+		s.SetInput(1, Input{Recall: true})
+		s.Step()
+	}
+	if !a.Holding {
+		t.Errorf("the boomerang never came home: %+v", s.Boomerangs)
 	}
 }

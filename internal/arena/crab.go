@@ -39,8 +39,7 @@ type Crab struct {
 // tickCrab runs the cage's clock, the crab's wandering, its boomerang
 // hits and its fuse. Only maps with a cage have one.
 func (s *Sim) tickCrab(dt float64) {
-	cage := s.Map.Cage
-	if cage == nil {
+	if len(s.Map.Cages) == 0 {
 		return
 	}
 	if s.Crab == nil {
@@ -48,9 +47,18 @@ func (s *Sim) tickCrab(dt float64) {
 		if s.crabIn >= CrabEvery {
 			s.crabIn = 0
 			s.nextID++
-			// Out of the cage, a step into the arena, facing the middle.
-			y := cage[1] - math.Copysign(1.2, cage[1])
-			s.Crab = &Crab{ID: s.nextID, X: cage[0], Y: y, Dir: math.Atan2(-y, -cage[0])}
+			// The cages take turns (the user, 2026-12-07: "na esquerda e na
+			// direita, revezando"). Out of the cage, a step into the arena,
+			// facing the middle.
+			cage := s.Map.Cages[s.cageNext%len(s.Map.Cages)]
+			s.cageNext++
+			x, y := cage[0], cage[1]
+			if math.Abs(x) >= s.Map.Width/2-0.01 {
+				x -= math.Copysign(1.2, x)
+			} else {
+				y -= math.Copysign(1.2, y)
+			}
+			s.Crab = &Crab{ID: s.nextID, X: x, Y: y, Dir: math.Atan2(-y, -x)}
 			s.crabTarget()
 			s.Events = append(s.Events, Event{Kind: "crab"})
 		}
@@ -81,6 +89,14 @@ func (s *Sim) tickCrab(dt float64) {
 	// boomerang bounces off as off a wall.
 	for _, b := range s.Boomerangs {
 		if b.Stopped || math.Hypot(b.X-c.X, b.Y-c.Y) > BoomRadius+CrabRadius {
+			continue
+		}
+		if b.Returning {
+			// On its way home it arms the crab once and flies on (a bounce
+			// would steer it back into the crab every tick).
+			if !c.Armed {
+				s.hitCrab(b.Owner, b.X, b.Y)
+			}
 			continue
 		}
 		if sp := math.Hypot(b.VX, b.VY); sp > 0 {

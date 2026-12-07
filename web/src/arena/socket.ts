@@ -101,7 +101,7 @@ export interface StartMsg {
   pillars: Pillar[]
   holes: Pillar[] // no floor: a player's centre over one falls
   bridges?: Pillar[] // planks drawn over the river (the docks)
-  cage?: [number, number] // the crab's cage on a wall (the colosseum)
+  cages?: [number, number][] // the crab's cages on the walls (the colosseum), in turn
 }
 
 export interface PlayerState {

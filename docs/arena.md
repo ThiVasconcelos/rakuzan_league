@@ -190,8 +190,9 @@ unlimited as in training; the dead are back at a spawn after
     (`trash.go`; the user, 2026-12-07): `TrashCans` (3) cans land at
     random spots off the lanes each match (`Map.Trash`); a hit on a can
     — a boomerang in flight (which bounces off), a slash, a punch, a spin
-    — knocks a peel out of it (one per `CanEvery` 2 s, at most `MaxPeels`
-    6 on the floor); a slash or a punch on a peel **flings** it 4 m;
+    — knocks a peel out of it (one every `CanEvery` 15 s per can, and
+    only while that can's last peel is gone: at most one per can on the
+    floor); a slash or a punch on a peel **flings** it 4 m;
     stepping on one **slips** — a 2.5 m slide in 0.25 s with none of a
     dash's cover (a blade or a hole still kills) — then **2 s at half
     speed**; a dash hops a peel; the peel is gone. State: `cans`,
@@ -223,7 +224,8 @@ unlimited as in training; the dead are back at a spawn after
   - **Coliseu de Noxus** — 24 × 14 m of sand: bronze-capped pillars at
     the corners and the cross's ends, two bowed rubble walls facing the
     middle, two rubble heaps, **four spike pits** around the centre, and
-    **the crab's cage** in the top wall (`Map.Cage`; `crab.go`; the user,
+    **the crab's cages** in the left and right walls, taking turns (`Map.Cages`;
+    the top wall at first; `crab.go`; the user,
     2026-12-07: "um bicho que sai da jaula da parede a cada 15 s", the
     Rift Scuttler with a C4 strapped on). Every `CrabEvery` (5 s; 15 at
     first) a

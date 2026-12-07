@@ -196,7 +196,7 @@ func (r *Room) seats() []Seat {
 func (r *Room) startMsg(watching bool) StartMsg {
 	m := r.sim.Map
 	msg := StartMsg{Type: "start", Room: r.id, Players: r.seats(), Watching: watching, Training: r.training, Open: r.open,
-		Map: m.Name, Width: m.Width, Height: m.Height, Pillars: m.Pillars, Holes: m.Holes, Bridges: m.Bridges(), Cage: m.Cage}
+		Map: m.Name, Width: m.Width, Height: m.Height, Pillars: m.Pillars, Holes: m.Holes, Bridges: m.Bridges(), Cages: m.Cages}
 	if r.training {
 		r.mu.Lock()
 		d := r.sim.Dummy

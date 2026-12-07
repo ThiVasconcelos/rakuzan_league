@@ -16,9 +16,9 @@ import "math"
 const (
 	TrashCans  = 3 // cans on a map with trash
 	CanRadius  = 0.45
-	CanEvery   = 2.0 // seconds a can waits before it gives another peel
-	MaxPeels   = 6   // on the floor at once
-	PeelDrop   = 1.4 // metres a peel pops out of its can
+	CanEvery   = 15.0      // seconds a can waits before it gives another peel (2 at first; the user: "1 a cada 15 s")
+	MaxPeels   = TrashCans // on the floor at once: one per can
+	PeelDrop   = 1.4       // metres a peel pops out of its can
 	PeelReach  = 0.45
 	PeelFling  = 4.0 // metres a slash or a punch sends a peel
 	FlingTime  = 0.4
@@ -43,6 +43,7 @@ type Peel struct {
 	Y       float64 `json:"y"`
 	VX, VY  float64
 	sliding float64 // seconds of a fling left
+	can     int64   // the can it came from: one of each can's on the floor at a time
 }
 
 // placeCans scatters the map's cans: on the floor, off the pillars and
@@ -93,7 +94,10 @@ func (s *Sim) tickTrash(dt float64) {
 	for _, c := range s.Cans {
 		c.cd = math.Max(0, c.cd-dt)
 		for _, b := range s.Boomerangs {
-			if b.Stopped || math.Hypot(b.X-c.X, b.Y-c.Y) > BoomRadius+CanRadius {
+			// A returning boomerang flies home over the cans, as past the
+			// pillars: bounced, it would steer back into the can every tick
+			// (the user, 2026-12-07: "fica travado indo e voltando no lixo").
+			if b.Stopped || b.Returning || math.Hypot(b.X-c.X, b.Y-c.Y) > BoomRadius+CanRadius {
 				continue
 			}
 			if sp := math.Hypot(b.VX, b.VY); sp > 0 {
@@ -156,9 +160,14 @@ func (s *Sim) dropPeel(c *Can, dx, dy float64) {
 	if c.cd > 0 || len(s.Peels) >= MaxPeels {
 		return
 	}
+	for _, pe := range s.Peels {
+		if pe.can == c.ID {
+			return // this can's peel is still on the floor
+		}
+	}
 	c.cd = CanEvery
 	s.nextID++
-	pe := &Peel{ID: s.nextID, X: c.X + dx*(CanRadius+PeelReach), Y: c.Y + dy*(CanRadius+PeelReach)}
+	pe := &Peel{ID: s.nextID, X: c.X + dx*(CanRadius+PeelReach), Y: c.Y + dy*(CanRadius+PeelReach), can: c.ID}
 	pe.VX, pe.VY, pe.sliding = dx*PeelDrop/FlingTime, dy*PeelDrop/FlingTime, FlingTime
 	s.Peels = append(s.Peels, pe)
 	s.Events = append(s.Events, Event{Kind: "can"})
