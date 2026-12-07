@@ -15,8 +15,8 @@ const (
 	SpinSpeed   = 0.8  // × PlayerSpeed while spinning
 	SpinShove   = 1.5  // metres a slash on the spinner throws the slasher back
 	BoltSpeed   = 14.0 // Vel'Koz: his Q, a bolt straight ahead...
-	BoltRange   = 8.0  // ...that, at the end of its path, splits in a T
-	BoltArm     = 6.0  // metres each arm of the T flies
+	BoltRange   = 11.0 // ...that, at the end of its path, splits in a T (8 m until 2026-12-07: "um buffzinho, pode ir mais longe")
+	BoltArm     = 8.0  // metres each arm of the T flies (6 m before)
 	BoltRadius  = 0.35
 	ShroomLife  = 20.0 // Teemo: seconds the shroom waits (the user, 2026-12-07: 20 s)
 	ShroomArm   = 0.5  // seconds before it is live

@@ -341,7 +341,8 @@ unlimited as in training; the dead are back at a spawn after
      gira joga ele para longe um pouco").
    - **Vel'Koz — Plasma Fission** (his Q, the user: "sai reto e depois
      no final do trajeto faz um T"): a bolt (radius 0.35) straight along
-     the aim at 14 m/s for 8 m, then two bolts at right angles, 6 m each;
+     the aim at 14 m/s for 11 m, then two bolts at right angles, 8 m each
+     (8 m and 6 m until the user's buff of 2026-12-07);
      a wall or a pillar ends a bolt; whoever a bolt touches dies (a dash
      saves). **Q again while the bolt flies splits it there**, spending
      nothing (the user: "reapertado explode para os lados mais cedo").
