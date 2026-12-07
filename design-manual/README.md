@@ -1649,8 +1649,19 @@ The tavern's bet screen (docs/tavern.md): an isekai "system window" over
 the scene at Garen's table — a native modal `<dialog>`, so it is real,
 readable HTML, never part of the 3D render. Styles: `web/src/tavern/tavern.css`.
 
-- **The arena's door:** a ghost `sm` "Jogar Gnar Fu — Shubba!" link
-  under the greeting (docs/arena.md).
+- **The arena's call** (docs/arena.md; the user, 2026-12-07: "uma CTA
+  mais chamativa, ganha 10 Krakens, propaganda pesada"): a marquee card
+  right under the greeting, the slot's 24 bulbs breathing around its edge
+  (the same `.slot__bulbs`), a pink-to-cyan glow on the frame. Inside: a
+  "NOVO" `accent` chip, "GNAR FU" in `--font-display-lg` with "Shubba!" in
+  gold beside it, the prize line "+10 Krakens" in `--font-display-md`
+  gold with a glow and "por vitória" after it, a one-line pitch, the
+  Kleptomancy line with the rune icon ("25 viram 50"), and a full-width
+  primary CTA "Jogar agora" (the chevron-right icon). The numbers
+  come from `rules.arena` on the table (one source), with fallbacks while
+  it loads. Under reduced motion nothing breathes or pulses; the CTA's
+  pulse is the only motion besides the bulbs. The chip and the numbers are
+  text, never images; the card is a `section` named by its title.
 - **Frame:** translucent (`--color-backdrop` under an accent tint), an
   accent border and an accent glow — the one place that glows, an
   exception to "no shadows". `[ System ]` tag in mono caps, the title in

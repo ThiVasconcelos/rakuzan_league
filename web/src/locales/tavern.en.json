@@ -343,7 +343,13 @@
     "note": "The walk through the alley needs a desktop browser with WebGL. From here you go straight to the table."
   },
   "arena": {
-    "play": "Play Gnar Fu",
-    "shout": "Shubba!"
+    "new": "New at the tavern",
+    "title": "Gnar Fu",
+    "shout": "Shubba!",
+    "prize": "+{{n}} Krakens",
+    "perWin": "per win. Queuing is free!",
+    "pitch": "One arena, one boomerang each, one hit eliminates. The last one standing takes the house’s money.",
+    "klepto": "Kleptomancy: {{stake}} Krakens at the door become {{prize}} if you win.",
+    "play": "Play now"
   }
 }

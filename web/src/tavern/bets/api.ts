@@ -90,6 +90,7 @@ export interface Rules {
   loansPerSeason: number
   slot: SlotRules
   ticket: TicketRules
+  arena: { prize: number; kleptoStake: number; kleptoPrize: number } // Gnar Fu's money (docs/arena.md)
 }
 
 // One face on a reel.

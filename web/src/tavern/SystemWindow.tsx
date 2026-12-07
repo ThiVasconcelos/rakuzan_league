@@ -1,8 +1,13 @@
 import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { Icon } from '../components/Icon'
+import { formatNumber } from '../format'
 import { ARENA_PATH } from '../routes'
 import { BetScreen, type Tab, type TableProps } from './bets/BetScreen'
+
+const KLEPTO_ICON = 'https://ddragon.leagueoflegends.com/cdn/img/perk-images/Styles/Inspiration/Kleptomancy/Kleptomancy.png'
+const ARENA_FALLBACK = { prize: 10, kleptoStake: 25, kleptoPrize: 50 } // until the table loads (bets.DefaultRules)
 
 interface Props extends TableProps {
   open: boolean
@@ -19,7 +24,10 @@ interface Props extends TableProps {
 // modal dialog over the scene, so it is readable and keyboard friendly.
 // The bet screen mounts each time it opens, on the view asked for.
 export function SystemWindow({ open, onClose, tab, note, skip, state, show, retry }: Props) {
-  const { t } = useTranslation(['tavern', 'translation'])
+  const { t, i18n } = useTranslation(['tavern', 'translation'])
+  const n = (value: number) => formatNumber(value, i18n.language)
+  const money = state.status === 'ready' ? state.table.rules.arena : ARENA_FALLBACK
+  const promoId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
   const titleId = useId()
@@ -45,10 +53,30 @@ export function SystemWindow({ open, onClose, tab, note, skip, state, show, retr
       </h2>
       <p className="system-window__lead">{t('system.greeting')}</p>
       {note && <p className="system-window__note">{note}</p>}
-      {/* Gnar Fu (docs/arena.md): the arena is its own page. */}
-      <Link className="btn btn--ghost btn--sm system-window__arena" to={ARENA_PATH}>
-        {t('arena.play')} <span className="system-window__arena-shout">{t('arena.shout')}</span>
-      </Link>
+      {/* Gnar Fu's call (design-manual → System window): the arena is its own page. */}
+      <section className="arena-promo" aria-labelledby={promoId}>
+        <div className="slot__bulbs" aria-hidden="true">
+          {Array.from({ length: 24 }, (_, i) => (
+            <i key={i} style={{ '--i': i } as React.CSSProperties} />
+          ))}
+        </div>
+        <span className="chip chip--accent arena-promo__new">{t('arena.new')}</span>
+        <h3 id={promoId} className="arena-promo__title">
+          {t('arena.title')} <span className="arena-promo__shout">{t('arena.shout')}</span>
+        </h3>
+        <p className="arena-promo__prize">
+          <strong>{t('arena.prize', { n: n(money.prize) })}</strong> {t('arena.perWin')}
+        </p>
+        <p className="arena-promo__pitch">{t('arena.pitch')}</p>
+        <p className="arena-promo__klepto">
+          <img src={KLEPTO_ICON} alt="" loading="lazy" />
+          {t('arena.klepto', { stake: n(money.kleptoStake), prize: n(money.kleptoPrize) })}
+        </p>
+        <Link className="btn btn--primary arena-promo__cta" to={ARENA_PATH}>
+          {t('arena.play')}
+          <Icon name="chevron-right" />
+        </Link>
+      </section>
 
       {open && <BetScreen state={state} show={show} retry={retry} tab={tab} />}
 

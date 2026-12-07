@@ -343,7 +343,13 @@
     "note": "A caminhada pelo beco é só no computador, com WebGL. Daqui você vai direto para a mesa."
   },
   "arena": {
-    "play": "Jogar Gnar Fu",
-    "shout": "Shubba!"
+    "new": "Novo na taverna",
+    "title": "Gnar Fu",
+    "shout": "Shubba!",
+    "prize": "+{{n}} Krakens",
+    "perWin": "por vitória. Entrar na fila é de graça!",
+    "pitch": "Uma arena, um bumerangue por cabeça, um acerto elimina. O último em pé leva a grana da casa.",
+    "klepto": "Cleptomancia: {{stake}} Krakens na entrada viram {{prize}} se você ganhar.",
+    "play": "Jogar agora"
   }
 }

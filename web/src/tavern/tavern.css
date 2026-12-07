@@ -1309,13 +1309,92 @@
   flex-basis: 100%;
 }
 
-/* The way to the arena (docs/arena.md): a ghost button under the greeting. */
-.system-window__arena {
-  justify-self: start;
+/* Gnar Fu's call (design-manual → System window, "The arena's call"): a
+   marquee under the greeting, the slot's bulbs around it. */
+.arena-promo {
+  position: relative;
+  display: grid;
+  justify-items: center;
   gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding: var(--space-6) var(--space-5) var(--space-5);
+  border: 1px solid color-mix(in srgb, var(--color-neon-pink) 55%, transparent);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(ellipse at 20% 0%, color-mix(in srgb, var(--color-neon-pink) 22%, transparent), transparent 55%),
+    radial-gradient(ellipse at 85% 100%, color-mix(in srgb, var(--color-neon-cyan) 18%, transparent), transparent 55%),
+    color-mix(in srgb, var(--color-accent) var(--tint-subtle), transparent);
+  box-shadow: 0 0 var(--space-6) color-mix(in srgb, var(--color-neon-pink) 35%, transparent);
+  text-align: center;
 }
 
-.system-window__arena-shout {
+.arena-promo__new {
+  position: absolute;
+  top: calc(var(--space-3) * -1);
+  left: var(--space-5);
+}
+
+.arena-promo__title {
+  margin: 0;
+  font: var(--font-display-lg);
+  text-transform: uppercase;
+  text-shadow:
+    0 0 var(--space-2) color-mix(in srgb, var(--color-neon-cyan) 70%, transparent),
+    0 0 var(--space-5) color-mix(in srgb, var(--color-neon-pink) 60%, transparent);
+}
+
+.arena-promo__shout {
   color: var(--color-gold);
+  font: var(--font-display-md);
+}
+
+.arena-promo__prize {
+  margin: 0;
+  color: var(--color-text-soft);
+  font: var(--font-title-sm);
+}
+
+.arena-promo__prize strong {
+  display: block;
+  color: var(--color-gold);
+  font: var(--font-display-lg);
+  text-shadow: 0 0 var(--space-4) color-mix(in srgb, var(--color-gold) 60%, transparent);
+}
+
+.arena-promo__pitch {
+  margin: 0;
+  color: var(--color-text-soft);
+}
+
+.arena-promo__klepto {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-muted);
   font: var(--font-caption);
+}
+
+.arena-promo__klepto img {
+  width: 20px;
+  height: 20px;
+}
+
+.arena-promo__cta {
+  justify-self: stretch;
+  margin-top: var(--space-2);
+  font: var(--font-score);
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arena-promo__cta {
+    animation: arena-promo-pulse 1.4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes arena-promo-pulse {
+  to {
+    box-shadow: 0 0 var(--space-5) color-mix(in srgb, var(--color-neon-cyan) 70%, transparent);
+  }
 }

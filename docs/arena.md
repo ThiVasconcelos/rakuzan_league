@@ -9,10 +9,12 @@ is never money (docs/tavern.md, the rules there apply).
 
 ## Access
 
-- From the tavern's system window: a "Jogar Gnar Fu — Shubba!" button
-  under Garen's greeting leads to the arena page (the room's walk is off
-  for now, docs/tavern.md → The walk, so the window is where everything
-  is). Phones can watch, not play (no touch controls yet). A signed-in
+- From the tavern's system window: a neon marquee under Garen's greeting
+  ("Gnar Fu — Shubba!", "+10 Krakens por vitória", the Kleptomancy line,
+  a "Jogar agora" CTA; design-manual → System window, "The arena's call")
+  leads to the arena page (the room's walk is off for now, docs/tavern.md
+  → The walk, so the window is where everything is). The numbers come
+  from `rules.arena` on the tavern table. Phones can watch, not play (no touch controls yet). A signed-in
   user with no league player sees, in the lobby, a warning notice with a
   "Registrar na liga" button to `/participar` instead of the queue (Mike,
   2026-12-06: an admin typing the nick is not enough, the player has to
