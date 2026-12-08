@@ -8,6 +8,7 @@ export default defineConfig({
   build: { chunkSizeWarningLimit: 750 },
   server: {
     fs: { allow: ['..'] },
-    proxy: { '/api': process.env.API_URL ?? 'http://127.0.0.1:8080' },
+    // ws: the arena's socket (/api/arena/ws) goes through the proxy too.
+    proxy: { '/api': { target: process.env.API_URL ?? 'http://127.0.0.1:8080', ws: true } },
   },
 })
