@@ -142,10 +142,7 @@ func TestHubMatch(t *testing.T) {
 	}
 	read(t, fan, "state", time.Second)
 
-	// Koba charges a full throw at Leo across the arena: spawns (-7,0)
-	// and (7,0); a tap would not reach.
-	h.Handle(koba, ClientMsg{Type: "input", Aim: [2]float64{1, 0}, Charge: true})
-	time.Sleep(time.Duration(ChargeTime*1.5*1000) * time.Millisecond)
+	// Koba throws at Leo across the arena: spawns (-7,0) and (7,0).
 	h.Handle(koba, ClientMsg{Type: "input", Aim: [2]float64{1, 0}, Throw: true})
 	// The fan's queue is drained meanwhile: the flight across the alley
 	// is longer than its buffer of frames.
@@ -279,7 +276,7 @@ func TestHubTraining(t *testing.T) {
 	// 9 s; the clean shot comes late, and the respawn takes 2 s more.
 	deadline := time.After(20 * time.Second)
 	killed, back := false, false
-	held := 0 // ticks the throw has charged
+	held := 0 // ticks the boomerang has been in hand
 	thrown := false
 	var lastX, lastY float64
 	for !back {
@@ -295,10 +292,10 @@ func TestHubTraining(t *testing.T) {
 				lastX, lastY = dx, dy
 				flight := math.Hypot(dx-me["x"].(float64), dy-me["y"].(float64)) / BoomSpeed
 				aim := [2]float64{dx + vx*flight - me["x"].(float64), dy + vy*flight - me["y"].(float64)}
-				// Charge a full throw (the dummy spawns 14 m away), then
-				// release once the dummy will keep its heading for the whole
-				// flight (it turns every 4 s); empty-handed, the button would
-				// only recall, so the press goes out once.
+				// Wait a moment in hand, then throw once the dummy will keep
+				// its heading for the whole flight (it turns every 4 s);
+				// empty-handed, the button would only recall, so the press
+				// goes out once.
 				if me["holding"] == true {
 					held++
 				} else {
@@ -328,7 +325,7 @@ func TestHubTraining(t *testing.T) {
 						recall = bm["stopped"] == true || bm["returning"] == true
 					}
 				}
-				h.Handle(a, ClientMsg{Type: "input", Aim: aim, Charge: held > 0 && !throw, Throw: throw, Recall: recall})
+				h.Handle(a, ClientMsg{Type: "input", Aim: aim, Throw: throw, Recall: recall})
 			}
 			if evs, ok := m["events"].([]any); ok {
 				for _, e := range evs {

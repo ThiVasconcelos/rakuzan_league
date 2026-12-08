@@ -229,6 +229,17 @@ func (r *Room) info() RoomInfo {
 }
 
 // kills is each player's count at the end, for the bounties.
+// loot is the Krakens each player picked up this match (the treasure).
+func (r *Room) loot() map[int64]int64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := map[int64]int64{}
+	for id, n := range r.sim.Loot {
+		out[id] = n
+	}
+	return out
+}
+
 func (r *Room) kills() map[int64]int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -327,7 +338,7 @@ func (r *Room) run(ctx context.Context) {
 		}
 		for id, in := range r.inputs {
 			r.sim.SetInput(id, in)
-			r.inputs[id] = Input{MoveX: in.MoveX, MoveY: in.MoveY, AimX: in.AimX, AimY: in.AimY, Charge: in.Charge, Recall: in.Recall} // levels stay, presses are spent
+			r.inputs[id] = Input{MoveX: in.MoveX, MoveY: in.MoveY, AimX: in.AimX, AimY: in.AimY, Recall: in.Recall} // levels stay, presses are spent
 		}
 		r.sim.Step()
 		state := Snapshot(r.sim)

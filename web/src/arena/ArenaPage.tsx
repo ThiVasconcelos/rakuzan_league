@@ -146,6 +146,10 @@ function Arena() {
           return t('match.events.slip', { name: name(e.player) })
         case 'gate':
           return t('match.events.gate')
+        case 'treasure':
+          return t('match.events.treasure', { name: name(e.player) })
+        case 'ball':
+          return t('match.events.ball')
         case 'bolt':
           return ''
         case 'sudden':
@@ -511,12 +515,15 @@ function Rotate() {
   )
 }
 
-// The patch notes (docs/arena.md, Patch notes): the latest patch open, the
-// older ones folded; each note a hero, a kind chip and the words.
+// The patch notes (docs/arena.md, Patch notes): one patch a page, the
+// newest first (the user, 2026-12-08: "paginação do mais recente pro mais
+// antigo"; ?patch=<version>, none for the newest); each note a hero, a
+// kind chip and the words.
 const KIND_CHIP = { buff: 'chip--success', nerf: 'chip--danger', new: 'chip--gold', change: '' } as const
 
 function PatchNotes() {
   const { t, i18n } = useTranslation('arena')
+  const [params, setParams] = useSearchParams()
   const block = (p: (typeof PATCHES)[number]) => (
     <>
       <ul className="arena__patch-notes">
@@ -539,25 +546,38 @@ function PatchNotes() {
       </ul>
     </>
   )
-  const [latest, ...older] = PATCHES
-  const day = (d: string) => formatDay(d, i18n.language)
+  const at = Math.max(0, PATCHES.findIndex((p) => p.version === params.get('patch')))
+  const patch = PATCHES[at]
+  const go = (i: number) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      if (i === 0) next.delete('patch')
+      else next.set('patch', PATCHES[i].version)
+      return next
+    })
+  const n = (v: number) => formatNumber(v, i18n.language)
   return (
     <div>
       <h2 id="arena-patches-title" className="sr-only">
         {t('patches.title')}
       </h2>
       <p className="arena__patch-head">
-        <strong>{t('patches.patch', { version: latest.version })}</strong> <span>{day(latest.date)}</span>
+        <strong>{t('patches.patch', { version: patch.version })}</strong> <span>{formatDay(patch.date, i18n.language)}</span>
       </p>
-      {block(latest)}
-      {older.map((p) => (
-        <details key={p.version} className="arena__patch-old">
-          <summary className="arena__patch-head">
-            <strong>{t('patches.patch', { version: p.version })}</strong> <span>{day(p.date)}</span>
-          </summary>
-          {block(p)}
-        </details>
-      ))}
+      {block(patch)}
+      {PATCHES.length > 1 && (
+        <nav className="arena__patch-pager" aria-label={t('patches.pager')}>
+          <button type="button" className="btn btn--ghost btn--sm" disabled={at === 0} onClick={() => go(at - 1)}>
+            <Icon name="chevron-left" />
+            {t('patches.newer')}
+          </button>
+          <span className="arena__patch-page">{t('patches.page', { n: n(at + 1), total: n(PATCHES.length) })}</span>
+          <button type="button" className="btn btn--ghost btn--sm" disabled={at === PATCHES.length - 1} onClick={() => go(at + 1)}>
+            {t('patches.older')}
+            <Icon name="chevron-right" />
+          </button>
+        </nav>
+      )}
     </div>
   )
 }
@@ -788,6 +808,18 @@ function Lobby({ lobby, champion, error, onChampion, onQueue, onLeave, onWatch, 
               <strong>{t(`specials.${champKey(champion)}.name`)}</strong> — {t(`specials.${champKey(champion)}.does`)}
             </p>
           </div>
+          {lobby.heroes?.[champion] && (
+            <dl className="arena__stats">
+              <div>
+                <dt>{t('lobby.stats.speed')}</dt>
+                <dd>{t('lobby.stats.speedValue', { n: n(lobby.heroes[champion].speed) })}</dd>
+              </div>
+              <div>
+                <dt>{t('lobby.stats.dash')}</dt>
+                <dd>{t('lobby.stats.dashValue', { n: n(lobby.heroes[champion].dash) })}</dd>
+              </div>
+            </dl>
+          )}
           <div className="arena__icons" role="group" aria-label={t('lobby.champion')}>
             {CHAMPIONS.map((c) => (
               <button
@@ -994,7 +1026,6 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
   const aim = useRef<[number, number]>([1, 0])
   const pressed = useRef({ throw: false, dash: false, slash: false, special: false })
   const recalling = useRef(false) // the recall held: the middle button, or the left one empty-handed
-  const charging = useRef(false) // the left button held with the boomerang in hand
   const stick = useRef<[number, number]>([0, 0]) // the touch move stick
   const holding = useRef(false)
 
@@ -1047,17 +1078,11 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
       }
       if (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'e') pressed.current.slash = true
       if (e.key.toLowerCase() === 'q') pressed.current.special = true // the champion's special
-      if (pressed.current.dash || pressed.current.slash) charging.current = false // cancels the charge
     }
     const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase())
-    // The left button released anywhere: the charged throw goes; a pull
-    // let go (left empty-handed, or the middle button) stops.
+    // The left or middle button released anywhere: the recall's click ends.
     const release = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return // the sticks (touch.tsx) handle their own fingers
-      if (e.button === 0 && charging.current) {
-        charging.current = false
-        pressed.current.throw = true
-      }
       if (e.button === 0 || e.button === 1) recalling.current = false
     }
     window.addEventListener('keydown', down)
@@ -1078,7 +1103,6 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
         move,
         aim: aim.current,
         throw: p.throw || undefined,
-        charge: charging.current || undefined,
         recall: recalling.current || undefined,
         dash: p.dash || undefined,
         slash: p.slash || undefined,
@@ -1092,7 +1116,6 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
       window.removeEventListener('pointerup', release)
       window.removeEventListener('pointercancel', release)
       window.clearInterval(timer)
-      charging.current = false
       recalling.current = false
     }
   }, [playing, sendInput])
@@ -1117,17 +1140,14 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
       onPointerDown={(e) => {
         if (!playing || touch) return // on a phone the sticks aim and throw (touch.tsx)
         onPointer(e)
-        // Left: in hand it charges until released; empty-handed it pulls
-        // (held) like the middle button.
+        // Left: in hand it throws at once (patch 1.2: no charge);
+        // empty-handed it calls the boomerang back, like the middle button.
         if (e.button === 0) {
-          if (holding.current) charging.current = true
+          if (holding.current) pressed.current.throw = true
           else recalling.current = true
         }
         if (e.button === 1) recalling.current = true
-        if (e.button === 2) {
-          pressed.current.slash = true
-          charging.current = false // cancels the charge
-        }
+        if (e.button === 2) pressed.current.slash = true
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -1178,7 +1198,7 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
         {me && !me.alive && <p className="arena__watching">{t('match.dead')}</p>}
         {me?.alive && (
           <p className="arena__boom-state" data-held={me.holding || undefined}>
-            {me.holding ? ((me.charge ?? 0) > 0 ? t('match.charging') : t('match.holding')) : t('match.thrownHint')}
+            {me.holding ? t('match.holding') : t('match.thrownHint')}
           </p>
         )}
         {me?.alive && (
@@ -1208,27 +1228,22 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
             stick.current = [x, y]
           }}
           onAimStart={() => {
-            // The aim stick held: a charge with the boomerang in hand, a pull without.
-            if (holding.current) charging.current = true
-            else recalling.current = true
+            // The aim stick held: aiming with the boomerang in hand (it goes
+            // on release), a recall without.
+            if (!holding.current) recalling.current = true
           }}
           onAim={(x, y) => {
             if (x !== 0 || y !== 0) aim.current = [x, y]
           }}
           onAimEnd={() => {
-            if (charging.current) {
-              charging.current = false
-              pressed.current.throw = true
-            }
+            if (holding.current) pressed.current.throw = true
             recalling.current = false
           }}
           onDash={() => {
             pressed.current.dash = true
-            charging.current = false
           }}
           onSlash={() => {
             pressed.current.slash = true
-            charging.current = false
           }}
           onSpecial={() => {
             pressed.current.special = true

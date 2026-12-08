@@ -252,8 +252,10 @@ Gnar Fu's lobby (docs/arena.md, Patch notes): a section titled "Patch
 notes" with each patch as a block — "Patch 1.1" in `--font-title-sm` and
 the day muted beside it; under it one row per note: the hero's round icon
 (28 px; "Todos" a neutral disc for a change to everyone), the kind's chip
-(the table above) and the note in `--font-label`. The latest patch is open;
-the older ones sit in a `<details>` each, closed.
+(the table above) and the note in `--font-label`. One patch shows at a time, the newest first, with a pager under it: a
+ghost small button "Newer" (chevron left) and "Older" (chevron right) at
+the ends, disabled at the first and last, and "1 of 3" in caption type
+between them (2026-12-08).
 
 ### Icon
 

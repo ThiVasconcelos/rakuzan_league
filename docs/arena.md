@@ -17,7 +17,7 @@ is never money (docs/tavern.md, the rules there apply).
   from `rules.arena` on the tavern table. **Phones play too** (the user,
   2026-12-07; `web/src/arena/touch.tsx`, shown under `(pointer: coarse)`
   without a fine pointer): a move stick low on the left, an aim stick low
-  on the right that charges while held and throws on release (pulls when
+  on the right that aims while held and throws on release (recalls when
   the hand is empty), a Dash button, and **two small sticks for Q and the
   slash** that aim while dragged and fire on release (a tap fires the way
   the player faces; the slash itself still hits all around); each stick
@@ -144,7 +144,7 @@ aberta, onde não tem boneco de treino e pode entrar até 10 jogadores,
 morrer revive depois de N segundos, e qualquer pessoa pode dar spec";
 "ela fica lá sempre"; "com nome engraçado chamativo"): **room 0**, made
 with the hub and running for its whole life, on its own map **"Templo
-Wuju"** (32 × 18: two rows of columns, an altar, no chasms, ten spawns
+Wuju"** (32 × 18: four columns, two of them smaller, an altar, no chasms, ten spawns
 around the edges; warm stone and gold light). Up to **`OpenRoomSize`
 (10) players**, no dummy, no clock, no stake, no prize, specials
 unlimited as in training; the dead are back at a spawn after
@@ -174,8 +174,9 @@ holds each patch — version, day, and per note the hero (or `all`) and
 the kind (`buff`, `nerf`, `new`, `change`) — and the arena locales hold
 the words (`patches.<version>.notes.<i>`, pt-BR and en; a value change
 reads "before → after"). The lobby's side has two tabs, Ranking and Patch
-notes (`?aba=patch-notes`); the patch notes show the latest patch open and
-the older ones folded. **A change to a hero
+notes (`?aba=patch-notes`); the patch notes show one patch a page, the
+newest first, with Newer and Older buttons and "1 of 3" between them
+(`?patch=<version>`, none for the newest; the user, 2026-12-08). **A change to a hero
 is not done until its note is in the next patch.**
 
 ## The game
@@ -202,11 +203,17 @@ is not done until its note is in the next patch.**
   unless the trainee picks another; five maps added 2026-12-07 from the
   user's references, "onde cair mata", drawn in the game's own pixel
   style):
-  - **Beco do Kraken** — the alley behind the tavern, 20 × 12 m: cobbles
-    with a cross of planks, four crates at the corners of the cross and
-    two long tables across the lanes; spawns at the ends (±9) and
-    beside the tables (±3.5, ±4.8). **Trash cans and banana peels**
-    (`trash.go`; the user, 2026-12-07): `TrashCans` (3) cans land at
+  - **Patch 1.2** (the players, 2026-12-08: "ter pouca coisa, 3 a 5, ou
+    mapa maior no caso de 5, diminuir um pouco os objetos e variar os
+    tamanhos; se tiver onde cair, no máximo 2 a 3 locais"): every map
+    holds three to five things (trash cans count), in pairs of one size
+    and the next pair a size smaller, and at most three places to fall
+    (one water or lava body counts once); the two with five got bigger.
+  - **Beco do Kraken** — the alley behind the tavern, 22 × 13 m (20 × 12
+    until patch 1.2): cobbles with a cross of planks, two crates at
+    opposite corners of the cross and a long table by the top wall;
+    spawns at the ends (±10) and at (±3.5, ±5.2). **Trash cans and banana peels**
+    (`trash.go`; the user, 2026-12-07): `TrashCans` (2; 3 until patch 1.2) cans land at
     random spots off the lanes each match (`Map.Trash`); a hit on a can
     — a boomerang in flight (which bounces off), a slash, a punch, a spin
     — knocks a peel out of it (one every `CanEvery` 15 s per can, and
@@ -217,9 +224,10 @@ is not done until its note is in the next patch.**
     speed**; a dash hops a peel; the peel is gone. State: `cans`,
     `peels`, `slipping`/`slow` on the player; events `can`, `fling`,
     `slip`.
-  - **Poço do Vel'Koz** — 22 × 12 m of void-purple stone: the four
-    corners are gone (3 × 3 m holes), a 2.2 × 2.4 m chasm opens in the
-    middle (a dash clears it), two shards to hide behind; spawns at ±8 and ±4.6.
+  - **Poço do Vel'Koz** — 22 × 12 m of void-purple stone: two opposite
+    corners are gone (3 × 3 m holes; four until patch 1.2), a 2.2 × 2.4 m
+    chasm opens in the middle (a dash clears it), two shards to hide
+    behind and two smaller ones; spawns at ±8 and ±4.6.
     **Void rifts** (`hazards.go`; the user, 2026-12-07: "tipo o E do
     Vel'Koz"): every `RiftEvery` (8 s) a purple circle marks a random
     spot on the floor, `RiftRadius` (three times a player's hitbox,
@@ -233,16 +241,17 @@ is not done until its note is in the next patch.**
     stretches of water with **two plank bridges** (over the gaps at x
     3–6.5 each side, railed; drawn at ±6.5 and half on the water until
     2026-12-07, when a player on the deck's outer half fell)
-    between them, four barrels by the quays, two crates along the walls,
-    two lantern posts facing the bridges (a warm light each); spawns at
+    between them, two barrels by the quays, two lantern posts facing
+    the bridges (a warm light each; the crates and two barrels went with
+    patch 1.2); spawns at
     the four corners. `Map.Bridges` tells the clients where the planks
     are; the river is holes like the pit's. **Every bridge has hand
     rails** (`Map.Rails`, 2026-12-07: "tem corrimão, era pra não deixar
     cair da ponte"): thin walls along the deck's long edges that stop
     players (not boomerangs or bolts); the deck's ends stay open.
-  - **Coliseu de Noxus** — 24 × 14 m of sand: bronze-capped pillars at
-    the corners and the cross's ends, two bowed rubble walls facing the
-    middle, two rubble heaps, **four spike pits** around the centre, and
+  - **Coliseu de Noxus** — 26 × 15 m of sand (24 × 14 until patch 1.2):
+    two bronze-capped pillars at opposite corners, a small one in the
+    middle, two rubble heaps, **two spike pits** (four until patch 1.2), and
     **the crab's cages** in the left and right walls, taking turns (`Map.Cages`;
     the top wall at first; `crab.go`; the user,
     2026-12-07: "um bicho que sai da jaula da parede a cada 15 s", the
@@ -258,25 +267,64 @@ is not done until its note is in the next patch.**
     (`by`), `crabboom`. The client draws the cage (a barred box in the
     wall) and the crab (green shell, yellow claws, the C4's dial blinking
     faster as the fuse runs down).
-  - **Forja do Ornn** — 28 × 16 m, for groups: four basalt islands on a
+  - **Forja do Ornn** — 42 × 24 m (28 × 16 until patch 1.2: "dobrar de
+    tamanho", the user, 2026-12-08), for groups: four basalt islands on a
     **cross of lava**, a rock crossing on each arm, the anvil's platform
-    where they meet, a brazier (fire and light) on each island; spawns
+    where they meet, a brazier (fire and light) on each island, two big
+    and two small; spawns
     at the corners. **Lava gates** (`hazards.go`; the user: "fica
     fechando as passagens aleatoriamente"): every `GateEvery` (6 s) one
     of the four crossings (`Map.Gates`) **glows** for `GateWarn` (1.5 s),
     then is **lava** for `GateClosed` (4 s) — whoever is on it falls as
     into any hole — and opens again. State `gates` `{x, y, w, h, phase,
     left}`; event `gate` when one closes.
-  - **Águas de Sentina** — 26 × 16 m, Bilgewater: a **river** fills the
-    middle; a stone platform in it with a **well** at its heart and a
-    spectral green lantern at each corner; two plank bridges from the
-    banks (`Map.Bridges`); palms on the banks, where the spawns are.
+  - **Águas de Sentina** — 39 × 24 m (26 × 16 until patch 1.2, doubled
+    with the forge; the water kept its size, so the river is a ring round
+    the platform and banks run all about: "pode colocar mais terra"),
+    Bilgewater: a **river** fills the
+    middle; a stone platform in it and a spectral green lantern at two
+    corners; two plank bridges from the banks (`Map.Bridges`); two palms
+    on the banks, where the spawns are. **The treasure** (`Map.Treasure`,
+    `hazards.go`; the user, 2026-12-08: "no centro tem 5 Krakens"): where
+    the well was, a pile of `TreasureKrakens` (5) for the first player to
+    touch it, once a match; it is paid at the end with the rest (`arena_pot`,
+    `bets.Entrant.Loot`), won or lost. Training and the temple show none.
+    State `treasure` `{x, y, krakens}`; event `treasure`.
   - **Oásis de Shurima** — 28 × 18 m, for groups: sand, a dais in a
-    **ring of water** crossed by a bridge on each side, **four pools**,
-    four sandstone obelisks, two statues by the walls.
-  - **Gruta das Marés** — 24 × 16 m: grey rock round a **turquoise
-    pool**, an outlet to the right wall and one to the bottom, a plank
-    bridge over each, boulders on the ledges, a boat in the pool.
+    **ring of water** crossed by a bridge on each side — the only water
+    since patch 1.2 (four pools until then; the user, 2026-12-08: "fica
+    só o do centro") — two sandstone obelisks, two statues by the walls.
+    **The spiked ball** (`ball.go`; the user, 2026-12-08, after Rammus's
+    Powerball: "a cada 20 s sai da terra com animação uma bola de espinho
+    girando aleatoriamente; bater joga a bola para o outro lado; ela gira
+    andando durante 10 s e se enterra"; then 15 s each, "a cada 15 s", and
+    "girar tipo um pneu"): every `BallEvery` (15 s) a ball
+    rises out of the sand at a random open spot at least 3 m from anyone
+    (`BallRise`, 1 s, harmless), rolls `BallLife` (15 s) at `BallSpeed`
+    (4 m/s), turning up to 60° every 2 s and back off walls, pillars and
+    water, then sinks (`BallSink`, 0.8 s, harmless). Rolling, it kills on
+    touch (a dash or a shield saves; cause `spikes`), the kill going to
+    whoever hit it last. Any hit — a boomerang in flight (which bounces
+    off), a slash, a punch, a spin — sends it rolling straight away from
+    the hitter. State `ball` `{id, x, y, dir, phase, left}`; events `ball`,
+    `ballhit`. The client draws a red shell with gold treads and spikes
+rolling on its axle like a tyre, and sand kicked up behind it as it
+rolls — all round it as it rises and sinks ("levantando areia enquanto
+gira"); none under reduced motion.
+  - **Gruta das Marés** — 32 × 22 m (24 × 16 until patch 1.2, "aumenta o
+    mapa, mas só a terra", then a bigger pool, 16 × 9 m, for the bigger
+    boat; the outlets run to the walls): grey rock round a **turquoise pool**, an outlet to the
+    right wall and one to the bottom, a plank bridge over each, boulders
+    on the ledges. **The boat** (`Map.Ferry`, `hazards.go`; the user,
+    2026-12-08: "um bote relativamente rápido que dê para se movimentar
+    bem, que passa de um lado pro outro"): a 6.5 × 4.5 m deck (2.5× the
+    first, 2.6 × 1.8, the same day) crossing
+    the pool between its left and right shores at `BoatSpeed` (3.5 m/s),
+    waiting `BoatDock` (1 s) at each, each dock overlapping the shore by
+    0.4 m. Whoever stands on the deck rides along and does not fall
+    (moved with it before their own step); off its side, the water.
+    Boomerangs fly over it. State `boat` `{x, y, w, h}`; the client draws
+    a hull and deck and stands the puppets aboard on it.
   - **Deaths look like what killed** (the user, 2026-12-07: "quando cai
     ou bate em algo que mata, deixa mais vivo"; `scene.ts` `death`): the
     `kill` event carries a `cause` — `slash`, `spin`, `boomerang`,
@@ -296,22 +344,26 @@ is not done until its note is in the next patch.**
 - **The puppet** is a little figure in the champion's colour — a body
   and two feet — with the champion's icon as its head; the ring on the
   floor is the hitbox (the user, 2026-12-07: "não precisa ser o modelo
-  dos champs").
-- Controls: WASD or arrows (8 directions), the mouse aims, left click
-  throws — and, with the hand empty, **recalls** (the user, 2026-12-06:
-  "o botão de jogar é o mesmo que puxa"); the middle button recalls
-  too — and **the recall is a click** (the players, 2026-12-07: "segurar
-  para voltar tá ruim, só clicar"; a hold until then, which stopped the
-  boomerang where it was when let go; walking or not): the pull starts
-  at 30% speed and reaches full speed in 0.35 s, and the boomerang keeps
-  coming until it is back in hand; stopped against something on the way,
-  another click calls it again; **on its way home it stops against a
-  wall, a pillar or a trash can** and lies there until called again or
-  picked up (the user, 2026-12-07: "na volta é para travar nas paredes";
-  bounced, it steered back into the obstacle every tick and juddered); the boomerang flies at up to 11.3 m/s
-  (+15% the same day); **Space (or Shift) dashes** (the user,
-  2026-12-07: "o dash no espaço"; **0.18 s** (shortened the same day,
-  "tá muito longo"), 2.5× speed, invulnerable, **2 s cooldown** (1 s until the user doubled it, 2026-12-07), and
+  dos champs"). **It walks** (the user, 2026-12-08): the feet swing along
+  the way it moves, the lifted one rises, the body bobs, all in step with
+  the ground covered, settling when it stops (off under reduced motion).
+  On a bridge's planks or the boat's deck it stands on top of them.
+- **Each hero of the alley's walk and dash** (`arena.Heroes`; the user,
+  2026-12-08: "mostrar o movespeed e o tamanho do dash; no futuro vamos
+  ajustar individualmente"): speed in m/s and the ground a dash covers
+  in metres, read by the simulation per player and sent in the lobby
+  (`heroes`), where the pick shows them under the special. All the same
+  for now: 6 m/s and 3 m (the dash as it always went: 2.5× the speed for
+  six ticks).
+- Controls: WASD or arrows (8 directions), the mouse aims, **left click
+  throws** — at once, at full speed, no charge (patch 1.2, the players,
+  2026-12-08: "clicava, ia e voltava, sem precisar carregar") — and, with
+  the hand empty, **recalls** (the user, 2026-12-06: "o botão de jogar é o
+  mesmo que puxa"); the middle button recalls too. The recall is a click:
+  the boomerang turns home at once at full speed and keeps coming. **Space
+  (or Shift) dashes** (the user, 2026-12-07: "o dash no espaço"; **0.18 s**
+  (shortened the same day, "tá muito longo"), 2.5× speed, invulnerable,
+  **2 s cooldown** (1 s until the user doubled it, 2026-12-07), and
   **0.4 s after it no throw or slash goes** ("só pra ninguém dar dash e
   cortar rapidão") — halved the same day, "tá muito grande"; the HUD shows a
   bar emptying while it recharges and "Dash pronto" after, from
@@ -332,26 +384,22 @@ is not done until its note is in the next patch.**
   side only while holding, its floor ring dims otherwise; each score row
   has a marker (full in the player's colour in hand, dim while out), and
   the player's own HUD line says "Bumerangue fora — clique para puxar".
-- **The throw charges** (the user, 2026-12-07, after Boomerang Fu: "dá
-  pra carregar o boomerang e soltar mais fraco ou mais forte"): the left
-  button held with the boomerang in hand charges for up to 0.6 s (the
-  ring swells, the boomerang in hand rises and spins); released, it
-  throws at a power from 0.5 (a tap) to 1 (full). The power is the
-  boomerang's **energy**: speed 5.65–11.3 m/s with it, and it flies out
-  2.2 s × power before turning home on its own. A dash or a slash while
-  charging cancels it ("para cancelar é com dash ou com corte"): the
-  dash or slash happens, the release throws nothing.
-- **Bounces cost energy, not a fixed count**: every wall or pillar
-  reflects the angle and takes 0.3 energy; below 0.25 the boomerang
-  **falls** where it is (event `drop`), grey on the floor, hurting nobody
-  — a thing to collect. So a tap falls on its first bounce, a full charge
-  takes two (three in a corridor would need more energy than it has) and
-  comes home. The recall lifts a fallen boomerang with full energy; the
-  owner's touch also picks it up.
+- **The flight** (patch 1.2, the first version's, back for the players
+  on 2026-12-08): the boomerang flies out `BoomFlight` (2.2 s), then turns
+  home on its own. On the way out walls and pillars reflect it and a
+  bounce costs nothing; on the way home walls hold it in and an obstacle
+  turns it aside: it slides along the side it met, toward the nearer end,
+  for `Detour` (0.1 s) before aiming home again, so it rounds crates,
+  pillars and cans (`slideOff`); a trip home still going after
+  `HomeGhost` (3 s) flies over everything. Tried on 2026-12-07 and
+  dropped: a charged throw (power 0.5–1 held for 0.6 s), bounces that
+  cost energy until it fell, a held and then clicked pull that ramped up,
+  and a boomerang that stopped against obstacles on its way home.
 - In the air it hits anyone but its owner, out or back; the owner catches
   it on touch once it is coming back. One hit eliminates. A dashing
   player is not hit. **Two boomerangs that meet in the air both drop
-  where they are** (the user, 2026-12-06), like one out of energy.
+  where they are** (the user, 2026-12-06), grey on the floor, hurting
+  nobody, until the owner recalls or touches it.
 
 ## Architecture
 
@@ -400,7 +448,7 @@ is not done until its note is in the next patch.**
   | `dummy` | `{dummy: {throws, special, champion}}` — what the training dummy does (Training above) |
   | `open` | into the Wuju Temple (above) |
   | `watch` | `{room}` — spectate |
-  | `input` | `{seq, move: [x, y], aim: [x, y], throw, charge, recall, dash, slash, special}` — held keys as -1/0/1, buttons as presses, `charge` the throw button held, sent at most 30×/s; over the data channel when open |
+  | `input` | `{seq, move: [x, y], aim: [x, y], throw, recall, dash, slash, special}` — held keys as -1/0/1, buttons as presses, `recall` held while the button is down, sent at most 30×/s; over the data channel when open |
   | `rtc` | `{}` asks for the fast lane; `{sdp}` is the client's answer (above) |
 
   Server → client:
@@ -408,9 +456,9 @@ is not done until its note is in the next patch.**
   |---|---|
   | `found` | `{size, players, accepted, seconds}` — a match found, waiting for the accepts (also as `found` on the lobby while it waits) |
   | `seats` | `{room, players}` — who sits in the temple now |
-  | `lobby` | `{rooms: [{id, map, players: [{id, nickname, champion, klepto, rengar}], left, phase}], queues: [{size, waiting: [...]}] (2, 3, 4 and −1), me, queued, money: {prize, kleptoStake, kleptoPrize, rengarStake, rengarKill}, ranking: [{playerId, nickname, matches, wins, losses, kills, won, lost}], balance}` |
+  | `lobby` | `{rooms: [{id, map, players: [{id, nickname, champion, klepto, rengar}], left, phase}], queues: [{size, waiting: [...]}] (2, 3, 4 and −1), me, queued, money: {prize, kleptoStake, kleptoPrize, rengarStake, rengarKill}, ranking: [{playerId, nickname, matches, wins, losses, kills, won, lost}], balance, heroes: {<champion>: {speed, dash}}}` |
   | `start` | `{room, players, watching, training, map, width, height, pillars, holes}` — the match the client is in (or watches) |
-  | `state` | one per tick: `{t, left, phase, players: [{id, x, y, dir, alive, holding, dashing, slash, kills, charge, cooldown}], boomerangs: [{owner, x, y, returning, stopped}]}` |
+  | `state` | one per tick: `{t, left, phase, players: [{id, x, y, dir, alive, holding, dashing, slash, kills, cooldown, rush}], boomerangs: [{owner, x, y, returning, stopped}], boat?: {x, y, w, h}, treasure?: {x, y, krakens}, ball?: {id, x, y, dir, phase, left}}` |
   | `event` | `{kind: kill|throw|catch|slash|end, ...}` |
   | `end` | `{room, winner, won, draw}` |
   | `error` | `{code}` — `arena_full`, `broke`, `not_participant`, `in_match`, `invalid_queue`, `room_not_found` |
@@ -435,7 +483,8 @@ is not done until its note is in the next patch.**
    `kills`, a JSON of per-player kills — and the ledger's `arena_pot` /
    `arena_entry` rows): matches, wins, losses (draws count as neither),
    kills, Krakens won and lost; ordered by wins, kills, net, nickname;
-   refreshed after every match. The lobby also shows **the viewer's
+   refreshed after every match; five rows show, the rest scroll inside
+   (the players, 2026-12-08). The lobby also shows **the viewer's
    Krakens** (`balance`, read on connect and after each match played).
 3. DONE 2026-12-07: **the six champions' specials** (`specials.go`; Q;
    **two uses per match, 5 s between them** — in training the uses never
@@ -453,7 +502,7 @@ is not done until its note is in the next patch.**
      then specials killed him and a slash threw the slasher back.
    - **Vel'Koz — Plasma Fission** (his Q, the user: "sai reto e depois
      no final do trajeto faz um T"): a bolt (radius 0.35) straight along
-     the aim at 14 m/s for 11 m, then two bolts at right angles, 8 m each
+     the aim at 9.8 m/s for 14 m, then two bolts at right angles, 10 m each (patch 1.2, the user, 2026-12-08: 30% slower, longer; 14 m/s, 11 m and 8 m until then)
      (8 m and 6 m until the user's buff of 2026-12-07);
      a wall or a pillar ends a bolt; whoever a bolt touches dies (a dash
      saves). **Q again while the bolt flies splits it there**, spending
@@ -462,7 +511,8 @@ is not done until its note is in the next patch.**
      special): 2 s in which no blow lands (`block` events; 3 s until the
      user's nerf of 2026-12-07); while it
      lasts, each throw's boomerang is **bigger** (radius × 1.6, hits and
-     catches alike) and loses no energy on its bounces out.
+     catches alike) (until patch 1.2 its bounces alone cost no energy;
+     now no bounce does).
    - **Teemo — Shroom:** a trap where she stands, live after 0.5 s for
      20 s (the user, 2026-12-07); an enemy within 0.7 m sets it off and
      dies (the owner's kill). **Teemo herself springs it too** once she
@@ -476,7 +526,9 @@ is not done until its note is in the next patch.**
      mushroom: pale stem, red cap, white spots. **Her passive** (the
      user, 2026-12-07): standing still for 1 s hides her from the others
      like Kai'Sa's stealth (faded to herself); a step, a dash, a shove or
-     any button shows her. No shield with it. **Three uses** of the
+     any button shows her. No shield with it. Out of hiding he runs
+     `TeemoRush` (+4 m/s) faster for `TeemoRushTime` (1 s; patch 1.2, the
+     user, 2026-12-08). **Three uses** of the
      shroom a match (`TeemoUses`), the others keep two.
    - **Jinx — Rocket:** flies straight at 12 m/s for up to 2.5 s; a wall,
      a pillar or an enemy within 0.8 m sets it off: everyone but Jinx
@@ -494,11 +546,17 @@ is not done until its note is in the next patch.**
      the other players (the
      state still carries her; the client hides her from the others and
      draws her at 35% to herself — a watcher sees everyone) and
-     shielded. No dash reset. Walking is all she may do unseen: charging
-     or throwing, dashing, slashing or pulling ends the stealth (the user:
+     shielded. No dash reset. Walking is all she may do unseen:
+     throwing, dashing, slashing or recalling ends the stealth (the user:
      "carregar boomerang ou dar dash cancela a invisibilidade, cortar
      também, em si ela só pode andar"); the shield runs its 1.5 s
-     regardless.
+     regardless. Unseen she runs `StealthRush` (+2 m/s) faster (patch
+     1.2, the user, 2026-12-08: "quando ulta ganha +2 m/s").
+   - **A burst of speed shows** (the user, 2026-12-08: "um ventinho nos
+     pés"): while a hero runs faster than their speed (Teemo's burst,
+     Kai'Sa unseen) the state carries `rush` and the client draws pale
+     wind streaks trailing from the feet; whoever cannot see the hero
+     cannot see the wind.
    Also from this round: **two slashes that meet throw both back 1.2 m**
    ("igual quando é os 2 cortando"). Events: `special`, `bolt`,
    `shroom`, `boom`; the state carries `specials`, `specialCd`, `spin`,

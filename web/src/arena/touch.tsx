@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 // Touch controls for the match on a phone (docs/arena.md, Controls):
-// a move stick on the left, an aim stick on the right that charges while
-// held and throws on release (pulls when the hand is empty), a dash
+// a move stick on the left, an aim stick on the right that aims while
+// held and throws on release (recalls when the hand is empty), a dash
 // button, and two small sticks for the special and the slash that aim
 // while dragged and fire on release (the user, 2026-12-07: "precisamos
 // mirar o ult e o corte"); a tap fires the way the player already faces. The sticks are

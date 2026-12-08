@@ -28,6 +28,7 @@ type Entrant struct {
 	Player int64
 	Klepto bool
 	Rengar bool
+	Loot   int64 // Krakens picked up on the map during the match (Águas de Sentina's treasure), paid at the end
 }
 
 // stake is what the entrant pays as the match starts.
@@ -103,6 +104,7 @@ func (e *Engine) Settle(ctx context.Context, entrants []Entrant, winner int64, k
 			if en.Rengar {
 				got += ar.RengarKill * int64(kills[en.Player])
 			}
+			got += en.Loot // won or lost, what they picked up is theirs
 			if en.Player == winner {
 				won = got
 			}

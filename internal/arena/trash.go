@@ -14,7 +14,7 @@ import "math"
 // SlowTime at SlowFactor speed.
 
 const (
-	TrashCans  = 3 // cans on a map with trash
+	TrashCans  = 2 // cans on a map with trash (3 until patch 1.2)
 	CanRadius  = 0.45
 	CanEvery   = 15.0      // seconds a can waits before it gives another peel (2 at first; the user: "1 a cada 15 s")
 	MaxPeels   = TrashCans // on the floor at once: one per can
@@ -108,7 +108,7 @@ func (s *Sim) tickTrash(dt float64) {
 				b.X, b.Y = c.X-b.VX/sp*(BoomRadius+CanRadius+0.05), c.Y-b.VY/sp*(BoomRadius+CanRadius+0.05)
 			}
 			if b.Returning {
-				s.lieDown(b) // on the way home it stops against the can, as against a wall
+				slideOff(b, canBox(c)) // on the way home it rounds the can, as any obstacle
 			} else {
 				s.deflect(b)
 			}

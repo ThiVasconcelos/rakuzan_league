@@ -12,35 +12,26 @@ import (
 // with pillars, and holes to fall into on some. Metres. Width and Height
 // are the first map's, the training ground's.
 const (
-	Width  = 20.0
-	Height = 12.0
+	Width  = 22.0 // 20 × 12 until patch 1.2: five things on it, a bigger floor
+	Height = 13.0
 	Tick   = 1.0 / 30 // seconds per step
 
 	PlayerRadius = 0.5 // the ring on the floor is the hitbox (the user, 2026-12-07: "melhorar o hitbox")
 	PlayerSpeed  = 6.0 // m/s
 
 	BoomRadius = 0.3
-	BoomSpeed  = 11.3 // m/s at full energy (half as much at none); 14, then 9.8 ("reduz 30%"), then +15% (the players, 2026-12-07)
-	BoomFlight = 2.2  // seconds out, at a full charge, before it turns back
+	BoomSpeed  = 11.3 // m/s; 14, then 9.8 ("reduz 30%"), then +15% (the players, 2026-12-07)
+	BoomFlight = 2.2  // seconds out before it turns back on its own
 
-	// The throw charges while the button is held (the user, 2026-12-07:
-	// "dá pra carregar o boomerang e soltar mais fraco ou mais forte"):
-	// a tap throws at BoomMinPower, ChargeTime held throws at 1. The
-	// power is the boomerang's energy; every wall or pillar takes
-	// BounceCost, and below BoomDrop it falls to the floor, harmless
-	// (Boomerang Fu: one or two bounces, three at full power in a
-	// corridor).
-	BoomMinPower = 0.5
-	ChargeTime   = 0.6
-	BounceCost   = 0.3
-	BoomDrop     = 0.25
-
-	// The recall is held (the user, 2026-12-07: "pra puxar tem que segurar
-	// e ele começa a ganhar força pra vir; se soltar ele para"): the pull
-	// starts at PullMin of the speed and reaches it in PullTime — quick,
-	// the match lasts a minute; let go, the boomerang stops where it is.
-	PullTime = 0.35
-	PullMin  = 0.3
+	// The throw is a click and the boomerang comes back on its own, as in
+	// the first version (patch 1.2, the players, 2026-12-08: "clicava, ia e
+	// voltava, sem precisar carregar"; a charge, bounces that cost energy
+	// and a pulled recall were tried on 2026-12-07). On its way home it
+	// slides along what it meets (slideOff) and keeps that course for
+	// Detour before aiming at the owner again; HomeGhost into a trip home
+	// that still has not arrived, it flies over everything.
+	Detour    = 0.1
+	HomeGhost = 3.0
 
 	DashTime     = 0.18 // seconds, invulnerable (the user, 2026-12-07: "tá muito longo")
 	DashSettle   = 0.4  // seconds after a dash before a throw or a slash ("só pra ninguém dar dash e cortar rapidão")
@@ -84,31 +75,40 @@ type Map struct {
 	// lava (hazards.go).
 	Rifts bool     `json:"-"`
 	Gates []Pillar `json:"-"`
+	// Ferry: the tide cave's boat and its two docks (hazards.go).
+	Ferry *Ferry `json:"-"`
+	// Treasure: where a pile of Krakens waits for the first to reach it
+	// (hazards.go).
+	Treasure *[2]float64 `json:"-"`
+	// Ball: Shurima's spiked ball rolls here (ball.go).
+	Ball bool `json:"-"`
 }
 
-// Maps, the two of milestone 1b (the user, 2026-12-07: "melhora o
-// primeiro mapa, se der coloca 2, se inspira no universo do LoL e do
-// Rakuzan"). The first is the training ground too.
+// Maps (the user, 2026-12-07: "melhora o primeiro mapa, se der coloca 2,
+// se inspira no universo do LoL e do Rakuzan"). The first is the training
+// ground too. Patch 1.2 (the players, 2026-12-08): three to five things
+// on a map — five on a bigger one — a little smaller, in two or three
+// sizes, and at most three places to fall.
 var Maps = []Map{
 	{
-		// The alley behind the tavern: crates at the corners of the cross,
-		// two long tables across the lanes.
+		// The alley behind the tavern: two crates at opposite corners of
+		// the cross, a long table by the top wall, two trash cans.
 		Name: "Beco do Kraken", Width: Width, Height: Height,
 		Pillars: []Pillar{
-			{-5, 2.6, 1.2, 1.2}, {5, 2.6, 1.2, 1.2}, {-5, -2.6, 1.2, 1.2}, {5, -2.6, 1.2, 1.2},
-			{0, 4.6, 3, 0.8}, {0, -4.6, 3, 0.8},
+			{-5, 2.6, 1.1, 1.1}, {5, -2.6, 1.1, 1.1}, // crates
+			{0, 4.6, 2.2, 0.7}, // the table
 		},
-		Spawns: [][2]float64{{-9, 0}, {9, 0}, {-3.5, -4.8}, {3.5, 4.8}}, // the side spawns sat inside the tables until 2026-12-07
-		Trash:  TrashCans,                                               // the cans and their banana peels (trash.go)
+		Spawns: [][2]float64{{-10, 0}, {10, 0}, {-3.5, -5.2}, {3.5, 5.2}},
+		Trash:  TrashCans, // the cans and their banana peels (trash.go)
 	},
 	{
 		// Vel'Koz's pit: the corners are gone, a chasm opens in the middle,
 		// two shards to hide behind. A punch sends people over the edge.
 		Name: "Poço do Vel'Koz", Width: 22, Height: 12,
-		Pillars: []Pillar{{-4.5, 0, 1, 1}, {4.5, 0, 1, 1}},
+		Pillars: []Pillar{{-4.5, 0, 1, 1}, {4.5, 0, 1, 1}, {-4.5, 3.5, 0.6, 0.6}, {4.5, -3.5, 0.6, 0.6}},
 		Rifts:   true, // void rifts (hazards.go)
 		Holes: []Pillar{
-			{-9.5, 4.5, 3, 3}, {9.5, 4.5, 3, 3}, {-9.5, -4.5, 3, 3}, {9.5, -4.5, 3, 3},
+			{-9.5, 4.5, 3, 3}, {9.5, -4.5, 3, 3}, // two corners gone (four until patch 1.2)
 			{0, 0, 2.2, 2.4}, // a dash (2.7 m) clears it from the edge
 		},
 		Spawns: [][2]float64{{-8, 0}, {8, 0}, {0, -4.6}, {0, 4.6}},
@@ -121,9 +121,8 @@ var Maps = []Map{
 		// lantern post at each corner. Spawns at the four corners.
 		Name: "Cais de Sentina", Width: 36, Height: 20,
 		Pillars: []Pillar{
-			{-13, 6, 1.4, 1.4}, {13, 6, 1.4, 1.4}, {-13, -6, 1.4, 1.4}, {13, -6, 1.4, 1.4}, // barrels by the quays
-			{-5, 6.5, 3, 1}, {5, -6.5, 3, 1}, // crates along the walls
-			{0, 5.5, 1.2, 1.2}, {0, -5.5, 1.2, 1.2}, // posts facing the bridges
+			{-13, 6, 1.2, 1.2}, {13, -6, 1.2, 1.2}, // barrels by the quays
+			{0, 5.5, 0.7, 0.7}, {0, -5.5, 0.7, 0.7}, // lantern posts facing the bridges
 		},
 		// The river: three stretches of water, the bridges between them.
 		Holes:  []Pillar{{-12.25, 0, 11.5, 2.8}, {0, 0, 6, 2.8}, {12.25, 0, 11.5, 2.8}},
@@ -137,9 +136,8 @@ var Maps = []Map{
 		// edges, so a tenth player still has their own corner.
 		Name: "Templo Wuju", Width: 32, Height: 18,
 		Pillars: []Pillar{
-			{-11, 3.5, 1, 1}, {-5, 3.5, 1, 1}, {5, 3.5, 1, 1}, {11, 3.5, 1, 1}, // the columns
-			{-11, -3.5, 1, 1}, {-5, -3.5, 1, 1}, {5, -3.5, 1, 1}, {11, -3.5, 1, 1},
-			{0, 0, 2.4, 1.4}, // the altar
+			{-8, 3.5, 1, 1}, {8, -3.5, 1, 1}, {8, 3.5, 0.7, 0.7}, {-8, -3.5, 0.7, 0.7}, // the columns
+			{0, 0, 2, 1.2}, // the altar
 		},
 		Spawns: [][2]float64{{-14, 0}, {14, 0}, {-14, 7}, {14, -7}, {-14, -7}, {14, 7}, {0, 7.5}, {0, -7.5}, {-7, -7.5}, {7, 7.5}},
 	},
@@ -149,34 +147,35 @@ var Maps = []Map{
 		// the corners and four at the ends of the cross, two bowed rubble
 		// walls facing the middle, two rubble heaps, and four spike pits
 		// (holes) around the centre.
-		Name: "Coliseu de Noxus", Width: 24, Height: 14,
+		Name: "Coliseu de Noxus", Width: 26, Height: 15, // 24 × 14 until patch 1.2
 		Pillars: []Pillar{
-			{-8.5, 4.8, 1.2, 1.2}, {8.5, 4.8, 1.2, 1.2}, {-8.5, -4.8, 1.2, 1.2}, {8.5, -4.8, 1.2, 1.2}, // corner pillars
-			{0, 5.2, 1, 1}, {0, -5.2, 1, 1}, {-7.5, 0, 1, 1}, {7.5, 0, 1, 1}, // the cross's pillars
-			{0, 3, 2, 0.9}, {0, -3, 2, 0.9}, // rubble heaps
-			{-2.9, 1.4, 0.8, 1.1}, {-2.5, 0, 0.8, 1.3}, {-2.9, -1.4, 0.8, 1.1}, // the bowed walls
-			{2.9, 1.4, 0.8, 1.1}, {2.5, 0, 0.8, 1.3}, {2.9, -1.4, 0.8, 1.1},
+			{-9, 5, 1.1, 1.1}, {9, -5, 1.1, 1.1}, // bronze pillars
+			{0, 3.2, 1.8, 0.8}, {0, -3.2, 1.8, 0.8}, // rubble heaps
+			{0, 0, 0.7, 0.7}, // a small pillar in the middle
 		},
-		Holes:  []Pillar{{-4.4, 3, 1.8, 1.8}, {4.4, 3, 1.8, 1.8}, {-4.4, -3, 1.8, 1.8}, {4.4, -3, 1.8, 1.8}}, // the spike pits
-		Spawns: [][2]float64{{-10.5, 0}, {10.5, 0}, {-10.5, 5.5}, {10.5, -5.5}},
-		Cages:  [][2]float64{{-12, 0}, {12, 0}}, // the crab's cages in the side walls, in turn (crab.go)
+		Holes:  []Pillar{{-4.6, -3, 1.8, 1.8}, {4.6, 3, 1.8, 1.8}}, // the spike pits (four until patch 1.2)
+		Spawns: [][2]float64{{-11.5, 0}, {11.5, 0}, {-11.5, 5.5}, {11.5, -5.5}},
+		Cages:  [][2]float64{{-13, 0}, {13, 0}}, // the crab's cages in the side walls, in turn (crab.go)
 	},
 	{
 		// Ornn's forge (the same day, after a lava arena): four basalt
 		// islands on a cross of lava, a rock crossing on each arm and the
 		// anvil's platform where the arms meet; a brazier on each island.
-		Name: "Forja do Ornn", Width: 28, Height: 16,
+		// Twice the floor since patch 1.2 (the user, 2026-12-08: "dobrar de
+		// tamanho"; 28 × 16 until then): everything 1.5× apart, the lava
+		// arms as narrow as before.
+		Name: "Forja do Ornn", Width: 42, Height: 24,
 		Pillars: []Pillar{
-			{-7, 4.5, 1.2, 1.2}, {7, 4.5, 1.2, 1.2}, {-7, -4.5, 1.2, 1.2}, {7, -4.5, 1.2, 1.2}, // braziers
+			{-10.5, 6.75, 1.1, 1.1}, {10.5, -6.75, 1.1, 1.1}, {10.5, 6.75, 0.8, 0.8}, {-10.5, -6.75, 0.8, 0.8}, // braziers
 			{0, 0, 1.2, 0.8}, // the anvil
 		},
 		Holes: []Pillar{
-			{-11.5, 0, 5, 2.4}, {-3.75, 0, 4.5, 2.4}, {3.75, 0, 4.5, 2.4}, {11.5, 0, 5, 2.4}, // the lava across
-			{0, -6.75, 2.4, 2.5}, {0, -2.25, 2.4, 1.5}, {0, 2.25, 2.4, 1.5}, {0, 6.75, 2.4, 2.5}, // and along
+			{-17.25, 0, 7.5, 2.4}, {-5.625, 0, 6.75, 2.4}, {5.625, 0, 6.75, 2.4}, {17.25, 0, 7.5, 2.4}, // the lava across
+			{0, -10.125, 2.4, 3.75}, {0, -3.375, 2.4, 2.25}, {0, 3.375, 2.4, 2.25}, {0, 10.125, 2.4, 3.75}, // and along
 		},
-		Spawns: [][2]float64{{-12, -5.5}, {12, 5.5}, {-12, 5.5}, {12, -5.5}},
+		Spawns: [][2]float64{{-18, -8.25}, {18, 8.25}, {-18, 8.25}, {18, -8.25}},
 		// The four rock crossings between the islands flood in turn (hazards.go).
-		Gates: []Pillar{{-7.5, 0, 3, 2.4}, {7.5, 0, 3, 2.4}, {0, -4.25, 2.4, 2.5}, {0, 4.25, 2.4, 2.5}},
+		Gates: []Pillar{{-11.25, 0, 4.5, 2.4}, {11.25, 0, 4.5, 2.4}, {0, -6.375, 2.4, 3.75}, {0, 6.375, 2.4, 3.75}},
 	},
 	{
 		// Bilgewater's tidewater shrine (the user, 2026-12-07: "a da água,
@@ -184,31 +183,38 @@ var Maps = []Map{
 		// arena, a stone platform in it with a well at its heart and a
 		// spectral lantern at each corner, two plank bridges from the
 		// banks, palms on the banks. The water is holes, as at the docks.
-		Name: "Águas de Sentina", Width: 26, Height: 16,
+		// Twice the floor since patch 1.2 (the user, 2026-12-08: "dobrar de
+		// tamanho", "pode colocar mais terra"; 26 × 16 until then): the
+		// water as it was, so the river that ran wall to wall is now a ring
+		// round the platform with banks all about.
+		Name: "Águas de Sentina", Width: 39, Height: 24,
 		Pillars: []Pillar{
-			{-3.8, 3.4, 0.8, 0.8}, {3.8, 3.4, 0.8, 0.8}, {-3.8, -3.4, 0.8, 0.8}, {3.8, -3.4, 0.8, 0.8}, // lanterns
-			{-11.8, 6.5, 0.8, 0.8}, {11.8, 6.5, 0.8, 0.8}, {-11.8, -6.5, 0.8, 0.8}, {11.8, -6.5, 0.8, 0.8}, // palms
+			{-3.8, 3.4, 0.8, 0.8}, {3.8, -3.4, 0.8, 0.8}, // lanterns
+			{-17.7, 9.75, 1, 1}, {17.7, -9.75, 1, 1}, // palms
 		},
 		Holes: []Pillar{
 			{-7.5, 4.6, 4, 6.8}, {-7.5, -4.6, 4, 6.8}, {7.5, 4.6, 4, 6.8}, {7.5, -4.6, 4, 6.8}, // the river beside the platform
 			{0, 6.5, 11, 3}, {0, -6.5, 11, 3}, // and above and below it
-			{0, 0, 1.4, 1.4}, // the well
 		},
-		Spawns: [][2]float64{{-11, 0}, {11, 0}, {-11, -4}, {11, 4}},
+		// Where the well was, 5 Krakens for the first to get there (the
+		// user, 2026-12-08: "no centro tem 5 krakens").
+		Treasure: &[2]float64{0, 0},
+		Spawns:   [][2]float64{{-16.5, 0}, {16.5, 0}, {-16.5, -6}, {16.5, 6}},
 	},
 	{
 		// Shurima's oasis (after an arena with a moat): sand, a round dais
-		// in a ring of water crossed by a bridge on each side, four pools,
-		// four sandstone obelisks, two statues by the walls.
+		// in a ring of water crossed by a bridge on each side, two
+		// sandstone obelisks, two statues by the walls; the four pools went
+		// with patch 1.2 (the user, 2026-12-08: "fica só o do centro").
 		Name: "Oásis de Shurima", Width: 28, Height: 18,
+		Ball: true, // the spiked ball (ball.go)
 		Pillars: []Pillar{
-			{-6.2, 5.2, 0.9, 0.9}, {6.2, 5.2, 0.9, 0.9}, {-6.2, -5.2, 0.9, 0.9}, {6.2, -5.2, 0.9, 0.9}, // obelisks
-			{0, 8, 1.6, 0.8}, {0, -8, 1.6, 0.8}, // statues
+			{-6.2, 5.2, 0.9, 0.9}, {6.2, -5.2, 0.9, 0.9}, // obelisks
+			{0, 8, 1.4, 0.7}, {0, -8, 1.4, 0.7}, // statues
 		},
 		Holes: []Pillar{
 			{0, 4, 9.2, 1.6}, {0, -4, 9.2, 1.6}, // the moat, above and below the dais
 			{-4.6, 2, 1.6, 2.4}, {-4.6, -2, 1.6, 2.4}, {4.6, 2, 1.6, 2.4}, {4.6, -2, 1.6, 2.4}, // and beside it, the bridges between
-			{-8.5, 6.2, 3.2, 3.6}, {8.5, 6.2, 3.2, 3.6}, {-8.5, -6.2, 3.2, 3.6}, {8.5, -6.2, 3.2, 3.6}, // the pools
 		},
 		Spawns: [][2]float64{{-12, 0}, {12, 0}, {-12, 6.5}, {12, -6.5}},
 	},
@@ -216,17 +222,24 @@ var Maps = []Map{
 		// The tide cave (the fifth new map of 2026-12-07, after a sea cave):
 		// grey rock round a turquoise pool, one outlet running to the right
 		// wall and one to the bottom, a plank bridge over each, boulders on
-		// the ledges and a boat left in the pool.
-		Name: "Gruta das Marés", Width: 24, Height: 16,
+		// the ledges. Patch 1.2 (the user, 2026-12-08: "aumenta o mapa, mas
+		// só a terra, e coloca um bote relativamente rápido que passa de um
+		// lado pro outro"): 32 × 22 (24 × 16 before), the pool as it was,
+		// the outlets longer to reach the walls, and a boat across the pool.
+		Name: "Gruta das Marés", Width: 32, Height: 22,
 		Pillars: []Pillar{
-			{-9, 5, 1.2, 1.2}, {-8, -5, 1.4, 1}, {8, -5, 1.2, 1.2}, {0, 6.5, 1.6, 0.8}, // boulders
+			{-12, 7, 1, 1}, {-11, -7, 1.2, 0.9}, {10, -7, 0.8, 0.8}, {0, 8.5, 1.4, 0.7}, // boulders
 		},
 		Holes: []Pillar{
-			{-1, 0.5, 10, 6}, {4.5, 2.5, 3, 3}, // the pool
-			{7.25, 2.5, 2.5, 1.6}, {11, 2.5, 2, 1.6}, // the outlet to the right, a bridge between
-			{2.8, -4, 1.6, 3}, {2.8, -7.25, 1.6, 1.5}, // the outlet to the bottom, a bridge between
+			{-1, 0.5, 16, 9},                         // the pool (10 × 6 with a bay until the boat grew, 2026-12-08)
+			{7.75, 2.5, 1.5, 1.6}, {13, 2.5, 6, 1.6}, // the outlet to the right, a bridge between
+			{2.8, -4.75, 1.6, 1.5}, {2.8, -8.75, 1.6, 4.5}, // the outlet to the bottom, a bridge between
 		},
-		Spawns: [][2]float64{{-10, 0}, {10, -3}, {-10, -6}, {10, 5.5}},
+		Spawns: [][2]float64{{-13, 0}, {13, -3}, {-13, -8}, {13, 7}},
+		// The boat docks at the pool's left and right shores, overlapping
+		// each by 0.4 m so a player steps on and off; 2.5× its first deck
+		// (2.6 × 1.8; the user, 2026-12-08: "aumenta o barco em 2,5").
+		Ferry: &Ferry{A: [2]float64{-6.15, 0.5}, B: [2]float64{4.15, 0.5}, W: 6.5, H: 4.5},
 	},
 }
 
@@ -349,8 +362,7 @@ type Input struct {
 	MoveX, MoveY float64
 	AimX, AimY   float64
 	Throw        bool
-	Charge       bool // the throw button held: the throw charges (a level, not a press)
-	Recall       bool // the recall button held: the pull lasts as long (a level too)
+	Recall       bool // the recall button held: the boomerang comes home (a level)
 	Dash         bool
 	Slash        bool // the slash with the boomerang in hand, a punch without
 	Special      bool // the champion's special (specials.go)
@@ -377,8 +389,6 @@ type Player struct {
 	slipY    float64
 	slow     float64 // seconds of the slowness after a slip
 	pushedAt float64 // seconds left for that credit
-	charge   float64 // seconds the throw has charged
-	cancel   bool    // the charge was cancelled: the release throws nothing
 	input    Input
 	// The special (specials.go): the champion it belongs to, the uses
 	// left, the wait before the next, and what is running.
@@ -389,6 +399,16 @@ type Player struct {
 	shield    float64 // Sivir, Kai'Sa: seconds no damage lands
 	stealth   float64 // Kai'Sa: seconds the others do not see her
 	still     float64 // Teemo: seconds standing still (TeemoStill of them and she vanishes)
+	rush      float64 // Teemo: seconds left of the burst of speed out of hiding
+}
+
+// unhide is Teemo leaving his hiding (any move or button): the still
+// clock restarts and, if he was hidden, TeemoRush for TeemoRushTime.
+func (p *Player) unhide() {
+	if p.Champion == ChampTeemo && p.still >= TeemoStill {
+		p.rush = TeemoRushTime
+	}
+	p.still = 0
 }
 
 // Hidden reports whether the others do not see the player: Kai'Sa's
@@ -403,17 +423,13 @@ type Boomerang struct {
 	X, Y      float64
 	VX, VY    float64
 	Returning bool
-	// Stopped: it hit another boomerang or ran out of energy and lies
-	// where it fell; the owner's recall or touch brings it back.
-	Stopped bool
-	// Energy: the throw's power at first (BoomMinPower–1), less
-	// BounceCost per bounce; the speed follows it.
-	Energy   float64
-	power    float64 // the throw's power, for how long it flies out
+	// Stopped: it hit another boomerang and lies where it fell; the
+	// owner's recall or touch brings it back.
+	Stopped  bool
 	flight   float64 // seconds since the throw
-	pulled   bool    // coming back by the owner's pull (held), not on its own
-	pull     float64 // seconds the pull has been held
-	ricochet bool    // Sivir's, thrown under her shield: bigger, bounces cost no energy on the way out
+	homing   float64 // seconds on its way home
+	detour   float64 // seconds left sliding along an obstacle (slideOff)
+	ricochet bool    // Sivir's, thrown under her shield: bigger
 }
 
 // radius is the boomerang's: Sivir's shielded throw is bigger.
@@ -426,9 +442,6 @@ func (b *Boomerang) radius() float64 {
 
 // DashCooldownLeft is how much of the dash's wait is left, 0–1.
 func (p *Player) DashCooldownLeft() float64 { return p.cooldown / DashCooldown }
-
-// boomSpeed is a boomerang's speed at an energy.
-func boomSpeed(energy float64) float64 { return BoomSpeed * (0.5 + 0.5*energy) }
 
 // Event is something the clients show: a kill, a throw, a catch, a slash.
 type Event struct {
@@ -444,17 +457,22 @@ type Event struct {
 // Sim is a match's whole state.
 type Sim struct {
 	Map        *Map
-	rails      []Pillar // the bridges' hand rails, walls to players alone (Map.Rails)
-	Crab       *Crab    // the colosseum's crab, when out (crab.go)
-	Cans       []*Can   // the alley's trash cans (trash.go)
-	Peels      []*Peel  // the banana peels on the floor
-	Rifts      []*Rift  // void rifts waiting to burst (hazards.go)
-	Gates      []*Gate  // the forge's crossings and their state
-	riftIn     float64  // seconds since the last rift
-	gateIn     float64  // seconds since the last crossing closed
-	crabIn     float64  // seconds the cage has been shut
-	cageNext   int      // the cage the next crab comes out of
-	seed       uint64   // the sim's own dice (rand01), deterministic per sim
+	rails      []Pillar        // the bridges' hand rails, walls to players alone (Map.Rails)
+	Crab       *Crab           // the colosseum's crab, when out (crab.go)
+	Cans       []*Can          // the alley's trash cans (trash.go)
+	Peels      []*Peel         // the banana peels on the floor
+	Rifts      []*Rift         // void rifts waiting to burst (hazards.go)
+	Gates      []*Gate         // the forge's crossings and their state
+	Boat       *Boat           // the tide cave's boat (hazards.go)
+	Treasure   *Treasure       // the Krakens in the middle, until someone takes them (hazards.go)
+	Ball       *Ball           // Shurima's spiked ball, when out (ball.go)
+	ballIn     float64         // seconds since the last ball went under
+	Loot       map[int64]int64 // Krakens each player picked up this match
+	riftIn     float64         // seconds since the last rift
+	gateIn     float64         // seconds since the last crossing closed
+	crabIn     float64         // seconds the cage has been shut
+	cageNext   int             // the cage the next crab comes out of
+	seed       uint64          // the sim's own dice (rand01), deterministic per sim
 	Players    []*Player
 	Boomerangs []*Boomerang
 	// What the specials left behind (specials.go).
@@ -520,6 +538,12 @@ func NewOn(m *Map, ids []int64) *Sim {
 	for _, g := range m.Gates {
 		s.nextID++
 		s.Gates = append(s.Gates, &Gate{ID: s.nextID, X: g.X, Y: g.Y, W: g.W, H: g.H, Phase: "open"})
+	}
+	if f := m.Ferry; f != nil {
+		s.Boat = &Boat{X: f.A[0], Y: f.A[1], W: f.W, H: f.H, to: 1, wait: BoatDock}
+	}
+	if t := m.Treasure; t != nil {
+		s.Treasure = &Treasure{X: t[0], Y: t[1], Krakens: TreasureKrakens}
 	}
 	for i, id := range ids {
 		sp := m.Spawn(i)
@@ -611,12 +635,14 @@ func (s *Sim) Step() {
 	}
 	dt := Tick
 	s.Time += dt
+	s.tickBoat(dt) // the boat first: it carries whoever stands on it
 	for _, p := range s.Players {
 		if p.Alive {
 			s.movePlayer(p, dt)
 		}
 	}
 	s.fall()
+	s.takeTreasure()
 	for _, p := range s.Players {
 		if p.Alive {
 			s.act(p)
@@ -662,7 +688,7 @@ func (s *Sim) respawnDead(dt float64) {
 		sp := s.Map.Spawn(i)
 		p.X, p.Y, p.Dir = sp[0], sp[1], math.Atan2(-sp[1], -sp[0])
 		p.Alive, p.Holding = true, true
-		p.Specials, p.specialCd, p.spin, p.shield, p.stealth = usesFor(p.Champion), 0, 0, 0, 0
+		p.Specials, p.specialCd, p.spin, p.shield, p.stealth, p.rush = usesFor(p.Champion), 0, 0, 0, 0, 0
 		p.dash, p.cooldown, p.kb = 0, 0, 0
 		// The boomerang still flying is theirs again on catch; a lost one
 		// is replaced.
@@ -751,11 +777,20 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 	if mx == 0 && my == 0 && p.dash == 0 && p.kb == 0 && p.spin == 0 {
 		p.still += dt
 	} else {
-		p.still = 0
+		p.unhide()
 	}
-	speed := PlayerSpeed
+	st := statsFor(p.Champion) // the hero's own speed and dash (Heroes)
+	speed := st.Speed
+	// The bursts of patch 1.2: Teemo out of hiding, Kai'Sa unseen.
+	if p.rush > 0 {
+		speed += TeemoRush
+		p.rush = math.Max(0, p.rush-dt)
+	}
+	if p.stealth > 0 {
+		speed += StealthRush
+	}
 	if p.dash > 0 {
-		speed *= DashSpeed
+		speed = st.Dash / (dashTicks * Tick)
 		p.dash = math.Max(0, p.dash-dt)
 	}
 	// A banana slip: the slide takes over the feet; then the slowness.
@@ -824,54 +859,22 @@ func (s *Sim) movePlayer(p *Player, dt float64) {
 // never a throw that turned into one.
 func (s *Sim) act(p *Player) {
 	in := p.input
-	// The recall: one click and the boomerang comes home gaining speed,
-	// walking or not, until it is back in hand; stopped against something
-	// on the way, another click calls it again (the players, 2026-12-07:
-	// "segurar para voltar tá ruim, só clicar"; it was a hold until then,
-	// stopping where it was when let go). The throw button is the recall
-	// when the hand is empty: the client sends it as the pull.
-	pulling := in.Recall
-	for _, b := range s.Boomerangs {
-		if b.Owner != p.ID {
-			continue
-		}
-		switch {
-		case pulling:
-			if !b.pulled || b.Stopped {
-				// A new call (a first click, or one on a boomerang lying where
-				// it fell): a fresh flight home, full energy.
-				b.pulled, b.pull = true, 0
-				b.Energy = 1
+	// The recall: a click with the hand empty (or the middle button) sends
+	// the boomerang home at once, at full speed, lifting one that lies on
+	// the floor (the first version's, back with patch 1.2).
+	if in.Recall {
+		for _, b := range s.Boomerangs {
+			if b.Owner == p.ID && (!b.Returning || b.Stopped) {
+				b.Returning, b.Stopped, b.homing = true, false, 0
 			}
-			b.Returning, b.Stopped = true, false
-			b.pull = math.Min(PullTime, b.pull+Tick)
-		case b.pulled && !b.Stopped:
-			b.pull = math.Min(PullTime, b.pull+Tick) // let go: it keeps coming
 		}
 	}
-	// The throw charges while held; released (or never held), it resets.
-	// A dash or a slash while charging cancels it (the user, 2026-12-07:
-	// "para cancelar é com dash ou com corte"): the release throws nothing.
-	if (in.Dash || in.Slash) && (p.charge > 0 || in.Charge) {
-		p.charge, p.cancel = 0, true
-	}
-	// Kai'Sa shows herself: anything but walking — charging or throwing,
-	// dashing, slashing, pulling — ends the stealth (the user, 2026-12-07:
-	// "em si ela só pode andar"); the shield stays.
-	if in.Charge || in.Dash || in.Throw || in.Slash || in.Recall || in.Special {
+	// Kai'Sa shows herself: anything but walking — throwing, dashing,
+	// slashing, recalling — ends the stealth (the user, 2026-12-07: "em
+	// si ela só pode andar"); the shield stays.
+	if in.Dash || in.Throw || in.Slash || in.Recall || in.Special {
 		p.stealth = 0 // Kai'Sa shows herself
-		p.still = 0   // and so does Teemo
-	}
-	switch {
-	case p.cancel:
-		if !in.Charge {
-			p.cancel = false // released: the next press charges anew
-		}
-		in.Throw = false
-	case p.Holding && in.Charge:
-		p.charge = math.Min(ChargeTime, p.charge+Tick)
-	case !in.Throw:
-		p.charge = 0
+		p.unhide()    // and so does Teemo
 	}
 	if in.Special {
 		s.useSpecial(p)
@@ -887,14 +890,12 @@ func (s *Sim) act(p *Player) {
 		}
 	}
 	if in.Throw && p.Holding {
-		power := BoomMinPower + (1-BoomMinPower)*p.charge/ChargeTime
-		p.charge = 0
 		dx, dy := math.Cos(p.Dir), math.Sin(p.Dir)
 		p.Holding = false
 		s.Boomerangs = append(s.Boomerangs, &Boomerang{
 			Owner: p.ID, X: p.X + dx*(PlayerRadius+BoomRadius+0.05), Y: p.Y + dy*(PlayerRadius+BoomRadius+0.05),
-			VX: dx * boomSpeed(power), VY: dy * boomSpeed(power),
-			Energy: power, power: power, ricochet: p.Champion == ChampSivir && p.shield > 0,
+			VX: dx * BoomSpeed, VY: dy * BoomSpeed,
+			ricochet: p.Champion == ChampSivir && p.shield > 0,
 		})
 		s.Events = append(s.Events, Event{Kind: "throw", Player: p.ID})
 	}
@@ -926,6 +927,9 @@ func (s *Sim) slash(p *Player) {
 	if s.crabNear(p.X, p.Y, SlashRadius) {
 		s.hitCrab(p.ID, p.X, p.Y)
 	}
+	if s.ballNear(p.X, p.Y, SlashRadius) {
+		s.hitBall(p.ID, p.X, p.Y)
+	}
 	s.hitTrash(p, SlashRadius)
 	s.parry(p, SlashRadius)
 	p.slash, p.slashCd = SlashTime, SlashCooldown
@@ -952,6 +956,9 @@ func (s *Sim) punch(p *Player) {
 	}
 	if s.crabNear(p.X, p.Y, PunchRadius) {
 		s.hitCrab(p.ID, p.X, p.Y)
+	}
+	if s.ballNear(p.X, p.Y, PunchRadius) {
+		s.hitBall(p.ID, p.X, p.Y)
 	}
 	s.hitTrash(p, PunchRadius)
 	p.slash, p.slashCd = SlashTime, SlashCooldown
@@ -1004,29 +1011,25 @@ func (s *Sim) deflects(q *Player) bool {
 	return q.spin > 0 || s.guarding(q)
 }
 
-// wear is a bounce: the angle reflects (done by the caller) but the
-// energy drops; out of energy, the boomerang falls where it is.
-// lieDown stops a boomerang where it is, grey, until called or picked up.
-func (s *Sim) lieDown(b *Boomerang) {
-	b.VX, b.VY, b.Stopped, b.Returning = 0, 0, true, false
-	s.Events = append(s.Events, Event{Kind: "drop", Player: b.Owner})
-}
-
-func (s *Sim) wear(b *Boomerang) {
-	s.Events = append(s.Events, Event{Kind: "bounce", Player: b.Owner})
-	if b.ricochet && !b.Returning {
-		return // Sivir's: the angle reflects, the energy stays
+// slideOff: a boomerang on its way home that meets an obstacle neither
+// stops nor flies through it (patch 1.2): it leaves on the side it
+// touched and slides along that side, at full speed, toward the nearer
+// end — so it rounds the obstacle — for Detour before aiming home again.
+func slideOff(b *Boomerang, p Pillar) bool {
+	hw, hh := p.W/2+BoomRadius, p.H/2+BoomRadius
+	dx, dy := b.X-p.X, b.Y-p.Y
+	if math.Abs(dx) >= hw || math.Abs(dy) >= hh {
+		return false
 	}
-	b.Energy -= BounceCost
-	if b.Energy < BoomDrop {
-		b.VX, b.VY, b.Stopped, b.Returning = 0, 0, true, false
-		s.Events = append(s.Events, Event{Kind: "drop", Player: b.Owner})
-		return
+	if hw-math.Abs(dx) < hh-math.Abs(dy) {
+		b.X = p.X + math.Copysign(hw, dx)
+		b.VX, b.VY = 0, math.Copysign(BoomSpeed, dy)
+	} else {
+		b.Y = p.Y + math.Copysign(hh, dy)
+		b.VX, b.VY = math.Copysign(BoomSpeed, dx), 0
 	}
-	speed := boomSpeed(b.Energy)
-	if v := math.Hypot(b.VX, b.VY); v > 0 {
-		b.VX, b.VY = b.VX/v*speed, b.VY/v*speed
-	}
+	b.detour = Detour
+	return true
 }
 
 func (s *Sim) moveBoomerangs(dt float64) {
@@ -1057,58 +1060,50 @@ func (s *Sim) moveBoomerangs(dt float64) {
 			continue
 		}
 		b.flight += dt
-		if !b.Returning && b.flight >= BoomFlight*b.power {
+		if !b.Returning && b.flight >= BoomFlight {
 			b.Returning = true
 		}
-		if b.Returning && owner != nil && owner.Alive {
-			speed := boomSpeed(b.Energy)
-			if b.pulled {
-				speed *= PullMin + (1-PullMin)*b.pull/PullTime
-			}
-			dx, dy := owner.X-b.X, owner.Y-b.Y
-			if d := math.Hypot(dx, dy); d > 0 {
-				b.VX, b.VY = dx/d*speed, dy/d*speed
+		home := b.Returning && owner != nil && owner.Alive
+		if home {
+			b.homing += dt
+			if b.detour > 0 {
+				b.detour -= dt // sliding along an obstacle: the course holds
+			} else {
+				dx, dy := owner.X-b.X, owner.Y-b.Y
+				if d := math.Hypot(dx, dy); d > 0 {
+					b.VX, b.VY = dx/d*BoomSpeed, dy/d*BoomSpeed
+				}
 			}
 		}
 		b.X += b.VX * dt
 		b.Y += b.VY * dt
-		// Bounces: walls and pillars reflect it on the way out. On the way
-		// home it stops against them and lies there (the user, 2026-12-07:
-		// "na volta é para travar nas paredes"): bounced, it steered back
-		// into the obstacle every tick, wore out and juddered. Another
-		// click calls it again from where it lies.
-		home := b.Returning
-		hit := false
-		if b.X < -s.HalfW+BoomRadius || b.X > s.HalfW-BoomRadius {
+		if home {
+			// On the way home walls hold it in and obstacles turn it aside
+			// (slideOff); a trip home that drags on flies over them.
 			b.X = clamp(b.X, -s.HalfW+BoomRadius, s.HalfW-BoomRadius)
-			b.VX = -b.VX
-			hit = true
-			if !home {
-				s.wear(b)
-			}
-		}
-		if b.Y < -s.HalfH+BoomRadius || b.Y > s.HalfH-BoomRadius {
 			b.Y = clamp(b.Y, -s.HalfH+BoomRadius, s.HalfH-BoomRadius)
-			b.VY = -b.VY
-			hit = true
-			if !home {
-				s.wear(b)
-			}
-		}
-		for _, pl := range s.Map.Pillars {
-			if bounceOff(b, pl) {
-				hit = true
-				if !home {
-					s.wear(b)
+			if b.homing < HomeGhost {
+				for _, pl := range s.Map.Pillars {
+					slideOff(b, pl)
 				}
 			}
-		}
-		if home && hit {
-			s.lieDown(b)
-		}
-		if b.Stopped {
-			kept = append(kept, b) // it just fell: it hurts nobody from here on
-			continue
+		} else {
+			// On the way out walls and pillars reflect it, free of cost.
+			bounced := false
+			if b.X < -s.HalfW+BoomRadius || b.X > s.HalfW-BoomRadius {
+				b.X = clamp(b.X, -s.HalfW+BoomRadius, s.HalfW-BoomRadius)
+				b.VX, bounced = -b.VX, true
+			}
+			if b.Y < -s.HalfH+BoomRadius || b.Y > s.HalfH-BoomRadius {
+				b.Y = clamp(b.Y, -s.HalfH+BoomRadius, s.HalfH-BoomRadius)
+				b.VY, bounced = -b.VY, true
+			}
+			for _, pl := range s.Map.Pillars {
+				bounced = bounceOff(b, pl) || bounced
+			}
+			if bounced {
+				s.Events = append(s.Events, Event{Kind: "bounce", Player: b.Owner})
+			}
 		}
 		// Hits: anyone but the owner, unless dashing. The owner catches it
 		// on touch once it is coming back.

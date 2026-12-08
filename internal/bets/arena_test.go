@@ -144,3 +144,22 @@ func TestArenaRanking(t *testing.T) {
 		t.Errorf("Koba's balance = %d, %v; want 295", balance, err)
 	}
 }
+
+// TestArenaLoot: Krakens picked up on the map (Águas de Sentina's
+// treasure) are paid at the end, to the loser too.
+func TestArenaLoot(t *testing.T) {
+	f := newFixture(t)
+	koba, leo := f.player("Koba"), f.player("Leo")
+	now := at(2026, time.December, 8, 12)
+	party := []bets.Entrant{{Player: koba}, {Player: leo, Loot: 5}}
+	if err := f.e.Charge(t.Context(), party, now); err != nil {
+		t.Fatal(err)
+	}
+	k0, l0 := f.wallet("Koba").Balance, f.wallet("Leo").Balance
+	if _, err := f.e.Settle(t.Context(), party, koba, nil, now, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if k, l := f.wallet("Koba").Balance-k0, f.wallet("Leo").Balance-l0; k != 10 || l != 5 {
+		t.Errorf("paid: Koba +%d, Leo +%d; want +10, +5", k, l)
+	}
+}

@@ -68,6 +68,7 @@ export interface LobbyMsg {
   ranking: ArenaRank[]
   balance?: number // the viewer's Krakens
   found?: FoundMsg // the match waiting for this client's accept
+  heroes?: Record<string, { speed: number; dash: number }> // each hero of the alley's walk (m/s) and dash (m)
 }
 
 // A match found: its players, how many accepted, the seconds left to answer.
@@ -114,13 +115,13 @@ export interface PlayerState {
   dashing: boolean
   slash: boolean
   kills: number
-  charge?: number // the throw charging, 0–1
   cooldown?: number // the dash's wait left, 0–1
   specials: number // uses of the special left
   specialCd?: number // the wait before the next, 0–1
   spin?: boolean // Garen spinning
   shield?: boolean // no damage lands (Sivir, Kai'Sa)
   stealth?: boolean // Kai'Sa: hidden from the others; the owner sees herself faded
+  rush?: boolean // running faster than their speed: the wind at the feet
   slipping?: boolean // on a banana peel
   slow?: boolean // the slowness after a slip
 }
@@ -202,9 +203,12 @@ export interface ArenaEvent {
     | 'rift'
     | 'riftboom'
     | 'gate'
+    | 'treasure'
+    | 'ball'
+    | 'ballhit'
   player?: number
   by?: number
-  cause?: 'slash' | 'spin' | 'boomerang' | 'fire' | 'bolt' | 'zone' | 'void' // of a kill: the death effect
+  cause?: 'slash' | 'spin' | 'boomerang' | 'fire' | 'bolt' | 'zone' | 'void' | 'spikes' // of a kill: the death effect
 }
 
 export interface StateMsg {
@@ -221,7 +225,10 @@ export interface StateMsg {
   bolts?: BoltState[]
   blasts?: BlastState[] // explosions, drawn for a moment
   crab?: CrabState // the colosseum's crab, when out
+  treasure?: { x: number; y: number; krakens: number } // Krakens waiting for the first to reach them
+  ball?: { id: number; x: number; y: number; dir: number; phase: 'rise' | 'roll' | 'sink'; left: number } // Shurima's spiked ball
   cans?: { id: number; x: number; y: number }[] // the alley's trash cans
+  boat?: { x: number; y: number; w: number; h: number } // the tide cave's boat: a deck to ride across the pool
   peels?: { id: number; x: number; y: number }[] // banana peels on the floor
   rifts?: { id: number; x: number; y: number; r: number; left: number }[] // void rifts about to burst
   gates?: { id: number; x: number; y: number; w: number; h: number; phase: 'open' | 'warn' | 'closed'; left?: number }[] // the forge's crossings
@@ -255,8 +262,7 @@ export interface InputMsg {
   move: [number, number]
   aim: [number, number]
   throw?: boolean
-  charge?: boolean // the throw button held
-  recall?: boolean // held: the pull lasts as long
+  recall?: boolean // held: the boomerang comes home
   dash?: boolean
   slash?: boolean
   special?: boolean // Q

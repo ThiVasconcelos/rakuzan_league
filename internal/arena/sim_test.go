@@ -11,12 +11,8 @@ func steps(s *Sim, n int) {
 	}
 }
 
-// fullThrow charges a throw for ChargeTime and releases it.
+// fullThrow throws: a click, at full speed (patch 1.2).
 func fullThrow(s *Sim, id int64, ax, ay float64) {
-	for i := 0; i < int(ChargeTime/Tick)+2; i++ {
-		s.SetInput(id, Input{AimX: ax, AimY: ay, Charge: true})
-		s.Step()
-	}
 	s.SetInput(id, Input{AimX: ax, AimY: ay, Throw: true})
 	s.Step()
 }
@@ -86,10 +82,11 @@ func TestRecall(t *testing.T) {
 	}
 }
 
-// The pull is held: it starts slow and gains speed; let go, the boomerang
-// stops where it is; held again, it comes.
-func TestPull(t *testing.T) {
+// The recall is a click (patch 1.2): the boomerang turns home at once,
+// at full speed, and keeps coming with the button let go.
+func TestRecallClick(t *testing.T) {
 	s := New([]int64{1, 2})
+	s.Cans = nil
 	a := s.Players[0]
 	a.X, a.Y, s.Players[1].X, s.Players[1].Y = -6, 0, 0, -4
 	fullThrow(s, 1, 1, 0)
@@ -97,36 +94,14 @@ func TestPull(t *testing.T) {
 	s.SetInput(1, Input{Recall: true})
 	s.Step()
 	bm := s.Boomerangs[0]
-	if !bm.Returning || bm.VX >= 0 || math.Abs(bm.VX) > boomSpeed(1)*0.5 {
-		t.Fatalf("first pull tick: returning %v, vx %.1f (want slow, toward a)", bm.Returning, bm.VX)
+	if !bm.Returning || bm.VX >= 0 || math.Hypot(bm.VX, bm.VY) != BoomSpeed {
+		t.Fatalf("after the click: returning %v, vx %.1f (want full speed toward a)", bm.Returning, bm.VX)
 	}
-	// A click is enough: let go, it keeps coming (the players, 2026-12-07).
-	s.SetInput(1, Input{})
-	s.Step()
-	if bm.Stopped || !bm.pulled || bm.VX >= 0 {
-		t.Fatalf("let go: stopped %v, pulled %v, vx %.1f; want it still coming", bm.Stopped, bm.pulled, bm.VX)
-	}
-	// Walking while holding the button pulls all the same.
-	s.SetInput(1, Input{Recall: true, MoveY: 1})
-	s.Step()
-	if bm.Stopped || !bm.pulled {
-		t.Fatalf("a pull on the move: stopped %v, pulled %v; want it pulled", bm.Stopped, bm.pulled)
-	}
-	s.SetInput(1, Input{})
-	s.Step()
-	// Held again: it gains speed tick by tick until it is home.
-	last := 0.0
 	for i := 0; i < 60 && !a.Holding; i++ {
-		s.SetInput(1, Input{Recall: true})
 		s.Step()
-		if speed := math.Hypot(bm.VX, bm.VY); speed+1e-9 < last {
-			t.Fatalf("the pull slowed down: %.2f after %.2f", speed, last)
-		} else {
-			last = speed
-		}
 	}
-	if !a.Holding || bm.Stopped || last < boomSpeed(1)*0.8 { // close by now: home before full speed
-		t.Errorf("held: holding %v, stopped %v, top speed %.1f (want near %.1f)", a.Holding, bm.Stopped, last, boomSpeed(1))
+	if !a.Holding {
+		t.Errorf("the recalled boomerang never came home: %+v", bm)
 	}
 }
 
@@ -252,48 +227,17 @@ func TestGuard(t *testing.T) {
 	}
 }
 
-// The throw charges: a tap is weak and falls on the first bounce, a full
-// charge survives two bounces and comes home; the fallen one hurts
-// nobody and the recall brings it back.
-func TestChargeAndDrop(t *testing.T) {
+// The throw is a click (patch 1.2): full speed at once, bounces cost
+// nothing, and it comes home on its own.
+func TestThrowComesHome(t *testing.T) {
 	s := New([]int64{1, 2})
+	s.Cans = nil
 	a, b := s.Players[0], s.Players[1]
-	a.X, a.Y, b.X, b.Y = 4, 0, 7, 0            // b stands between a and the wall, on the way back
-	s.SetInput(1, Input{AimX: 1, Throw: true}) // a tap
+	a.X, a.Y, b.X, b.Y = 4, 0, 0, -4
+	s.SetInput(1, Input{AimX: 1, Throw: true})
 	s.Step()
-	if e := s.Boomerangs[0].Energy; e != BoomMinPower {
-		t.Fatalf("a tap's energy = %.2f, want %.2f", e, BoomMinPower)
-	}
-	b.Y = 2 // out of the outbound line
-	dropped := false
-	for i := 0; i < 60 && !dropped; i++ {
-		s.Step()
-		dropped = has(s, "drop")
-	}
-	bm := s.Boomerangs[0]
-	if !dropped || !bm.Stopped || bm.VX != 0 {
-		t.Fatalf("a tap should fall on the first bounce: dropped %v, %+v", dropped, bm)
-	}
-	b.X, b.Y = bm.X, bm.Y // standing on it: nothing happens
-	steps(s, 30)
-	if !b.Alive || len(s.Boomerangs) != 1 {
-		t.Errorf("a fallen boomerang hurt: alive %v, boomerangs %d", b.Alive, len(s.Boomerangs))
-	}
-	b.X, b.Y = 0, -4
-	for i := 0; i < 60 && !a.Holding; i++ {
-		s.SetInput(1, Input{Recall: true}) // held: a pull let go stops
-		s.Step()
-	}
-	if !a.Holding {
-		t.Errorf("the recall should bring the fallen boomerang back")
-	}
-	// A full charge: held ChargeTime, then released.
-	s = New([]int64{1, 2})
-	a, b = s.Players[0], s.Players[1]
-	a.X, a.Y, b.X, b.Y = 0, 0, 0, -4
-	fullThrow(s, 1, 1, 0)
-	if e := s.Boomerangs[0].Energy; e != 1 {
-		t.Fatalf("a full charge's energy = %.2f, want 1", e)
+	if bm := s.Boomerangs[0]; math.Hypot(bm.VX, bm.VY) != BoomSpeed {
+		t.Fatalf("a click should throw at full speed: %+v", bm)
 	}
 	bounces, caught := 0, false
 	for i := 0; i < 150 && !caught; i++ {
@@ -302,39 +246,47 @@ func TestChargeAndDrop(t *testing.T) {
 			bounces++
 		}
 		if has(s, "drop") {
-			t.Fatalf("a full charge fell after %d bounces", bounces)
+			t.Fatalf("a boomerang fell after %d bounces", bounces)
 		}
 		caught = has(s, "catch")
 	}
-	if bounces < 1 || !caught {
-		t.Errorf("full charge: bounces %d (want 1+), caught %v", bounces, caught)
+	if bounces < 1 || !caught || !a.Holding {
+		t.Errorf("bounces %d (want 1+), caught %v", bounces, caught)
 	}
 }
 
-// A dash or a slash while charging cancels the throw: the release
-// throws nothing, and the next press charges anew.
-func TestChargeCancel(t *testing.T) {
-	s := New([]int64{1, 2})
-	a := s.Players[0]
-	a.X, a.Y, s.Players[1].X, s.Players[1].Y = 0, 0, 0, -4
-	for i := 0; i < 5; i++ {
-		s.SetInput(1, Input{AimX: 1, Charge: true})
+// On its way home a boomerang rounds an obstacle (slideOff): neither
+// stopped against it nor through it, and in hand well before HomeGhost.
+func TestHomeRoundsObstacle(t *testing.T) {
+	m := Maps[0]
+	m.Pillars = []Pillar{{X: 0, Y: 0, W: 1, H: 3}}
+	s := NewOn(&m, []int64{1, 2})
+	s.Cans = nil
+	a, b := s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y = -4, 0, 0, 5
+	a.Holding = false
+	s.Boomerangs = []*Boomerang{{Owner: 1, X: 4, Y: 0, Returning: true, flight: BoomFlight}}
+	for i := 0; i < int(HomeGhost/Tick) && !a.Holding; i++ {
+		s.Step()
+		if len(s.Boomerangs) == 1 {
+			bm := s.Boomerangs[0]
+			if bm.Stopped || (math.Abs(bm.X) < 0.5+BoomRadius-0.01 && math.Abs(bm.Y) < 1.5+BoomRadius-0.01) {
+				t.Fatalf("the boomerang stopped or went through: %+v", bm)
+			}
+		}
+	}
+	if !a.Holding {
+		t.Errorf("the boomerang never came home round the pillar: %+v", s.Boomerangs)
+	}
+	// One lying on the floor (two that met in the air): the recall lifts it.
+	s.Boomerangs = []*Boomerang{{Owner: 1, X: 4, Y: 3, Stopped: true}}
+	a.Holding = false
+	s.SetInput(1, Input{Recall: true})
+	for i := 0; i < 60 && !a.Holding; i++ {
 		s.Step()
 	}
-	s.SetInput(1, Input{AimX: 1, Charge: true, Dash: true})
-	s.Step()
-	s.SetInput(1, Input{AimX: 1, Charge: true}) // still held after the dash
-	s.Step()
-	s.SetInput(1, Input{AimX: 1, Throw: true}) // released
-	s.Step()
-	if !a.Holding || len(s.Boomerangs) != 0 || a.charge != 0 {
-		t.Fatalf("a cancelled charge threw: holding %v, boomerangs %d, charge %.2f", a.Holding, len(s.Boomerangs), a.charge)
-	}
-	steps(s, int(math.Ceil((DashTime+DashSettle)/Tick))+1) // the dash's settle first
-	s.SetInput(1, Input{AimX: 1, Throw: true})             // a new tap throws
-	s.Step()
-	if a.Holding || len(s.Boomerangs) != 1 {
-		t.Errorf("the next press should throw: holding %v, boomerangs %d", a.Holding, len(s.Boomerangs))
+	if !a.Holding {
+		t.Errorf("the recall should bring the fallen boomerang back")
 	}
 }
 
@@ -406,7 +358,7 @@ func TestDraw(t *testing.T) {
 // one and the shove's author scores; a dash jumps it; boomerangs fly over.
 func TestHoles(t *testing.T) {
 	pit := &Maps[1]
-	hole := pit.Holes[4] // the chasm in the middle
+	hole := pit.Holes[len(pit.Holes)-1] // the chasm in the middle
 	s := NewOn(pit, []int64{1, 2})
 	a, b := s.Players[0], s.Players[1]
 	a.X, a.Y = hole.X-hole.W/2-1, hole.Y
@@ -648,10 +600,10 @@ func TestSpecials(t *testing.T) {
 		t.Errorf("the early T should reach the side")
 	}
 	s, a, b = pair(ChampVelkoz, ChampTeemo)
-	a.X, a.Y, b.X, b.Y = -8, 0, 3.3, 3 // on an arm of the T (the split past x = 3: BoltRange 11 from -8, clear of the pillars at x = 5)
+	a.X, a.Y, b.X, b.Y = -8, 0, 6.3, 3 // on an arm of the T (the split past x = 6: BoltRange 14 from -8, nothing above it)
 	s.SetInput(1, Input{AimX: 1, Special: true})
 	s.Step()
-	for i := 0; i < 60 && b.Alive; i++ {
+	for i := 0; i < 90 && b.Alive; i++ {
 		s.Step()
 	}
 	if b.Alive || a.Kills != 1 {
@@ -676,9 +628,6 @@ func TestSpecials(t *testing.T) {
 	}
 	for i := 0; i < 60 && !has(s, "bounce"); i++ {
 		s.Step()
-	}
-	if e := s.Boomerangs[0].Energy; e != 1 {
-		t.Errorf("Sivir's bounce cost energy: %.2f", e)
 	}
 	for i := 0; i < int(ShieldTime/Tick)+2; i++ {
 		s.Step()
@@ -806,11 +755,11 @@ func TestSpecials(t *testing.T) {
 	if !a.Alive || a.stealth == 0 {
 		t.Errorf("the shield should stop the boomerang, the stealth hold: alive %v, stealth %.1f", a.Alive, a.stealth)
 	}
-	// Charging a throw (or a dash) shows her again; the shield stays.
-	s.SetInput(1, Input{Charge: true})
+	// A click (a throw, a recall, a dash) shows her again; the shield stays.
+	s.SetInput(1, Input{Recall: true})
 	s.Step()
 	if a.stealth != 0 || a.shield == 0 {
-		t.Errorf("charging should end the stealth alone: stealth %.1f, shield %.1f", a.stealth, a.shield)
+		t.Errorf("a click should end the stealth alone: stealth %.1f, shield %.1f", a.stealth, a.shield)
 	}
 }
 
@@ -1164,35 +1113,148 @@ func TestCanNoLoop(t *testing.T) {
 	}
 }
 
-// TestRecallStops: a boomerang called back with a crate between it and
-// its owner stops against the crate, without juddering; the owner steps
-// into the clear and a second click brings it home.
-func TestRecallStops(t *testing.T) {
+// TestRecallRoundsCrate: a boomerang called back with a crate between it
+// and its owner slides round the crate and comes home (patch 1.2; it
+// stopped against it on 2026-12-07).
+func TestRecallRoundsCrate(t *testing.T) {
 	s := New([]int64{1, 2})
+	s.Cans = nil
 	a := s.Players[0]
 	s.Players[1].X, s.Players[1].Y = 9, -5
-	a.X, a.Y = -7, 2.6 // the crate at (-5, 2.6) between a and the wall
+	a.X, a.Y = -7, 2.6 // the crate at (-5, 2.6) between a and the boomerang
 	b := &Boomerang{Owner: 1, X: -2, Y: 2.6, Stopped: true}
 	s.Boomerangs = append(s.Boomerangs, b)
 	a.Holding = false
 	s.SetInput(1, Input{Recall: true})
-	s.Step()
-	steps(s, 40)
-	if !b.Stopped || a.Holding || b.X < -4.6 {
-		t.Fatalf("against the crate it should lie still: %+v", b)
-	}
-	x := b.X
-	steps(s, 10)
-	if b.X != x {
-		t.Errorf("a lying boomerang moved: %.2f to %.2f", x, b.X)
-	}
-	a.X, a.Y = -3, -1 // in the clear
-	s.SetInput(1, Input{Recall: true})
-	s.Step()
-	for i := 0; i < 90 && !a.Holding; i++ {
+	for i := 0; i < int(HomeGhost/Tick) && !a.Holding; i++ {
 		s.Step()
+		if b.Stopped {
+			t.Fatalf("it stopped on the way: %+v", b)
+		}
 	}
 	if !a.Holding {
-		t.Fatalf("a second click should bring it home: %+v", b)
+		t.Fatalf("it should round the crate and come home before HomeGhost: %+v", b)
+	}
+}
+
+// TestBoat: the tide cave's boat carries whoever stands on it across the
+// pool without a fall, and walking off its deck into the water falls.
+func TestBoat(t *testing.T) {
+	s := NewOn(MapNamed("Gruta das Marés"), []int64{1, 2})
+	a, b := s.Players[0], s.Players[1]
+	f := s.Map.Ferry
+	a.X, a.Y = s.Boat.X, s.Boat.Y
+	for i := 0; i < int((BoatDock+(f.B[0]-f.A[0])/BoatSpeed)/Tick)+5 && a.Alive; i++ {
+		s.Step()
+	}
+	if !a.Alive || math.Abs(a.X-f.B[0]) > 0.2 || math.Abs(s.Boat.X-f.B[0]) > 1e-6 {
+		t.Fatalf("aboard: alive %v, at %.2f, boat at %.2f (dock %.2f)", a.Alive, a.X, s.Boat.X, f.B[0])
+	}
+	// Off the deck's side, into the pool: a fall.
+	b.X, b.Y = s.Boat.X, s.Boat.Y-s.Boat.H/2-0.3
+	s.Step()
+	if b.Alive {
+		t.Errorf("beside the boat, in the water, should fall")
+	}
+}
+
+// TestTreasure: Águas de Sentina's pile goes to the first who touches it,
+// once; training has none.
+func TestTreasure(t *testing.T) {
+	s := NewOn(MapNamed("Águas de Sentina"), []int64{1, 2})
+	if s.Treasure == nil {
+		t.Fatal("no treasure")
+	}
+	a, b := s.Players[0], s.Players[1]
+	a.X, a.Y = 0.5, 0
+	s.Step()
+	if s.Treasure != nil || s.Loot[1] != TreasureKrakens || !has(s, "treasure") {
+		t.Fatalf("a should take it: treasure %+v, loot %v", s.Treasure, s.Loot)
+	}
+	b.X, b.Y = 0, 0
+	s.Step()
+	if s.Loot[2] != 0 {
+		t.Errorf("one pile a match: loot %v", s.Loot)
+	}
+	tr := NewOn(MapNamed("Águas de Sentina"), []int64{1, DummyID})
+	tr.Training = true
+	tr.Players[0].X, tr.Players[0].Y = 0, 0
+	tr.Step()
+	if tr.Treasure != nil || len(tr.Loot) != 0 {
+		t.Errorf("training should have no treasure: %+v, loot %v", tr.Treasure, tr.Loot)
+	}
+}
+
+// TestBall: Shurima's ball rises after BallEvery, rolls and kills on
+// touch (credited to who last hit it), a slash sends it away, and it
+// sinks after BallLife.
+func TestBall(t *testing.T) {
+	s := NewOn(MapNamed("Oásis de Shurima"), []int64{1, 2, 3}) // a third, so b's death ends nothing
+	a, b := s.Players[0], s.Players[1]
+	steps(s, int(BallEvery/Tick)+1)
+	if s.Ball == nil || s.Ball.Phase != "rise" {
+		t.Fatalf("no ball rising: %+v", s.Ball)
+	}
+	steps(s, int(BallRise/Tick)+1)
+	bl := s.Ball
+	if bl.Phase != "roll" {
+		t.Fatalf("the ball should roll: %+v", bl)
+	}
+	// a slashes it from the west: it rolls east, and its kill is a's.
+	bl.X, bl.Y, bl.Dir, bl.turn = 0, 0, math.Pi, 100
+	a.X, a.Y = -1.2, 0
+	b.X, b.Y = 2.5, 0
+	a.Holding = true
+	s.SetInput(1, Input{AimX: 1, Slash: true})
+	s.Step()
+	if math.Cos(bl.Dir) < 0.9 || bl.hitBy != 1 {
+		t.Fatalf("the slash should send it east: dir %.2f, hitBy %d", bl.Dir, bl.hitBy)
+	}
+	for i := 0; i < 30 && b.Alive; i++ {
+		s.Step()
+	}
+	if b.Alive || a.Kills != 1 {
+		t.Errorf("the ball should kill b for a: alive %v, a's kills %d", b.Alive, a.Kills)
+	}
+	s.Players[2].X, s.Players[2].Y = -12, 7 // far from where it rolls on
+	a.X, a.Y = -12, -7
+	steps(s, int((BallLife+BallSink)/Tick)+2)
+	if s.Ball != nil {
+		t.Errorf("the ball should be gone: %+v", s.Ball)
+	}
+}
+
+// TestRushes (patch 1.2): Teemo out of hiding runs TeemoRush faster for
+// TeemoRushTime; Kai'Sa runs StealthRush faster while unseen.
+func TestRushes(t *testing.T) {
+	s := New([]int64{1, 2})
+	s.Cans = nil
+	s.SetChampion(1, ChampTeemo)
+	s.SetChampion(2, ChampKaisa)
+	a, b := s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y = -8, -5.5, 8, -5.5
+	steps(s, int(TeemoStill/Tick)+2)
+	if !a.Hidden() {
+		t.Fatal("Teemo should hide standing still")
+	}
+	x := a.X
+	s.SetInput(1, Input{MoveX: 1})
+	s.Step()
+	if got, want := (a.X-x)/Tick, PlayerSpeed+TeemoRush; math.Abs(got-want) > 1e-6 || a.Hidden() {
+		t.Errorf("Teemo out of hiding: %.2f m/s, want %.2f; hidden %v", got, want, a.Hidden())
+	}
+	steps(s, int(TeemoRushTime/Tick)+1)
+	x = a.X
+	s.Step()
+	if got := (a.X - x) / Tick; math.Abs(got-PlayerSpeed) > 1e-6 {
+		t.Errorf("after the burst: %.2f m/s, want %.2f", got, PlayerSpeed)
+	}
+	s.SetInput(2, Input{Special: true})
+	s.Step()
+	x = b.X
+	s.SetInput(2, Input{MoveX: -1})
+	s.Step()
+	if got, want := (x-b.X)/Tick, PlayerSpeed+StealthRush; math.Abs(got-want) > 1e-6 || b.stealth == 0 {
+		t.Errorf("Kai'Sa unseen: %.2f m/s, want %.2f; stealth %.2f", got, want, b.stealth)
 	}
 }

@@ -51,12 +51,26 @@ interface Puppet {
   shield: THREE.Mesh // the bubble of a shield
   fading: THREE.Material[] // what dims for stealth
   color: THREE.Color
+  // The walk (the user, 2026-12-08: "animação da caminhada"): the body
+  // bobs and the feet step with the ground covered.
+  body: THREE.Mesh
+  feet: [THREE.Mesh, THREE.Mesh]
+  wind: THREE.Group // streaks at the feet while running faster (rush)
+  stride: number // radians of the step cycle
+  swing: number // 0 standing, 1 walking: eases between
+  heading: [number, number] // the way it last moved (unit, arena space)
+  last: [number, number] // where it was last frame
 }
 
 interface Boom {
   mesh: THREE.Mesh
   color: THREE.Color
 }
+
+// How high the tide cave's boat deck sits: above the water's top (0.1).
+const BOAT_DECK = 0.14
+// And a bridge's planks (a 0.14 deck on the floor): the puppets stand on them.
+const BRIDGE_DECK = 0.14
 
 export class ArenaScene {
   private readonly canvas = document.createElement('canvas')
@@ -69,6 +83,8 @@ export class ArenaScene {
   // The blocks that can hide a puppet behind them (crates, columns): each
   // fades while a player stands in its shadow (the user, 2026-12-07: "a
   // parte do mapa fica meio que sobre o personagem").
+  private decks: { X: number; Y: number; W: number; H: number }[] = [] // the bridges' planks, to stand on
+  private dustAt = 0 // when the spiked ball last kicked up sand
   private readonly blocks: { mesh: THREE.Mesh; material: THREE.MeshLambertMaterial | THREE.MeshBasicMaterial; X: number; Y: number; W: number; H: number; h: number }[] = []
   // Death effects (the user, 2026-12-07: "quando cai ou bate em algo que
   // mata, deixa mais vivo"): chips flung from where someone died, settling
@@ -240,13 +256,15 @@ export class ArenaScene {
     // Pillars: crates and tables in the alley; void shards in the pit.
     const block = new THREE.MeshLambertMaterial({ color: pit ? '#5a3f8f' : docks ? '#7a5a36' : temple ? '#c9a45a' : '#6e4e2e' })
     for (const p of pillars) {
-      const barrel = docks && p.W === 1.4
-      const post = docks && p.W === 1.2
+      // At the docks the big squares are barrels, the small ones lantern posts.
+      const barrel = docks && p.W === p.H && p.W > 0.9
+      const post = docks && p.W === p.H && p.W <= 0.9
       const h = pit ? 1.6 : post ? 2.2 : barrel ? 1.3 : p.H < 1 ? 0.8 : 1.2
       if (barrel) {
         // A barrel: a round cask with iron hoops.
-        this.scene.add(this.shade(place(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, h, 10), block), p.X, h / 2, -p.Y), p, h))
-        for (const y of [0.3, h - 0.3]) this.scene.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.08, 10), new THREE.MeshLambertMaterial({ color: '#2b2622' })), p.X, y, -p.Y))
+        const r = p.W / 2
+        this.scene.add(this.shade(place(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.88, r, h, 10), block), p.X, h / 2, -p.Y), p, h))
+        for (const y of [0.3, h - 0.3]) this.scene.add(place(new THREE.Mesh(new THREE.CylinderGeometry(r * 1.03, r * 1.03, 0.08, 10), new THREE.MeshLambertMaterial({ color: '#2b2622' })), p.X, y, -p.Y))
         continue
       }
       if (bilge && Math.abs(p.X) > 10) {
@@ -270,10 +288,12 @@ export class ArenaScene {
         this.scene.add(this.shade(place(box(0.36, 0.3, 0.36, glow('#ffc94a', 1.4)), p.X, 2.05, -p.Y), p, 2.2))
         continue
       }
-      if (forge && p.W === 1.2 && p.H === 1.2) {
-        // A brazier: a dark basalt bowl with fire on top and its light.
-        this.scene.add(this.shade(place(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.9, 8), new THREE.MeshLambertMaterial({ color: '#4a3a34' })), p.X, 0.45, -p.Y), p, 1.6))
-        this.scene.add(this.shade(place(new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.7, 6), glow('#ff8a2a', 1.6)), p.X, 1.25, -p.Y), p, 1.6))
+      if (forge && p.W === p.H) {
+        // A brazier: a dark basalt bowl with fire on top and its light, as
+        // wide as its square.
+        const k = p.W / 1.2
+        this.scene.add(this.shade(place(new THREE.Mesh(new THREE.CylinderGeometry(0.5 * k, 0.65 * k, 0.9, 8), new THREE.MeshLambertMaterial({ color: '#4a3a34' })), p.X, 0.45, -p.Y), p, 1.6))
+        this.scene.add(this.shade(place(new THREE.Mesh(new THREE.ConeGeometry(0.42 * k, 0.7, 6), glow('#ff8a2a', 1.6)), p.X, 1.25, -p.Y), p, 1.6))
         const fire = new THREE.PointLight('#ff7a2a', 1.4, 7)
         fire.position.set(p.X, 1.5, -p.Y)
         this.scene.add(fire)
@@ -286,6 +306,22 @@ export class ArenaScene {
         const lamp = new THREE.PointLight('#ffb347', 1.2, 7)
         lamp.position.set(p.X, h + 0.2, -p.Y)
         this.scene.add(lamp)
+        continue
+      }
+      if (forge && p.W !== p.H) {
+        // Ornn's anvil: a dark iron foot, a narrow waist, a wide pale face
+        // with a horn to one side, and an ember on it (a plain block with a
+        // loose glow until the user, 2026-12-08: "o pilar bugado").
+        const iron = new THREE.MeshLambertMaterial({ color: '#3c3c44' })
+        const face = new THREE.MeshLambertMaterial({ color: '#76767f' })
+        this.scene.add(this.shade(place(box(p.W * 0.8, 0.22, p.H, iron), p.X, 0.11, -p.Y), p, 0.75))
+        this.scene.add(this.shade(place(box(p.W * 0.4, 0.3, p.H * 0.55, iron), p.X, 0.37, -p.Y), p, 0.75))
+        this.scene.add(this.shade(place(box(p.W, 0.2, p.H * 0.8, face), p.X, 0.62, -p.Y), p, 0.75))
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 6), face)
+        horn.position.set(p.X + p.W / 2 + 0.2, 0.62, -p.Y)
+        horn.rotation.z = -Math.PI / 2
+        this.scene.add(horn)
+        this.scene.add(place(box(0.32, 0.04, 0.22, glow('#ff8a2a', 1.5)), p.X - 0.1, 0.74, -p.Y))
         continue
       }
       const material = block.clone()
@@ -394,14 +430,13 @@ export class ArenaScene {
       }
     }
 
-    // The tide cave's boat, left in the pool.
-    if (cave) this.scene.add(place(box(1.1, 0.18, 0.4, new THREE.MeshLambertMaterial({ color: '#8a5a30' })), -2.5, 0.16, 0.6))
-
     // Bridges: plank decks on posts, a hand rail each side.
     const plank = new THREE.MeshLambertMaterial({ color: '#8a6a44' })
+    this.decks = []
     for (const b of start.bridges ?? []) {
       const w = b.W + 1.2
       const h = b.H + 0.4
+      this.decks.push({ X: b.X, Y: b.Y, W: w, H: h })
       this.scene.add(place(box(w, 0.14, h, plank), b.X, 0.07, -b.Y))
       // The rails run along the deck's long edges (arena.Map.Rails: the
       // same rule keeps players on the deck); each fades behind a puppet.
@@ -501,11 +536,52 @@ export class ArenaScene {
     const shield = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 8), new THREE.MeshBasicMaterial({ color: '#9fd8ff', transparent: true, opacity: 0.16 }))
     shield.position.y = 0.7
     shield.visible = false
-    group.add(icon, ring, shadow, slash, held, blades, shield)
+    // A burst of speed: pale streaks trailing from the feet (the user,
+    // 2026-12-08: "um ventinho nos pés"), turned to trail the way it goes.
+    const wind = new THREE.Group()
+    const air = new THREE.MeshBasicMaterial({ color: '#eaf6ff', transparent: true, opacity: 0.7 })
+    for (const [z, y, l] of [[-0.18, 0.06, 0.5], [0.18, 0.1, 0.42], [0, 0.22, 0.34]] as const) {
+      const streak = box(l, 0.04, 0.05, air)
+      streak.position.set(-0.35 - l / 2, y, z)
+      wind.add(streak)
+    }
+    wind.visible = false
+    group.add(icon, ring, shadow, slash, held, blades, shield, wind)
     this.scene.add(group)
     const fading: THREE.Material[] = [icon.material, cloth, ring.material as THREE.Material]
     for (const m of fading) m.transparent = true
-    return { group, icon, ring, shadow, slash, held, blades, shield, fading, color }
+    return { group, icon, ring, shadow, slash, held, blades, shield, fading, color, body, feet: [feetL, feetR], wind, stride: 0, swing: 0, heading: [1, 0], last: [Number.NaN, Number.NaN] }
+  }
+
+  // deckAt: how high the floor is under a point — a boat's or a bridge's
+  // deck, or the ground.
+  private deckAt(x: number, y: number, next: StateMsg): number {
+    const bt = next.boat
+    if (bt && Math.abs(x - bt.x) <= bt.w / 2 && Math.abs(y - bt.y) <= bt.h / 2) return BOAT_DECK
+    for (const d of this.decks) if (Math.abs(x - d.X) <= d.W / 2 && Math.abs(y - d.Y) <= d.H / 2) return BRIDGE_DECK
+    return 0
+  }
+
+  // walk animates a puppet's step: the feet swing along the way it goes,
+  // the lifted one rises, the body bobs; standing still, it all settles.
+  // Reduced motion: no step.
+  private walk(puppet: Puppet, x: number, y: number, alive: boolean, delta: number) {
+    const [lx, ly] = puppet.last
+    puppet.last = [x, y]
+    const moved = Number.isNaN(lx) ? 0 : Math.hypot(x - lx, y - ly)
+    const walking = this.motion && alive && moved > 0.002 && moved < 1 // a respawn jumps: no step
+    if (walking) {
+      puppet.stride += moved * 4.5
+      puppet.heading = [(x - lx) / moved, (y - ly) / moved]
+    }
+    puppet.swing += ((walking ? 1 : 0) - puppet.swing) * Math.min(1, delta * 10)
+    const s = Math.sin(puppet.stride)
+    const reach = s * 0.13 * puppet.swing
+    const [hx, hy] = puppet.heading
+    const [left, right] = puppet.feet
+    left.position.set(-0.14 + hx * reach, 0.08 + Math.max(0, s) * 0.07 * puppet.swing, -hy * reach)
+    right.position.set(0.14 - hx * reach, 0.08 + Math.max(0, -s) * 0.07 * puppet.swing, hy * reach)
+    puppet.body.position.y = 0.5 + Math.abs(s) * 0.04 * puppet.swing
   }
 
   private makeBoom(color: THREE.Color): Boom {
@@ -574,16 +650,23 @@ export class ArenaScene {
       const from = byId.get(p.id) ?? p
       const x = from.x + (p.x - from.x) * k
       const y = from.y + (p.y - from.y) * k
-      puppet.group.position.set(x, 0, -y)
+      // On a bridge or the tide cave's boat the puppet stands on the deck
+      // (it sank into the planks: the user, 2026-12-08).
+      puppet.group.position.set(x, this.deckAt(x, y, next), -y)
       puppet.group.visible = p.alive
-      // Charging a throw: the ring swells and the boomerang in hand rises
-      // and spins faster.
-      const charge = p.charge ?? 0
-      puppet.ring.scale.setScalar((p.holding ? 1 : 0.8) * (1 + charge * 0.5))
+      this.walk(puppet, x, y, p.alive, delta)
+      // The wind trails behind the way it goes and flickers along.
+      puppet.wind.visible = !!p.rush
+      if (p.rush) {
+        const [hx, hy] = puppet.heading
+        puppet.wind.rotation.y = Math.atan2(hy, hx)
+        if (this.motion) for (const [i, streak] of puppet.wind.children.entries()) streak.position.x = -0.4 - ((now / 120 + i * 0.33) % 1) * 0.35
+      }
+      puppet.ring.scale.setScalar(p.holding ? 1 : 0.8)
       ;(puppet.ring.material as THREE.MeshBasicMaterial).opacity = p.holding ? 1 : 0.45
       puppet.held.visible = p.holding
-      puppet.held.position.set(Math.cos(p.dir) * 0.55, 0.55 + charge * 0.35, -Math.sin(p.dir) * 0.55)
-      if (this.motion) puppet.held.rotation.y = (now / 400) * (1 + charge * 6)
+      puppet.held.position.set(Math.cos(p.dir) * 0.55, 0.55, -Math.sin(p.dir) * 0.55)
+      if (this.motion) puppet.held.rotation.y = now / 400
       // Garen's spin: the blades whirl and the body turns with them.
       puppet.slash.visible = p.slash && !p.spin
       puppet.blades.visible = !!p.spin
@@ -735,6 +818,26 @@ export class ArenaScene {
         if (this.motion) obj.position.y = 0.04 * Math.abs(Math.sin(now / 160))
       }
     }
+    // The tide cave's boat: a plank deck in a darker hull with a rim, its
+    // top at BOAT_DECK, where the puppets aboard stand.
+    if (next.boat) {
+      const bt = next.boat
+      live.add('boat')
+      let obj = this.props.get('boat')
+      if (!obj) {
+        const g = new THREE.Group()
+        const hull = new THREE.MeshLambertMaterial({ color: '#5a3a1e' })
+        const deck = new THREE.MeshLambertMaterial({ color: '#9a6e40' })
+        g.add(place(box(bt.w, 0.2, bt.h, hull), 0, BOAT_DECK - 0.12, 0))
+        g.add(place(box(bt.w - 0.24, 0.04, bt.h - 0.24, deck), 0, BOAT_DECK - 0.02, 0))
+        for (const side of [-1, 1]) g.add(place(box(bt.w, 0.12, 0.1, hull), 0, BOAT_DECK + 0.04, (side * (bt.h - 0.1)) / 2))
+        for (const side of [-1, 1]) g.add(place(box(0.1, 0.12, bt.h, hull), (side * (bt.w - 0.1)) / 2, BOAT_DECK + 0.04, 0))
+        this.scene.add(g)
+        this.props.set('boat', g)
+        obj = g
+      }
+      obj.position.set(bt.x, 0, -bt.y)
+    }
     // The alley's trash cans: a dark drum with a lighter lid and a dent.
     for (const c of next.cans ?? []) {
       const key = `can-${c.id}`
@@ -815,6 +918,93 @@ export class ArenaScene {
       rim.visible = g.phase === 'warn'
       lava.visible = g.phase === 'closed'
       ;(rim.material as THREE.MeshBasicMaterial).opacity = 0.4 + 0.5 * Math.abs(Math.sin(now / 120))
+    }
+    // The treasure: a pile of gold coins on a gold ring, a glint bobbing over it.
+    if (next.treasure) {
+      const tr = next.treasure
+      live.add('treasure')
+      let obj = this.props.get('treasure')
+      if (!obj) {
+        const g = new THREE.Group()
+        const gold = new THREE.MeshLambertMaterial({ color: '#f2c14e' })
+        const dark = new THREE.MeshLambertMaterial({ color: '#b8862a' })
+        for (const [dx, dz, h] of [[0, 0, 0.3], [-0.22, 0.12, 0.18], [0.2, -0.1, 0.22], [0.08, 0.22, 0.14], [-0.12, -0.2, 0.16]] as const)
+          g.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, h, 10), h > 0.2 ? gold : dark), dx, h / 2, dz))
+        const shine = place(box(0.12, 0.12, 0.12, glow('#fff0b0', 1.6)), 0, 0.42, 0)
+        shine.name = 'shine'
+        g.add(shine)
+        g.scale.setScalar(1.7) // a pile you see from across the map
+        const mark = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.55, 24), glow('#f2c14e', 1.2))
+        mark.rotation.x = -Math.PI / 2
+        mark.position.y = 0.012
+        g.add(mark)
+        g.position.set(tr.x, 0, -tr.y)
+        this.scene.add(g)
+        this.props.set('treasure', g)
+        obj = g
+      }
+      const shine = obj.getObjectByName('shine')!
+      shine.visible = Math.floor(now / 400) % 2 === 0
+      if (this.motion) shine.position.y = 0.42 + Math.sin(now / 300) * 0.05
+    }
+    // Shurima's spiked ball (after Rammus rolled up): a red-orange shell
+    // that rolls like a tyre (the user, 2026-12-08: "girar tipo um pneu") —
+    // gold treads and spikes round its axle, turning with the ground it
+    // covers; it rises out of the sand and sinks back, a ring of sand round
+    // it meanwhile.
+    if (next.ball) {
+      const bl = next.ball
+      const key = `ball-${bl.id}`
+      live.add(key)
+      let obj = this.props.get(key)
+      if (!obj) {
+        const g = new THREE.Group()
+        const roll = new THREE.Group()
+        roll.name = 'roll'
+        roll.add(new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 10), new THREE.MeshLambertMaterial({ color: '#c8462a' })))
+        // Treads: gold rings round the axle (local z), the way a tyre's run.
+        const band = new THREE.MeshLambertMaterial({ color: '#f0b040' })
+        for (const a of [-0.55, 0, 0.55]) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.6 * Math.cos(a), 0.05, 4, 16), band)
+          ring.position.z = 0.6 * Math.sin(a)
+          roll.add(ring)
+        }
+        // Spikes on the middle tread, pointing out from the axle.
+        const spike = new THREE.MeshLambertMaterial({ color: '#f4ead0' })
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.3, 4), spike)
+          cone.position.set(Math.cos(a) * 0.68, Math.sin(a) * 0.68, 0)
+          cone.rotation.z = a - Math.PI / 2 // the cone's tip (+y) outward
+          roll.add(cone)
+        }
+        const sand = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.95, 16), new THREE.MeshBasicMaterial({ color: '#d8aa6a', transparent: true, opacity: 0.8 }))
+        sand.rotation.x = -Math.PI / 2
+        sand.position.y = 0.02
+        sand.name = 'sand'
+        g.add(roll, sand)
+        this.scene.add(g)
+        this.props.set(key, g)
+        obj = g
+      }
+      const roll = obj.getObjectByName('roll')!
+      const sand = obj.getObjectByName('sand')!
+      // Up out of the sand, rolling, then down again.
+      const up = bl.phase === 'rise' ? 1 - bl.left / 1.0 : bl.phase === 'sink' ? bl.left / 0.8 : 1
+      roll.position.y = -0.6 + 1.2 * Math.max(0, Math.min(1, up))
+      sand.visible = bl.phase !== 'roll'
+      obj.position.set(bl.x, 0, -bl.y)
+      obj.rotation.y = bl.dir
+      // Rolling, it turns on its axle at the ground speed (4 m/s on a 0.6 m
+      // radius); rising or sinking it stays upright.
+      roll.rotation.set(0, 0, this.motion && bl.phase === 'roll' ? -now / 150 : 0)
+      // Sand kicked up (the user, 2026-12-08: "levantando areia enquanto
+      // gira"): rolling, grains spray up behind it; rising or sinking, all
+      // round it.
+      if (this.motion && now - this.dustAt > 45) {
+        this.dustAt = now
+        this.dust(bl.x, bl.y, bl.phase === 'roll' ? bl.dir + Math.PI : undefined)
+      }
     }
     for (const r of next.rockets ?? []) {
       const key = `rocket-${r.id}`
@@ -903,6 +1093,20 @@ export class ArenaScene {
         this.scene.remove(obj)
         this.props.delete(key)
       }
+    }
+  }
+
+  // dust throws a few sand grains from the ground at (x, y): backward
+  // (toward angle `back`, arena radians) with a spread, or all round.
+  private dust(x: number, y: number, back?: number) {
+    const sand = ['#e8c88a', '#d8aa6a', '#c49a68']
+    for (let i = 0; i < 3; i++) {
+      const a = back === undefined ? Math.random() * Math.PI * 2 : back + (Math.random() - 0.5) * 1.4
+      const sp = 1 + Math.random() * 1.5
+      const mesh = box(0.12, 0.12, 0.12, new THREE.MeshBasicMaterial({ color: sand[i % sand.length], transparent: true }))
+      mesh.position.set(x + Math.cos(a) * 0.5, 0.1, -(y + Math.sin(a) * 0.5))
+      this.scene.add(mesh)
+      this.fx.push({ mesh, v: new THREE.Vector3(Math.cos(a) * sp, 1 + Math.random() * 1.5, -Math.sin(a) * sp), life: 0, max: 0.5 + Math.random() * 0.3, rise: true })
     }
   }
 

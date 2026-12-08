@@ -63,7 +63,7 @@
       },
       "throw": {
         "key": "Left click",
-        "does": "Hold to charge, release to throw: the more charge, the farther it goes and the more bounces it takes."
+        "does": "Click to throw: it flies, bounces off the walls and comes back to your hand on its own."
       },
       "recall": {
         "key": "Left click / Middle button",
@@ -79,7 +79,7 @@
       },
       "bounce": {
         "key": "Bounce",
-        "does": "Every wall hit costs momentum; out of it the boomerang drops to the floor, grey and harmless, until recalled or picked up. Two that collide drop."
+        "does": "Bounces cost nothing; on the way back it goes round whatever is in the way. Two that meet in the air drop to the floor, grey and harmless, until called back or picked up."
       },
       "special": {
         "key": "Q",
@@ -87,7 +87,7 @@
       },
       "touch": {
         "key": "Phone",
-        "does": "Left stick moves; the right one aims and charges (release to throw; empty-handed, hold to pull); Q and Slash are small sticks (drag to aim, release to use); a Dash button."
+        "does": "Left stick moves; the right one aims and throws on release (empty-handed, tap to call it back); Q and Slash are small sticks (drag to aim, release to use); a Dash button."
       }
     },
     "modeRengar": "Rengar's passive",
@@ -113,6 +113,12 @@
       "label": "Ranking and patch notes",
       "ranking": "Ranking",
       "patches": "Patch notes"
+    },
+    "stats": {
+      "speed": "Speed",
+      "speedValue": "{{n}} m/s",
+      "dash": "Dash",
+      "dashValue": "{{n}} m"
     }
   },
   "match": {
@@ -137,7 +143,9 @@
       "crabhit": "{{by}} armed the crab's C4",
       "crabboom": "The crab's C4 went off!",
       "slip": "{{name}} slipped on a banana peel",
-      "gate": "Lava closed a crossing!"
+      "gate": "Lava closed a crossing!",
+      "treasure": "{{name}} took the Krakens in the middle!",
+      "ball": "A spiked ball rose from the sand!"
     },
     "training": "TRAINING",
     "dummy": "Dummy",
@@ -145,7 +153,6 @@
     "holding": "Boomerang in hand",
     "thrown": "Boomerang out",
     "thrownHint": "Boomerang out — click to call it back",
-    "charging": "Charging the throw…",
     "fastLane": "fast lane (WebRTC)",
     "dashReady": "Dash ready (Space)",
     "dashWait": "Dash recharging…",
@@ -178,11 +185,11 @@
     },
     "Sivir": {
       "name": "Shield",
-      "does": "a 2 s shield that blocks all damage; meanwhile her boomerang goes out bigger and bounces without losing momentum."
+      "does": "a 2 s shield that blocks all damage; meanwhile her boomerang goes out bigger."
     },
     "Teemo": {
       "name": "Shroom",
-      "does": "plants a shroom, invisible to the others, where you stand; whoever steps on it within 20 s is out. Passive: still for 1 s, she vanishes from the others; any action reveals her."
+      "does": "plants a shroom, invisible to the others, where you stand; whoever steps on it within 20 s is out. Passive: still for 1 s, she vanishes from the others; any action reveals her. Out of hiding, he runs +4 m/s for 1 s."
     },
     "Jinx": {
       "name": "Rocket",
@@ -190,13 +197,13 @@
     },
     "Kaisa": {
       "name": "Stealth",
-      "does": "vanishes from the others for 1.5 s (you see yourself faded) and no damage lands; walking only: throwing, slashing, pulling or dashing reveals you, the shield stays."
+      "does": "vanishes from the others for 1.5 s (you see yourself faded) and no damage lands; walking only: throwing, slashing, calling the boomerang or dashing reveals you, the shield stays. Unseen, she runs +2 m/s faster."
     }
   },
   "touch": {
     "label": "Touch controls",
     "move": "Move",
-    "aim": "Aim and throw (hold to charge, release to throw; empty-handed, tap to call it back)",
+    "aim": "Aim and throw (release to throw; empty-handed, tap to call it back)",
     "dash": "Dash",
     "slash": "Slash",
     "special": "Q",
@@ -243,6 +250,16 @@
     },
     "all": "Everyone",
     "patch": "Patch {{version}}",
+    "1.2": {
+      "notes": [
+        "the boomerang is back to the first version: one click throws at full power (no charge), bounces cost nothing and it comes back on its own after 2.2 s, going round whatever is in the way. A click with an empty hand calls it back at once.",
+        "Shield: her boomerang still goes out bigger, but bouncing without losing power now goes for everyone.",
+        "Plasma Fission: 30% slower (14 m/s → 9.8 m/s) and longer: 11 m → 14 m; the T's arms 8 m → 10 m.",
+        "Passive: out of hiding, he runs +4 m/s faster for 1 s.",
+        "Stealth: runs +2 m/s faster while unseen.",
+        "maps hold 3 to 5 things, a little smaller and in varied sizes, and at most 3 places to fall. Beco do Kraken (20 × 12 m → 22 × 13 m, 2 trash cans) and Coliseu de Noxus (24 × 14 m → 26 × 15 m) got bigger; Forja do Ornn (28 × 16 m → 42 × 24 m) and Águas de Sentina (26 × 16 m → 39 × 24 m, more land round the river) doubled in size; Oásis de Shurima keeps only the water in the middle. Gruta das Marés got more land (24 × 16 m → 32 × 22 m) and a boat that crosses the pool: whoever steps on rides along. Águas de Sentina has 5 Krakens in the middle for whoever gets there first, and in Shurima a spiked ball rises from the sand every 15 s and rolls for 15 s: hit it to send it the other way."
+      ]
+    },
     "1.1": {
       "notes": [
         "Spin: takes slashes and specials, but the spin ends right there (specials used to kill him, and a slash threw the slasher back). Still deflects boomerangs. No dash while spinning.",
@@ -263,6 +280,10 @@
         "Rocket: blows on whatever it hits and leaves the ground burning.",
         "Stealth: gone from the others' sight, shielded."
       ]
-    }
+    },
+    "pager": "Patch notes pages",
+    "newer": "Newer",
+    "older": "Older",
+    "page": "{{n}} of {{total}}"
   }
 }

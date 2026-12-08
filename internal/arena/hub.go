@@ -364,7 +364,7 @@ func (h *Hub) Handle(c *Client, m ClientMsg) {
 		room := c.room
 		h.mu.Unlock()
 		if room != nil {
-			room.input(c.ID, m.Seq, Input{MoveX: m.Move[0], MoveY: m.Move[1], AimX: m.Aim[0], AimY: m.Aim[1], Throw: m.Throw, Charge: m.Charge, Recall: m.Recall, Dash: m.Dash, Slash: m.Slash, Special: m.Special})
+			room.input(c.ID, m.Seq, Input{MoveX: m.Move[0], MoveY: m.Move[1], AimX: m.Aim[0], AimY: m.Aim[1], Throw: m.Throw, Recall: m.Recall, Dash: m.Dash, Slash: m.Slash, Special: m.Special})
 		}
 	}
 }
@@ -738,7 +738,11 @@ func (h *Hub) ended(room *Room, winner int64, draw bool) {
 	paid := !room.training && !room.open // the temple, like training, has no money
 	if paid {
 		var err error
-		if won, err = h.bank.Settle(h.ctx, entrants(room.players), winner, room.kills(), room.started, h.now()); err != nil {
+		party, loot := entrants(room.players), room.loot()
+		for i := range party {
+			party[i].Loot = loot[party[i].Player] // the treasure, paid with the rest
+		}
+		if won, err = h.bank.Settle(h.ctx, party, winner, room.kills(), room.started, h.now()); err != nil {
 			h.log.Error("arena prize not paid", "room", room.id, "winner", winner, "err", err)
 		}
 	}
@@ -779,7 +783,7 @@ func (h *Hub) ended(room *Room, winner int64, draw bool) {
 
 // Lobby is the lobby as the client sees it.
 func (h *Hub) lobbyLocked(c *Client) LobbyMsg {
-	m := LobbyMsg{Type: "lobby", Rooms: []RoomInfo{}, Queues: []QueueInfo{}, Money: h.money, Queued: c.queued, Ranking: h.ranking}
+	m := LobbyMsg{Type: "lobby", Rooms: []RoomInfo{}, Queues: []QueueInfo{}, Money: h.money, Queued: c.queued, Ranking: h.ranking, Heroes: Heroes}
 	if c.ID != 0 {
 		seat := c.Seat
 		m.Me = &seat

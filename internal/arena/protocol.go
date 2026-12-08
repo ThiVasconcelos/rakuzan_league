@@ -18,7 +18,6 @@ type ClientMsg struct {
 	Move     [2]float64 `json:"move,omitempty"`
 	Aim      [2]float64 `json:"aim,omitempty"`
 	Throw    bool       `json:"throw,omitempty"`
-	Charge   bool       `json:"charge,omitempty"` // the throw button held
 	Recall   bool       `json:"recall,omitempty"` // the recall button held: the pull lasts as long
 	Dash     bool       `json:"dash,omitempty"`
 	Slash    bool       `json:"slash,omitempty"`
@@ -81,6 +80,8 @@ type LobbyMsg struct {
 	Balance *int64           `json:"balance,omitempty"`
 	// Found is the match waiting for the client's accept, when one is.
 	Found *FoundMsg `json:"found,omitempty"`
+	// Heroes: each hero of the alley's speed and dash, for the pick.
+	Heroes map[string]HeroStats `json:"heroes"`
 }
 
 // FoundMsg is a match found: its players, how many said yes, and the
@@ -132,7 +133,6 @@ type PlayerState struct {
 	Dashing  bool    `json:"dashing"`
 	Slash    bool    `json:"slash"`
 	Kills    int     `json:"kills"`
-	Charge   float64 `json:"charge,omitempty"`   // the throw charging, 0–1
 	Cooldown float64 `json:"cooldown,omitempty"` // the dash's wait left, 0–1 (the HUD's bar)
 	// The special: uses left, the wait before the next (0–1), and the
 	// effects running (specials.go).
@@ -143,6 +143,7 @@ type PlayerState struct {
 	Stealth   bool    `json:"stealth,omitempty"`  // Kai'Sa: the clients hide her from the others
 	Slipping  bool    `json:"slipping,omitempty"` // on a banana peel (trash.go)
 	Slow      bool    `json:"slow,omitempty"`     // the slowness after a slip
+	Rush      bool    `json:"rush,omitempty"`     // running faster than their speed: the wind at the feet (Teemo's burst, Kai'Sa unseen)
 }
 
 // BoomState is a boomerang this tick.
@@ -168,12 +169,15 @@ type StateMsg struct {
 	Shrooms    []Shroom      `json:"shrooms,omitempty"` // the clients show a shroom to its owner and to watchers only
 	Rockets    []Rocket      `json:"rockets,omitempty"`
 	Bolts      []Bolt        `json:"bolts,omitempty"`
-	Blasts     []Blast       `json:"blasts,omitempty"` // explosions, drawn for a moment
-	Crab       *Crab         `json:"crab,omitempty"`   // the colosseum's crab, when out (crab.go)
-	Cans       []Can         `json:"cans,omitempty"`   // the alley's trash cans (trash.go)
-	Rifts      []Rift        `json:"rifts,omitempty"`  // void rifts about to burst (hazards.go)
-	Gates      []Gate        `json:"gates,omitempty"`  // the forge's crossings
-	Peels      []Peel        `json:"peels,omitempty"`  // banana peels on the floor
+	Blasts     []Blast       `json:"blasts,omitempty"`   // explosions, drawn for a moment
+	Crab       *Crab         `json:"crab,omitempty"`     // the colosseum's crab, when out (crab.go)
+	Cans       []Can         `json:"cans,omitempty"`     // the alley's trash cans (trash.go)
+	Rifts      []Rift        `json:"rifts,omitempty"`    // void rifts about to burst (hazards.go)
+	Gates      []Gate        `json:"gates,omitempty"`    // the forge's crossings
+	Peels      []Peel        `json:"peels,omitempty"`    // banana peels on the floor
+	Boat       *Boat         `json:"boat,omitempty"`     // the tide cave's boat (hazards.go)
+	Treasure   *Treasure     `json:"treasure,omitempty"` // Krakens waiting in the middle (hazards.go)
+	Ball       *Ball         `json:"ball,omitempty"`     // Shurima's spiked ball (ball.go)
 	Events     []Event       `json:"events,omitempty"`
 }
 
@@ -206,7 +210,7 @@ func Snapshot(s *Sim) StateMsg {
 		m.Left = 0
 	}
 	for _, p := range s.Players {
-		m.Players = append(m.Players, PlayerState{ID: p.ID, X: p.X, Y: p.Y, Dir: p.Dir, Alive: p.Alive, Holding: p.Holding, Dashing: p.dash > 0, Slash: p.slash > 0, Kills: p.Kills, Charge: p.charge / ChargeTime, Cooldown: p.DashCooldownLeft(),
+		m.Players = append(m.Players, PlayerState{ID: p.ID, X: p.X, Y: p.Y, Dir: p.Dir, Alive: p.Alive, Holding: p.Holding, Dashing: p.dash > 0, Slash: p.slash > 0, Kills: p.Kills, Rush: p.rush > 0 || p.stealth > 0, Cooldown: p.DashCooldownLeft(),
 			Specials: p.Specials, SpecialCd: p.specialCd / SpecialCooldown, Spin: p.spin > 0, Shield: p.shield > 0, Stealth: p.Hidden(), Slipping: p.slip > 0, Slow: p.slow > 0})
 	}
 	for _, b := range s.Boomerangs {
@@ -239,6 +243,18 @@ func Snapshot(s *Sim) StateMsg {
 	if s.Crab != nil {
 		c := *s.Crab
 		m.Crab = &c
+	}
+	if s.Boat != nil {
+		b := *s.Boat
+		m.Boat = &b
+	}
+	if s.Treasure != nil {
+		t := *s.Treasure
+		m.Treasure = &t
+	}
+	if s.Ball != nil {
+		b := *s.Ball
+		m.Ball = &b
 	}
 	if len(s.Events) > 0 {
 		m.Events = append([]Event(nil), s.Events...)

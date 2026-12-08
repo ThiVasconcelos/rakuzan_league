@@ -17,6 +17,18 @@ export interface Patch {
 
 export const PATCHES: Patch[] = [
   {
+    version: '1.2',
+    date: '2026-12-08',
+    notes: [
+      { hero: 'all', kind: 'change' },
+      { hero: 'Sivir', kind: 'nerf' },
+      { hero: 'Velkoz', kind: 'change' },
+      { hero: 'Teemo', kind: 'buff' },
+      { hero: 'Kaisa', kind: 'buff' },
+      { hero: 'all', kind: 'change' },
+    ],
+  },
+  {
     version: '1.1',
     date: '2026-12-07',
     notes: [
