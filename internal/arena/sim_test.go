@@ -1298,3 +1298,27 @@ func TestStealthWindup(t *testing.T) {
 		t.Errorf("the throw should go after %.1f s: holding %v, boomerangs %d", StealthWindup, a.Holding, len(s.Boomerangs))
 	}
 }
+
+// TestFallInset: a toe over the water is no fall; most of the ring is;
+// where two stretches of water meet there is no dry seam.
+func TestFallInset(t *testing.T) {
+	cave := MapNamed("Gruta das Marés")
+	pool := cave.Holes[0]
+	edge := pool.X - pool.W/2 // the pool's left shore
+	s := NewOn(cave, []int64{1, 2, 3})
+	a, b, c := s.Players[0], s.Players[1], s.Players[2]
+	a.X, a.Y = edge+0.15, pool.Y+3 // the centre just over the water
+	b.X, b.Y = edge+FallInset+0.05, pool.Y-3
+	outlet := cave.Holes[1]                       // meets the pool at its right shore
+	c.X, c.Y = outlet.X-outlet.W/2+0.01, outlet.Y // on the seam
+	s.Step()
+	if !a.Alive {
+		t.Errorf("a toe over the water should not fall")
+	}
+	if b.Alive {
+		t.Errorf("most of the ring over the water should fall")
+	}
+	if c.Alive {
+		t.Errorf("the seam between two waters should not hold anyone")
+	}
+}

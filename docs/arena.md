@@ -338,7 +338,11 @@ gira"); none under reduced motion.
     the flash, the ripple and the stain show. The maps breathe too: lava
     pulses, water glints blink.
   - **Holes** ("mapas que desse para cair em alguns cantos ou ser
-    empurrado"): a player whose centre crosses a hole falls (event
+    empurrado"): a player falls once most of the ring is over a hole — the
+    centre and four points `FallInset` (0.25 m) round it, so touching the
+    edge does not drop anyone and two holes that meet leave no dry seam
+    (patch 1.2, the user, 2026-12-08: "caindo na água só de encostar um
+    pixel"; the centre alone until then) (event
     `fall`); shoved there within 0.6 s of a punch, the puncher gets the
     kill; walked in, nobody's; a dash jumps a hole; boomerangs fly over.
     The clients draw holes as black pits with a faint purple rim.
@@ -483,7 +487,9 @@ gira"); none under reduced motion.
    (`arena.AnyQueue`, −1: the waiter joins whichever sized queue
    completes first, the smallest checked first, their own waiters before
    the "any" ones, oldest first; `Hub.fillLocked`); the lobby picks the
-   size with a segmented control. A **ranking of the players** in the
+   size with a segmented control. The ready check's clock restarts from
+   the seconds of each `found` it gets (2026-12-08: counted from the first,
+   it showed 0 while the server still waited). A **ranking of the players** in the
    lobby (`bets.ArenaRanking`, from `arena_matches` — migration 0028 adds
    `kills`, a JSON of per-player kills — and the ledger's `arena_pot` /
    `arena_entry` rows): matches, wins, losses (draws count as neither),

@@ -109,7 +109,10 @@ function Arena() {
   const [fast, setFast] = useState(false) // the HUD says when the lane carries the match
   const [screen, setScreen] = useState<Screen>({ kind: 'connecting' })
   const [error, setError] = useState<ErrorCode | null>(null)
-  const [found, setFound] = useState<{ msg: FoundMsg; at: number; accepted: boolean } | null>(null) // the ready check
+  // The ready check: the latest word on it, when that came (the clock
+  // counts from there), whether this client said yes, and the clock's
+  // full length for the bar.
+  const [found, setFound] = useState<ReadyCheck | null>(null)
   const replaced = useRef(false) // the seat went to another device: the close that follows is not a loss
   const [champion, setChampion] = useState<string>(() => {
     try {
@@ -170,11 +173,15 @@ function Arena() {
             // A lobby without the match found: it fell through (a no, the
             // clock), or everyone said yes and the start follows.
             if (!m.found) setFound((f) => (f && f.accepted && m.queued === 0 ? f : null))
-            else setFound((f) => (f ? { ...f, msg: m.found! } : { msg: m.found!, at: Date.now(), accepted: false }))
+            // Each word on it restarts the clock from its seconds: kept from
+            // the first, the clock ran down twice as fast and showed 0 while
+            // the server still waited (the user, 2026-12-08: "quando alguém
+            // não aceita, não cancela").
+            else setFound((f) => (f ? { ...f, msg: m.found!, at: Date.now() } : { msg: m.found!, at: Date.now(), accepted: false, total: m.found!.seconds }))
             setScreen((s) => (s.kind === 'match' || s.kind === 'end' ? { ...s, lobby: m } : { kind: 'lobby', lobby: m }))
             break
           case 'found':
-            setFound({ msg: m, at: Date.now(), accepted: false })
+            setFound({ msg: m, at: Date.now(), accepted: false, total: m.seconds })
             break
           case 'start':
             setFound(null)
@@ -584,7 +591,14 @@ function PatchNotes() {
 
 // The ready check (docs/arena.md, Rooms and queues): the players found,
 // how many said yes, a clock counting down, Accept and Decline.
-function Found({ found, onAccept, onDecline }: { found: { msg: FoundMsg; at: number; accepted: boolean }; onAccept: () => void; onDecline: () => void }) {
+interface ReadyCheck {
+  msg: FoundMsg
+  at: number // when msg came: msg.seconds count from here
+  accepted: boolean
+  total: number // the clock's full length, for the bar
+}
+
+function Found({ found, onAccept, onDecline }: { found: ReadyCheck; onAccept: () => void; onDecline: () => void }) {
   const { t, i18n } = useTranslation('arena')
   const n = (value: number) => formatNumber(value, i18n.language)
   const [now, setNow] = useState(() => Date.now())
@@ -611,7 +625,7 @@ function Found({ found, onAccept, onDecline }: { found: { msg: FoundMsg; at: num
         <p className="arena__found-clock" role="status">
           {found.accepted ? t('found.waiting', { a: n(found.msg.accepted), n: n(found.msg.size) }) : t('found.left', { s: n(left) })}
         </p>
-        <div className="arena__found-bar" aria-hidden="true" style={{ '--left': found.msg.seconds > 0 ? left / found.msg.seconds : 0 } as React.CSSProperties} />
+        <div className="arena__found-bar" aria-hidden="true" style={{ '--left': found.total > 0 ? left / found.total : 0 } as React.CSSProperties} />
         {!found.accepted && (
           <div className="arena__queue">
             <button className="btn btn--primary" type="button" onClick={onAccept}>

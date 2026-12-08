@@ -1184,13 +1184,31 @@ func (s *Sim) eliminate(q *Player, by *Player, cause string) {
 	s.Events = append(s.Events, ev)
 }
 
+// FallInset: a player falls only when the centre and four points this
+// far round it are all over a hole (about three quarters of the ring
+// over it); the centre alone dropped whoever touched the water's edge
+// (the user, 2026-12-08: "tá caindo na água só de encostar um pixel",
+// "o hitbox da ponte dá uma ajustada"). Points, not an inset box per
+// hole: where two holes meet there is no dry seam.
+const FallInset = 0.25
+
+// overHole: the centre and the four points FallInset round it over holes.
+func (s *Sim) overHole(x, y float64) bool {
+	for _, d := range [][2]float64{{0, 0}, {FallInset, 0}, {-FallInset, 0}, {0, FallInset}, {0, -FallInset}} {
+		if !s.inHole(x+d[0], y+d[1]) {
+			return false
+		}
+	}
+	return true
+}
+
 // fall drops whoever stands over a hole and is not mid-dash (the user,
 // 2026-12-07: "mapas que desse para cair em alguns cantos ou ser
 // empurrado"): shoved there a moment ago, the shove's author gets the
 // kill; walked in, nobody's.
 func (s *Sim) fall() {
 	for _, p := range s.Players {
-		if !p.Alive || p.dash > 0 || !s.inHole(p.X, p.Y) {
+		if !p.Alive || p.dash > 0 || !s.overHole(p.X, p.Y) {
 			continue
 		}
 		var by *Player
