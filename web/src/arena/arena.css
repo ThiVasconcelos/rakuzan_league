@@ -1553,3 +1553,9 @@
   color: var(--color-text-soft);
   font: var(--font-small);
 }
+
+/* The side's board: a tab each for the ranking and the patch notes. */
+.arena__board {
+  display: grid;
+  gap: var(--space-4);
+}

@@ -108,7 +108,12 @@
       "won": "Ganhou",
       "lost": "Perdeu"
     },
-    "short": "Essa entrada custa {{stake}} Krakens e você tem {{balance}}. Desmarque a Cleptomancia ou o Rengar para jogar de graça."
+    "short": "Essa entrada custa {{stake}} Krakens e você tem {{balance}}. Desmarque a Cleptomancia ou o Rengar para jogar de graça.",
+    "tabs": {
+      "label": "Ranking e patch notes",
+      "ranking": "Ranking",
+      "patches": "Patch notes"
+    }
   },
   "match": {
     "left": "{{s}}",
@@ -165,7 +170,7 @@
   "specials": {
     "Garen": {
       "name": "Giro",
-      "does": "gira por 2 s: mata quem encostar e rebate bumerangues; sem dash enquanto gira; corte e especiais acertam ele girando."
+      "does": "gira por 2 s: mata quem encostar e rebate bumerangues; aguenta um corte ou especial, mas o giro acaba na hora; sem dash enquanto gira."
     },
     "Velkoz": {
       "name": "Fissão de Plasma",
@@ -240,18 +245,18 @@
     "patch": "Patch {{version}}",
     "1.1": {
       "notes": [
-        "Giro: agora só rebate bumerangues. Corte e especiais acertam o Garen girando. Sem dash enquanto gira.",
-        "Escudo dura \u0001 \u0002 (era \u0001 \u0002).",
-        "Invisibilidade dura 1,\u0001 \u0002 (era \u0001 \u0002).",
-        "O raio vai 1\u0001 \u0002 (era \u0001 \u0002) e os braços do T, \u0001 \u0002 (eram \u0001 \u0002).",
-        "O cogumelo dura 2\u0001 \u0002 e todo mundo vê ele no primeiro segundo. O Teemo morre no próprio cogumelo e no próprio fogo.",
-        "A explosão do foguete é mais rápida e o fogo dura \u0001 \u0002. A Jinx morre no próprio fogo.",
-        "Bumerangue 15% mais rápido e volta com um clique. Dash recarrega em \u0001 \u0002."
+        "Giro: aguenta corte e especiais, mas o giro acaba na hora (antes os especiais matavam e o corte empurrava quem cortou). Continua rebatendo bumerangues. Sem dash enquanto gira.",
+        "Escudo: 3 s → 2 s.",
+        "Invisibilidade: 3 s → 1,5 s.",
+        "Raio: 8 m → 11 m. Braços do T: 6 m → 8 m.",
+        "Cogumelo: 10 s → 20 s, e todo mundo vê ele no primeiro segundo. O Teemo morre no próprio cogumelo e no próprio fogo.",
+        "Explosão do foguete: 0,45 s → 0,3 s. Fogo: 1,5 s → 1 s. A Jinx morre no próprio fogo.",
+        "bumerangue de 9,8 m/s → 11,3 m/s (+15%) e volta com um clique."
       ]
     },
     "1.0": {
       "notes": [
-        "Giro: gira \u0001 \u0002 e mata quem encostar.",
+        "Giro: gira 2 s e mata quem encostar.",
         "Fissão de Plasma: um raio reto que abre em T no fim.",
         "Escudo: bloqueia todo dano e o bumerangue sai maior.",
         "Cogumelo: armadilha invisível para os outros, e some parada.",

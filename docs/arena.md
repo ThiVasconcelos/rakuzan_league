@@ -172,8 +172,10 @@ nerf ou buff ou lançamento de herói do beco"). The champions are called
 **heroes of the alley** ("heróis do beco") in the UI. `web/src/arena/patches.ts`
 holds each patch — version, day, and per note the hero (or `all`) and
 the kind (`buff`, `nerf`, `new`, `change`) — and the arena locales hold
-the words (`patches.<version>.notes.<i>`, pt-BR and en). The lobby shows
-the latest patch open and the older ones folded. **A change to a hero
+the words (`patches.<version>.notes.<i>`, pt-BR and en; a value change
+reads "before → after"). The lobby's side has two tabs, Ranking and Patch
+notes (`?aba=patch-notes`); the patch notes show the latest patch open and
+the older ones folded. **A change to a hero
 is not done until its note is in the next patch.**
 
 ## The game
@@ -443,10 +445,12 @@ is not done until its note is in the next patch.**
      dash meanwhile; whoever touches the blade (1.2 m) dies unless dashing or
      guarding — a **shielded** one (Sivir's, Kai'Sa's) is thrown 2 m
      clear instead (`SpinToss`); every boomerang within reach is
-     deflected — **and that is all it turns** (patch 1.1, the user,
-     2026-12-07: "não tanka mais skill com a ult, só o bumerangue"): a
-     slash or a special hits a spinning Garen like anyone (until then a
-     slash on him threw the slasher back).
+     deflected; a **skill** on him — a slash, a bolt, a rocket, a shroom,
+     their fire — is **tanked but ends the spin** at once (patch 1.1, the
+     user, 2026-12-07: "ele tanka skill mas cancela o giro na hora que toma
+     a skill"; `tank`), and that skill's fire or bolt then passes him by.
+     A map's hazards (the crab, a rift, lava, a hole) still kill. Until
+     then specials killed him and a slash threw the slasher back.
    - **Vel'Koz — Plasma Fission** (his Q, the user: "sai reto e depois
      no final do trajeto faz um T"): a bolt (radius 0.35) straight along
      the aim at 14 m/s for 11 m, then two bolts at right angles, 8 m each

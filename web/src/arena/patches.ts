@@ -20,7 +20,7 @@ export const PATCHES: Patch[] = [
     version: '1.1',
     date: '2026-12-07',
     notes: [
-      { hero: 'Garen', kind: 'nerf' },
+      { hero: 'Garen', kind: 'change' },
       { hero: 'Sivir', kind: 'nerf' },
       { hero: 'Kaisa', kind: 'nerf' },
       { hero: 'Velkoz', kind: 'buff' },

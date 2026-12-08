@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { DiscordMark } from '../auth/DiscordMark'
 import { rememberSignInPage, SIGN_IN_URL, useMe } from '../auth/useMe'
 import { formatDay, formatNumber } from '../format'
@@ -542,8 +542,8 @@ function PatchNotes() {
   const [latest, ...older] = PATCHES
   const day = (d: string) => formatDay(d, i18n.language)
   return (
-    <section className="arena__section" aria-labelledby="arena-patches-title">
-      <h2 id="arena-patches-title" className="arena__section-title">
+    <div>
+      <h2 id="arena-patches-title" className="sr-only">
         {t('patches.title')}
       </h2>
       <p className="arena__patch-head">
@@ -558,7 +558,7 @@ function PatchNotes() {
           {block(p)}
         </details>
       ))}
-    </section>
+    </div>
   )
 }
 
@@ -651,6 +651,8 @@ function Lobby({ lobby, champion, error, onChampion, onQueue, onLeave, onWatch, 
   const temple = lobby.rooms.find((r) => r.open) // the Wuju Temple, always listed first
   const matches = lobby.rooms.filter((r) => !r.open)
   const [picked, setPicked] = useState(2) // the queue's size, or ANY_QUEUE
+  const [params, setParams] = useSearchParams()
+  const board = params.get('aba') === 'patch-notes' ? 'patches' : 'ranking'
   // Waiting in a queue, the seats show that one; otherwise the picked one.
   // "Any" shows the smallest queue, the one it would fill first.
   const shown = lobby.queued || picked
@@ -818,7 +820,20 @@ function Lobby({ lobby, champion, error, onChampion, onQueue, onLeave, onWatch, 
       </div>
 
       <aside className="arena__side">
-      <section className="arena__section" aria-labelledby="arena-rank-title">
+      {/* The ranking and the patch notes share one place, a tab each
+          (?aba=patch-notes; the user, 2026-12-07). */}
+      <section className="arena__section arena__board" aria-label={t('lobby.tabs.label')}>
+        <div className="segmented segmented--fill" role="group" aria-label={t('lobby.tabs.label')}>
+          {(['ranking', 'patches'] as const).map((k) => (
+            <button key={k} type="button" className="segmented__option" aria-pressed={board === k} onClick={() => setParams(k === 'ranking' ? {} : { aba: 'patch-notes' })}>
+              {t(`lobby.tabs.${k}`)}
+            </button>
+          ))}
+        </div>
+      {board === 'patches' ? (
+        <PatchNotes />
+      ) : (
+      <div>
         <h2 id="arena-rank-title" className="arena__section-title">
           {t('lobby.ranking')}
         </h2>
@@ -857,9 +872,9 @@ function Lobby({ lobby, champion, error, onChampion, onQueue, onLeave, onWatch, 
             </table>
           </div>
         )}
+      </div>
+      )}
       </section>
-
-      <PatchNotes />
 
       <section className="arena__section" aria-labelledby="arena-rooms-title">
         <h2 id="arena-rooms-title" className="arena__section-title">

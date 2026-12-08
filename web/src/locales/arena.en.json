@@ -108,7 +108,12 @@
       "won": "Won",
       "lost": "Lost"
     },
-    "short": "This entry costs {{stake}} Krakens and you have {{balance}}. Untick Kleptomancy or Rengar to play for free."
+    "short": "This entry costs {{stake}} Krakens and you have {{balance}}. Untick Kleptomancy or Rengar to play for free.",
+    "tabs": {
+      "label": "Ranking and patch notes",
+      "ranking": "Ranking",
+      "patches": "Patch notes"
+    }
   },
   "match": {
     "left": "{{s}}",
@@ -165,7 +170,7 @@
   "specials": {
     "Garen": {
       "name": "Spin",
-      "does": "spins for 2 s: kills whoever touches it and deflects boomerangs; no dash while spinning; slashes and specials hit him while he spins."
+      "does": "spins for 2 s: kills whoever touches it and deflects boomerangs; takes a slash or a special, but the spin ends right there; no dash while spinning."
     },
     "Velkoz": {
       "name": "Plasma Fission",
@@ -240,21 +245,21 @@
     "patch": "Patch {{version}}",
     "1.1": {
       "notes": [
-        "Spin: now only deflects boomerangs. Slashes and specials hit a spinning Garen. No dash while spinning.",
-        "Shield lasts \u0001 \u0002 (was \u0001 \u0002).",
-        "Stealth lasts 1.\u0001 \u0002 (was \u0001 \u0002).",
-        "The bolt flies 1\u0001 \u0002 (was \u0001 \u0002) and the T's arms \u0001 \u0002 (were \u0001 \u0002).",
-        "The shroom lasts 2\u0001 \u0002 and everyone sees it for its first second. Teemo dies on his own shroom and his own fire.",
-        "The rocket's blast is quicker and the fire lasts \u0001 \u0002. Jinx dies in her own fire.",
-        "Boomerang 15% faster and back with one click. Dash recharges in \u0001 \u0002."
+        "Spin: takes slashes and specials, but the spin ends right there (specials used to kill him, and a slash threw the slasher back). Still deflects boomerangs. No dash while spinning.",
+        "Shield: 3 s → 2 s.",
+        "Stealth: 3 s → 1.5 s.",
+        "Bolt: 8 m → 11 m. The T's arms: 6 m → 8 m.",
+        "Shroom: 10 s → 20 s, and everyone sees it for its first second. Teemo dies on his own shroom and his own fire.",
+        "Rocket blast: 0.45 s → 0.3 s. Fire: 1.5 s → 1 s. Jinx dies in her own fire.",
+        "the boomerang goes 9.8 m/s → 11.3 m/s (+15%) and comes back with one click."
       ]
     },
     "1.0": {
       "notes": [
-        "Spin: \u0001 \u0002 of blades that kill on touch.",
+        "Spin: 2 s of blades that kill on touch.",
         "Plasma Fission: a straight bolt that opens into a T at its end.",
         "Shield: blocks all damage and her boomerang goes out bigger.",
-        "Shroom: a trap the others cannot see, and she vanishes standing still.",
+        "Shroom: a trap the others cannot see, and he vanishes standing still.",
         "Rocket: blows on whatever it hits and leaves the ground burning.",
         "Stealth: gone from the others' sight, shielded."
       ]
