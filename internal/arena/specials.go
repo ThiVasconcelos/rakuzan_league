@@ -1,6 +1,9 @@
 package arena
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // The champions' specials (docs/arena.md, Specials; milestone 3): one per
 // champion, Q on the keyboard, SpecialUses per match with SpecialCooldown
@@ -81,14 +84,16 @@ type Rocket struct {
 // included (the user, 2026-12-07: "se a Jinx passar no próprio fogo ela
 // também morre").
 type Blast struct {
-	ID    int64   `json:"id"`
-	Owner int64   `json:"owner"`
-	X     float64 `json:"x"`
-	Y     float64 `json:"y"`
-	R     float64 `json:"r"`              // metres
-	Burn  bool    `json:"burn"`           // the flash is over: flames on the ground
-	Void  bool    `json:"void,omitempty"` // a rift's burst: purple, no fire (hazards.go)
-	left  float64 // seconds still there
+	ID     int64   `json:"id"`
+	Owner  int64   `json:"owner"`
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	R      float64 `json:"r"`              // metres
+	Burn   bool    `json:"burn"`           // the flash is over: flames on the ground
+	Void   bool    `json:"void,omitempty"` // a rift's burst: purple, no fire (hazards.go)
+	left   float64 // seconds still there
+	skill  bool    // a rocket's or a shroom's: a spinning Garen tanks it (tank)
+	spared []int64 // who tanked the hit that lit it: its fire spares them
 }
 
 const (
@@ -96,9 +101,11 @@ const (
 	BurnTime  = 1.0 // the fire after it (1.5 before: it outlived the shields, the user: "o fogo mata alguns segundos depois")
 )
 
-func (s *Sim) blast(owner int64, x, y, r float64) {
+func (s *Sim) blast(owner int64, x, y, r float64) *Blast {
 	s.nextID++
-	s.Blasts = append(s.Blasts, &Blast{ID: s.nextID, Owner: owner, X: x, Y: y, R: r, left: BlastShow + BurnTime})
+	b := &Blast{ID: s.nextID, Owner: owner, X: x, Y: y, R: r, left: BlastShow + BurnTime}
+	s.Blasts = append(s.Blasts, b)
+	return b
 }
 
 // tickBlasts turns a flash into fire and burns whoever stands in it.
@@ -113,10 +120,14 @@ func (s *Sim) tickBlasts(dt float64) {
 		if b.Burn {
 			owner := s.player(b.Owner)
 			for _, q := range s.Players {
-				if !q.Alive || q.dash > 0 {
+				if !q.Alive || q.dash > 0 || slices.Contains(b.spared, q.ID) {
 					continue
 				}
 				if math.Hypot(q.X-b.X, q.Y-b.Y) <= b.R*0.8 {
+					if b.skill && s.tank(q, owner) {
+						b.spared = append(b.spared, q.ID)
+						continue
+					}
 					s.eliminate(q, owner, "fire")
 				}
 			}
@@ -137,6 +148,7 @@ type Bolt struct {
 	VX, VY float64
 	left   float64 // metres still to fly
 	split  bool    // an arm of the T (never splits again)
+	spared []int64 // spinning Garens it hit (tank): it passes them by, its arms too
 }
 
 // useSpecial spends one use when the champion has one ready.
@@ -246,10 +258,14 @@ func (s *Sim) tickBolts(dt float64) {
 		b.left -= step
 		owner := s.player(b.Owner)
 		for _, q := range s.Players {
-			if q.ID == b.Owner || !q.Alive || q.dash > 0 {
+			if q.ID == b.Owner || !q.Alive || q.dash > 0 || slices.Contains(b.spared, q.ID) {
 				continue
 			}
 			if math.Hypot(q.X-b.X, q.Y-b.Y) <= PlayerRadius+BoltRadius {
+				if s.tank(q, owner) {
+					b.spared = append(b.spared, q.ID)
+					continue
+				}
 				s.eliminate(q, owner, "bolt")
 			}
 		}
@@ -270,7 +286,7 @@ func (s *Sim) tickBolts(dt float64) {
 			// The end of the path: the T, one arm each way.
 			for _, side := range []float64{1, -1} {
 				s.nextID++
-				born = append(born, &Bolt{ID: s.nextID, Owner: b.Owner, X: b.X, Y: b.Y, VX: -b.VY * side, VY: b.VX * side, left: BoltArm, split: true})
+				born = append(born, &Bolt{ID: s.nextID, Owner: b.Owner, X: b.X, Y: b.Y, VX: -b.VY * side, VY: b.VX * side, left: BoltArm, split: true, spared: slices.Clone(b.spared)})
 			}
 			s.Events = append(s.Events, Event{Kind: "bolt", Player: b.Owner})
 		}
@@ -288,6 +304,7 @@ func (s *Sim) tickShrooms(dt float64) {
 			continue
 		}
 		sprung := false
+		var tanked []int64 // spinning Garens it hit: they live, and its fire spares them
 		if m.arm == 0 {
 			owner := s.player(m.Owner)
 			// The owner springs it too, once she has stepped off it (the
@@ -301,14 +318,19 @@ func (s *Sim) tickShrooms(dt float64) {
 					continue
 				}
 				if math.Hypot(q.X-m.X, q.Y-m.Y) <= ShroomReach {
-					s.eliminate(q, owner, "fire")
+					if s.tank(q, owner) {
+						tanked = append(tanked, q.ID)
+					} else {
+						s.eliminate(q, owner, "fire")
+					}
 					sprung = true
 				}
 			}
 		}
 		if sprung {
 			s.Events = append(s.Events, Event{Kind: "shroom", Player: m.Owner})
-			s.blast(m.Owner, m.X, m.Y, ShroomReach+0.3)
+			b := s.blast(m.Owner, m.X, m.Y, ShroomReach+0.3)
+			b.skill, b.spared = true, tanked
 			continue
 		}
 		kept = append(kept, m)
@@ -338,16 +360,22 @@ func (s *Sim) tickRockets(dt float64) {
 			continue
 		}
 		owner := s.player(r.Owner)
+		var tanked []int64
 		for _, q := range s.Players {
 			if q.ID == r.Owner || !q.Alive || q.dash > 0 {
 				continue
 			}
 			if math.Hypot(q.X-r.X, q.Y-r.Y) <= RocketBlast+PlayerRadius {
+				if s.tank(q, owner) {
+					tanked = append(tanked, q.ID)
+					continue
+				}
 				s.eliminate(q, owner, "fire")
 			}
 		}
 		s.Events = append(s.Events, Event{Kind: "boom", Player: r.Owner})
-		s.blast(r.Owner, r.X, r.Y, RocketBlast)
+		b := s.blast(r.Owner, r.X, r.Y, RocketBlast)
+		b.skill, b.spared = true, tanked
 	}
 	s.Rockets = kept
 }

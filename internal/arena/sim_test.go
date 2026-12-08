@@ -546,7 +546,7 @@ func TestSpecials(t *testing.T) {
 	_ = b
 
 	// Garen spins: a touch kills, a boomerang coming in is deflected, a
-	// slash on him throws the slasher back.
+	// skill on him is tanked but ends the spin (patch 1.1).
 	s, a, b = pair(ChampGaren, ChampSivir)
 	a.X, a.Y, b.X, b.Y = 0, 0, 4, 0
 	s.SetInput(1, Input{Special: true})
@@ -561,13 +561,38 @@ func TestSpecials(t *testing.T) {
 	if !a.Alive || len(s.Boomerangs) == 0 || s.Boomerangs[0].VX <= 0 {
 		t.Errorf("the spin should deflect the boomerang: alive %v, vx %.1f", a.Alive, s.Boomerangs[0].VX)
 	}
-	// Patch 1.1: the spin turns boomerangs only; a slash lands on Garen.
+	// A slash on the spinner: Garen lives, the spin stops, the slasher too lives.
 	b.X, b.Y = 1.3, 0
 	b.Holding, s.Boomerangs = true, nil // the blade back in hand: a slash, not a punch
 	s.SetInput(2, Input{AimX: -1, Slash: true})
 	s.Step()
+	if !a.Alive || a.spin != 0 || !b.Alive {
+		t.Errorf("a slash on the spin should be tanked and end it: garen %v, spin %.2f, slasher %v", a.Alive, a.spin, b.Alive)
+	}
+	s.SetInput(2, Input{AimX: -1})
+	steps(s, int(SlashCooldown/Tick)+2)
+	s.SetInput(2, Input{AimX: -1, Slash: true})
+	s.Step()
 	if a.Alive {
-		t.Errorf("a slash should kill a spinning Garen: events %v", s.Events)
+		t.Errorf("out of the spin, a slash should kill Garen")
+	}
+	// A bolt and a rocket: tanked, the spin gone, and the rocket's fire spares him.
+	for _, champ := range []string{ChampVelkoz, ChampJinx} {
+		s, b, a = pair(champ, ChampGaren)
+		b.X, b.Y, a.X, a.Y = -6, 0, 0, 0.3
+		s.SetInput(2, Input{Special: true})
+		s.Step()
+		s.SetInput(2, Input{})
+		s.SetInput(1, Input{AimX: 1, Special: true})
+		s.Step()
+		s.SetInput(1, Input{AimX: 1})
+		for i := 0; i < 40 && a.spin > 0; i++ {
+			s.Step()
+		}
+		steps(s, int((BlastShow+BurnTime)/Tick)+2)
+		if !a.Alive || a.spin != 0 || b.Kills != 0 {
+			t.Errorf("%s on the spin should be tanked: alive %v, spin %.2f, kills %d", champ, a.Alive, a.spin, b.Kills)
+		}
 	}
 	// And standing by the spin kills.
 	s, a, b = pair(ChampGaren, ChampTeemo)

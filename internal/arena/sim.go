@@ -910,9 +910,9 @@ func (s *Sim) slash(p *Player) {
 		if math.Hypot(q.X-p.X, q.Y-p.Y) > SlashRadius+PlayerRadius || q.dash > 0 {
 			continue
 		}
-		// A spinning Garen no longer turns a slash (patch 1.1, the user,
-		// 2026-12-07: "o Garen não tanka mais skill com a ult, só o
-		// bumerangue"): the slash lands like on anyone.
+		if s.tank(q, p) {
+			continue
+		}
 		if s.guarding(q) {
 			// Two slashes that meet throw both back a little ("igual
 			// quando é os 2 cortando").
@@ -976,10 +976,27 @@ func (s *Sim) deflect(b *Boomerang) {
 // guarding: the slash, with the boomerang in hand, is a guard while its
 // arc shows (the user, 2026-12-06: "se tem na mão ... bloqueia um ataque
 // ou boomerang"). A slash pressed this same tick counts, so two players
-// who cut at once both block. Garen's spin is no guard (patch 1.1): it
-// only turns boomerangs (deflects).
+// who cut at once both block. Garen's spin is no guard: it turns
+// boomerangs (deflects) and takes skills (tank).
 func (s *Sim) guarding(q *Player) bool {
 	return q.Holding && (q.slash > 0 || q.input.Slash)
+}
+
+// tank: a spinning Garen takes a skill — a slash, a bolt, a rocket, a
+// shroom, their fire — and lives, but the spin ends there (patch 1.1, the
+// user, 2026-12-07: "ele tanka skill mas cancela o giro na hora que toma a
+// skill"). A map's hazards (the crab, a rift, lava, a hole) still kill.
+func (s *Sim) tank(q *Player, by *Player) bool {
+	if q.spin == 0 {
+		return false
+	}
+	q.spin = 0
+	ev := Event{Kind: "block", Player: q.ID}
+	if by != nil {
+		ev.By = by.ID
+	}
+	s.Events = append(s.Events, ev)
+	return true
 }
 
 // deflects: what turns a boomerang — a guard, or Garen's spin.
