@@ -122,6 +122,7 @@ export interface PlayerState {
   shield?: boolean // no damage lands (Sivir, Kai'Sa)
   stealth?: boolean // Kai'Sa: hidden from the others; the owner sees herself faded
   rush?: boolean // running faster than their speed: the wind at the feet
+  windup?: boolean // Kai'Sa winding up a blow out of stealth: it lands in 0.7 s
   slipping?: boolean // on a banana peel
   slow?: boolean // the slowness after a slip
 }

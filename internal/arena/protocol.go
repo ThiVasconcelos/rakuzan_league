@@ -144,6 +144,7 @@ type PlayerState struct {
 	Slipping  bool    `json:"slipping,omitempty"` // on a banana peel (trash.go)
 	Slow      bool    `json:"slow,omitempty"`     // the slowness after a slip
 	Rush      bool    `json:"rush,omitempty"`     // running faster than their speed: the wind at the feet (Teemo's burst, Kai'Sa unseen)
+	Windup    bool    `json:"windup,omitempty"`   // Kai'Sa winding up a blow out of stealth
 }
 
 // BoomState is a boomerang this tick.
@@ -210,7 +211,7 @@ func Snapshot(s *Sim) StateMsg {
 		m.Left = 0
 	}
 	for _, p := range s.Players {
-		m.Players = append(m.Players, PlayerState{ID: p.ID, X: p.X, Y: p.Y, Dir: p.Dir, Alive: p.Alive, Holding: p.Holding, Dashing: p.dash > 0, Slash: p.slash > 0, Kills: p.Kills, Rush: p.rush > 0 || p.stealth > 0, Cooldown: p.DashCooldownLeft(),
+		m.Players = append(m.Players, PlayerState{ID: p.ID, X: p.X, Y: p.Y, Dir: p.Dir, Alive: p.Alive, Holding: p.Holding, Dashing: p.dash > 0, Slash: p.slash > 0, Kills: p.Kills, Rush: p.rush > 0 || p.stealth > 0, Windup: p.windup > 0, Cooldown: p.DashCooldownLeft(),
 			Specials: p.Specials, SpecialCd: p.specialCd / SpecialCooldown, Spin: p.spin > 0, Shield: p.shield > 0, Stealth: p.Hidden(), Slipping: p.slip > 0, Slow: p.slow > 0})
 	}
 	for _, b := range s.Boomerangs {

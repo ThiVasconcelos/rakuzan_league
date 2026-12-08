@@ -24,7 +24,7 @@ export const PATCHES: Patch[] = [
       { hero: 'Sivir', kind: 'nerf' },
       { hero: 'Velkoz', kind: 'change' },
       { hero: 'Teemo', kind: 'buff' },
-      { hero: 'Kaisa', kind: 'buff' },
+      { hero: 'Kaisa', kind: 'change' },
       { hero: 'all', kind: 'change' },
     ],
   },

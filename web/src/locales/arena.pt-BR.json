@@ -197,7 +197,7 @@
     },
     "Kaisa": {
       "name": "Invisibilidade",
-      "does": "some da vista dos outros por 1,5 s (você se vê meio transparente) e nenhum dano entra; só dá para andar: arremessar, cortar, chamar o bumerangue ou dar dash te revela, o escudo fica. Invisível, ela corre +2 m/s."
+      "does": "some da vista dos outros por 1,5 s (você se vê meio transparente) e nenhum dano entra; só dá para andar: arremessar, cortar, chamar o bumerangue ou dar dash te revela, o escudo fica. Invisível, ela corre +2 m/s. Corte ou arremesso invisível: ela aparece e o golpe sai 0,7 s depois."
     }
   },
   "touch": {
@@ -256,7 +256,7 @@
         "Escudo: o bumerangue dela continua saindo maior, mas quicar sem perder força agora vale para todos.",
         "Fissão de Plasma: 30% mais lenta (14 m/s → 9,8 m/s) e mais longa: 11 m → 14 m; braços do T 8 m → 10 m.",
         "Passiva: ao sair da invisibilidade, corre +4 m/s por 1 s.",
-        "Invisibilidade: corre +2 m/s enquanto está invisível.",
+        "Invisibilidade: corre +2 m/s enquanto está invisível. Mas, invisível, corte ou arremesso só saem 0,7 s depois de ela aparecer.",
         "mapas com 3 a 5 objetos, um pouco menores e de tamanhos variados, e no máximo 3 lugares para cair. Beco do Kraken (20 × 12 m → 22 × 13 m, 2 latas de lixo) e Coliseu de Noxus (24 × 14 m → 26 × 15 m) ficaram maiores; Forja do Ornn (28 × 16 m → 42 × 24 m) e Águas de Sentina (26 × 16 m → 39 × 24 m, com mais terra em volta do rio) dobraram de tamanho; o Oásis de Shurima ficou só com a água do centro. A Gruta das Marés ganhou mais terra (24 × 16 m → 32 × 22 m) e um bote que atravessa a lagoa: quem sobe vai junto. Águas de Sentina tem 5 Krakens no centro para quem chegar primeiro, e em Shurima uma bola de espinhos sai da areia a cada 15 s e rola por 15 s: bater nela manda a bola para o outro lado. O Coliseu de Noxus ficou sem os fossos de espinhos."
       ]
     },

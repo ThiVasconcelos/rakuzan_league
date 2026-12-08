@@ -197,7 +197,7 @@
     },
     "Kaisa": {
       "name": "Stealth",
-      "does": "vanishes from the others for 1.5 s (you see yourself faded) and no damage lands; walking only: throwing, slashing, calling the boomerang or dashing reveals you, the shield stays. Unseen, she runs +2 m/s faster."
+      "does": "vanishes from the others for 1.5 s (you see yourself faded) and no damage lands; walking only: throwing, slashing, calling the boomerang or dashing reveals you, the shield stays. Unseen, she runs +2 m/s faster. A slash or a throw unseen: she shows and it goes 0.7 s later."
     }
   },
   "touch": {
@@ -256,7 +256,7 @@
         "Shield: her boomerang still goes out bigger, but bouncing without losing power now goes for everyone.",
         "Plasma Fission: 30% slower (14 m/s → 9.8 m/s) and longer: 11 m → 14 m; the T's arms 8 m → 10 m.",
         "Passive: out of hiding, he runs +4 m/s faster for 1 s.",
-        "Stealth: runs +2 m/s faster while unseen.",
+        "Stealth: runs +2 m/s faster while unseen. But unseen, a slash or a throw goes 0.7 s after she shows.",
         "maps hold 3 to 5 things, a little smaller and in varied sizes, and at most 3 places to fall. Beco do Kraken (20 × 12 m → 22 × 13 m, 2 trash cans) and Coliseu de Noxus (24 × 14 m → 26 × 15 m) got bigger; Forja do Ornn (28 × 16 m → 42 × 24 m) and Águas de Sentina (26 × 16 m → 39 × 24 m, more land round the river) doubled in size; Oásis de Shurima keeps only the water in the middle. Gruta das Marés got more land (24 × 16 m → 32 × 22 m) and a boat that crosses the pool: whoever steps on rides along. Águas de Sentina has 5 Krakens in the middle for whoever gets there first, and in Shurima a spiked ball rises from the sand every 15 s and rolls for 15 s: hit it to send it the other way. Coliseu de Noxus lost its spike pits."
       ]
     },

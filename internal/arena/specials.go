@@ -14,24 +14,28 @@ const (
 	TeemoUses       = 3 // the user, 2026-12-07: "vamos deixar ele usar 3"
 	SpecialCooldown = 5.0
 
-	SpinTime      = 2.0  // Garen: seconds spinning, killing on touch, deflecting boomerangs
-	SpinSpeed     = 0.8  // × PlayerSpeed while spinning
-	SpinToss      = 2.0  // metres a shielded player touching the spin is thrown
-	BoltSpeed     = 9.8  // Vel'Koz: his Q, a bolt straight ahead (14 until patch 1.2: "reduz a velocidade em 30%")...
-	BoltRange     = 14.0 // ...that, at the end of its path, splits in a T (8 m, then 11 on 2026-12-07, then 14 with patch 1.2: "aumenta mais o range")
-	BoltArm       = 10.0 // metres each arm of the T flies (6, then 8 on 2026-12-07)
-	BoltRadius    = 0.35
-	ShroomLife    = 20.0 // Teemo: seconds the shroom waits (the user, 2026-12-07: 20 s)
-	ShroomArm     = 0.5  // seconds before it is live
-	ShroomReach   = 0.7  // metres from its centre that set it off
-	RocketSpeed   = 12.0 // Jinx
-	RocketLife    = 2.5  // seconds before it blows on its own
-	RocketBlast   = 1.5  // metres
-	ShieldTime    = 2.0  // Sivir: seconds no damage lands (3 until the user's nerf of 2026-12-07)
-	TeemoStill    = 1.0  // Teemo's passive: seconds standing still before she vanishes (2 s first, "1 s parado" the same day)
-	StealthTime   = 1.5  // Kai'Sa: seconds unseen and shielded ("3 s tá muito")
-	StealthRush   = 2.0  // Kai'Sa: m/s more while unseen (patch 1.2, the user, 2026-12-08: "quando ulta ganha +2 m/s")
-	TeemoRush     = 4.0  // Teemo: m/s more for TeemoRushTime once out of hiding (patch 1.2: "+4 m/s durante 1 s")
+	SpinTime    = 2.0  // Garen: seconds spinning, killing on touch, deflecting boomerangs
+	SpinSpeed   = 0.8  // × PlayerSpeed while spinning
+	SpinToss    = 2.0  // metres a shielded player touching the spin is thrown
+	BoltSpeed   = 9.8  // Vel'Koz: his Q, a bolt straight ahead (14 until patch 1.2: "reduz a velocidade em 30%")...
+	BoltRange   = 14.0 // ...that, at the end of its path, splits in a T (8 m, then 11 on 2026-12-07, then 14 with patch 1.2: "aumenta mais o range")
+	BoltArm     = 10.0 // metres each arm of the T flies (6, then 8 on 2026-12-07)
+	BoltRadius  = 0.35
+	ShroomLife  = 20.0 // Teemo: seconds the shroom waits (the user, 2026-12-07: 20 s)
+	ShroomArm   = 0.5  // seconds before it is live
+	ShroomReach = 0.7  // metres from its centre that set it off
+	RocketSpeed = 12.0 // Jinx
+	RocketLife  = 2.5  // seconds before it blows on its own
+	RocketBlast = 1.5  // metres
+	ShieldTime  = 2.0  // Sivir: seconds no damage lands (3 until the user's nerf of 2026-12-07)
+	TeemoStill  = 1.0  // Teemo's passive: seconds standing still before she vanishes (2 s first, "1 s parado" the same day)
+	StealthTime = 1.5  // Kai'Sa: seconds unseen and shielded ("3 s tá muito")
+	StealthRush = 2.0  // Kai'Sa: m/s more while unseen (patch 1.2, the user, 2026-12-08: "quando ulta ganha +2 m/s")
+	// Kai'Sa out of stealth by a blow: she shows at once and the slash,
+	// punch or throw goes StealthWindup later (patch 1.2, the user,
+	// 2026-12-08: "primeiro aparece e só depois de 0,7 s ela bate ou solta").
+	StealthWindup = 0.7
+	TeemoRush     = 4.0 // Teemo: m/s more for TeemoRushTime once out of hiding (patch 1.2: "+4 m/s durante 1 s")
 	TeemoRushTime = 1.0
 	BigBoom       = 1.6 // × BoomRadius for Sivir's shielded throws
 	BlockShove    = 1.2 // metres two slashes that meet throw each other back

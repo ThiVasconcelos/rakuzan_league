@@ -1258,3 +1258,43 @@ func TestRushes(t *testing.T) {
 		t.Errorf("Kai'Sa unseen: %.2f m/s, want %.2f; stealth %.2f", got, want, b.stealth)
 	}
 }
+
+// TestStealthWindup (patch 1.2): a slash from Kai'Sa's stealth shows her
+// at once and lands StealthWindup later; a throw likewise.
+func TestStealthWindup(t *testing.T) {
+	s := New([]int64{1, 2})
+	s.Cans = nil
+	s.SetChampion(1, ChampKaisa)
+	a, b := s.Players[0], s.Players[1]
+	a.X, a.Y, b.X, b.Y = 0, -5.5, 1.2, -5.5
+	s.SetInput(1, Input{Special: true})
+	s.Step()
+	s.SetInput(1, Input{AimX: 1, Slash: true})
+	s.Step()
+	if a.stealth != 0 || !b.Alive || has(s, "slash") || !has(s, "windup") {
+		t.Fatalf("the slash should wait: stealth %.2f, b alive %v, events %v", a.stealth, b.Alive, s.Events)
+	}
+	steps(s, int(StealthWindup/Tick)-2)
+	if !b.Alive {
+		t.Fatal("the slash landed early")
+	}
+	steps(s, 3)
+	if b.Alive {
+		t.Errorf("the slash should land after %.1f s", StealthWindup)
+	}
+	// A throw from stealth waits too.
+	s = New([]int64{1, 2})
+	s.SetChampion(1, ChampKaisa)
+	a = s.Players[0]
+	s.SetInput(1, Input{Special: true})
+	s.Step()
+	s.SetInput(1, Input{AimX: 1, Throw: true})
+	s.Step()
+	if !a.Holding || len(s.Boomerangs) != 0 {
+		t.Fatalf("the throw should wait: holding %v, boomerangs %d", a.Holding, len(s.Boomerangs))
+	}
+	steps(s, int(StealthWindup/Tick)+1)
+	if a.Holding || len(s.Boomerangs) != 1 {
+		t.Errorf("the throw should go after %.1f s: holding %v, boomerangs %d", StealthWindup, a.Holding, len(s.Boomerangs))
+	}
+}

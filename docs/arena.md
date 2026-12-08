@@ -556,7 +556,12 @@ gira"); none under reduced motion.
      "carregar boomerang ou dar dash cancela a invisibilidade, cortar
      também, em si ela só pode andar"); the shield runs its 1.5 s
      regardless. Unseen she runs `StealthRush` (+2 m/s) faster (patch
-     1.2, the user, 2026-12-08: "quando ulta ganha +2 m/s").
+     1.2, the user, 2026-12-08: "quando ulta ganha +2 m/s"). **A blow from
+     stealth winds up** (patch 1.2: "primeiro aparece e só depois de 0,7 s
+     ela bate ou solta as coisas"): a slash, a punch or a throw shows her
+     at once and goes `StealthWindup` (0.7 s) later, aimed where she aims
+     then; no other blow meanwhile; a dash or a recall stays instant. The
+     state's `windup` makes her ring flash; event `windup`.
    - **A burst of speed shows** (the user, 2026-12-08: "um ventinho nos
      pés"): while a hero runs faster than their speed (Teemo's burst,
      Kai'Sa unseen) the state carries `rush` and the client draws pale

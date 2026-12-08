@@ -706,6 +706,9 @@ export class ArenaScene {
         if (this.motion) for (const [i, streak] of puppet.wind.children.entries()) streak.position.x = -0.4 - ((now / 120 + i * 0.33) % 1) * 0.35
       }
       puppet.ring.scale.setScalar(p.holding ? 1 : 0.8)
+      // A blow on its way out of stealth: the ring flashes white till it lands.
+      const ringColor = (puppet.ring.material as THREE.MeshBasicMaterial).color
+      if (p.windup) ringColor.set(Math.floor(now / 90) % 2 ? '#ffffff' : '#ff5a5a')
       ;(puppet.ring.material as THREE.MeshBasicMaterial).opacity = p.holding ? 1 : 0.45
       puppet.held.visible = p.holding
       puppet.held.position.set(Math.cos(p.dir) * 0.55, 0.55, -Math.sin(p.dir) * 0.55)
@@ -723,7 +726,7 @@ export class ArenaScene {
       puppet.group.rotation.z = p.slipping ? -0.6 : 0
       const ringMat = puppet.ring.material as THREE.MeshBasicMaterial
       if (p.slow) ringMat.color.set(Math.floor(now / 150) % 2 ? '#ffe066' : '#ffffff')
-      else ringMat.color.copy(puppet.color)
+      else if (!p.windup) ringMat.color.copy(puppet.color)
       // A shield: the bubble breathes. Stealth: gone for the others, faded
       // for the one who cast it (the user, 2026-12-07).
       const stealthy = !!p.stealth

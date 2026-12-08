@@ -399,6 +399,8 @@ type Player struct {
 	stealth   float64 // Kai'Sa: seconds the others do not see her
 	still     float64 // Teemo: seconds standing still (TeemoStill of them and she vanishes)
 	rush      float64 // Teemo: seconds left of the burst of speed out of hiding
+	windup    float64 // Kai'Sa: seconds before the blow she started unseen goes (StealthWindup)
+	pending   string  // that blow: "slash" (a slash or a punch) or "throw"
 }
 
 // unhide is Teemo leaving his hiding (any move or button): the still
@@ -687,7 +689,7 @@ func (s *Sim) respawnDead(dt float64) {
 		sp := s.Map.Spawn(i)
 		p.X, p.Y, p.Dir = sp[0], sp[1], math.Atan2(-sp[1], -sp[0])
 		p.Alive, p.Holding = true, true
-		p.Specials, p.specialCd, p.spin, p.shield, p.stealth, p.rush = usesFor(p.Champion), 0, 0, 0, 0, 0
+		p.Specials, p.specialCd, p.spin, p.shield, p.stealth, p.rush, p.windup, p.pending = usesFor(p.Champion), 0, 0, 0, 0, 0, 0, ""
 		p.dash, p.cooldown, p.kb = 0, 0, 0
 		// The boomerang still flying is theirs again on catch; a lost one
 		// is replaced.
@@ -868,10 +870,27 @@ func (s *Sim) act(p *Player) {
 			}
 		}
 	}
+	// A blow from stealth winds up: she shows now, it goes StealthWindup
+	// later, aimed where she aims then; meanwhile no other blow.
+	if p.stealth > 0 && p.windup == 0 && ((in.Slash && p.slashCd == 0) || (in.Throw && p.Holding)) {
+		p.windup, p.pending = StealthWindup, "throw"
+		if in.Slash {
+			p.pending = "slash"
+		}
+		s.Events = append(s.Events, Event{Kind: "windup", Player: p.ID})
+	}
+	if p.windup > 0 {
+		in.Slash, in.Throw = false, false
+		p.windup = math.Max(0, p.windup-Tick)
+		if p.windup == 0 {
+			in.Slash, in.Throw = p.pending == "slash", p.pending == "throw"
+			p.pending = ""
+		}
+	}
 	// Kai'Sa shows herself: anything but walking — throwing, dashing,
 	// slashing, recalling — ends the stealth (the user, 2026-12-07: "em
 	// si ela só pode andar"); the shield stays.
-	if in.Dash || in.Throw || in.Slash || in.Recall || in.Special {
+	if in.Dash || in.Throw || in.Slash || in.Recall || in.Special || p.windup > 0 {
 		p.stealth = 0 // Kai'Sa shows herself
 		p.unhide()    // and so does Teemo
 	}
