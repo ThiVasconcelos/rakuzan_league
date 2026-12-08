@@ -541,7 +541,8 @@ gira"); none under reduced motion.
      `TeemoRush` (+4 m/s) faster for `TeemoRushTime` (1 s; patch 1.2, the
      user, 2026-12-08). **Three uses** of the
      shroom a match (`TeemoUses`), the others keep two.
-   - **Jinx — Rocket:** flies straight at 12 m/s for up to 2.5 s; a wall,
+   - **Jinx — Rocket:** flies straight at 16.8 m/s (12 until patch 1.2,
+     +40%: the user, 2026-12-08) for up to 2.5 s; a wall,
      a pillar or an enemy within 0.8 m sets it off: everyone but Jinx
      within 1.5 m dies (a dash saves). The explosion is drawn (`blasts`
      on the state: a 0.3 s flash, a ball of fire swelling and fading)

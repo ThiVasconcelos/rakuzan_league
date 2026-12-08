@@ -24,7 +24,7 @@ const (
 	ShroomLife  = 20.0 // Teemo: seconds the shroom waits (the user, 2026-12-07: 20 s)
 	ShroomArm   = 0.5  // seconds before it is live
 	ShroomReach = 0.7  // metres from its centre that set it off
-	RocketSpeed = 12.0 // Jinx
+	RocketSpeed = 16.8 // Jinx: m/s (12 until patch 1.2: "aumenta a velocidade da ult em 40%", the user, 2026-12-08)
 	RocketLife  = 2.5  // seconds before it blows on its own
 	RocketBlast = 1.5  // metres
 	ShieldTime  = 2.0  // Sivir: seconds no damage lands (3 until the user's nerf of 2026-12-07)
