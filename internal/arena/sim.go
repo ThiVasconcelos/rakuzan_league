@@ -153,7 +153,6 @@ var Maps = []Map{
 			{0, 3.2, 1.8, 0.8}, {0, -3.2, 1.8, 0.8}, // rubble heaps
 			{0, 0, 0.7, 0.7}, // a small pillar in the middle
 		},
-		Holes:  []Pillar{{-4.6, -3, 1.8, 1.8}, {4.6, 3, 1.8, 1.8}}, // the spike pits (four until patch 1.2)
 		Spawns: [][2]float64{{-11.5, 0}, {11.5, 0}, {-11.5, 5.5}, {11.5, -5.5}},
 		Cages:  [][2]float64{{-13, 0}, {13, 0}}, // the crab's cages in the side walls, in turn (crab.go)
 	},

@@ -1592,3 +1592,53 @@
   font: var(--font-label);
   font-variant-numeric: tabular-nums;
 }
+
+/* The map's name over the arena as a match starts: in, a hold, out; under
+   reduced motion it shows and goes with no fade. */
+.arena__map-intro {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: var(--space-4);
+  color: var(--color-gold);
+  font: var(--font-display-lg);
+  text-align: center;
+  text-shadow: 0 0 var(--space-4) color-mix(in srgb, var(--color-bg) 80%, transparent);
+  text-transform: uppercase;
+  pointer-events: none;
+  opacity: 0;
+  animation: arena-map-hold 2.6s steps(1, end);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arena__map-intro {
+    animation: arena-map-intro 2.6s ease-out;
+  }
+}
+
+@keyframes arena-map-hold {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes arena-map-intro {
+  0% {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+  12%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}

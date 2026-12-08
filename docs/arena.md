@@ -251,7 +251,8 @@ is not done until its note is in the next patch.**
     players (not boomerangs or bolts); the deck's ends stay open.
   - **Coliseu de Noxus** — 26 × 15 m of sand (24 × 14 until patch 1.2):
     two bronze-capped pillars at opposite corners, a small one in the
-    middle, two rubble heaps, **two spike pits** (four until patch 1.2), and
+    middle, two rubble heaps — no spike pits since patch 1.2 (four, then
+    two; the user, 2026-12-08: "remove os espinhos") — and
     **the crab's cages** in the left and right walls, taking turns (`Map.Cages`;
     the top wall at first; `crab.go`; the user,
     2026-12-07: "um bicho que sai da jaula da parede a cada 15 s", the
@@ -341,6 +342,10 @@ gira"); none under reduced motion.
     `fall`); shoved there within 0.6 s of a punch, the puncher gets the
     kill; walked in, nobody's; a dash jumps a hole; boomerangs fly over.
     The clients draw holes as black pits with a faint purple rim.
+- **The map's name** shows big in the middle as a match starts and fades
+  out over 2.6 s (the user, 2026-12-08); under reduced motion it shows
+  and goes without the fade. **Water looks like water** (the same day): a
+  drifting pixel texture of waves, crests and foam in each map's blue.
 - **The puppet** is a little figure in the champion's colour — a body
   and two feet — with the champion's icon as its head; the ring on the
   floor is the hitbox (the user, 2026-12-07: "não precisa ser o modelo

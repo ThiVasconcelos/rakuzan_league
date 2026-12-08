@@ -94,6 +94,7 @@ export class ArenaScene {
   private readonly fades: { mesh: THREE.Mesh; life: number; max: number; grow: number }[] = []
   private lastEvents: StateMsg | null = null
   private lava: THREE.MeshBasicMaterial | null = null
+  private readonly waters: THREE.Texture[] = [] // the water's waves, drifting (tickFx)
   private readonly sparkles: THREE.Mesh[] = []
   private ground: 'water' | 'lava' | 'spikes' | 'void' | 'floor' = 'floor'
   // viewer: the playing viewer's id (their shrooms alone are drawn); undefined for a watcher.
@@ -358,8 +359,8 @@ export class ArenaScene {
       if (!rubble && !cave) this.scene.add(place(box(p.W * 0.6, 0.1, p.H * 0.6, glow(pit ? '#b58cff' : forge ? '#ff7a2a' : '#c9a15a', pit ? 1.4 : forge ? 1.2 : 0.6)), p.X, tall + 0.05, -p.Y))
     }
 
-    // Holes: the floor is gone — a faint rim glows at the edge; at the
-    // docks the holes are the river, dark water with a lit foam line.
+    // Holes: the floor is gone — a faint rim glows at the edge; on the
+    // water maps they are water, waves drifting with glints on top.
     // The colosseum's pits bristle with spikes; the forge's are lava, bright
     // and crusted, its rim glowing hot.
     const dark = forge
@@ -381,10 +382,52 @@ export class ArenaScene {
                 : glow('#7a4fd1', 0.9)
     const spike = new THREE.MeshLambertMaterial({ color: '#b0b2b8' })
     const crust = new THREE.MeshBasicMaterial({ color: '#5a1a08' })
+    // Water that looks like water (the user, 2026-12-08): a pixel texture
+    // of waves — a base, deeper patches, light crests and foam flecks — in
+    // each map's own blue, one tile per 2 m, drifting slowly (tickFx).
+    const sea: Record<string, [string, string, string, string]> = {
+      docks: ['#1f5578', '#173f5c', '#6fb0d8', '#d8f0ff'],
+      bilge: ['#1f6a7a', '#174f5c', '#6fd0c8', '#e0fff8'],
+      oasis: ['#2a8fa8', '#1f6f88', '#8fe0f0', '#f0ffff'],
+      cave: ['#2fa8a0', '#238880', '#8fe8dc', '#f0fffc'],
+    }
+    const palette = sea[docks ? 'docks' : bilge ? 'bilge' : oasis ? 'oasis' : 'cave']
+    const waves =
+      this.ground === 'water'
+        ? canvasTexture(16, (ctx, rand) => {
+            // Coarse on purpose: the scene renders at a low resolution, and
+            // finer waves blurred into one flat colour.
+            const [base, deep, crest, foam] = palette
+            ctx.fillStyle = base
+            ctx.fillRect(0, 0, 16, 16)
+            ctx.fillStyle = deep
+            for (let i = 0; i < 14; i++) ctx.fillRect(Math.floor(rand() * 16), Math.floor(rand() * 16), 2, 1)
+            // Crests: little arcs, two rows, staggered.
+            ctx.fillStyle = crest
+            for (const [x, y] of [[1, 4], [9, 5], [5, 12], [12, 13]])
+              for (const [dx, dy] of [[0, 0], [1, -1], [2, -1], [3, 0]]) ctx.fillRect((x + dx) % 16, y + dy, 1, 1)
+            ctx.fillStyle = foam
+            for (let i = 0; i < 2; i++) ctx.fillRect(Math.floor(rand() * 16), Math.floor(rand() * 16), 1, 1)
+          }, 7)
+        : null
+    if (waves) waves.minFilter = THREE.NearestFilter // no mipmaps: the pixels stay
+    const side = new THREE.MeshBasicMaterial({ color: palette[1] })
     for (const h of holes ?? []) {
-      this.scene.add(place(box(h.W, 0.3, h.H, dark), h.X, -0.05, -h.Y))
+      let surface: THREE.Material | THREE.Material[] = dark
+      if (waves) {
+        const map = waves.clone()
+        map.minFilter = THREE.NearestFilter
+        map.needsUpdate = true
+        map.repeat.set(h.W / 2, h.H / 2)
+        this.waters.push(map)
+        // The waves on the top face only; the sides (+x −x, top, bottom,
+        // +z −z) the deep colour, or the texture stretched down them.
+        const top = new THREE.MeshBasicMaterial({ map })
+        surface = [side, side, top, side, side, side]
+      }
+      const water = new THREE.Mesh(new THREE.BoxGeometry(h.W, 0.3, h.H), surface)
+      this.scene.add(place(water, h.X, -0.05, -h.Y))
       this.scene.add(place(box(h.W + 0.16, 0.02, h.H + 0.16, rim), h.X, 0.012, -h.Y))
-      if (docks || bilge) this.scene.add(place(box(h.W - 0.4, 0.02, 0.3, glow('#9fd8ff', 0.5)), h.X, -0.02, -h.Y))
       if (colosseum) {
         // A spike pit: a bed of iron spikes on a rust-red floor, a bone or two.
         this.scene.add(place(box(h.W - 0.2, 0.02, h.H - 0.2, new THREE.MeshBasicMaterial({ color: '#2e1410' })), h.X, -0.04, -h.Y))
@@ -1233,6 +1276,7 @@ export class ArenaScene {
     }
     if (!this.motion) return
     if (this.lava) this.lava.color.setHSL(0.025 + 0.012 * Math.sin(now / 500), 0.95, 0.46 + 0.05 * Math.sin(now / 350))
+    for (const w of this.waters) w.offset.set((now / 12000) % 1, Math.sin(now / 1800) * 0.04)
     this.sparkles.forEach((s, i) => {
       const mat = s.material as THREE.MeshBasicMaterial
       mat.opacity = Math.max(0, Math.sin(now / 420 + i * 1.7)) * 0.8

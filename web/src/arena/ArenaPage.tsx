@@ -1153,6 +1153,11 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
     >
       {touch && <Fullscreen host={host} />}
       {touch && playing && <Rotate />}
+      {/* The map's name, big, as the match starts, then gone (the user,
+          2026-12-08); the HUD names it for screen readers. */}
+      <p className="arena__map-intro" key={`${start.room}-${start.map}`} aria-hidden="true">
+        {start.map}
+      </p>
       <div className="arena__hud" aria-live="polite">
         {!start.open && <p className="arena__map">{start.map}</p>}
         <div className="arena__clock" data-sudden={state?.phase === 'sudden' || undefined}>
