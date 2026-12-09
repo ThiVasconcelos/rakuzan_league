@@ -99,7 +99,7 @@ export function TeamsEditor({ season, onSaved }: Props) {
       )}
       <div className="teams-edit__list">
         {season.teams.map((team) => (
-          <TeamCard key={team.id} season={season} team={team} started={started} onSaved={onSaved} />
+          <TeamCard key={team.id} season={season} team={team} onSaved={onSaved} />
         ))}
       </div>
     </div>
@@ -107,17 +107,7 @@ export function TeamsEditor({ season, onSaved }: Props) {
 }
 
 // The fields a team is made of, shared by the create and edit forms.
-function TeamFields({
-  id,
-  value,
-  onChange,
-  tagLocked,
-}: {
-  id: string
-  value: TeamInput
-  onChange: (value: TeamInput) => void
-  tagLocked: boolean
-}) {
+function TeamFields({ id, value, onChange }: { id: string; value: TeamInput; onChange: (value: TeamInput) => void }) {
   const { t } = useTranslation('admin')
   const { t: tj } = useTranslation('join')
   const check = teamColor.check(value.color)
@@ -127,10 +117,9 @@ function TeamFields({
       <TextField
         id={`${id}tag`}
         label={t('teams.tag')}
-        hint={t(tagLocked ? 'teams.tagLocked' : 'teams.tagHint')}
+        hint={t('teams.tagHint')}
         value={value.tag}
         onChange={(tag) => onChange({ ...value, tag: tag.toUpperCase() })}
-        disabled={tagLocked}
         maxLength={5}
         autoComplete="off"
         spellCheck={false}
@@ -286,7 +275,7 @@ function NewTeamForm({ id, run, action, onCancel, onCreated }: NewTeamProps) {
           </span>
         </div>
       )}
-      <TeamFields id={id} value={team} onChange={setTeam} tagLocked={false} />
+      <TeamFields id={id} value={team} onChange={setTeam} />
       <div className="teams-edit__logo">
         <input
           ref={file}
@@ -424,14 +413,13 @@ function NewTeamForm({ id, run, action, onCancel, onCreated }: NewTeamProps) {
 interface CardProps {
   season: Season
   team: Team
-  started: boolean
   onSaved: () => Promise<void>
 }
 
 type Step = 'idle' | 'edit' | 'remove'
 
 // One team: its head, then Edit or Remove team, each opening its step below.
-function TeamCard({ season, team, started, onSaved }: CardProps) {
+function TeamCard({ season, team, onSaved }: CardProps) {
   const { t } = useTranslation('admin')
   const id = useId()
   const [step, setStep] = useState<Step>('idle')
@@ -537,7 +525,7 @@ function TeamCard({ season, team, started, onSaved }: CardProps) {
       )}
       {step === 'edit' && (
         <form className="panel-form teams-edit__form" aria-label={t('teams.editOf', names)} onSubmit={save}>
-          <TeamFields id={`${id}edit`} value={draft} onChange={setDraft} tagLocked={started} />
+          <TeamFields id={`${id}edit`} value={draft} onChange={setDraft} />
           <div className="panel-actions">
             <button ref={confirm} className="btn btn--primary btn--sm" type="submit" aria-busy={action.busy === 'edit'} disabled={busy}>
               {t('teams.save')}

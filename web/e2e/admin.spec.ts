@@ -1600,12 +1600,12 @@ test('manages teams: creates one from an application, edits one, removes one wit
   })
   expect(await overflow(page)).toBe(0)
 
-  // Once the season started: no new team, and the tag is locked.
+  // Once the season started: no new team; the tag still changes (2026-12-09).
   started = true
   await page.reload()
   await expect(page.getByText(/A temporada começou/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Novo time' })).toHaveCount(0)
   await card.getByRole('button', { name: 'Editar Kono' }).click()
-  await expect(card.getByRole('textbox', { name: 'Sigla' })).toBeDisabled()
+  await expect(card.getByRole('textbox', { name: 'Sigla' })).toBeEnabled()
   expect(await overflow(page)).toBe(0)
 })

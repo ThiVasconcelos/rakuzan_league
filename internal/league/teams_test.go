@@ -207,8 +207,7 @@ func TestUpdateTeam(t *testing.T) {
 	}{
 		{name: "name and color during the season", team: kono, in: league.TeamInput{Tag: "KONO", Name: "Kono Dio Da", Color: "#e0b400"}, now: afterStart},
 		{name: "tag before the season", team: kono, in: league.TeamInput{Tag: "KND", Name: "Kono", Color: "#1fa97a"}, now: beforeStart},
-		{name: "tag during the season", team: kono, in: league.TeamInput{Tag: "KND", Name: "Kono", Color: "#1fa97a"}, now: afterStart,
-			wantErr: league.ErrSeasonStarted},
+		{name: "tag during the season", team: kono, in: league.TeamInput{Tag: "KND", Name: "Kono", Color: "#1fa97a"}, now: afterStart}, // free since 2026-12-09
 		{name: "tag of another team", team: kono, in: league.TeamInput{Tag: "jdg", Name: "Kono", Color: "#1fa97a"}, now: beforeStart,
 			wantErr: league.ErrTagTaken},
 		{name: "unknown team", team: 99, in: league.TeamInput{Tag: "KONO", Name: "Kono", Color: "#1fa97a"}, now: beforeStart,

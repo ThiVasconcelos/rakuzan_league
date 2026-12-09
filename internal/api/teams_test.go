@@ -201,7 +201,6 @@ func TestEditTeam(t *testing.T) {
 		code   string
 	}{
 		{"name and color", kono, `{"tag": "KONO", "name": "Kono Dio Da", "color": "#e0b400"}`, http.StatusNoContent, ""},
-		{"tag during the season", kono, `{"tag": "KND", "name": "Kono", "color": "#1fa97a"}`, http.StatusConflict, "season_started"},
 		{"invalid name", kono, `{"tag": "KONO", "name": "K", "color": "#1fa97a"}`, http.StatusBadRequest, "invalid_team_name"},
 		{"unknown team", "/api/admin/teams/99", `{"tag": "X9", "name": "Nobody", "color": "#1fa97a"}`, http.StatusNotFound, "team_not_found"},
 		{"bad id", "/api/admin/teams/x", `{}`, http.StatusBadRequest, codeInvalidTeamID},
@@ -215,8 +214,15 @@ func TestEditTeam(t *testing.T) {
 	if team := h.seasonTeams()["KONO"]; team["name"] != "Kono Dio Da" || team["color"] != "#e0b400" {
 		t.Errorf("KONO = %v", team)
 	}
-	if n := h.count(`SELECT COUNT(*) FROM audit_log WHERE action = 'team.edit'`); n != 1 {
-		t.Errorf("%d team.edit audit entries, want 1", n)
+	// The tag changes during the season too (2026-12-09).
+	if status, answer := h.send(http.MethodPatch, kono, `{"tag": "KND", "name": "Kono Dio Da", "color": "#e0b400"}`, h.nelly); status != http.StatusNoContent {
+		t.Fatalf("tag during the season: %d %v", status, answer)
+	}
+	if team := h.seasonTeams()["KND"]; team["name"] != "Kono Dio Da" {
+		t.Errorf("KND = %v", team)
+	}
+	if n := h.count(`SELECT COUNT(*) FROM audit_log WHERE action = 'team.edit'`); n != 2 {
+		t.Errorf("%d team.edit audit entries, want 2", n)
 	}
 }
 

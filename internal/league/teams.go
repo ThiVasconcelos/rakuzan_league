@@ -23,7 +23,7 @@ var (
 	ErrInvalidTeamName    = errors.New("league: a team name is 2 to 32 characters")
 	ErrInvalidColor       = errors.New("league: team color fails the team color rule")
 	ErrTagTaken           = errors.New("league: team tag taken this season")
-	ErrSeasonStarted      = errors.New("league: the season started: no team joins or changes its tag")
+	ErrSeasonStarted      = errors.New("league: the season started: no team joins")
 	ErrTeamWithdrawn      = errors.New("league: team already withdrew")
 	ErrNotFreeAgent       = errors.New("league: player is not on the free agent board")
 	ErrInvalidDisposition = errors.New("league: every player of the team needs a disposition")
@@ -209,8 +209,10 @@ func UpdateTeam(ctx context.Context, db *sql.DB, userID, teamID int64, in TeamIn
 		switch {
 		case team.Withdrawn:
 			return ErrTeamWithdrawn
-		case in.Tag != team.Tag && season.Started(now):
-			return ErrSeasonStarted
+		// The tag changes any time (the user, 2026-12-09: "no painel de
+		// admin não tá dando para mudar as siglas"; locked once the season
+		// started until then): nothing keys on it — logos go by id, links
+		// carry it only as where the visitor came from.
 		case tagTaken(season.Teams, in.Tag, teamID):
 			return ErrTagTaken
 		}

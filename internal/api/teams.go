@@ -120,7 +120,7 @@ func (s *server) adminCreateTeam(w http.ResponseWriter, r *http.Request) {
 }
 
 // adminEditTeam sets a team's tag, name and color, {"tag", "name",
-// "color"}; the tag changes only before the season starts.
+// "color"}, any time.
 func (s *server) adminEditTeam(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id", codeInvalidTeamID)
 	if !ok {

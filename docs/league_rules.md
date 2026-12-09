@@ -176,8 +176,9 @@ adjustable):
 - Settled by the implementation (2026-12-05, adjustable): a team's tag,
   name and color follow one rule for the admin and for a team application
   (`league.TeamInput`: 2–5 of A–Z and 0–9, 2–32 characters, the team color
-  rule). The tag changes only before the first stage starts; the name and
-  color any time. A withdrawn team is not edited or removed again. The
+  rule). Tag, name and color change any time (the tag only before the
+  first stage started until the user, 2026-12-09: "no painel de admin não
+  tá dando para mudar as siglas"; nothing keys on it). A withdrawn team is not edited or removed again. The
   season "starts" at its first stage's Monday 00:00, São Paulo.
   - Creating: the team and its free agents (each with a position, taken off
     the board as `signed`) are one write; the players by Riot ID then join
