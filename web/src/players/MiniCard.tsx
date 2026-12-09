@@ -69,8 +69,9 @@ export function MiniCard({ player, to, onOpen, byRole }: Props) {
       </div>
       <div className="mini-card__body">
         <span className="mini-card__title">
-          {player.radar && <MiniRadar view={player.radar.view} scores={player.radar.scores} summary={strongest(player.radar.scores)} />}
+          {/* The name first for screen readers; the radar shows to its left (CSS order). */}
           <span className="mini-card__name">{player.nickname}</span>
+          {player.radar && <MiniRadar view={player.radar.view} scores={player.radar.scores} summary={strongest(player.radar.scores)} />}
         </span>
         <span className="sr-only">
           {overall.value === null ? t('overall.srNone') : t('overall.sr', { value: overall.value })}
