@@ -2,6 +2,7 @@ package accounts
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 )
 
@@ -68,6 +69,9 @@ func TestTavernGuests(t *testing.T) {
 	f.exec(`INSERT INTO ledger (player_id, season_id, kind, amount, created_at) VALUES (?, ?, 'slot_spin', -5, ?)`, guest.ID, season, instant(start))
 	hugo := f.player("Hugo")
 	f.exec(`INSERT INTO ledger (player_id, season_id, kind, amount, created_at) VALUES (?, ?, 'grant', 300, ?)`, hugo, season, instant(start))
+	koba := f.player("Koba")
+	f.exec(`INSERT INTO arena_matches (season_id, players, winner_id, pot, kills, started_at, ended_at) VALUES (?, ?, ?, 0, ?, ?, ?)`,
+		season, fmt.Sprintf("[%d,%d]", guest.ID, koba), guest.ID, fmt.Sprintf(`{"%d":2,"%d":1}`, guest.ID, koba), instant(start), instant(start))
 	if _, _, err := f.s.Link(t.Context(), admin, other, hugo); err != nil {
 		t.Fatal(err)
 	}
@@ -76,6 +80,15 @@ func TestTavernGuests(t *testing.T) {
 	}
 	if got := f.value(`SELECT COUNT(*) FROM players WHERE id = ?`, guest.ID); got != int64(0) {
 		t.Errorf("guest player still there: %v", got)
+	}
+	// The arena's matches name Hugo now: winner, roster and kills.
+	var roster, kills string
+	var winner int64
+	if err := f.db.QueryRowContext(t.Context(), `SELECT players, kills, winner_id FROM arena_matches`).Scan(&roster, &kills, &winner); err != nil {
+		t.Fatal(err)
+	}
+	if want := fmt.Sprintf("[%d,%d]", hugo, koba); roster != want || winner != hugo || kills != fmt.Sprintf(`{"%d":2,"%d":1}`, hugo, koba) {
+		t.Errorf("arena match after absorbing: players %s (want %s), winner %d, kills %s", roster, want, winner, kills)
 	}
 	if p, access := seat(other, "Other", true); p == nil || p.ID != hugo || access.Status != SeatPlayer {
 		t.Errorf("after the link: %+v %+v", p, access)

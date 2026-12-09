@@ -364,6 +364,13 @@ func absorbGuest(ctx context.Context, tx *sql.Tx, userID, playerID int64) error 
 		`UPDATE slot_jackpots SET player_id = ?2 WHERE player_id = ?1`,
 		`UPDATE tavern_tickets SET player_id = ?2 WHERE player_id = ?1`,
 		`UPDATE arena_matches SET winner_id = ?2 WHERE winner_id = ?1`,
+		// The match's roster and kills name players by id too (a JSON
+		// array and an object keyed by id): left behind, the arena's
+		// ranking showed a nameless row (2026-12-09).
+		`UPDATE arena_matches SET players = (SELECT json_group_array(CASE WHEN value = ?1 THEN ?2 ELSE value END) FROM json_each(arena_matches.players))
+			WHERE EXISTS (SELECT 1 FROM json_each(arena_matches.players) WHERE value = ?1)`,
+		`UPDATE arena_matches SET kills = (SELECT json_group_object(CASE WHEN key = CAST(?1 AS TEXT) THEN CAST(?2 AS TEXT) ELSE key END, value) FROM json_each(arena_matches.kills))
+			WHERE EXISTS (SELECT 1 FROM json_each(arena_matches.kills) WHERE key = CAST(?1 AS TEXT))`,
 		`DELETE FROM tavern_guests WHERE player_id = ?1`,
 		`DELETE FROM players WHERE id = ?1 AND guest = 1`,
 	}

@@ -242,12 +242,19 @@ func (e *Engine) ArenaRanking(ctx context.Context) ([]ArenaRank, error) {
 	if err := money.Err(); err != nil {
 		return nil, err
 	}
-	// Free players with no ledger row of the arena's still need a name.
+	// Free players with no ledger row of the arena's still need a name; an
+	// id no player has any more (a guest merged before the merge moved the
+	// matches) leaves the board rather than show a nameless row.
 	for id, r := range ranks {
 		if named[id] {
 			continue
 		}
-		if err := e.db.QueryRowContext(ctx, `SELECT `+arenaName+` FROM players p LEFT JOIN users u ON u.id = p.user_id WHERE p.id = ?`, id).Scan(&r.Nickname); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		err := e.db.QueryRowContext(ctx, `SELECT `+arenaName+` FROM players p LEFT JOIN users u ON u.id = p.user_id WHERE p.id = ?`, id).Scan(&r.Nickname)
+		if errors.Is(err, sql.ErrNoRows) {
+			delete(ranks, id)
+			continue
+		}
+		if err != nil {
 			return nil, err
 		}
 	}
