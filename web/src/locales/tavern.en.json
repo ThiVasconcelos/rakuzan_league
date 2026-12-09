@@ -224,8 +224,8 @@
     "coin_other": "{{count}} coins",
     "max": "MAX",
     "tiers": {
-      "one": "Only three of a kind pays. A pair is just a near miss — except two golden Kai'Sa ({{third}}) and two Rengar (1 free spin).",
-      "max": "Same odds, prizes and penalties ×{{times}}. Pairs count: a good pair pays half of MAX's three, a bad one takes {{pairPenalty}}× the penalty, two Vel'Koz pay {{velkoz}}% of the jackpot ({{min}} to {{max}}), two balls nothing."
+      "one": "Only three of a kind pays — and the jackpot comes out here alone (up to {{cap}}). A pair is just a near miss — except two golden Kai'Sa ({{third}}) and two Rengar (1 free spin).",
+      "max": "Prizes and penalties ×{{times}}, and Sivir shows up more. Three Vel'Koz pay a fixed {{velkoz}}, taken off this week's jackpot (never the whole jackpot). Pairs count: a good pair pays half of MAX's three, a bad one takes {{pairPenalty}}× the penalty, two Vel'Koz pay {{pair}}, two balls nothing."
     },
     "pull": "Spin ({{cost}} Krakens)",
     "pullFree": "Spin for free",
@@ -257,7 +257,7 @@
       "tax": "Three Garen. Demacia's tax: −{{n}} Krakens off your balance.",
       "sivir": "Three Sivir. She took {{n}} Krakens.",
       "none": "Nothing this time.",
-      "pair-velkoz": "Two Vel'Koz: a slice of the jackpot, +{{n}} Krakens.",
+      "pair-velkoz": "Two Vel'Koz: +{{n}} Krakens.",
       "pair-gragas": "Two Gragas: +{{n}} Krakens.",
       "pair-kaisa": "Two golden Kai'Sa: +{{n}} Krakens.",
       "pair-rengar": "Two Rengar: 1 free spin.",
@@ -269,7 +269,8 @@
       "pairClose": "A pair. With MAX that would have paid.",
       "taxgold": "Three golden Garen! Demacia's heavy tax: −{{n}} Krakens off your balance.",
       "pair-gareng": "Two golden Garen: −{{n}} Krakens.",
-      "small": "Three of the small kind: +{{n}} Krakens."
+      "small": "Three of the small kind: +{{n}} Krakens.",
+      "velkoz": "Three Vel'Koz at MAX: +{{n}} Krakens, off this week's jackpot."
     },
     "paytable": "Paytable",
     "paytableHead": {
@@ -278,15 +279,15 @@
       "chance": "Chance"
     },
     "pays": {
-      "jackpot": "the queued jackpot",
-      "jackpotPair": "{{n}}% of the jackpot ({{min}}–{{max}})",
+      "jackpot": "the queued jackpot (up to {{cap}}) · MAX: {{max}}",
       "plus": "+{{n}}",
       "minus": "−{{n}}",
       "refund": "the spin back",
       "nothing": "nothing",
       "tax": "−{{n}}% of the balance",
       "spins_one": "{{count}} free spin",
-      "spins_other": "{{count}} free spins"
+      "spins_other": "{{count}} free spins",
+      "chanceTiers": "{{one}} · MAX {{max}}"
     },
     "paytableNote": "Every week has its own jackpot: it starts at {{n}} and grows with everyone — 1 Kraken a spin, everything the machine takes and {{daily}} more a day. When the week closes, its pot joins the queue; three Vel'Koz take the oldest queued one. Empty queue? It pays a flat {{n}}, and the week's pot keeps growing. The odds of three of a kind are the same with 1 coin or MAX. At MAX, three of a kind pays and takes ×2.",
     "season_zero": "You have not spun this season yet.",

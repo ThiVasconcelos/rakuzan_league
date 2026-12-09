@@ -72,17 +72,18 @@ export interface SlotRules {
   sivir: number
   bonusSpins: number // three Rengar
   pity: number
-  // Tenths of a percent: jackpot (per coin), big, mid, refund, rengar, small, tax, sivir, taxgold.
+  // Hundredths of a percent, one coin then MAX: jackpot (three Vel'Koz), big, mid, refund, rengar, small, tax, sivir, taxgold.
   chances: [number, number, number, number, number, number, number, number, number]
+  maxChances: [number, number, number, number, number, number, number, number, number]
   pairPercent: number
   pairWeights: [number, number, number, number, number, number, number]
   maxTimes: number // MAX: every three of a kind pays or takes this many times
   pairThirdPercent: number // one coin: two golden Kai'Sa pay this percent of three
   pairShare: number // at max coins: a good pair pays this percent of three
   pairPenaltyTimes: number // at max coins: a bad pair takes this many times the plain penalty
-  pairVelkozPercent: number // at max coins: two Vel'Koz pay this percent of the week's pot
-  pairVelkozMin: number
-  pairVelkozMax: number
+  pairVelkoz: number // at max coins: two Vel'Koz, fixed
+  maxVelkoz: number // at max coins: three Vel'Koz, fixed, taken off the week's pot
+  jackpotCap: number // one coin: the most a jackpot hit pays
 }
 
 export interface Rules {
@@ -103,7 +104,7 @@ export interface Rules {
 export type Symbol = 'velkoz' | 'gragas' | 'kaisa' | 'rengar' | 'ball' | 'teemo' | 'kaisax' | 'garen' | 'gareng' | 'sivir'
 
 // What a spin paid: three of a kind, a pair of one symbol, or nothing.
-export type Three = 'jackpot' | 'big' | 'mid' | 'refund' | 'rengar' | 'small' | 'tax' | 'sivir' | 'taxgold'
+export type Three = 'jackpot' | 'velkoz' | 'big' | 'mid' | 'refund' | 'rengar' | 'small' | 'tax' | 'sivir' | 'taxgold'
 export type Prize = Three | `pair-${Symbol}` | 'none'
 
 export const pairOf = (prize: Prize): Symbol | null => (prize.startsWith('pair-') ? (prize.slice(5) as Symbol) : null)

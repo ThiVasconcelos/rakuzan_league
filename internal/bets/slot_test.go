@@ -2,6 +2,7 @@ package bets_test
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -30,7 +31,10 @@ func TestSlot(t *testing.T) {
 	pairs, dry, longestDry, free, jackpots, bonusLeft := 0, 0, 0, 0, 0, 0
 	// Tuesday noon: the week's pot has grown a day since Monday 00:00; the
 	// run lasts under a day more.
-	pool := rules.JackpotSeed + rules.JackpotDaily
+	// The week's pot: what went in (gross) less MaxVelkoz for every three
+	// Vel'Koz at MAX (taken), never below 0 (2026-12-09).
+	gross, taken := rules.JackpotSeed+rules.JackpotDaily, int64(0)
+	potOf := func(g int64) int64 { return max(g-taken*rules.MaxVelkoz, 0) }
 	times := rules.MaxTimes // MAX: prizes and penalties doubled
 	for i := 0; i < spins; i++ {
 		now := start.Add(time.Duration(i) * 2 * time.Second)
@@ -85,8 +89,10 @@ func TestSlot(t *testing.T) {
 			}
 		}
 		after := s.Balance - s.Credit // the balance once the spin was paid for
-		shown := pool                 // the pool as the machine showed it before this spin
-		pool += rules.JackpotFeed + (cost-min(s.Credit, 0))*rules.JackpotLossShare/100
+		gross += rules.JackpotFeed + (cost-min(s.Credit, 0))*rules.JackpotLossShare/100
+		if s.Prize == bets.PrizeVelkoz {
+			taken++
+		}
 		switch s.Prize {
 		case bets.PrizeJackpot:
 			// No closed week waits: the hit pays the seed alone, and this
@@ -94,6 +100,11 @@ func TestSlot(t *testing.T) {
 			jackpots++
 			if s.Credit != rules.JackpotSeed {
 				t.Fatalf("spin %d: jackpot paid %d, want the seed %d", i, s.Credit, rules.JackpotSeed)
+			}
+		case bets.PrizeVelkoz:
+			// Three Vel'Koz at MAX: a fixed sum, never the jackpot (2026-12-09).
+			if s.Coins != rules.MaxCoins || s.Credit != rules.MaxVelkoz {
+				t.Fatalf("spin %d: three Vel'Koz at %d coins paid %d, want %d at MAX", i, s.Coins, s.Credit, rules.MaxVelkoz)
 			}
 		case bets.PrizeBig:
 			if s.Credit != rules.Big*times {
@@ -142,7 +153,7 @@ func TestSlot(t *testing.T) {
 				want = rules.Mid * rules.PairThirdPercent / 100
 			case s.Coins < rules.MaxCoins:
 			case pair == bets.SymbolVelkoz:
-				want = min(max(shown*rules.PairVelkozPercent/100, rules.PairVelkozMin), rules.PairVelkozMax)
+				want = rules.PairVelkoz
 			case pair == bets.SymbolGragas:
 				want = rules.Big * times * rules.PairShare / 100
 			case pair == bets.SymbolKaisa:
@@ -163,8 +174,8 @@ func TestSlot(t *testing.T) {
 				t.Fatalf("spin %d: pair of %s paid %d, bonus left %d; want %d, %d", i, pair, s.Credit, s.BonusLeft, want, bonusLeft)
 			}
 		}
-		if s.Jackpot != pool {
-			t.Fatalf("spin %d: pool shown %d, want %d", i, s.Jackpot, pool)
+		if s.Jackpot != potOf(gross) {
+			t.Fatalf("spin %d: pool shown %d, want %d", i, s.Jackpot, potOf(gross))
 		}
 		if s.Credit > 0 || s.Prize == bets.PrizeRengar || pair == bets.SymbolRengar {
 			dry = 0
@@ -180,10 +191,10 @@ func TestSlot(t *testing.T) {
 	if longestDry > rules.Pity {
 		t.Errorf("longest dry streak = %d, want <= %d (the pity timer)", longestDry, rules.Pity)
 	}
-	// Chances within a few points of the table (the pity timer adds Mids):
-	// the same roulette at every tier.
-	for i, p := range []bets.Prize{bets.PrizeJackpot, bets.PrizeBig, bets.PrizeMid, bets.PrizeRefund, bets.PrizeRengar, bets.PrizeSmall, bets.PrizeTax, bets.PrizeSivir, bets.PrizeTaxGold} {
-		want := float64(rules.Chances[i]) / 1000
+	// Chances within a few points of MAX's table (the pity timer adds
+	// Mids); three Vel'Koz there are PrizeVelkoz.
+	for i, p := range []bets.Prize{bets.PrizeVelkoz, bets.PrizeBig, bets.PrizeMid, bets.PrizeRefund, bets.PrizeRengar, bets.PrizeSmall, bets.PrizeTax, bets.PrizeSivir, bets.PrizeTaxGold} {
+		want := float64(rules.MaxChances[i]) / 10000
 		got := float64(counts[p]) / spins
 		if got < want*0.5-0.005 || got > want*1.5+0.02 {
 			t.Errorf("%s landed %.3f of spins, table says %.3f", p, got, want)
@@ -202,6 +213,7 @@ func TestSlot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	pool := potOf(gross)
 	if table.Slot.Jackpot != pool || table.Slot.FreeSpinReady || table.Slot.Spins != spins || len(table.Slot.Last) != 10 ||
 		table.Slot.BonusLeft != bonusLeft || table.Slot.Net != f.scalar(`SELECT SUM(delta) FROM slot_spins`) {
 		t.Errorf("slot state = %+v, want pool %d, no free spin, %d spins, 10 last, %d bonus", table.Slot, pool, spins, bonusLeft)
@@ -209,22 +221,28 @@ func TestSlot(t *testing.T) {
 	// The next day the free spin is back, and the week's pot has grown a
 	// day. Days count from Monday, or from the week's last hit.
 	if table, err = f.e.Table(t.Context(), koba, at(2026, time.December, 9, 13)); err != nil || !table.Slot.FreeSpinReady ||
-		table.Slot.Jackpot != pool+rules.JackpotDaily {
-		t.Errorf("next day: free spin ready = %v, jackpot %d, %v; want true, %d", table.Slot.FreeSpinReady, table.Slot.Jackpot, err, pool+rules.JackpotDaily)
+		table.Slot.Jackpot != potOf(gross+rules.JackpotDaily) {
+		t.Errorf("next day: free spin ready = %v, jackpot %d, %v; want true, %d", table.Slot.FreeSpinReady, table.Slot.Jackpot, err, potOf(gross+rules.JackpotDaily))
 	}
 	// Three weeks on, nobody hit again: the queue holds this week's closed
 	// pot and the two empty weeks after it (the seed and seven days' growth
 	// each); the running week has its own. This week's closed pot is the
 	// Tuesday pot plus six more days (with a hit, the pot since it plus
 	// the six days to Monday).
-	closed := pool + 6*rules.JackpotDaily
+	// A week three Vel'Koz drained to nothing is not queued.
+	closed := potOf(gross + 6*rules.JackpotDaily)
 	idle := rules.JackpotSeed + 7*rules.JackpotDaily
+	want := []int64{idle, idle}
+	if closed > 0 {
+		want = append([]int64{closed}, want...)
+	}
 	table, err = f.e.Table(t.Context(), koba, at(2026, time.December, 29, 12)) // Tuesday, week 4
-	if err != nil || len(table.Slot.Queue) != 3 || table.Slot.Queue[0].Amount != closed || table.Slot.Queue[1].Amount != idle ||
-		table.Slot.Queue[2].Amount != idle || !table.Slot.Queue[0].Week.Equal(at(2026, time.December, 7, 0)) ||
-		table.Slot.Jackpot != rules.JackpotSeed+rules.JackpotDaily {
-		t.Errorf("week 4: queue = %+v, jackpot %d, %v; want [%d %d %d] from Dec 7 and %d", table.Slot.Queue, table.Slot.Jackpot, err,
-			closed, idle, idle, rules.JackpotSeed+rules.JackpotDaily)
+	got := []int64{}
+	for _, q := range table.Slot.Queue {
+		got = append(got, q.Amount)
+	}
+	if err != nil || fmt.Sprint(got) != fmt.Sprint(want) || table.Slot.Jackpot != rules.JackpotSeed+rules.JackpotDaily {
+		t.Errorf("week 4: queue = %v, jackpot %d, %v; want %v and %d", got, table.Slot.Jackpot, err, want, rules.JackpotSeed+rules.JackpotDaily)
 	}
 	f.checkConservation()
 }
@@ -244,12 +262,18 @@ func TestSlotQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 	week3 := at(2026, time.December, 22, 12)
+	// The jackpot is one coin's alone (2026-12-09), 0.02% there: a machine
+	// whose one-coin jackpot is 30% finds three hits fast.
+	hot := testRules()
+	hot.Slot.Chances[0] = 3000
+	machine := bets.New(f.db, hot)
+	machine.Seed(2)
 	var hits []bets.Spin
-	for i := 0; len(hits) < 3 && i < 20000; i++ {
-		if i%50 == 0 { // the taxes take a fifth of the pile at MAX: top it up often
+	for i := 0; len(hits) < 3 && i < 2000; i++ {
+		if i%50 == 0 {
 			f.exec(`INSERT INTO ledger (player_id, season_id, kind, amount, created_at) VALUES (?, 1, 'alms', 100000, ?)`, koba, week3.Add(time.Duration(i)*time.Second-time.Second).UTC().Format(time.RFC3339))
 		}
-		s, err := f.e.SpinSlot(t.Context(), koba, 3, week3.Add(time.Duration(i)*time.Second))
+		s, err := machine.SpinSlot(t.Context(), koba, 1, week3.Add(time.Duration(i)*time.Second))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -258,7 +282,7 @@ func TestSlotQueue(t *testing.T) {
 		}
 	}
 	if len(hits) < 3 {
-		t.Fatalf("only %d hits in 20000 spins", len(hits))
+		t.Fatalf("only %d hits in 2000 spins", len(hits))
 	}
 	idle := rules.JackpotSeed + 7*rules.JackpotDaily
 	// Week 1's pot: an idle week plus the one spin's feed.
@@ -371,4 +395,50 @@ func TestResetBalances(t *testing.T) {
 	if pot := f.scalar(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE player_id IS NULL AND kind <> 'jackpot'`); pot != 0 {
 		t.Errorf("the reset touched the pot: %d", pot)
 	}
+}
+
+// TestSlotVelkozMax: three Vel'Koz at MAX pay MaxVelkoz, taken off this
+// week's pot, which runs dry and stays so — a drained week is not queued
+// and the next week starts at the seed; the jackpot (one coin) pays at
+// most JackpotCap (2026-12-09).
+func TestSlotVelkozMax(t *testing.T) {
+	f := newFixture(t)
+	koba := f.player("Koba")
+	f.exec(`INSERT INTO ledger (player_id, season_id, kind, amount, created_at) VALUES (?, 1, 'alms', 100000, '2026-11-30T12:00:00Z')`, koba)
+	r := testRules()
+	r.Slot.MaxChances[0] = 10000 // every MAX spin: three Vel'Koz
+	machine := bets.New(f.db, r)
+	machine.Seed(3)
+	tue := at(2026, time.December, 8, 12)
+	_, _ = machine.SpinSlot(t.Context(), koba, 1, tue) // the day's free spin (one coin)
+	s, err := machine.SpinSlot(t.Context(), koba, 3, tue.Add(2*time.Second))
+	if err != nil || s.Prize != bets.PrizeVelkoz || s.Credit != r.Slot.MaxVelkoz {
+		t.Fatalf("three Vel'Koz at MAX = %+v, %v; want %d", s, err, r.Slot.MaxVelkoz)
+	}
+	if s.Jackpot >= r.Slot.JackpotSeed+r.Slot.JackpotDaily {
+		t.Errorf("the pot after it = %d, want less than %d (it paid)", s.Jackpot, r.Slot.JackpotSeed+r.Slot.JackpotDaily)
+	}
+	for i := 2; i < 6; i++ { // a few more drain it
+		if s, err = machine.SpinSlot(t.Context(), koba, 3, tue.Add(time.Duration(i)*2*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s.Jackpot != 0 || s.Credit != r.Slot.MaxVelkoz {
+		t.Errorf("after five: pot %d, paid %d; want 0 and %d (fixed, the pot dry)", s.Jackpot, s.Credit, r.Slot.MaxVelkoz)
+	}
+	// Next Tuesday: this drained week is not queued; the new week's seed and a day.
+	table, err := machine.Table(t.Context(), koba, at(2026, time.December, 15, 12))
+	if err != nil || len(table.Slot.Queue) != 0 || table.Slot.Jackpot != r.Slot.JackpotSeed+r.Slot.JackpotDaily {
+		t.Errorf("next week: queue %+v, pot %d, %v; want none and %d", table.Slot.Queue, table.Slot.Jackpot, err, r.Slot.JackpotSeed+r.Slot.JackpotDaily)
+	}
+	// A rich queued week: the one-coin jackpot pays JackpotCap at most.
+	r.Slot.JackpotDaily = 1000 // idle weeks of 7,500
+	r.Slot.Chances[0] = 10000  // every one-coin spin: the jackpot
+	rich := bets.New(f.db, r)
+	rich.Seed(4)
+	s, err = rich.SpinSlot(t.Context(), koba, 1, at(2026, time.December, 29, 12))
+	if err != nil || s.Prize != bets.PrizeJackpot || s.Credit != r.Slot.JackpotCap {
+		t.Errorf("a capped jackpot = %+v, %v; want %d", s, err, r.Slot.JackpotCap)
+	}
+	f.checkConservation()
 }

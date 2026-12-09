@@ -250,9 +250,9 @@ export function SlotMachine({ table, onTable }: Props) {
                     times: n(rules.slot.maxTimes),
                     third: n(Math.floor((rules.slot.mid * rules.slot.pairThirdPercent) / 100)),
                     pairPenalty: n(rules.slot.pairPenaltyTimes),
-                    velkoz: n(rules.slot.pairVelkozPercent),
-                    min: n(rules.slot.pairVelkozMin),
-                    max: n(rules.slot.pairVelkozMax),
+                    cap: n(rules.slot.jackpotCap),
+                    velkoz: n(rules.slot.maxVelkoz),
+                    pair: n(rules.slot.pairVelkoz),
                   })}
                 </span>
               </li>
@@ -355,20 +355,22 @@ function Result({ spin, n, rules }: { spin: Spin; n: (v: number) => string; rule
 function Paytable({ table, n }: { table: Table; n: (v: number) => string }) {
   const { t } = useTranslation('tavern')
   const r = table.rules.slot
-  const pct = (tenths: number) => n(tenths / 10) + '%'
+  const pct = (hundredths: number) => n(hundredths / 100) + '%'
+  // A chance that differs by tier says both (2026-12-09: Vel'Koz and Sivir).
+  const chance = (i: number) => (r.chances[i] === r.maxChances[i] ? pct(r.chances[i]) : t('machine.pays.chanceTiers', { one: pct(r.chances[i]), max: pct(r.maxChances[i]) }))
   // Three at any coins; a pair at MAX: a good one its share of three, a
   // bad one ×pairPenaltyTimes (one coin: only golden Kai'Sa's third and
   // Rengar's spin, said in the tier lines).
   const rows: { symbol: Symbol; three: string; two: string; chance: string }[] = [
-    { symbol: 'velkoz', three: t('machine.pays.jackpot'), two: t('machine.pays.jackpotPair', { n: n(r.pairVelkozPercent), min: n(r.pairVelkozMin), max: n(r.pairVelkozMax) }), chance: pct(r.chances[0]) },
-    { symbol: 'gragas', three: t('machine.pays.plus', { n: n(r.big) }), two: t('machine.pays.plus', { n: n(Math.floor((r.big * r.maxTimes * r.pairShare) / 100)) }), chance: pct(r.chances[1]) },
-    { symbol: 'kaisa', three: t('machine.pays.plus', { n: n(r.mid) }), two: t('machine.pays.plus', { n: n(Math.floor((r.mid * r.maxTimes * r.pairShare) / 100)) }), chance: pct(r.chances[2]) },
-    { symbol: 'ball', three: t('machine.pays.refund'), two: t('machine.pays.nothing'), chance: pct(r.chances[3]) },
-    { symbol: 'rengar', three: t('machine.pays.spins', { count: r.bonusSpins }), two: t('machine.pays.spins', { count: 1 }), chance: pct(r.chances[4]) },
-    { symbol: 'teemo', three: t('machine.pays.plus', { n: n(r.small) }), two: t('machine.pays.plus', { n: n(Math.floor((r.small * r.maxTimes * r.pairShare) / 100)) }), chance: pct(r.chances[5]) },
-    { symbol: 'garen', three: t('machine.pays.tax', { n: n(r.taxPercent) }), two: t('machine.pays.tax', { n: n(r.taxPercent * r.pairPenaltyTimes) }), chance: pct(r.chances[6]) },
-    { symbol: 'sivir', three: t('machine.pays.minus', { n: n(r.sivir) }), two: t('machine.pays.minus', { n: n(r.sivir * r.pairPenaltyTimes) }), chance: pct(r.chances[7]) },
-    { symbol: 'gareng', three: t('machine.pays.tax', { n: n(r.taxGold) }), two: t('machine.pays.tax', { n: n(r.taxGold * r.pairPenaltyTimes) }), chance: pct(r.chances[8]) },
+    { symbol: 'velkoz', three: t('machine.pays.jackpot', { cap: n(r.jackpotCap), max: n(r.maxVelkoz) }), two: t('machine.pays.plus', { n: n(r.pairVelkoz) }), chance: chance(0) },
+    { symbol: 'gragas', three: t('machine.pays.plus', { n: n(r.big) }), two: t('machine.pays.plus', { n: n(Math.floor((r.big * r.maxTimes * r.pairShare) / 100)) }), chance: chance(1) },
+    { symbol: 'kaisa', three: t('machine.pays.plus', { n: n(r.mid) }), two: t('machine.pays.plus', { n: n(Math.floor((r.mid * r.maxTimes * r.pairShare) / 100)) }), chance: chance(2) },
+    { symbol: 'ball', three: t('machine.pays.refund'), two: t('machine.pays.nothing'), chance: chance(3) },
+    { symbol: 'rengar', three: t('machine.pays.spins', { count: r.bonusSpins }), two: t('machine.pays.spins', { count: 1 }), chance: chance(4) },
+    { symbol: 'teemo', three: t('machine.pays.plus', { n: n(r.small) }), two: t('machine.pays.plus', { n: n(Math.floor((r.small * r.maxTimes * r.pairShare) / 100)) }), chance: chance(5) },
+    { symbol: 'garen', three: t('machine.pays.tax', { n: n(r.taxPercent) }), two: t('machine.pays.tax', { n: n(r.taxPercent * r.pairPenaltyTimes) }), chance: chance(6) },
+    { symbol: 'sivir', three: t('machine.pays.minus', { n: n(r.sivir) }), two: t('machine.pays.minus', { n: n(r.sivir * r.pairPenaltyTimes) }), chance: chance(7) },
+    { symbol: 'gareng', three: t('machine.pays.tax', { n: n(r.taxGold) }), two: t('machine.pays.tax', { n: n(r.taxGold * r.pairPenaltyTimes) }), chance: chance(8) },
   ]
   return (
     <details className="slot__paytable">

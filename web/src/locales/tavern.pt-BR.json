@@ -224,8 +224,8 @@
     "coin_other": "{{count}} fichas",
     "max": "MAX",
     "tiers": {
-      "one": "Só trinca paga. Dois iguais é só um \"quase\" — menos duas Kai'Sa douradas ({{third}}) e dois Rengar (1 giro grátis).",
-      "max": "Mesmas chances, prêmios e castigos ×{{times}}. Dois iguais valem: par bom paga metade da trinca do MAX, par ruim cobra {{pairPenalty}}× o castigo, dois Vel'Koz pagam {{velkoz}}% do jackpot (de {{min}} a {{max}}), duas bolas nada."
+      "one": "Só trinca paga — e o jackpot só sai aqui (até {{cap}}). Dois iguais é só um \"quase\" — menos duas Kai'Sa douradas ({{third}}) e dois Rengar (1 giro grátis).",
+      "max": "Prêmios e castigos ×{{times}}, e Sivir aparece mais. Três Vel'Koz pagam {{velkoz}} fixos, tirados do jackpot da semana (nunca o jackpot inteiro). Dois iguais valem: par bom paga metade da trinca do MAX, par ruim cobra {{pairPenalty}}× o castigo, dois Vel'Koz pagam {{pair}}, duas bolas nada."
     },
     "pull": "Girar ({{cost}} Krakens)",
     "pullFree": "Girar de graça",
@@ -257,7 +257,7 @@
       "tax": "Três Garen. Imposto de Demacia: −{{n}} Krakens do seu saldo.",
       "sivir": "Três Sivir. Ela levou {{n}} Krakens.",
       "none": "Nada desta vez.",
-      "pair-velkoz": "Dois Vel'Koz: um pedaço do jackpot, +{{n}} Krakens.",
+      "pair-velkoz": "Dois Vel'Koz: +{{n}} Krakens.",
       "pair-gragas": "Dois Gragas: +{{n}} Krakens.",
       "pair-kaisa": "Duas Kai'Sa douradas: +{{n}} Krakens.",
       "pair-rengar": "Dois Rengar: 1 giro grátis.",
@@ -269,7 +269,8 @@
       "pairClose": "Dois iguais. Com MAX isso pagava.",
       "taxgold": "Três Garen dourados! Imposto pesado de Demacia: −{{n}} Krakens do seu saldo.",
       "pair-gareng": "Dois Garen dourados: −{{n}} Krakens.",
-      "small": "Três iguais dos pequenos: +{{n}} Krakens."
+      "small": "Três iguais dos pequenos: +{{n}} Krakens.",
+      "velkoz": "Três Vel'Koz no MAX: +{{n}} Krakens, tirados do jackpot da semana."
     },
     "paytable": "Tabela de prêmios",
     "paytableHead": {
@@ -278,15 +279,15 @@
       "chance": "Chance"
     },
     "pays": {
-      "jackpot": "o jackpot da fila",
-      "jackpotPair": "{{n}}% do jackpot ({{min}}–{{max}})",
+      "jackpot": "o jackpot da fila (até {{cap}}) · MAX: {{max}}",
       "plus": "+{{n}}",
       "minus": "−{{n}}",
       "refund": "o giro de volta",
       "nothing": "nada",
       "tax": "−{{n}}% do saldo",
       "spins_one": "{{count}} giro grátis",
-      "spins_other": "{{count}} giros grátis"
+      "spins_other": "{{count}} giros grátis",
+      "chanceTiers": "{{one}} · MAX {{max}}"
     },
     "paytableNote": "Cada semana tem seu jackpot: começa em {{n}} e cresce com todo mundo — 1 Kraken por giro, tudo que a máquina toma e mais {{daily}} por dia. Quando a semana fecha, o pote vai pra fila; três Vel'Koz levam o mais antigo da fila. Fila vazia? Paga {{n}} fixos, e o pote da semana segue crescendo. As chances de trinca são as mesmas com 1 ficha ou MAX. No MAX, trinca paga e cobra ×2.",
     "season_zero": "Você ainda não girou nesta temporada.",

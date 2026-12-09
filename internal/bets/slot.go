@@ -46,7 +46,8 @@ var reelOrder = []Symbol{SymbolVelkoz, SymbolTeemo, SymbolGragas, SymbolRengar, 
 type Prize string
 
 const (
-	PrizeJackpot Prize = "jackpot" // three Vel'Koz: the pool
+	PrizeJackpot Prize = "jackpot" // three Vel'Koz at one coin: the pool
+	PrizeVelkoz  Prize = "velkoz"  // three Vel'Koz at MAX: MaxVelkoz, fixed, taken off the week's pot — the jackpot is one coin's alone
 	PrizeBig     Prize = "big"     // three Gragas: Big × coins
 	PrizeMid     Prize = "mid"     // three golden Kai'Sa: Mid × coins
 	PrizeRefund  Prize = "refund"  // three balls: the spin back
@@ -87,11 +88,13 @@ type SlotRules struct {
 	Sivir        int64 `json:"sivir"`
 	BonusSpins   int   `json:"bonusSpins"` // Rengar's free spins
 	Pity         int   `json:"pity"`       // dry spins before a forced Mid
-	// Chances per spin, in tenths of a percent (sum ≤ 1000; the rest is
-	// nothing or a pair): jackpot, big, mid, refund, rengar, small, tax,
-	// sivir, taxgold. The jackpot's chance is per coin: three coins, three
-	// times it.
-	Chances [9]int `json:"chances"`
+	// Chances per spin at one coin, in hundredths of a percent (sum ≤
+	// 10000; the rest is nothing or a pair): jackpot, big, mid, refund,
+	// rengar, small, tax, sivir, taxgold. MaxChances are MAX's (the user,
+	// 2026-12-09: three Vel'Koz 2% there, 0.02% at one coin; three Sivir 4%
+	// there, 1% at one coin).
+	Chances    [9]int `json:"chances"`
+	MaxChances [9]int `json:"maxChances"`
 	// PairPercent of the spins that paid no three of a kind show a pair.
 	PairPercent int `json:"pairPercent"`
 	// PairWeights pick the pair's symbol: velkoz, gragas, kaisa, rengar,
@@ -99,23 +102,25 @@ type SlotRules struct {
 	// three negatives together (one of them at random).
 	PairWeights [7]int `json:"pairWeights"`
 	// The coin tiers (the user, 2026-12-06, settled that night): one coin
-	// (Spin) or MaxCoins coins, the same roulette — the same chances of
-	// every three of a kind, the same amounts. The difference is the
-	// pairs. One coin: two golden Kai'Sa pay PairThirdPercent of three,
-	// two Rengar one free spin, nothing else. MaxCoins: a good pair pays
-	// PairShare percent of three, a bad pair takes PairPenaltyTimes the
-	// penalty, two Vel'Koz pay PairVelkozPercent of the week's pot clamped
-	// to [PairVelkozMin, PairVelkozMax], two Rengar one free spin, two
-	// balls nothing. Coins between (two) are not on offer. MAX is an edge
-	// and a high risk (the user, 2026-12-06): every three of a kind pays
-	// or takes MaxTimes what one coin does.
-	MaxTimes          int64 `json:"maxTimes"`
-	PairThirdPercent  int64 `json:"pairThirdPercent"`
-	PairShare         int64 `json:"pairShare"`
-	PairPenaltyTimes  int64 `json:"pairPenaltyTimes"`
-	PairVelkozPercent int64 `json:"pairVelkozPercent"`
-	PairVelkozMin     int64 `json:"pairVelkozMin"`
-	PairVelkozMax     int64 `json:"pairVelkozMax"`
+	// (Spin) or MaxCoins coins. One coin: two golden Kai'Sa pay
+	// PairThirdPercent of three, two Rengar one free spin, nothing else;
+	// three Vel'Koz take the jackpot — only here, at most JackpotCap
+	// (2026-12-09). MaxCoins: a good pair pays PairShare percent of three, a
+	// bad pair takes PairPenaltyTimes the penalty, two Vel'Koz pay
+	// PairVelkoz and three MaxVelkoz, both fixed (2026-12-09; a slice of the
+	// pot until then) — three taken off this week's pot, which may run dry
+	// and stays so until the next week's seed ("se tiver vários saques e
+	// zerar o jackpot da semana, ele fica 500 assim que começar a nova"), two
+	// Rengar one free spin, two balls nothing. Coins between (two) are not
+	// on offer. MAX is an edge and a high risk (the user, 2026-12-06):
+	// every other three of a kind pays or takes MaxTimes what one coin does.
+	MaxTimes         int64 `json:"maxTimes"`
+	PairThirdPercent int64 `json:"pairThirdPercent"`
+	PairShare        int64 `json:"pairShare"`
+	PairPenaltyTimes int64 `json:"pairPenaltyTimes"`
+	PairVelkoz       int64 `json:"pairVelkoz"` // MAX: two Vel'Koz, fixed
+	MaxVelkoz        int64 `json:"maxVelkoz"`  // MAX: three Vel'Koz, fixed, off this week's pot
+	JackpotCap       int64 `json:"jackpotCap"` // one coin: the most a jackpot hit pays
 	// MinInterval between two spins of a player.
 	MinInterval time.Duration `json:"-"`
 }
@@ -129,11 +134,15 @@ func DefaultSlotRules() SlotRules {
 		// Mid 25 until 2026-12-07; 50 that day ("buffar o Rengarzinho"), then 35
 		// ("reduza": at 50 the machine paid ~141% of its cost on average).
 		Big: 100, Mid: 35, Small: 10, TaxPercent: 10, TaxGold: 20, Sivir: 70,
-		BonusSpins:  3,
-		Pity:        30,
-		Chances:     [9]int{2, 20, 100, 180, 20, 40, 20, 30, 7}, // the penalties' chances doubled too (2026-12-07)
+		BonusSpins: 3,
+		Pity:       30,
+		// The penalties' chances doubled on 2026-12-07; on 2026-12-09 the
+		// tiers parted: one coin's jackpot 0.02% (0.2%), its Sivir 1% (3%);
+		// MAX's three Vel'Koz 2%, its Sivir 4%.
+		Chances:     [9]int{2, 200, 1000, 1800, 200, 400, 200, 100, 70},
+		MaxChances:  [9]int{200, 200, 1000, 1800, 200, 400, 200, 400, 70},
 		PairPercent: 40, PairWeights: [7]int{3, 17, 22, 10, 10, 15, 23},
-		MaxTimes: 2, PairThirdPercent: 33, PairShare: 50, PairPenaltyTimes: 2, PairVelkozPercent: 5, PairVelkozMin: 200, PairVelkozMax: 500,
+		MaxTimes: 2, PairThirdPercent: 33, PairShare: 50, PairPenaltyTimes: 2, PairVelkoz: 300, MaxVelkoz: 700, JackpotCap: 1500,
 		MinInterval: time.Second,
 	}
 }
@@ -196,7 +205,7 @@ var negatives = [3]Symbol{SymbolGaren, SymbolSivir, SymbolGarenG}
 // Teemo or plain Kai'Sa.
 func symbolOf(o Prize, r *rand.Rand) Symbol {
 	switch o {
-	case PrizeJackpot:
+	case PrizeJackpot, PrizeVelkoz:
 		return SymbolVelkoz
 	case PrizeBig:
 		return SymbolGragas
@@ -218,17 +227,25 @@ func symbolOf(o Prize, r *rand.Rand) Symbol {
 	return ""
 }
 
-// draw picks a prize from the chances, the same at every tier; forced
-// makes it at least Mid. What pays no three of a kind is a pair
-// PairPercent of the time, else nothing.
-func (sr SlotRules) draw(r *rand.Rand, forced bool) Prize {
-	roll := r.IntN(1000)
+// draw picks a prize from the tier's chances (MaxChances at MaxCoins);
+// forced makes it at least Mid. Three Vel'Koz at MAX are PrizeVelkoz, not
+// the jackpot. What pays no three of a kind is a pair PairPercent of the
+// time, else nothing.
+func (sr SlotRules) draw(r *rand.Rand, forced bool, coins int) Prize {
+	chances := sr.Chances
+	if coins == sr.MaxCoins {
+		chances = sr.MaxChances
+	}
+	roll := r.IntN(10000)
 	acc := 0
-	for i, c := range sr.Chances {
+	for i, c := range chances {
 		acc += c
 		if roll < acc {
 			o := prizes[i]
-			if forced && o != PrizeJackpot && o != PrizeBig && o != PrizeRengar {
+			if o == PrizeJackpot && coins == sr.MaxCoins {
+				o = PrizeVelkoz
+			}
+			if forced && o != PrizeJackpot && o != PrizeVelkoz && o != PrizeBig && o != PrizeRengar {
 				return PrizeMid
 			}
 			return o
@@ -347,7 +364,7 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 			return err
 		}
 		r := e.rand()
-		prize := sr.draw(r, dry >= sr.Pity)
+		prize := sr.draw(r, dry >= sr.Pity, coins)
 		reels := sr.render(prize, r)
 		pool, err := o.weekPot(o.weekStart(), false)
 		if err != nil {
@@ -367,6 +384,8 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 		tax := func(percent int64) int64 { return max(after*percent/100, 1) }
 		var credit int64
 		switch prize {
+		case PrizeVelkoz:
+			credit = sr.MaxVelkoz // fixed: the jackpot is one coin's alone
 		case PrizeBig:
 			credit = sr.Big * times
 		case PrizeMid:
@@ -401,7 +420,7 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 			}
 			switch pair {
 			case SymbolVelkoz:
-				credit = min(max(pool*sr.PairVelkozPercent/100, sr.PairVelkozMin), sr.PairVelkozMax)
+				credit = sr.PairVelkoz
 			case SymbolGragas:
 				credit = max(sr.Big*times*sr.PairShare/100, 1)
 			case SymbolKaisa:
@@ -434,6 +453,7 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 			if err != nil {
 				return err
 			}
+			amount = min(amount, sr.JackpotCap) // the cap (2026-12-09); what is over stays with the house
 			credit = amount
 			label := "" // a seed-only payout belongs to no week
 			if !week.IsZero() {
@@ -468,6 +488,11 @@ func (e *Engine) SpinSlot(ctx context.Context, playerID int64, coins int, now ti
 		}
 		if bonus {
 			bonusLeft--
+		}
+		// The pot shown is weekPot's own, the spin counted: three Vel'Koz at
+		// MAX may have drained it, and a drained pot stays dry this week.
+		if pool, err = o.weekPot(o.weekStart(), false); err != nil {
+			return err
 		}
 		out = Spin{Reels: reels, Prize: prize, Coins: coins, Cost: cost, Delta: delta, Credit: credit, Free: free,
 			Bonus: bonus, BonusLeft: bonusLeft, Jackpot: pool, Balance: after + credit, At: now}
@@ -507,6 +532,12 @@ func (o *op) weekPot(week string, closed bool) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	// Three Vel'Koz at MAX take MaxVelkoz off the pot each (2026-12-09).
+	taken, err := o.scalar(`SELECT COUNT(*) FROM slot_spins WHERE outcome = 'velkoz' AND season_id = ?
+		AND created_at `+cmp+` ? AND created_at < ?`, o.season.ID, since, stamp(end))
+	if err != nil {
+		return 0, err
+	}
 	from, _ := time.Parse(time.RFC3339, since)
 	until := o.now
 	if closed || until.After(end) {
@@ -516,7 +547,7 @@ func (o *op) weekPot(week string, closed bool) (int64, error) {
 	if d := until.Sub(from); d > 0 {
 		days = int64(d / (24 * time.Hour))
 	}
-	return o.rules.Slot.JackpotSeed + feeds + days*o.rules.Slot.JackpotDaily, nil
+	return max(o.rules.Slot.JackpotSeed+feeds+days*o.rules.Slot.JackpotDaily-taken*o.rules.Slot.MaxVelkoz, 0), nil
 }
 
 // feedsOf is what a week's pot holds in ledger feeds (what a payout row
@@ -556,6 +587,9 @@ func (o *op) queue() ([]Jackpot, error) {
 		amount, err := o.weekPot(stamp(week), true)
 		if err != nil {
 			return nil, err
+		}
+		if amount == 0 {
+			continue // drained by three Vel'Koz at MAX: nothing to queue
 		}
 		out = append(out, Jackpot{Week: week, Amount: amount})
 	}
@@ -613,7 +647,7 @@ func (o *op) dryStreak(player int64) (int, error) {
 	n, err := o.scalar(`
 		SELECT COUNT(*) FROM slot_spins WHERE player_id = ?1 AND season_id = ?2
 		AND id > COALESCE((SELECT MAX(id) FROM slot_spins WHERE player_id = ?1 AND season_id = ?2
-		                   AND (outcome IN ('jackpot', 'big', 'mid', 'refund', 'rengar')
+		                   AND (outcome IN ('jackpot', 'velkoz', 'big', 'mid', 'refund', 'rengar')
 		                        OR outcome = 'pair-rengar'
 		                        OR (coins = ?3 AND outcome IN ('pair-velkoz', 'pair-gragas', 'pair-kaisa')))), 0)`,
 		player, o.season.ID, o.rules.Slot.MaxCoins)

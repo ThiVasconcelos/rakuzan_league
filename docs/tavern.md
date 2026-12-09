@@ -228,19 +228,27 @@ rules live in `bets.SlotRules`; every value is adjustable.
 
 - **A spin costs 5 Krakens (one coin) or 15 (MAX, three coins)** — the
   two-coin tier was dropped (the user, 2026-12-06, late: "simplificar,
-  tirar o 2x"). **The roulette is the same at both tiers**: the same
-  chances of every three of a kind (the jackpot's included) and the same
-  amounts. What MAX buys is the pairs:
+  tirar o 2x"). **The tiers have their own chances since 2026-12-09**
+  (`Chances` for one coin, `MaxChances` for MAX; hundredths of a percent):
+  three Vel'Koz 0.02% at one coin, 2% at MAX; three Sivir 1% at one coin,
+  4% at MAX; the rest the same. What else MAX buys is the pairs:
   - **1 coin (5):** only three of a kind pays; a pair is a near miss —
     except **two golden Kai'Sa, a third of three** (`PairThirdPercent`:
     11) and **two Rengar, one free spin**. Two Vel'Koz pay nothing here
     ("no 1x melhor não deixar tirar prêmio com 2 Vel'Koz, só com 3").
+    **The jackpot comes out at one coin alone** (2026-12-09: "só dá para
+    tirar todo jackpot na aposta de 5 Krakens"), **at most `JackpotCap`
+    (1,500)**; what a queued week held over the cap stays with the house.
   - **MAX (15):** an edge and a high risk (the user: "uma vantagem e um
     risco alto"): every three of a kind pays or takes **×2** (`MaxTimes`:
     Gragas 200, golden Kai'Sa 70, Teemo or plain Kai'Sa 20, Sivir −140,
-    Garen 20%, golden Garen 40%). Three Vel'Koz take the queued jackpot as always; **two
-    Vel'Koz pay 5% of this week's pot, at least 200 and at most 500**
-    (`PairVelkozPercent/Min/Max`); a good pair pays **half of MAX's three**
+    Garen 20%, golden Garen 40%). **Three Vel'Koz pay a fixed 700**
+    (`MaxVelkoz`, prize `velkoz`; the user, 2026-12-09) **taken off this
+    week's pot** — several can drain it to 0, where it stays until the next
+    week starts at the seed ("se tiver vários saques e zerar o jackpot da
+    semana, ele fica 500 assim que começar a nova semana"); a drained week
+    is not queued. **Two Vel'Koz pay a fixed 300** (`PairVelkoz`; 5% of the
+    pot, 200–500, until 2026-12-09); a good pair pays **half of MAX's three**
     (`PairShare` 50: two Gragas 100, two golden Kai'Sa 35, two Teemo or
     plain Kai'Sa 10), a bad pair takes **twice the base penalty**
     (`PairPenaltyTimes` 2: two Sivir −140, two Garen 20%, two golden
@@ -255,7 +263,7 @@ rules live in `bets.SlotRules`; every value is adjustable.
   pura"):
   | Three of a kind | Pays | Chance per spin |
   |---|---|---|
-  | Vel'Koz, money face | the **progressive jackpot** | 0.2% |
+  | Vel'Koz, money face | one coin: the **progressive jackpot** (up to 1,500); MAX: 700, off the week's pot | 0.02% · MAX 2% (0.2% both until 2026-12-09) |
   | Gragas | 100 per coin | 2% |
   | golden Kai'Sa | **35 per coin** (25 until 2026-12-07; 50 for an hour that day, which paid ~141% of a spin's cost on average) | 10% |
   | basketball | the spin back (what it cost: nothing on a free spin) | 18% |
@@ -263,7 +271,7 @@ rules live in `bets.SlotRules`; every value is adjustable.
   | Teemo or plain Kai'Sa | 10 per coin (`Small`; they **pay** since 2026-12-07: "pagar ao invés de punir") | 4% (2% each) |
   | Garen | **Demacia's tax: −10% of the balance** (at least 1) | 2% |
   | golden Garen | **the heavy tax: −20% of the balance** (at least 1; the user, 2026-12-06) | 0.7% |
-  | Sivir | −70 | 3% |
+  | Sivir | −70 | 1% · MAX 4% (3% both until 2026-12-09) |
 
   The three penalties and their chances were **doubled on 2026-12-07**
   ("as punições agora o dobro, e no MAX também" — MAX doubles the
@@ -315,7 +323,8 @@ rules live in `bets.SlotRules`; every value is adjustable.
   credit `slot_win` (the small ones included), a penalty `slot_loss`; the jackpot pool is the
   `jackpot` rows with no player (the feed per spin and the loss share;
   −rows on a hit; the pool shown is 500 plus their sum plus the daily
-  growth). Spins are recorded in `slot_spins` (reels, outcome, delta,
+  growth; less 700 for every MAX three Vel'Koz this week, never below 0 —
+  counted from `slot_spins`, no ledger row). Spins are recorded in `slot_spins` (reels, outcome, delta,
   free, coins, bonus — migration 0022) for the streak, Rengar's spins
   left (3 × three-Rengar + pair-Rengar − bonus spins used, at the latest
   Rengar spin's coins), the history and the stats hub. The alley
@@ -453,7 +462,7 @@ windows close and fines land on time without visitors.
 | `GET /api/admin/tavern/access` (admin) | 200 `{mode, guests: [{playerId, userId, name, nickname, status, createdAt}]}`, the pending ones first |
 | `PUT /api/admin/tavern/access` `{mode}` (root admin) | 204: `closed`, `approval` or `open` (audit `tavern.access`); 400 `invalid_body`, 403 for other admins |
 | `PUT /api/admin/tavern/guests/{playerId}` `{approved}` (admin) | 204: approves or rejects a guest, any time (audit `tavern.guest`); 404 `guest_not_found` |
-| `POST /api/tavern/slot` `{coins}` (1–3; an empty body plays one) | 200 the spin (`bets.Spin`: `reels` (three symbol names), `prize` (`jackpot`, `big`, `mid`, `refund`, `rengar`, `lose`, `tax`, `sivir`, `pair-<symbol>`, `none`), `coins`, `cost`, `delta`, `credit`, `free`, `bonus`, `bonusLeft`, `jackpot` (the pool after it), `balance`, `at`), not the table — the screen patches the table from it; 400 `invalid_coins`; 409 `broke` (no Krakens for a paid spin), 429 `slow_down` (one spin a second) |
+| `POST /api/tavern/slot` `{coins}` (1–3; an empty body plays one) | 200 the spin (`bets.Spin`: `reels` (three symbol names), `prize` (`jackpot`, `velkoz`, `big`, `mid`, `refund`, `rengar`, `lose`, `tax`, `sivir`, `pair-<symbol>`, `none`), `coins`, `cost`, `delta`, `credit`, `free`, `bonus`, `bonusLeft`, `jackpot` (the pool after it), `balance`, `at`), not the table — the screen patches the table from it; 400 `invalid_coins`; 409 `broke` (no Krakens for a paid spin), 429 `slow_down` (one spin a second) |
 
 The table (`bets.Table`):
 
