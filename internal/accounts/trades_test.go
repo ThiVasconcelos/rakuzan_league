@@ -130,6 +130,11 @@ func TestTrades(t *testing.T) {
 	if err != nil || len(mine) != 1 || mine[0].Status != StatusApproved || mine[0].DecidedAt == nil {
 		t.Errorf("JDG's trades = %+v, %v", mine, err)
 	}
+	// The other side sees it too (a team id other than the season's: JDG's
+	// is 1, the season's too, which hid a query that matched the season).
+	if theirs, err := f.s.TeamTrades(t.Context(), teamGEN); err != nil || len(theirs) != 1 {
+		t.Errorf("GEN's trades = %+v, %v", theirs, err)
+	}
 
 	// Declined, cancelled and rejected trades.
 	hugo, gala := f.player("Hugo"), f.player("Gala")

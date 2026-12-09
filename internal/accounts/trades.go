@@ -444,13 +444,18 @@ func (s *Service) PendingTrades(ctx context.Context) ([]Trade, error) {
 // TeamTrades returns the trades a team offered or received this season,
 // newest first.
 func (s *Service) TeamTrades(ctx context.Context, teamID int64) ([]Trade, error) {
-	trades, err := s.trades(ctx, `(d.from_team_id = ?1 OR d.to_team_id = ?1) ORDER BY d.id DESC`, teamID)
+	// ?2: the helper's own first argument is the season (?1 matched the
+	// team against the season's id, so only team 1 saw its trades — the
+	// user, 2026-12-09: "no painel do presidente não mostra ofertas").
+	trades, err := s.trades(ctx, `(d.from_team_id = ?2 OR d.to_team_id = ?2) ORDER BY d.id DESC`, teamID)
 	for i := range trades {
 		trades[i].User = nil
 	}
 	return trades, err
 }
 
+// trades loads the season's trades matching where; the season is the
+// query's first argument, so where numbers its own from ?2.
 func (s *Service) trades(ctx context.Context, where string, args ...any) ([]Trade, error) {
 	season, err := seasonOrNone(ctx, s.db)
 	if err != nil {
