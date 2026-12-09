@@ -495,7 +495,10 @@ gira"); none under reduced motion.
    `arena_entry` rows): matches, wins, losses (draws count as neither),
    kills, Krakens won and lost; ordered by wins, kills, net, nickname;
    refreshed after every match; five rows show, the rest scroll inside
-   (the players, 2026-12-08). The lobby also shows **the viewer's
+   (the players, 2026-12-08). A player with no nickname shows by the
+   Discord name of the account that claimed them, on the ranking and over
+   the puppet (the user, 2026-12-09: "se não tiver vulgo, usa o nome do
+   Discord"). The lobby also shows **the viewer's
    Krakens** (`balance`, read on connect and after each match played).
 3. DONE 2026-12-07: **the six champions' specials** (`specials.go`; Q;
    **two uses per match, 5 s between them** — in training the uses never

@@ -163,3 +163,33 @@ func TestArenaLoot(t *testing.T) {
 		t.Errorf("paid: Koba +%d, Leo +%d; want +10, +5", k, l)
 	}
 }
+
+// TestArenaRankingName: a player with no nickname shows on the ranking by
+// the Discord name of the account that claimed them.
+func TestArenaRankingName(t *testing.T) {
+	f := newFixture(t)
+	koba, leo := f.player("Koba"), f.player("Leo")
+	if _, err := f.db.ExecContext(t.Context(), `INSERT INTO users (id, discord_id, name, created_at, last_login_at) VALUES (90, 'd90', 'leo.discord', '2026-12-01', '2026-12-01')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.ExecContext(t.Context(), `UPDATE players SET nickname = '', user_id = 90 WHERE id = ?`, leo); err != nil {
+		t.Fatal(err)
+	}
+	now := at(2026, time.December, 9, 12)
+	party := []bets.Entrant{{Player: koba}, {Player: leo}}
+	_ = f.e.Charge(t.Context(), party, now)
+	if _, err := f.e.Settle(t.Context(), party, leo, nil, now, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	board, err := f.e.ArenaRanking(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[int64]string{}
+	for _, r := range board {
+		names[r.Player] = r.Nickname
+	}
+	if names[leo] != "leo.discord" || names[koba] != "Koba" {
+		t.Errorf("names = %v; want Leo as leo.discord, Koba as Koba", names)
+	}
+}

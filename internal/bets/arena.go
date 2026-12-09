@@ -161,6 +161,12 @@ type ArenaRank struct {
 
 // ArenaRanking ranks the season's arena players: wins, then kills, then
 // what they netted, then the nickname. Only those who played.
+// arenaName is a player's name on the arena's ranking: the nickname, or
+// the Discord name of the account that claimed the player when there is
+// no nickname (the user, 2026-12-09: "se não tiver vulgo, usa o nome do
+// Discord"). Over players p LEFT JOIN users u ON u.id = p.user_id.
+const arenaName = `COALESCE(NULLIF(TRIM(p.nickname), ''), u.name, '')`
+
 func (e *Engine) ArenaRanking(ctx context.Context) ([]ArenaRank, error) {
 	season, err := league.CurrentSeasonID(ctx, e.db)
 	if err != nil {
@@ -211,10 +217,10 @@ func (e *Engine) ArenaRanking(ctx context.Context) ([]ArenaRank, error) {
 		return []ArenaRank{}, nil
 	}
 	money, err := e.db.QueryContext(ctx, `
-		SELECT l.player_id, p.nickname,
+		SELECT l.player_id, `+arenaName+`,
 			COALESCE(SUM(CASE WHEN l.kind = ? THEN l.amount END), 0),
 			COALESCE(SUM(CASE WHEN l.kind = ? THEN -l.amount END), 0)
-		FROM ledger l JOIN players p ON p.id = l.player_id
+		FROM ledger l JOIN players p ON p.id = l.player_id LEFT JOIN users u ON u.id = p.user_id
 		WHERE l.season_id = ? AND l.kind IN (?, ?)
 		GROUP BY l.player_id`, KindArenaPot, KindArenaEntry, season, KindArenaPot, KindArenaEntry)
 	if err != nil {
@@ -241,7 +247,7 @@ func (e *Engine) ArenaRanking(ctx context.Context) ([]ArenaRank, error) {
 		if named[id] {
 			continue
 		}
-		if err := e.db.QueryRowContext(ctx, `SELECT nickname FROM players WHERE id = ?`, id).Scan(&r.Nickname); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		if err := e.db.QueryRowContext(ctx, `SELECT `+arenaName+` FROM players p LEFT JOIN users u ON u.id = p.user_id WHERE p.id = ?`, id).Scan(&r.Nickname); err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return nil, err
 		}
 	}

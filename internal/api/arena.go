@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/coder/websocket"
@@ -40,7 +41,12 @@ func (s *server) arenaSocket(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, "load tavern player", err)
 		return
 	} else if player != nil {
-		seat = arena.Seat{ID: player.ID, Nickname: player.Nickname}
+		// No nickname: the Discord name, as on the ranking (bets.arenaName).
+		name := player.Nickname
+		if strings.TrimSpace(name) == "" {
+			name = u.Name
+		}
+		seat = arena.Seat{ID: player.ID, Nickname: name}
 	}
 	var patterns []string
 	if host := publicHost(s.publicURL); host != "" {
