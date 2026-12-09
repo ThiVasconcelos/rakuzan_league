@@ -36,6 +36,20 @@ const COLORS: Record<string, string> = {
   Kaisa: '#8752b5',
 }
 export const champColor = (champion: string) => COLORS[champion] ?? '#e8e2dc'
+
+// Player colours (the user, 2026-12-09: "deixa a cor do boneco
+// irrelevante ao herói, aí cada um sabe qual a sua cor no game"): a
+// puppet, its ring and its boomerang wear their seat's colour, the first
+// seat the first colour and so on — ten, for the temple's ten. Two who
+// pick the same hero never look alike. The lobby's hero picker keeps the
+// heroes' own colours (champColor).
+const PLAYER_COLORS = ['#4f8ff0', '#e8524f', '#5ec46a', '#f2c14e', '#c07ae8', '#f08a3c', '#4fc3c8', '#f06fb0', '#e8e2dc', '#a0d65a']
+
+// seatColors: each player's colour in a match, by seat order — the same
+// for every client.
+export function seatColors(players: { id: number }[]): Map<number, string> {
+  return new Map(players.map((p, i) => [p.id, PLAYER_COLORS[i % PLAYER_COLORS.length]]))
+}
 const FALLEN = new THREE.Color('#6b6b6b')
 
 const TICK = 1 / 30
@@ -499,7 +513,8 @@ export class ArenaScene {
       }
     }
 
-    for (const seat of start.players) this.puppets.set(seat.id, this.makePuppet(seat))
+    const colors = seatColors(start.players)
+    for (const seat of start.players) this.puppets.set(seat.id, this.makePuppet(seat, colors.get(seat.id)!))
   }
 
   // fit backs the camera off just enough for the whole arena to fill the
@@ -536,8 +551,8 @@ export class ArenaScene {
   // bonequinho genérico da cor com o ícone do champ") — a body and two
   // feet — with the champion's icon as its head, a ring in their colour on
   // the floor (the hitbox), a shadow, and the slash arc.
-  private makePuppet(seat: Seat): Puppet {
-    const color = new THREE.Color(champColor(seat.champion))
+  private makePuppet(seat: Seat, hex: string): Puppet {
+    const color = new THREE.Color(hex)
     const group = new THREE.Group()
     const cloth = new THREE.MeshLambertMaterial({ color })
     const body = place(box(0.5, 0.55, 0.3, cloth), 0, 0.5, 0)

@@ -350,7 +350,11 @@ gira"); none under reduced motion.
   out over 2.6 s (the user, 2026-12-08); under reduced motion it shows
   and goes without the fade. **Water looks like water** (the same day): a
   drifting pixel texture of waves, crests and foam in each map's blue.
-- **The puppet** is a little figure in the champion's colour — a body
+- **The puppet** is a little figure in its player's colour — the seat's,
+  not the hero's (the user, 2026-12-09: "deixa a cor do boneco
+  irrelevante ao herói, aí cada um sabe qual a sua cor"; `seatColors`,
+  ten colours in seat order; the ring, the boomerang and the scoreboard
+  row wear it too, so two who pick the same hero never look alike) — a body
   and two feet — with the champion's icon as its head; the ring on the
   floor is the hitbox (the user, 2026-12-07: "não precisa ser o modelo
   dos champs"). **It walks** (the user, 2026-12-08): the feet swing along

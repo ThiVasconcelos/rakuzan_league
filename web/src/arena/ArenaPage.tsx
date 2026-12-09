@@ -13,7 +13,7 @@ import { ANY_QUEUE, type DummyOpts, type FoundMsg } from './socket'
 import { PATCHES } from './patches'
 import { SpecialPreview } from './preview'
 import { TouchControls } from './touch'
-import { ArenaScene, champColor } from './scene'
+import { ArenaScene, champColor, seatColors } from './scene'
 import {
   type ArenaEvent,
   connect,
@@ -616,7 +616,7 @@ function Found({ found, onAccept, onDecline }: { found: ReadyCheck; onAccept: ()
         <p className="arena__aside">{t('found.lead', { n: n(found.msg.size) })}</p>
         <ul className="arena__found-players">
           {found.msg.players.map((p) => (
-            <li key={p.id} style={{ '--champ': champColor(p.champion) } as React.CSSProperties}>
+            <li key={p.id} style={{ '--champ': seatColors(found.msg.players).get(p.id) } as React.CSSProperties}>
               <img src={championIcon(p.champion)} alt="" />
               {p.nickname}
             </li>
@@ -1099,6 +1099,16 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
       if (e.pointerType === 'touch') return // the sticks (touch.tsx) handle their own fingers
       if (e.button === 0 || e.button === 1) recalling.current = false
     }
+    // The right button slashes on mousedown, on the window: with another
+    // button already held a pointerdown never fires for it (the user,
+    // 2026-12-09: "o clique do botão direito às vezes buga"), and no
+    // context menu opens mid-match wherever the pointer is.
+    const rightDown = (e: MouseEvent) => {
+      if (e.button === 2) pressed.current.slash = true
+    }
+    const noMenu = (e: MouseEvent) => e.preventDefault()
+    window.addEventListener('mousedown', rightDown)
+    window.addEventListener('contextmenu', noMenu)
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('pointerup', release)
@@ -1125,6 +1135,8 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
       pressed.current = { throw: false, dash: false, slash: false, special: false }
     }, 1000 / INPUT_HZ)
     return () => {
+      window.removeEventListener('mousedown', rightDown)
+      window.removeEventListener('contextmenu', noMenu)
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
       window.removeEventListener('pointerup', release)
@@ -1161,7 +1173,6 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
           else recalling.current = true
         }
         if (e.button === 1) recalling.current = true
-        if (e.button === 2) pressed.current.slash = true
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -1184,10 +1195,10 @@ function Match({ start, state, motion, playing, touch, fast, mine, feed, sceneRe
           )}
         </div>
         <ul className="arena__scores">
-          {start.players.map((p) => {
+          {start.players.map((p, _, all) => {
             const ps = state?.players.find((q) => q.id === p.id)
             return (
-              <li key={p.id} className="arena__score" data-dead={ps && !ps.alive ? '' : undefined} style={{ '--champ': champColor(p.champion) } as React.CSSProperties}>
+              <li key={p.id} className="arena__score" data-dead={ps && !ps.alive ? '' : undefined} style={{ '--champ': seatColors(all).get(p.id) } as React.CSSProperties}>
                 <img src={championIcon(p.champion)} alt="" />
                 <span>
                   {p.id < 0 ? t('match.dummy') : p.nickname}
