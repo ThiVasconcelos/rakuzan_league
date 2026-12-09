@@ -583,7 +583,7 @@ test('lets a president confirm, propose and sign', async ({ page, request }) => 
       const body = request.postDataJSON()
       panel.trades = [{
         id: 8, from: ids.teams.GEN, to: ids.teams.JDG, offered: { id: 22, nickname: 'Pitbull', riotId: 'pitbull#cat' },
-        wanted: { id: body.forPlayerId, nickname: 'Gala', riotId: 'gala#zone' }, status: 'pending', createdAt: AT, answeredAt: null, decidedAt: null,
+        wanted: { id: body.forPlayerId, nickname: 'Gala', riotId: 'gala#zone' }, status: 'pending', krakens: body.krakens, createdAt: AT, answeredAt: null, decidedAt: null,
       }]
       return answer(route, { status: 201, json: panel.trades[0] })
     }
@@ -629,10 +629,12 @@ test('lets a president confirm, propose and sign', async ({ page, request }) => 
   await offer.getByLabel('Seu jogador').selectOption({ label: 'Pitbull' })
   await offer.getByLabel('Time', { exact: true }).selectOption({ label: 'Já Deu Gala' })
   await offer.getByLabel('Jogador deles').selectOption({ label: 'Gala' })
+  await offer.getByLabel('Krakens (opcional)').fill('50') // on top, from the president's wallet (2026-12-09)
   await offer.getByRole('button', { name: 'Enviar oferta' }).click()
   await expect(page.getByText('Oferta enviada: Pitbull por Gala')).toBeVisible()
   const trade = page.locator('.request').filter({ hasText: 'Você ofereceu Pitbull pelo Gala (Já Deu Gala)' })
   await expect(trade).toContainText('Aguardando o outro presidente')
+  await expect(trade).toContainText('+ 50 Krakens')
   await expect(trade.getByRole('button', { name: 'Cancelar oferta' })).toBeVisible()
 
   expect(sent).toEqual([
@@ -640,7 +642,7 @@ test('lets a president confirm, propose and sign', async ({ page, request }) => 
     { call: 'POST /api/president/players', body: { nickname: 'Novato', riotId: 'Novato#BR1', position: '' } },
     { call: 'POST /api/president/signings', body: { playerId: 9001 } },
     { call: 'POST /api/president/releases', body: { playerId: 22 } },
-    { call: 'POST /api/president/trades', body: { playerId: 22, toTeamId: ids.teams.JDG.id, forPlayerId: gala.id } },
+    { call: 'POST /api/president/trades', body: { playerId: 22, toTeamId: ids.teams.JDG.id, forPlayerId: gala.id, krakens: 50 } },
   ])
   expect(await overflow(page)).toBe(0)
 })

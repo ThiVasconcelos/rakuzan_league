@@ -276,15 +276,16 @@ func (s *server) presidentOfferTrade(w http.ResponseWriter, r *http.Request, tea
 		PlayerID    int64 `json:"playerId"`
 		ToTeamID    int64 `json:"toTeamId"`
 		ForPlayerID int64 `json:"forPlayerId"`
+		Krakens     int64 `json:"krakens"` // from the president's wallet, on top; optional
 	}
 	if !readJSON(w, r, &body) {
 		return
 	}
 	u, _ := auth.UserFrom(r.Context())
-	trade, err := s.accounts.OfferTrade(r.Context(), u.ID, teamID, body.PlayerID, body.ToTeamID, body.ForPlayerID)
+	trade, err := s.accounts.OfferTrade(r.Context(), u.ID, teamID, body.PlayerID, body.ToTeamID, body.ForPlayerID, body.Krakens)
 	if err == nil {
 		s.audit(r, "trade.offer", fmt.Sprintf("trade:%d", trade.ID),
-			map[string]any{"from": teamID, "to": body.ToTeamID, "offered": body.PlayerID, "wanted": body.ForPlayerID})
+			map[string]any{"from": teamID, "to": body.ToTeamID, "offered": body.PlayerID, "wanted": body.ForPlayerID, "krakens": body.Krakens})
 	}
 	s.writePanel(w, http.StatusCreated, trade, err)
 }

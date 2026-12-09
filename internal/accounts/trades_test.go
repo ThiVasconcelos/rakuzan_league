@@ -78,18 +78,18 @@ func TestTrades(t *testing.T) {
 	f.exec(`UPDATE roster_entries SET position = NULL WHERE team_id = ? AND player_id <> ? AND position = 'top'`, teamGEN, koba)
 	f.exec(`UPDATE roster_entries SET position = 'mid' WHERE team_id = ? AND player_id = ?`, teamJDG, f.player("Gala"))
 
-	if _, err := f.s.OfferTrade(t.Context(), nelly, teamGEN, koba, teamGEN, sato); !errors.Is(err, ErrSameTeam) {
+	if _, err := f.s.OfferTrade(t.Context(), nelly, teamGEN, koba, teamGEN, sato, 0); !errors.Is(err, ErrSameTeam) {
 		t.Errorf("same team: %v", err)
 	}
-	if _, err := f.s.OfferTrade(t.Context(), nelly, teamGEN, sato, teamJDG, koba); !errors.Is(err, ErrNotOnRoster) {
+	if _, err := f.s.OfferTrade(t.Context(), nelly, teamGEN, sato, teamJDG, koba, 0); !errors.Is(err, ErrNotOnRoster) {
 		t.Errorf("offering another team's player: %v", err)
 	}
-	d, err := f.s.OfferTrade(t.Context(), nelly, teamGEN, koba, teamJDG, sato)
+	d, err := f.s.OfferTrade(t.Context(), nelly, teamGEN, koba, teamJDG, sato, 0)
 	if err != nil || d.Status != StatusPending || d.From.ID != teamGEN || d.To.ID != teamJDG ||
 		d.Offered.Nickname != "Koba" || d.Wanted.Nickname != "Sato" || d.User != nil {
 		t.Fatalf("trade = %+v, %v", d, err)
 	}
-	if _, err := f.s.OfferTrade(t.Context(), nelly, teamGEN, koba, teamJDG, f.player("Gala")); !errors.Is(err, ErrTradePending) {
+	if _, err := f.s.OfferTrade(t.Context(), nelly, teamGEN, koba, teamJDG, f.player("Gala"), 0); !errors.Is(err, ErrTradePending) {
 		t.Errorf("Koba in two trades: %v", err)
 	}
 	if _, err := f.s.RequestRelease(t.Context(), nelly, teamGEN, koba); !errors.Is(err, ErrTradePending) {
@@ -138,7 +138,7 @@ func TestTrades(t *testing.T) {
 
 	// Declined, cancelled and rejected trades.
 	hugo, gala := f.player("Hugo"), f.player("Gala")
-	d, err = f.s.OfferTrade(t.Context(), nelly, teamGEN, hugo, teamJDG, gala)
+	d, err = f.s.OfferTrade(t.Context(), nelly, teamGEN, hugo, teamJDG, gala, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestTrades(t *testing.T) {
 	if got := f.value(`SELECT status FROM trades WHERE id = ?`, d.ID); got != "declined" {
 		t.Errorf("declined trade = %v", got)
 	}
-	d, err = f.s.OfferTrade(t.Context(), nelly, teamGEN, hugo, teamJDG, gala)
+	d, err = f.s.OfferTrade(t.Context(), nelly, teamGEN, hugo, teamJDG, gala, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestTrades(t *testing.T) {
 	if err := f.s.CancelTrade(t.Context(), nelly, teamGEN, d.ID); err != nil {
 		t.Fatal(err)
 	}
-	d, err = f.s.OfferTrade(t.Context(), nelly, teamGEN, hugo, teamJDG, gala)
+	d, err = f.s.OfferTrade(t.Context(), nelly, teamGEN, hugo, teamJDG, gala, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,5 +176,64 @@ func TestTrades(t *testing.T) {
 	}
 	if got := f.value(`SELECT team_id FROM roster_entries WHERE player_id = ?`, hugo); got != int64(teamGEN) {
 		t.Errorf("Hugo after a rejected trade: team %v", got)
+	}
+}
+
+// TestTradeKrakens: the offering president's Krakens are held as the offer
+// goes out, back on a no, a cancel or a rejection, paid to the other
+// president when an admin approves; never more than the wallet holds.
+func TestTradeKrakens(t *testing.T) {
+	f := newFixture(t, false)
+	season := f.value(`SELECT id FROM seasons`)
+	pick := func(team int64, not ...any) int64 {
+		args := append([]any{team}, not...)
+		return f.value(`SELECT player_id FROM roster_entries WHERE team_id = ? AND status = 'approved' AND player_id NOT IN (?, ?) ORDER BY player_id LIMIT 1`, args...).(int64)
+	}
+	koba, sato := f.player("Koba"), f.player("Sato")
+	f.exec(`UPDATE roster_entries SET is_president = 0 WHERE team_id IN (?, ?)`, teamGEN, teamJDG)
+	genPres, jdgPres := pick(teamGEN, koba, f.player("Hugo")), pick(teamJDG, sato, f.player("Gala"))
+	f.exec(`UPDATE roster_entries SET is_president = 1 WHERE team_id = ? AND player_id = ?`, teamGEN, genPres)
+	f.exec(`UPDATE roster_entries SET is_president = 1 WHERE team_id = ? AND player_id = ?`, teamJDG, jdgPres)
+	f.exec(`INSERT INTO ledger (player_id, season_id, kind, amount, created_at) VALUES (?, ?, 'grant', 300, ?)`, genPres, season, instant(start))
+	wallet := func(p int64) int64 {
+		return f.value(`SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE player_id = ?`, p).(int64)
+	}
+	if _, err := f.s.OfferTrade(t.Context(), nelly, teamGEN, koba, teamJDG, sato, 500); !errors.Is(err, ErrNotEnoughKrakens) {
+		t.Errorf("more than the wallet: %v", err)
+	}
+	if _, err := f.s.OfferTrade(t.Context(), nelly, teamGEN, koba, teamJDG, sato, -1); !errors.Is(err, ErrInvalidKrakens) {
+		t.Errorf("negative Krakens: %v", err)
+	}
+	// Held, then back on a no.
+	d, err := f.s.OfferTrade(t.Context(), nelly, teamGEN, koba, teamJDG, sato, 100)
+	if err != nil || d.Krakens != 100 || wallet(genPres) != 200 {
+		t.Fatalf("offer with 100: %+v, %v; wallet %d, want 200", d, err, wallet(genPres))
+	}
+	if err := f.s.AnswerTrade(t.Context(), other, teamJDG, d.ID, false); err != nil || wallet(genPres) != 300 {
+		t.Fatalf("declined: %v; wallet %d, want 300", err, wallet(genPres))
+	}
+	// Held, then back on a cancel.
+	d, _ = f.s.OfferTrade(t.Context(), nelly, teamGEN, koba, teamJDG, sato, 50)
+	if err := f.s.CancelTrade(t.Context(), nelly, teamGEN, d.ID); err != nil || wallet(genPres) != 300 {
+		t.Fatalf("cancelled: %v; wallet %d, want 300", err, wallet(genPres))
+	}
+	// Held, accepted, rejected by the admin: back.
+	d, _ = f.s.OfferTrade(t.Context(), nelly, teamGEN, koba, teamJDG, sato, 70)
+	_ = f.s.AnswerTrade(t.Context(), other, teamJDG, d.ID, true)
+	if err := f.s.RejectTrade(t.Context(), admin, d.ID); err != nil || wallet(genPres) != 300 {
+		t.Fatalf("rejected: %v; wallet %d, want 300", err, wallet(genPres))
+	}
+	// Held, accepted, approved: paid to JDG's president.
+	before := wallet(jdgPres)
+	d, _ = f.s.OfferTrade(t.Context(), nelly, teamGEN, koba, teamJDG, sato, 120)
+	_ = f.s.AnswerTrade(t.Context(), other, teamJDG, d.ID, true)
+	if err := f.s.ApproveTrade(t.Context(), admin, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if wallet(genPres) != 180 || wallet(jdgPres)-before != 120 {
+		t.Errorf("approved: GEN's president %d (want 180), JDG's +%d (want +120)", wallet(genPres), wallet(jdgPres)-before)
+	}
+	if mine, _ := f.s.TeamTrades(t.Context(), teamGEN); len(mine) == 0 || mine[0].Krakens != 120 {
+		t.Errorf("GEN's latest trade = %+v, want 120 Krakens", mine)
 	}
 }

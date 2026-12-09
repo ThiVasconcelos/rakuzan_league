@@ -346,11 +346,14 @@
       "teamFirst": "Escolha o time antes",
       "hint": "O presidente não entra na troca. Cada jogador participa de uma troca por vez.",
       "send": "Enviar oferta",
-      "sent": "Oferta enviada: {{offered}} por {{wanted}}"
+      "sent": "Oferta enviada: {{offered}} por {{wanted}}",
+      "krakens": "Krakens (opcional)",
+      "krakensHint": "Saem da sua carteira e ficam reservados até a decisão: vão para o outro presidente se o admin aprovar; voltam para você se a troca for recusada, cancelada ou rejeitada."
     },
     "row": {
       "incoming": "{{team}} oferece {{offered}} pelo seu {{wanted}}",
-      "outgoing": "Você ofereceu {{offered}} pelo {{wanted}} ({{team}})"
+      "outgoing": "Você ofereceu {{offered}} pelo {{wanted}} ({{team}})",
+      "krakens": "+ {{n}} Krakens"
     },
     "status": {
       "pending": "Aguardando o outro presidente",
@@ -697,7 +700,10 @@
     "refresh_cooldown": "Esse jogador foi atualizado há pouco. Espere alguns minutos: o resto chega na coleta automática.",
     "invalid_grade": "A nota provisória vai de 0 a 99.",
     "invalid_amount": "O ajuste precisa ser diferente de zero.",
-    "guest_not_found": "Esse convidado não existe."
+    "guest_not_found": "Esse convidado não existe.",
+    "not_enough_krakens": "Você não tem Krakens suficientes para essa oferta.",
+    "invalid_krakens": "Informe uma quantidade inteira de Krakens, de 0 a 100.000.",
+    "no_president": "O time não tem presidente."
   },
   "admins": {
     "title": "Admins",

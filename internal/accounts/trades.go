@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
 )
@@ -18,12 +19,15 @@ import (
 // accepted trade waits for the admin.
 
 var (
-	ErrReleaseNotFound = errors.New("accounts: release request not found")
-	ErrTradeNotFound   = errors.New("accounts: trade not found")
-	ErrReleasePending  = errors.New("accounts: a release of the player is already pending")
-	ErrTradePending    = errors.New("accounts: the player is already in a pending trade")
-	ErrPresidentEntry  = errors.New("accounts: the president's own entry cannot be released or traded")
-	ErrSameTeam        = errors.New("accounts: a trade needs two teams")
+	ErrReleaseNotFound  = errors.New("accounts: release request not found")
+	ErrTradeNotFound    = errors.New("accounts: trade not found")
+	ErrReleasePending   = errors.New("accounts: a release of the player is already pending")
+	ErrTradePending     = errors.New("accounts: the player is already in a pending trade")
+	ErrPresidentEntry   = errors.New("accounts: the president's own entry cannot be released or traded")
+	ErrSameTeam         = errors.New("accounts: a trade needs two teams")
+	ErrInvalidKrakens   = errors.New("accounts: a trade's Krakens are 0 to MaxTradeKrakens")
+	ErrNotEnoughKrakens = errors.New("accounts: the president's wallet cannot cover the Krakens")
+	ErrNoPresident      = errors.New("accounts: the team has no president")
 )
 
 // Release is a president's request to drop a player from their roster.
@@ -45,7 +49,8 @@ type Trade struct {
 	To         TeamRef   `json:"to"`
 	Offered    PlayerRef `json:"offered"`
 	Wanted     PlayerRef `json:"wanted"`
-	Status     Status    `json:"status"` // pending (the other president), accepted (the admin), declined, cancelled, approved, rejected
+	Status     Status    `json:"status"`  // pending (the other president), accepted (the admin), declined, cancelled, approved, rejected
+	Krakens    int64     `json:"krakens"` // the offering president's Krakens on top of the player; 0: none
 	CreatedAt  string    `json:"createdAt"`
 	AnsweredAt *string   `json:"answeredAt"`
 	DecidedAt  *string   `json:"decidedAt"`
@@ -241,10 +246,15 @@ func (s *Service) releases(ctx context.Context, where string, args ...any) ([]Re
 
 // OfferTrade records the president's offer: their player (offered) for a
 // player of another team of the season (wanted), pending that team's
-// president.
-func (s *Service) OfferTrade(ctx context.Context, presidentID, teamID, offeredID, toTeamID, wantedID int64) (Trade, error) {
+// president — with krakens from the president's own wallet on top, held
+// now (the user, 2026-12-09), paid when an admin approves, given back
+// otherwise (settleKrakens).
+func (s *Service) OfferTrade(ctx context.Context, presidentID, teamID, offeredID, toTeamID, wantedID, krakens int64) (Trade, error) {
 	if teamID == toTeamID {
 		return Trade{}, ErrSameTeam
+	}
+	if krakens < 0 || krakens > MaxTradeKrakens {
+		return Trade{}, ErrInvalidKrakens
 	}
 	season, err := league.SeasonTeam(ctx, s.db, teamID)
 	if err != nil {
@@ -267,11 +277,32 @@ func (s *Service) OfferTrade(ctx context.Context, presidentID, teamID, offeredID
 	if err := tradeable(ctx, tx, season, toTeamID, wantedID); err != nil {
 		return Trade{}, err
 	}
+	// The Krakens come from the offering president's wallet, held now so the
+	// trade can never bounce later.
+	var payer sql.NullInt64
+	if krakens > 0 {
+		id, err := presidentPlayer(ctx, tx, teamID)
+		if err != nil {
+			return Trade{}, err
+		}
+		var balance int64
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE player_id = ? AND season_id = ?`,
+			id, season).Scan(&balance); err != nil {
+			return Trade{}, err
+		}
+		if balance < krakens {
+			return Trade{}, ErrNotEnoughKrakens
+		}
+		if err := tradeLedger(ctx, tx, id, season, -krakens, s.now()); err != nil {
+			return Trade{}, err
+		}
+		payer = sql.NullInt64{Int64: id, Valid: true}
+	}
 	var id int64
 	if err := tx.QueryRowContext(ctx, `
-		INSERT INTO trades (season_id, from_team_id, to_team_id, offered_player_id, wanted_player_id, user_id, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		season, teamID, toTeamID, offeredID, wantedID, presidentID, instant(s.now())).Scan(&id); err != nil {
+		INSERT INTO trades (season_id, from_team_id, to_team_id, offered_player_id, wanted_player_id, user_id, created_at, krakens, payer_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		season, teamID, toTeamID, offeredID, wantedID, presidentID, instant(s.now()), krakens, payer).Scan(&id); err != nil {
 		return Trade{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -305,13 +336,26 @@ func (s *Service) AnswerTrade(ctx context.Context, presidentID, teamID, id int64
 	if accept {
 		answer = StatusAccepted
 	}
-	res, err := s.db.ExecContext(ctx, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `
 		UPDATE trades SET status = ?, answered_at = ?, answered_by = ? WHERE id = ? AND status = 'pending'`,
 		answer, instant(s.now()), presidentID, id)
 	if err != nil {
 		return err
 	}
-	return changed(res, ErrNotPending)
+	if err := changed(res, ErrNotPending); err != nil {
+		return err
+	}
+	if !accept {
+		if err := s.settleKrakens(ctx, tx, id, false); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // CancelTrade withdraws the offering team's trade while the admin has not
@@ -330,13 +374,24 @@ func (s *Service) CancelTrade(ctx context.Context, presidentID, teamID, id int64
 	case status != StatusPending && status != StatusAccepted:
 		return ErrNotPending
 	}
-	res, err := s.db.ExecContext(ctx, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `
 		UPDATE trades SET status = 'cancelled', decided_at = ?, decided_by = ? WHERE id = ? AND status IN ('pending', 'accepted')`,
 		instant(s.now()), presidentID, id)
 	if err != nil {
 		return err
 	}
-	return changed(res, ErrNotPending)
+	if err := changed(res, ErrNotPending); err != nil {
+		return err
+	}
+	if err := s.settleKrakens(ctx, tx, id, false); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // ApproveTrade swaps the two players, decided by an admin, once the other
@@ -410,22 +465,38 @@ func (s *Service) ApproveTrade(ctx context.Context, adminID, id int64) error {
 			return err
 		}
 	}
+	if err := s.settleKrakens(ctx, tx, id, true); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
-// RejectTrade turns an accepted trade down, decided by an admin.
+// RejectTrade turns an accepted trade down, decided by an admin; its
+// Krakens go back to the offering president.
 func (s *Service) RejectTrade(ctx context.Context, adminID, id int64) error {
-	res, err := s.db.ExecContext(ctx, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `
 		UPDATE trades SET status = 'rejected', decided_at = ?, decided_by = ? WHERE id = ? AND status = 'accepted'`,
 		instant(s.now()), adminID, id)
 	if err != nil {
 		return err
 	}
-	if n, err := res.RowsAffected(); err != nil || n > 0 {
+	n, err := res.RowsAffected()
+	if err != nil {
 		return err
 	}
-	var exists bool
-	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM trades WHERE id = ?)`, id).Scan(&exists); err != nil {
+	if n > 0 {
+		if err := s.settleKrakens(ctx, tx, id, false); err != nil {
+			return err
+		}
+		return tx.Commit()
+	}
+	var exists bool // in the transaction: the pool's one connection is its
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM trades WHERE id = ?)`, id).Scan(&exists); err != nil {
 		return err
 	}
 	if !exists {
@@ -462,7 +533,7 @@ func (s *Service) trades(ctx context.Context, where string, args ...any) ([]Trad
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT d.id, d.status, d.created_at, d.answered_at, d.decided_at,
+		SELECT d.id, d.status, d.created_at, d.answered_at, d.decided_at, d.krakens,
 		       f.id, f.tag, f.name, f.color, t.id, t.tag, t.name, t.color,
 		       o.id, o.nickname, o.riot_game_name || '#' || o.riot_tag_line,
 		       w.id, w.nickname, w.riot_game_name || '#' || w.riot_tag_line,
@@ -486,7 +557,7 @@ func (s *Service) trades(ctx context.Context, where string, args ...any) ([]Trad
 			offeredRiotID, wantedRiotID sql.NullString
 			user                        UserRef
 		)
-		if err := rows.Scan(&d.ID, &d.Status, &d.CreatedAt, &answered, &decided,
+		if err := rows.Scan(&d.ID, &d.Status, &d.CreatedAt, &answered, &decided, &d.Krakens,
 			&d.From.ID, &d.From.Tag, &d.From.Name, &d.From.Color, &d.To.ID, &d.To.Tag, &d.To.Name, &d.To.Color,
 			&d.Offered.ID, &d.Offered.Nickname, &offeredRiotID,
 			&d.Wanted.ID, &d.Wanted.Nickname, &wantedRiotID,
@@ -499,4 +570,53 @@ func (s *Service) trades(ctx context.Context, where string, args ...any) ([]Trad
 		out = append(out, d)
 	}
 	return out, rows.Err()
+}
+
+// MaxTradeKrakens caps the Krakens one trade may carry.
+const MaxTradeKrakens = 100000
+
+// presidentPlayer is the team's president's player.
+func presidentPlayer(ctx context.Context, q querier, teamID int64) (int64, error) {
+	var id int64
+	err := q.QueryRowContext(ctx, `
+		SELECT player_id FROM roster_entries WHERE team_id = ? AND is_president = 1 AND status = 'approved'`, teamID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrNoPresident
+	}
+	return id, err
+}
+
+// tradeLedger writes one `trade` row of the tavern's ledger
+// (bets.KindTrade): a hold (negative) or a payment or return (positive).
+func tradeLedger(ctx context.Context, tx *sql.Tx, player, season, amount int64, now time.Time) error {
+	_, err := tx.ExecContext(ctx, `
+		INSERT INTO ledger (player_id, season_id, kind, amount, created_at) VALUES (?, ?, 'trade', ?, ?)`,
+		player, season, amount, instant(now))
+	return err
+}
+
+// settleKrakens ends a trade's held Krakens: paid to the receiving team's
+// president when it is done, back to the payer otherwise (or when that
+// team has no president to pay). Nothing for a trade without Krakens.
+func (s *Service) settleKrakens(ctx context.Context, tx *sql.Tx, tradeID int64, done bool) error {
+	var (
+		season, to, krakens int64
+		payer               sql.NullInt64
+	)
+	if err := tx.QueryRowContext(ctx, `SELECT season_id, to_team_id, krakens, payer_id FROM trades WHERE id = ?`, tradeID).
+		Scan(&season, &to, &krakens, &payer); err != nil {
+		return err
+	}
+	if krakens == 0 || !payer.Valid {
+		return nil
+	}
+	receiver := payer.Int64
+	if done {
+		if id, err := presidentPlayer(ctx, tx, to); err == nil {
+			receiver = id
+		} else if !errors.Is(err, ErrNoPresident) {
+			return err
+		}
+	}
+	return tradeLedger(ctx, tx, receiver, season, krakens, s.now())
 }

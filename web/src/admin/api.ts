@@ -78,6 +78,7 @@ export interface Trade {
   offered: PlayerRef
   wanted: PlayerRef
   status: Status // pending the other president, accepted (the admin decides), declined, cancelled, approved, rejected
+  krakens: number // the offering president's Krakens on top of the player; 0: none
   createdAt: string
   answeredAt: string | null
   decidedAt: string | null
@@ -486,8 +487,8 @@ export const president = {
   cancelSigning: (id: number) => call<void>('DELETE', `/api/president/signings/${id}`),
   release: (playerId: number) => call<Release>('POST', '/api/president/releases', { playerId }),
   cancelRelease: (id: number) => call<void>('DELETE', `/api/president/releases/${id}`),
-  offerTrade: (playerId: number, toTeamId: number, forPlayerId: number) =>
-    call<Trade>('POST', '/api/president/trades', { playerId, toTeamId, forPlayerId }),
+  offerTrade: (playerId: number, toTeamId: number, forPlayerId: number, krakens: number) =>
+    call<Trade>('POST', '/api/president/trades', { playerId, toTeamId, forPlayerId, krakens }),
   answerTrade: (id: number, accept: boolean) => call<void>('POST', `/api/president/trades/${id}/${accept ? 'accept' : 'decline'}`),
   cancelTrade: (id: number) => call<void>('DELETE', `/api/president/trades/${id}`),
   // The free agent board: the players list's free agents, with their card front.

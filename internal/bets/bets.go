@@ -37,6 +37,7 @@ const (
 	KindTicket        Kind = "ticket"         // lucky tickets bought (the cost)
 	KindArenaEntry    Kind = "arena_entry"    // Gnar Fu: a Kleptomancy stake (docs/arena.md)
 	KindArenaPot      Kind = "arena_pot"      // Gnar Fu: the winner's prize, or a stake back on a draw
+	KindTrade         Kind = "trade"          // Krakens in a president's trade: held, paid or given back (accounts.OfferTrade)
 )
 
 var (

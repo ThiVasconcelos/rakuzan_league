@@ -346,11 +346,14 @@
       "teamFirst": "Choose the team first",
       "hint": "The president is never traded. Each player is in one trade at a time.",
       "send": "Send offer",
-      "sent": "Offer sent: {{offered}} for {{wanted}}"
+      "sent": "Offer sent: {{offered}} for {{wanted}}",
+      "krakens": "Krakens (optional)",
+      "krakensHint": "They leave your wallet and are held until the decision: they go to the other president if an admin approves; back to you if the trade is declined, cancelled or rejected."
     },
     "row": {
       "incoming": "{{team}} offers {{offered}} for your {{wanted}}",
-      "outgoing": "You offered {{offered}} for {{wanted}} ({{team}})"
+      "outgoing": "You offered {{offered}} for {{wanted}} ({{team}})",
+      "krakens": "+ {{n}} Krakens"
     },
     "status": {
       "pending": "Waiting for the other president",
@@ -697,7 +700,10 @@
     "refresh_cooldown": "This player was refreshed a moment ago. Wait a few minutes: the rest comes with the automatic collection.",
     "invalid_grade": "A provisional grade runs from 0 to 99.",
     "invalid_amount": "The adjustment must not be zero.",
-    "guest_not_found": "That guest does not exist."
+    "guest_not_found": "That guest does not exist.",
+    "not_enough_krakens": "You do not have enough Krakens for this offer.",
+    "invalid_krakens": "Enter a whole number of Krakens, from 0 to 100,000.",
+    "no_president": "The team has no president."
   },
   "admins": {
     "title": "Admins",

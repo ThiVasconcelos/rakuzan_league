@@ -541,14 +541,22 @@ The admin panel (`/admin`) and the president panel (`/painel`). Code:
 - **Trades (the user, 2026-12-06):** a president offers one of their
   players for a player of another team (`POST /api/president/trades
   {playerId, toTeamId, forPlayerId}`; neither a president, each player
-  in one trade at a time and in no pending release). The other
+  in one trade at a time and in no pending release), **with Krakens on
+  top if they like** (`krakens`, 0–100,000, from the offering president's
+  own wallet; the user, 2026-12-09: "incluir na troca oferta de Krakens,
+  de quem envia a proposta"): held as the offer goes out (409
+  `not_enough_krakens` past the wallet; a `trade` ledger row), paid to the
+  other team's president when an admin approves, given back on a no, a
+  cancel or a rejection — each in the same transaction as the trade's
+  change (migration 0030). The other
   president accepts or declines (`POST /api/president/trades/{id}/accept
   |decline`); the offering one may cancel while the admin has not
   decided. An accepted trade waits for the admin
   (`/api/admin/trades/{id}/approve|reject`): approval swaps the two
   players, each keeping their position where free on the new team, else
   with none; pending Riot ID requests for them are cancelled. Audited as
-  `trade.offer|accept|decline|cancel|approve|reject`. Errors: 404
+  `trade.offer|accept|decline|cancel|approve|reject`. Errors: 400
+  `invalid_krakens`, 409 `not_enough_krakens`/`no_president`, 404
   `release_not_found`/`trade_not_found`/`not_on_roster`/`team_not_found`,
   409 `release_pending`/`trade_pending`/`president_entry`/`not_pending`,
   400 `same_team`.

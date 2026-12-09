@@ -1,5 +1,6 @@
 import { type FormEvent, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { formatNumber } from '../format'
 import type { Team } from '../api'
 import { StatusChip } from '../join/RequestList'
 import { tagStyle } from '../join/teamColor'
@@ -66,11 +67,13 @@ function OfferForm({ panel, teams, myTeam, onSent }: { panel: PresidentPanel; te
   const [playerId, setPlayerId] = useState('')
   const [toTeamId, setToTeamId] = useState('')
   const [forPlayerId, setForPlayerId] = useState('')
+  const [krakens, setKrakens] = useState('') // on top of the player, from the president's wallet; empty: none
   const [action, run] = useAction()
   const mine = panel.team.players.filter((p) => p.status === 'approved' && !p.president)
   const otherTeams = [...teams.values()].filter((team) => team.id !== myTeam.id)
   const theirs = list.status === 'ready' ? list.value.players.filter((p) => p.team?.id === Number(toTeamId) && !p.president) : []
-  const ready = playerId !== '' && toTeamId !== '' && forPlayerId !== ''
+  const krakensValue = krakens === '' ? 0 : Number(krakens)
+  const ready = playerId !== '' && toTeamId !== '' && forPlayerId !== '' && Number.isInteger(krakensValue) && krakensValue >= 0
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -79,12 +82,13 @@ function OfferForm({ panel, teams, myTeam, onSent }: { panel: PresidentPanel; te
     const wanted = theirs.find((p) => p.id === Number(forPlayerId))
     const sent = await run(
       'offer',
-      () => president.offerTrade(Number(playerId), Number(toTeamId), Number(forPlayerId)),
+      () => president.offerTrade(Number(playerId), Number(toTeamId), Number(forPlayerId), krakensValue),
       t('trades.offer.sent', { offered: offered?.nickname, wanted: wanted?.nickname }),
     )
     if (sent) {
       setPlayerId('')
       setForPlayerId('')
+      setKrakens('')
       await onSent()
     }
   }
@@ -141,6 +145,26 @@ function OfferForm({ panel, teams, myTeam, onSent }: { panel: PresidentPanel; te
             ))}
           </select>
         </div>
+        <div className="field">
+          <label className="field__label" htmlFor={`${id}krakens`}>
+            {t('trades.offer.krakens')}
+          </label>
+          <input
+            id={`${id}krakens`}
+            className="input"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            step={1}
+            placeholder="0"
+            value={krakens}
+            onChange={(e) => setKrakens(e.target.value)}
+            aria-describedby={`${id}krakensHint`}
+          />
+          <p className="field__hint" id={`${id}krakensHint`}>
+            {t('trades.offer.krakensHint')}
+          </p>
+        </div>
       </div>
       <p className="field__hint" id={`${id}hint`}>
         {t('trades.offer.hint')}
@@ -158,7 +182,7 @@ function OfferForm({ panel, teams, myTeam, onSent }: { panel: PresidentPanel; te
 // One trade: the two players and teams, its status, and what this team
 // may do with it — answer an offer made to it, or withdraw its own.
 function TradeRow({ trade: d, myTeam, onChanged }: { trade: Trade; myTeam: Team; onChanged: () => Promise<void> }) {
-  const { t } = useTranslation('admin')
+  const { t, i18n } = useTranslation('admin')
   const [action, run] = useAction()
   const incoming = d.to.id === myTeam.id
   const other = incoming ? d.from : d.to
@@ -175,6 +199,7 @@ function TradeRow({ trade: d, myTeam, onChanged }: { trade: Trade; myTeam: Team;
           {incoming
             ? t('trades.row.incoming', { team: d.from.name, offered: d.offered.nickname, wanted: d.wanted.nickname })
             : t('trades.row.outgoing', { team: d.to.name, offered: d.offered.nickname, wanted: d.wanted.nickname })}
+          {d.krakens > 0 && <> {t('trades.row.krakens', { n: formatNumber(d.krakens, i18n.language) })}</>}
         </p>
         <p className="request__meta">{d.status === 'signed' ? '' : t(`trades.status.${d.status}`)}</p>
         <ActionStatus action={action} />

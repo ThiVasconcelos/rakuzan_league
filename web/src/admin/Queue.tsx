@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { formatNumber } from '../format'
 import { Link } from 'react-router'
 import type { Season, Team } from '../api'
 import { Icon } from '../components/Icon'
@@ -20,7 +21,7 @@ interface Props {
 // Everything waiting for an admin, one group per kind (design-manual →
 // Panels, Queue).
 export function Queue({ queue, season, teams, seriesLink, reload }: Props) {
-  const { t } = useTranslation('admin')
+  const { t, i18n } = useTranslation('admin')
   const [last, setLast] = useState<string | null>(null) // the latest decision, said once the item left
   const { t: tc } = useTranslation()
   const when = useWhen(season.timezone)
@@ -109,7 +110,9 @@ export function Queue({ queue, season, teams, seriesLink, reload }: Props) {
       items: queue.trades.map((d) => ({
         key: `trade-${d.id}`,
         team: d.from,
-        title: t('queue.trade', { from: d.from.name, offered: d.offered.nickname, to: d.to.name, wanted: d.wanted.nickname }),
+        title:
+          t('queue.trade', { from: d.from.name, offered: d.offered.nickname, to: d.to.name, wanted: d.wanted.nickname }) +
+          (d.krakens > 0 ? ` ${t('trades.row.krakens', { n: formatNumber(d.krakens, i18n.language) })}` : ''),
         meta: [d.user && t('queue.by', { name: d.user.name }), t('queue.tradeAccepted'), sent(d.createdAt)],
         decide: (verb) => admin.decide('trades', d.id, verb),
       })),
