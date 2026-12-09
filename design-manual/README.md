@@ -1479,7 +1479,10 @@ here, never inline on public pages.
   decides. A "Trocas" stage: offers made to the team first (accept
   primary, decline ghost), then "Nova oferta" — three selects in a
   `.panel-form`: your player, the team, their player (filled once a team
-  is chosen) — with a hint and "Enviar oferta", then the team's own
+  is chosen), lined up at the top — then a row of its own for the
+  optional Krakens (`.trade-offer__krakens`: the label, a 12rem number
+  field, its hint beside it from `md`; 2026-12-09) — with a hint and
+  "Enviar oferta", then the team's own
   offers with their status chip (pending, accepted, declined, cancelled,
   approved, rejected) and "Cancelar oferta" while open. The admin's
   queue gets "Saídas de elenco" and "Trocas" groups, the trade's title

@@ -1247,6 +1247,7 @@ dialog.ballot:not([open]) {
 
 .field {
   display: grid;
+  align-content: start; /* a taller neighbour never stretches the label, control and hint apart (2026-12-09) */
   gap: var(--space-2);
 }
 
@@ -2197,6 +2198,7 @@ dialog.ballot:not([open]) {
 }
 
 .mini-card__title .mini-card__name {
+  order: 1; /* after the radar on screen, first in the markup: the link's name starts with the player */
   flex: 1 1 auto;
   min-width: 0;
   overflow: visible;
@@ -7072,7 +7074,31 @@ a.member__name:hover {
 .trade-offer__fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  align-items: start;
   gap: var(--space-3);
+}
+
+/* The Krakens on top of the trade, a row of their own: the label, then a
+   narrow number field with its hint beside it from md (under it below). */
+.trade-offer__krakens {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+}
+
+.trade-offer__krakens > .field__label {
+  grid-column: 1 / -1;
+}
+
+.trade-offer__krakens > .field__hint {
+  margin: 0;
+}
+
+@media (min-width: 768px) {
+  .trade-offer__krakens {
+    grid-template-columns: 12rem minmax(0, 1fr);
+    align-items: center;
+  }
 }
 
 /* Fields line up at the top whatever hint they carry; the actions take
@@ -7135,6 +7161,7 @@ a.member__name:hover {
 
 .player-tools__block {
   display: grid;
+  align-content: start; /* the shorter block keeps its fields and buttons together, at the top */
   gap: var(--space-3);
 }
 

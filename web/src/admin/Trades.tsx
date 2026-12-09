@@ -145,26 +145,26 @@ function OfferForm({ panel, teams, myTeam, onSent }: { panel: PresidentPanel; te
             ))}
           </select>
         </div>
-        <div className="field">
-          <label className="field__label" htmlFor={`${id}krakens`}>
-            {t('trades.offer.krakens')}
-          </label>
-          <input
-            id={`${id}krakens`}
-            className="input"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            step={1}
-            placeholder="0"
-            value={krakens}
-            onChange={(e) => setKrakens(e.target.value)}
-            aria-describedby={`${id}krakensHint`}
-          />
-          <p className="field__hint" id={`${id}krakensHint`}>
-            {t('trades.offer.krakensHint')}
-          </p>
-        </div>
+      </div>
+      <div className="trade-offer__krakens">
+        <label className="field__label" htmlFor={`${id}krakens`}>
+          {t('trades.offer.krakens')}
+        </label>
+        <input
+          id={`${id}krakens`}
+          className="input"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          step={1}
+          placeholder="0"
+          value={krakens}
+          onChange={(e) => setKrakens(e.target.value)}
+          aria-describedby={`${id}krakensHint`}
+        />
+        <p className="field__hint" id={`${id}krakensHint`}>
+          {t('trades.offer.krakensHint')}
+        </p>
       </div>
       <p className="field__hint" id={`${id}hint`}>
         {t('trades.offer.hint')}
