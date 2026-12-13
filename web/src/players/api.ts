@@ -30,6 +30,23 @@ export const AXIS_KIND: Record<Axis, AxisKind> = {
   evasion: 'league',
 }
 
+// The axes only Riot's own games feed (skillshots, the laning phase): a
+// championship game from a typed scoreboard or a client file has none of
+// them (docs/riot_data.md, Axes and metrics). While no championship game
+// carries them — no tournament codes yet — they leave the radar wherever
+// the championship series shows, the ranked series beside it included
+// (the user, 2026-12-13: "esconder esses eixos enquanto não temos API de
+// torneio", "do gráfico da ranked que compara camp × ranked também").
+export const RIOT_ONLY_AXES: readonly Axis[] = ['earlyGame', 'precision', 'evasion']
+
+// radarAxes: the axes a radar shows with these championship series on it —
+// all of them, less a Riot-only axis none of the series has a value on.
+export function radarAxes(league: (AxisSeries | null | undefined)[]): Axis[] {
+  const present = league.filter((s): s is AxisSeries => !!s)
+  if (present.length === 0) return [...AXES]
+  return AXES.filter((a) => !RIOT_ONLY_AXES.includes(a) || present.some((s) => s.values[a]))
+}
+
 // The two radar series and the details panel's two views: ranked games, or
 // this season's championship games.
 export const VIEWS = ['ranked', 'league'] as const

@@ -6,6 +6,7 @@ import { formatNumber } from '../format'
 import { teamStyle } from '../season'
 import {
   AXES,
+  radarAxes,
   AXIS_KIND,
   type Axis,
   type AxisMetric,
@@ -163,7 +164,7 @@ const breakAfterSlash = (text: string) =>
 
 // The radar's axes for the shown series: each label names the axis, the
 // focused series' score and, on a standard axis, its headline real value.
-function useRadarAxes(series: RadarSeries[], focus: View, all: Record<View, AxisSeries | null>): RadarAxis[] {
+function useRadarAxes(series: RadarSeries[], focus: View, all: Record<View, AxisSeries | null>, shown: readonly Axis[]): RadarAxis[] {
   const { t, i18n } = useTranslation('players')
   const metricText = useMetricText()
   // The focused series' metrics on their number lines: floor, typical and
@@ -190,7 +191,7 @@ function useRadarAxes(series: RadarSeries[], focus: View, all: Record<View, Axis
       : t('radar.reading', { series: name, score: v.score })
   }
 
-  return AXES.map((axis, i) => {
+  return shown.map((axis, i) => {
     const name = t(`axis.${axis}`)
     const kind = AXIS_KIND[axis]
     const focused = series.find((s) => s.view === focus)?.values[i] ?? null
@@ -259,8 +260,10 @@ export function PlayerCard({ front, profile, onDetails, view, onView, role }: Pr
   const rankedShown = all.ranked !== null && AXES.some((a) => all.ranked?.values[a])
   const [picked, setPicked] = useState<View | undefined>()
   const asked = view ?? picked
+  // Championship first: the card opens on it whenever it has data (the
+  // user, 2026-12-13: "deixar essa aba primeiro no card quando tiver dados").
   const focus: View =
-    asked === 'league' && all.league ? 'league' : asked === 'ranked' && rankedShown ? 'ranked' : rankedShown || !all.league ? 'ranked' : 'league'
+    asked === 'league' && all.league ? 'league' : asked === 'ranked' && rankedShown ? 'ranked' : all.league || !rankedShown ? 'league' : 'ranked'
   const pick = onView ?? setPicked
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -285,12 +288,13 @@ export function PlayerCard({ front, profile, onDetails, view, onView, role }: Pr
   const positionName = positionKey(front)
   const linked = status !== 'no_riot_account'
 
+  const shown = radarAxes([all.league]) // Riot-only axes out while the championship has none (RIOT_ONLY_AXES)
   const series: RadarSeries[] = (['ranked', 'league'] as const).flatMap((view) => {
     const s = all[view]
     if (!s || (view === 'ranked' && !rankedShown)) return []
-    return [{ view, name: t(`view.${view}`), values: AXES.map((a) => s.values[a] ?? null) }] // an axis the payload lacks is a gap
+    return [{ view, name: t(`view.${view}`), values: shown.map((a) => s.values[a] ?? null) }] // an axis the payload lacks is a gap
   })
-  const axes = useRadarAxes(series, focus, all)
+  const axes = useRadarAxes(series, focus, all, shown)
   const focused = all[focus]
   const switchable = rankedShown && all.league !== null
   // A series with no position is the overall role's: every lane together.
@@ -369,7 +373,7 @@ export function PlayerCard({ front, profile, onDetails, view, onView, role }: Pr
               </div>
               {switchable ? (
                 <div className="segmented" role="group" aria-label={t('view.label')}>
-                  {(['ranked', 'league'] as const).map((v) => (
+                  {(['league', 'ranked'] as const).map((v) => (
                     <button key={v} type="button" className="segmented__option" aria-pressed={focus === v} onClick={() => pick(v)}>
                       {t(`view.${v}`)}
                     </button>

@@ -135,10 +135,12 @@ export default function PlayerPage() {
   const prev = index > 0 ? walk[index - 1] : undefined
   const next = index >= 0 ? walk[index + 1] : undefined
 
-  // The page's view (?visao=): ranked, or the championship for a player with
-  // no Riot account; the role block and the card's series switch set it.
+  // The page's view (?visao=): the championship when the player has its data
+  // (the user, 2026-12-13: "deixar essa aba primeiro no card quando tiver
+  // dados") or no Riot account, else ranked; the role block and the card's
+  // series switch set it.
   const viewParam = params.get(PAGE_VIEW_PARAM)
-  const defaultView: View = front?.status === 'no_riot_account' ? 'league' : 'ranked'
+  const defaultView: View = front?.status === 'no_riot_account' || profile?.card.axes.league ? 'league' : 'ranked'
   const view: View = VIEWS.find((v) => VIEW_PARAM[v] === viewParam) ?? defaultView
 
   // A new player starts at the top; the morph waits for the card.

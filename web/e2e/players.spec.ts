@@ -76,6 +76,8 @@ test('opens a player from the list and reads the radar on the card', async ({ pa
   await mini.click()
   await expect(page).toHaveURL(/\/jogadores\/\d+-pitbull\?de=gen$/)
   await expect(heading(page, 'Pitbull')).toBeVisible()
+  // The card opens on the championship (2026-12-13); this test reads the ranked series.
+  await page.getByRole('article', { name: 'Pitbull' }).getByRole('group', { name: 'Série' }).getByRole('button', { name: 'Ranqueadas' }).click()
 
   const card = page.getByRole('article', { name: 'Pitbull' })
   await expect(card).toContainText('Mestre · 46 PDL')
@@ -350,32 +352,20 @@ test('shows card v2: the Nota Rakuzan, one size, both series on one scale', asyn
   const front = await size(card)
   expect(front.height / front.width).toBeCloseTo(2, 1)
 
-  // Ranked first: the label shows its score and, on a standard axis, the real value.
-  await expect(card.locator('.radar__label')).toHaveCount(9)
-  await expect(card.locator('.radar__series circle')).toHaveCount(9)
-  const farm = card.getByRole('button', { name: /^Farm:/ })
-  await expect(farm).toContainText('74')
-  await expect(farm).toContainText('8,3 CS/min')
-  const gold = card.getByRole('button', { name: 'Ouro: Ranqueadas 71, 452 ouro/min; Campeonato 69, 448 ouro/min', exact: true })
-  await expect(gold).toContainText('71')
-  await expect(gold).toContainText('452 ouro/min')
-  await expect(card.getByRole('button', { name: /^Luta:/ })).not.toContainText('/min') // league-referenced: the score only
-  await page.mouse.move(0, 0) // no tilt
-  await expect.poll(() => radarFaults(card)).toEqual([])
+  // Championship first (2026-12-13): the card opens on it. Typed games have no
+  // early game, precision or evasion, so those three leave the radar while no
+  // championship game carries them — the ranked series beside it too.
   const views = card.getByRole('group', { name: 'Série' })
-  await expect(views.getByRole('button', { name: 'Ranqueadas' })).toHaveAttribute('aria-pressed', 'true')
-  // Which games and how, in the head's tip (a tap elsewhere closes it).
-  const head = card.getByRole('button', { name: 'Desempenho' })
-  await head.click()
-  await expect(page.getByRole('tooltip')).toContainText('Mediana dos seus 200 jogos ranqueados como Jungle')
-
-  // The championship series: typed games have no early game, precision or evasion.
-  await views.getByRole('button', { name: 'Campeonato' }).click()
+  await expect(views.getByRole('button', { name: 'Campeonato' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(card.locator('.radar__label')).toHaveCount(6)
+  await expect(card.getByRole('button', { name: /^Precisão:/ })).toHaveCount(0)
+  const farm = card.getByRole('button', { name: /^Farm:/ })
   await expect(farm).toContainText('69')
   await expect(farm).toContainText('7,9 CS/min')
-  const precision = card.getByRole('button', { name: /^Precisão:/ })
-  await expect(precision).toContainText('—')
-  await expect(precision).toHaveAccessibleName(/Campeonato: sem dados/)
+  await page.mouse.move(0, 0) // no tilt
+  await expect.poll(() => radarFaults(card)).toEqual([])
+  // Which games and how, in the head's tip (a tap elsewhere closes it).
+  const head = card.getByRole('button', { name: 'Desempenho' })
   await head.click()
   await expect(page.getByRole('tooltip')).toContainText('Média dos seus 4 jogos do campeonato como Jungle')
   // Nothing ranked below the card in the championship view (the user, 2026-12-06).
@@ -383,17 +373,30 @@ test('shows card v2: the Nota Rakuzan, one size, both series on one scale', asyn
   await expect(page.getByRole('heading', { name: 'Ranqueadas da temporada' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Recordes nas ranqueadas' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Jogaram juntos' })).toHaveCount(0)
+
+  // The ranked series: the label shows its score and, on a standard axis, the real value.
+  await views.getByRole('button', { name: 'Ranqueadas' }).click()
+  await expect(card.locator('.radar__label')).toHaveCount(6)
+  await expect(card.locator('.radar__series circle')).toHaveCount(6)
+  await expect(farm).toContainText('74')
+  await expect(farm).toContainText('8,3 CS/min')
+  const gold = card.getByRole('button', { name: 'Ouro: Ranqueadas 71, 452 ouro/min; Campeonato 69, 448 ouro/min', exact: true })
+  await expect(gold).toContainText('71')
+  await expect(gold).toContainText('452 ouro/min')
+  await expect(card.getByRole('button', { name: /^Luta:/ })).not.toContainText('/min') // league-referenced: the score only
+  await head.click()
+  await expect(page.getByRole('tooltip')).toContainText('Mediana dos seus 200 jogos ranqueados como Jungle')
   expect(await size(card)).toEqual(front)
   expect(await overflow(page)).toBe(0)
 
-  // The design's floor: the nine labels and a long highlight still fit.
+  // The design's floor: the labels and a long highlight still fit.
   await page.setViewportSize({ width: 320, height: 700 })
-  await expect.poll(() => radarFaults(card)).toEqual([])
-  await views.getByRole('button', { name: 'Ranqueadas' }).click()
   await expect.poll(() => radarFaults(card)).toEqual([])
   await expect(page.getByText('65% de vitórias com Nunu e Willump em 20 partidas')).toBeVisible()
   await expect(page.getByText('Precisão em destaque · 81 (Ranqueadas)')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Recordes nas ranqueadas' })).toBeVisible()
+  await views.getByRole('button', { name: 'Campeonato' }).click()
+  await expect.poll(() => radarFaults(card)).toEqual([])
   expect(await overflow(page)).toBe(0)
 })
 
@@ -468,7 +471,7 @@ test('explains every number in a tip, by keyboard and by tap', async ({ page, re
 
 test('opens Mais detalhes, folds its groups on phones, and Back closes it', async ({ page, request, isMobile }) => {
   const id = await playerId(request, 'Pitbull')
-  await page.goto(`/jogadores/${id}-pitbull?de=gen`)
+  await page.goto(`/jogadores/${id}-pitbull?de=gen&visao=ranqueadas`)
   await page.locator('.player-details').getByRole('button', { name: 'Mais detalhes' }).click()
   await expect(page).toHaveURL(/[?&]detalhes=ranqueadas/)
   const panel = page.getByRole('dialog', { name: 'Mais detalhes · Pitbull' })
@@ -601,7 +604,7 @@ test('filters Mais detalhes by champion, in the URL', async ({ page, request }) 
   })
 
   const id = await playerId(request, 'Pitbull')
-  await page.goto(`/jogadores/${id}-pitbull?de=gen`)
+  await page.goto(`/jogadores/${id}-pitbull?de=gen&visao=ranqueadas`)
   await page.locator('.player-details').getByRole('button', { name: 'Mais detalhes' }).click()
   const panel = page.getByRole('dialog', { name: 'Mais detalhes · Pitbull' })
   const filter = panel.getByRole('group', { name: 'Campeão' })
@@ -644,7 +647,7 @@ test('filters Mais detalhes by champion, in the URL', async ({ page, request }) 
   // Back closes the panel and its filter; a link opens both.
   await page.goBack()
   await expect(panel).toBeHidden()
-  await expect(page).toHaveURL(/\?de=gen$/)
+  await expect(page).toHaveURL(/\?de=gen&visao=ranqueadas$/)
   await page.goto(`/jogadores/${id}-pitbull?de=gen&detalhes=campeonato&campeao=Velkoz`)
   await expect(filter.getByRole('button', { name: "Vel'Koz, 1 jogo" })).toHaveAttribute('aria-pressed', 'true')
   await expect(summary).toContainText("com Vel'Koz")
@@ -794,6 +797,8 @@ test('rescores the page by role, in the URL, and dims a role under the minimum',
   await page.goto('/jogadores')
   await page.locator('#gen').getByRole('link', { name: /Pitbull/ }).click()
   await expect(heading(page, 'Pitbull')).toBeVisible()
+  // The card opens on the championship (2026-12-13); the ranked view's numbers first.
+  await page.getByRole('article', { name: 'Pitbull' }).getByRole('group', { name: 'Série' }).getByRole('button', { name: 'Ranqueadas' }).click()
   const strip = page.getByRole('group', { name: 'Função' })
   const role = page.locator('.player-role')
 
@@ -862,7 +867,7 @@ test('rescores the page by role, in the URL, and dims a role under the minimum',
 
   // The championship view at that role: typed stats, a small sample marked.
   await role.getByRole('button', { name: 'Camp, 1 jogo do campeonato' }).click()
-  await expect(page).toHaveURL(/[?&]visao=campeonato/)
+  await expect(page).not.toHaveURL(/visao=/) // the championship is the page's default view (2026-12-13)
   await expect(page.getByRole('heading', { name: 'Mid no campeonato', exact: true })).toBeVisible()
   const glyph = tiles.getByRole('button', { name: 'Amostra pequena' })
   await expect(glyph).toHaveAccessibleDescription('Amostra pequena (1 jogo): este número ainda pode mudar bastante.')
@@ -880,7 +885,7 @@ test('rescores the page by role, in the URL, and dims a role under the minimum',
 test('shows the radar axis references and every role row at 390px', async ({ page, request, isMobile }) => {
   const id = await playerId(request, 'Pitbull')
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(`/jogadores/${id}-pitbull?de=gen`)
+  await page.goto(`/jogadores/${id}-pitbull?de=gen&visao=ranqueadas`)
   // Below md, five segments side by side and the chosen role's line under them.
   const rows = page.getByRole('group', { name: 'Função' }).getByRole('button')
   await expect(rows).toHaveCount(6) // the five lanes, then Geral on its own line
@@ -913,7 +918,7 @@ test('shows the radar axis references and every role row at 390px', async ({ pag
 
 test('sorts the champion table and opens a champion in Mais detalhes', async ({ page, request }) => {
   const id = await playerId(request, 'Pitbull')
-  await page.goto(`/jogadores/${id}-pitbull?de=gen`)
+  await page.goto(`/jogadores/${id}-pitbull?de=gen&visao=ranqueadas`)
   const table = page.getByRole('table', { name: /Campeões como Jungle nas ranqueadas/ })
   const names = table.locator('tbody .champ-table__name')
   await expect(names).toHaveText(['Shyvana', 'Nunu e Willump', 'Heimerdinger', 'Kindred'])
@@ -937,7 +942,7 @@ test('sorts the champion table and opens a champion in Mais detalhes', async ({ 
   await expect(panel).toBeVisible()
   await page.goBack()
   await expect(panel).toBeHidden()
-  await expect(page).toHaveURL(/\?de=gen$/)
+  await expect(page).toHaveURL(/\?de=gen&visao=ranqueadas$/)
 
   // The table scrolls inside itself; the page never does.
   await page.setViewportSize({ width: 320, height: 700 })
@@ -1091,7 +1096,7 @@ test('shows a player\'s ranked lane matchups, most games first', async ({ page, 
       },
     }),
   )
-  await page.goto(`/jogadores/${id}-pitbull?de=gen`)
+  await page.goto(`/jogadores/${id}-pitbull?de=gen&visao=ranqueadas`)
   const table = page.getByRole('table', { name: 'Confrontos de rota como Jungle' })
   await expect(table.locator('tbody tr')).toHaveText([/Lee Sin\s*24\s*15V-9D\s*63%/, /Viego\s*9\s*3V-6D\s*33%/])
   await expect(page.getByText('Quem você enfrentou na sua rota em 180 ranqueadas com oponente conhecido')).toBeVisible()
@@ -1114,7 +1119,7 @@ test('shows a player\'s ranked records with the game each was set in', async ({ 
       },
     }),
   )
-  await page.goto(`/jogadores/${id}-pitbull?de=gen`)
+  await page.goto(`/jogadores/${id}-pitbull?de=gen&visao=ranqueadas`)
   const block = page.getByRole('region', { name: 'Recordes nas ranqueadas' })
   await expect(block).toContainText('nas 200 ranqueadas desde 22 de fev. de 2026')
   await expect(block).toContainText('Mais abates')
@@ -1132,7 +1137,7 @@ test('shows a player\'s ranked records with the game each was set in', async ({ 
 test('shows positive badges on game rows and on a headline tile', async ({ page, request }) => {
   await fakeCards(page)
   const id = await playerId(request, 'Pitbull')
-  await page.goto(`/jogadores/${id}-pitbull?de=gen&detalhes=ranqueadas`)
+  await page.goto(`/jogadores/${id}-pitbull?de=gen&detalhes=ranqueadas&visao=ranqueadas`)
   const panel = page.getByRole('dialog', { name: 'Mais detalhes · Pitbull' })
   const games = panel.getByRole('table', { name: 'Últimos jogos, do mais novo ao mais antigo' })
   const rows = gameRows(games)
@@ -1162,7 +1167,7 @@ test('shows who a player queued with, and lets the player choose it', async ({ p
   const gala = { id: 7, slug: 'gala', nickname: 'Gala', team: { id: 2, tag: 'GEN', name: 'Geralmente é Noob', color: '#c8aa6e', textColor: '#1c1c1c' }, games: 12, wins: 8 }
   let shown = true
   await page.route(`**/api/players/${id}/together`, (route) => route.fulfill({ json: { shown, players: shown ? [gala] : [] } }))
-  await page.goto(`/jogadores/${id}-pitbull?de=gen`)
+  await page.goto(`/jogadores/${id}-pitbull?de=gen&visao=ranqueadas`)
   const block = page.getByRole('region', { name: 'Jogaram juntos' })
   await expect(block.getByRole('link', { name: 'Gala' })).toHaveAttribute('href', '/jogadores/7-gala')
   await expect(block).toContainText('12 partidas juntos · 8 vitórias')

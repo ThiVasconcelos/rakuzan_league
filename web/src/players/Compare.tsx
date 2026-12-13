@@ -2,7 +2,7 @@ import { type CSSProperties, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { TeamTag } from '../components/TeamTag'
-import { AXES, AXIS_KIND, type Lane, LANES, type PlayersList, type PlayerSummary, type Profile, useProfile, type View } from './api'
+import { AXES, AXIS_KIND, type Lane, LANES, type PlayersList, type PlayerSummary, type Profile, radarAxes, useProfile, type View } from './api'
 import { ALL_ROLE, championIcon, playerPath, rankLabel, type Role } from './card'
 import { ErrorState } from './ErrorState'
 import { Radar, type RadarAxis, type RadarSeries } from './Radar'
@@ -268,11 +268,13 @@ function Both({ list, a, b, view, role }: { list: PlayersList; a: number; b: num
   const [xa, xb] = [profiles[0].card.axes[view], profiles[1].card.axes[view]]
   // Player one takes the first series slot (circles), player two the second
   // (squares): identity by marker as well as colour (Radar).
+  // On the championship view, the Riot-only axes leave while neither has them (RIOT_ONLY_AXES).
+  const shown = view === 'league' ? radarAxes([xa, xb]) : [...AXES]
   const series: RadarSeries[] = []
-  if (xa) series.push({ view: 'ranked', name: sa.nickname, values: AXES.map((x) => xa.values[x]) })
-  if (xb) series.push({ view: 'league', name: sb.nickname, values: AXES.map((x) => xb.values[x]) })
+  if (xa) series.push({ view: 'ranked', name: sa.nickname, values: shown.map((x) => xa.values[x]) })
+  if (xb) series.push({ view: 'league', name: sb.nickname, values: shown.map((x) => xb.values[x]) })
   const show = (v: number | null | undefined) => (v == null ? t('stat.missing') : String(v))
-  const axes: RadarAxis[] = AXES.map((axis) => {
+  const axes: RadarAxis[] = shown.map((axis) => {
     const name = t(`axis.${axis}`)
     const va = xa?.values[axis]?.score
     const vb = xb?.values[axis]?.score
@@ -299,7 +301,7 @@ function Both({ list, a, b, view, role }: { list: PlayersList; a: number; b: num
   const rows: { key: string; name: string; va: number | null | undefined; vb: number | null | undefined }[] = [
     { key: 'nota', name: t('overall.label'), va: profiles[0].card.overall.value, vb: profiles[1].card.overall.value },
     { key: 'games', name: t('compare.games'), va: xa?.games ?? 0, vb: xb?.games ?? 0 },
-    ...AXES.map((axis) => ({ key: axis, name: t(`axis.${axis}`), va: xa?.values[axis]?.score, vb: xb?.values[axis]?.score })),
+    ...shown.map((axis) => ({ key: axis, name: t(`axis.${axis}`), va: xa?.values[axis]?.score, vb: xb?.values[axis]?.score })),
   ]
   const roleNote =
     role === '' ? t('compare.mainNote') : role === ALL_ROLE ? t('compare.allNote') : t('compare.laneNote', { role: t(`position.${role}`, { ns: 'translation' }) })

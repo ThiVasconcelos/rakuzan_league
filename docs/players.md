@@ -66,6 +66,20 @@ the player's own against fixed references.
 The big card has one face, no flip, the radar on its front (the user,
 2026-12-05; design-manual → Player card).
 
+- **Championship first** (the user, 2026-12-13: "deixar essa aba primeiro
+  no card quando tiver dados"): a player with championship games opens on
+  the championship view (`?visao=` empty), the series switch reads
+  Campeonato | Ranqueadas, and `?visao=ranqueadas` keeps the ranked one; a
+  player with none opens on ranked as before.
+- **Riot-only axes leave the radar** (2026-12-13: "esconder esses eixos
+  enquanto não temos API de torneio", "do gráfico da ranked que compara
+  camp × ranked também"): Early game, Precision and Evasion come only from
+  Riot's own games, which no championship game is until tournament codes;
+  while the championship series has none of them, the card's radar — the
+  ranked series beside it included — and the championship compare show
+  the other six axes (`RIOT_ONLY_AXES`, `radarAxes`). A card with no
+  championship series keeps all nine.
+
 - Readable and stable URLs: the id makes it unique, the slug (nickname,
   lowercase, no accents) makes it readable; a wrong slug redirects to the
   right one.
