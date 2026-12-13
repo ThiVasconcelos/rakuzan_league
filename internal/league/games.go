@@ -71,6 +71,9 @@ type GameLine struct {
 	VisionScore       int
 	KillParticipation *float64
 	DamageShare       *float64
+	// StandIn: a registered player off the team's roster who filled in
+	// for this game ("complete", 2026-12-13); the roster does not change.
+	StandIn bool
 }
 
 // Scoreboard is a game as an admin types it. A zero PlayedAt takes the
@@ -110,7 +113,8 @@ func Games(ctx context.Context, db *sql.DB, seriesID int64) ([]SeriesGame, error
 	rows, err := db.QueryContext(ctx, `
 		SELECT g.number, COALESCE(g.match_id, ''), g.blue_team_id, g.winner_team_id, g.duration, g.played_at,
 		       l.player_id, p.nickname, l.team_id, l.position, l.champion_id, COALESCE(l.puuid, ''),
-		       l.kills, l.deaths, l.assists, l.cs, l.gold, l.damage, l.vision_score, l.kill_participation, l.damage_share
+		       l.kills, l.deaths, l.assists, l.cs, l.gold, l.damage, l.vision_score, l.kill_participation, l.damage_share,
+		       l.stand_in
 		FROM series_games g
 		JOIN series_game_players l ON l.game_id = g.id
 		JOIN players p ON p.id = l.player_id
@@ -130,7 +134,7 @@ func Games(ctx context.Context, db *sql.DB, seriesID int64) ([]SeriesGame, error
 		)
 		if err := rows.Scan(&g.Number, &g.MatchID, &g.BlueTeamID, &g.WinnerTeamID, &g.Duration, &g.PlayedAt,
 			&l.PlayerID, &l.Nickname, &l.TeamID, &position, &l.ChampionID, &l.PUUID,
-			&l.Kills, &l.Deaths, &l.Assists, &l.CS, &l.Gold, &l.Damage, &l.VisionScore, &kp, &dmg); err != nil {
+			&l.Kills, &l.Deaths, &l.Assists, &l.CS, &l.Gold, &l.Damage, &l.VisionScore, &kp, &dmg, &l.StandIn); err != nil {
 			return nil, err
 		}
 		l.Position = Position(position)
@@ -360,17 +364,41 @@ func share(n, of int) *float64 {
 }
 
 // onRosters checks that every line's player holds an approved entry on the
-// line's team, a substitute's included.
+// line's team, a substitute's included — or is a stand-in (2026-12-13): a
+// registered player off both teams' rosters, marked so by an admin; never
+// one of the other team's players. A line on its team's roster is never a
+// stand-in, whatever it says. The peak-elo limit is the admin's to judge.
 func onRosters(ctx context.Context, tx *sql.Tx, lines []GameLine) error {
-	for _, ln := range lines {
+	onTeam := func(team, player int64) (bool, error) {
 		var ok bool
-		if err := tx.QueryRowContext(ctx, `
+		err := tx.QueryRowContext(ctx, `
 			SELECT EXISTS (SELECT 1 FROM roster_entries WHERE team_id = ? AND player_id = ? AND status = 'approved')`,
-			ln.TeamID, ln.PlayerID).Scan(&ok); err != nil {
+			team, player).Scan(&ok)
+		return ok, err
+	}
+	for i := range lines {
+		ln := &lines[i]
+		ok, err := onTeam(ln.TeamID, ln.PlayerID)
+		if err != nil {
 			return err
 		}
-		if !ok {
+		if ok {
+			ln.StandIn = false
+			continue
+		}
+		if !ln.StandIn {
 			return ErrPlayerNotOnRoster
+		}
+		for _, other := range lines {
+			if other.TeamID == ln.TeamID {
+				continue
+			}
+			if theirs, err := onTeam(other.TeamID, ln.PlayerID); err != nil {
+				return err
+			} else if theirs {
+				return ErrPlayerNotOnRoster
+			}
+			break
 		}
 	}
 	return nil
@@ -477,11 +505,11 @@ func (l located) writeGame(ctx context.Context, tx *sql.Tx, g SeriesGame) error 
 		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO series_game_players (game_id, player_id, team_id, position, champion_id, puuid,
-				kills, deaths, assists, cs, gold, damage, vision_score, kill_participation, damage_share)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				kills, deaths, assists, cs, gold, damage, vision_score, kill_participation, damage_share, stand_in)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			gameID, ln.PlayerID, ln.TeamID, ln.Position, ln.ChampionID, puuid,
 			ln.Kills, ln.Deaths, ln.Assists, ln.CS, ln.Gold, ln.Damage, ln.VisionScore,
-			ln.KillParticipation, ln.DamageShare); err != nil {
+			ln.KillParticipation, ln.DamageShare, ln.StandIn); err != nil {
 			return err
 		}
 	}

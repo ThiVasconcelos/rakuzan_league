@@ -945,7 +945,8 @@
     "versus": "vs {{team}} · game {{game}}",
     "win": "Win",
     "loss": "Loss",
-    "kdaValue": "{{kills}}/{{deaths}}/{{assists}}"
+    "kdaValue": "{{kills}}/{{deaths}}/{{assists}}",
+    "standIn": "stand-in for {{team}}"
   },
   "sort": {
     "label": "Sort by",

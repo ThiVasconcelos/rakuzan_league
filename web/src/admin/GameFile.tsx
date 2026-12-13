@@ -41,6 +41,7 @@ export function GameFile({ seriesId, number, teams, timeZone, onSaved }: Props) 
   const [step, setStep] = useState<Step>({ kind: 'idle' })
   const [over, setOver] = useState(false)
   const [saved, setSaved] = useState<number | null>(null) // the game a file just stored
+  const [standInsOk, setStandInsOk] = useState(false) // the admin confirmed the file's stand-ins (2026-12-13)
   const lng = i18n.language
   const team = (teamId: number) => teams.find((x) => x.id === teamId)
 
@@ -57,6 +58,7 @@ export function GameFile({ seriesId, number, teams, timeZone, onSaved }: Props) 
     }
     try {
       const answer = await admin.gameFile(seriesId, number, json, true)
+      setStandInsOk(false)
       setStep({ kind: 'preview', file: json, name: file.name, answer })
     } catch (err) {
       setStep({ kind: 'failed', code: codeOf(err) })
@@ -67,7 +69,7 @@ export function GameFile({ seriesId, number, teams, timeZone, onSaved }: Props) 
     if (step.kind !== 'preview') return
     setStep({ ...step, kind: 'saving' })
     try {
-      const answer = await admin.gameFile(seriesId, number, step.file, false)
+      const answer = await admin.gameFile(seriesId, number, step.file, false, standIns.length > 0 && standInsOk)
       setStep({ kind: 'idle' })
       setSaved(number)
       onSaved(answer.game)
@@ -82,6 +84,10 @@ export function GameFile({ seriesId, number, teams, timeZone, onSaved }: Props) 
     void read(event.dataTransfer.files[0])
   }
   const busy = step.kind === 'reading' || step.kind === 'saving'
+  // Stand-ins wait for the admin's word; any other problem keeps the file out.
+  const problems = step.kind === 'preview' || step.kind === 'saving' ? step.answer.problems : []
+  const standIns = problems.filter((p) => p.code === 'stand_in')
+  const blocking = problems.filter((p) => p.code !== 'stand_in')
   const duration = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 
   return (
@@ -143,12 +149,25 @@ export function GameFile({ seriesId, number, teams, timeZone, onSaved }: Props) 
             {' · '}
             {formatDateTime(step.answer.game.playedAt, lng, timeZone)}
           </p>
-          {step.answer.problems.length > 0 && (
+          {blocking.length > 0 && (
             <ul className="notice notice--warning file-preview__problems">
-              {step.answer.problems.map((p, i) => (
+              {blocking.map((p, i) => (
                 <li key={i}>{t(`games.file.problem.${p.code}`, { riotId: p.riotId })}</li>
               ))}
             </ul>
+          )}
+          {standIns.length > 0 && (
+            <div className="notice file-preview__problems">
+              <ul>
+                {standIns.map((p, i) => (
+                  <li key={i}>{t('games.file.problem.stand_in', { name: p.nickname, riotId: p.riotId, team: team(p.teamId ?? 0)?.name ?? '—' })}</li>
+                ))}
+              </ul>
+              <label className="check">
+                <input type="checkbox" checked={standInsOk} disabled={step.kind === 'saving'} onChange={(e) => setStandInsOk(e.target.checked)} />
+                <span>{t('games.file.standInsOk', { count: standIns.length })}</span>
+              </label>
+            </div>
           )}
           <div className="table-scroll" role="region" aria-label={t('games.file.lines')} tabIndex={0}>
             <table className="table file-preview__table">
@@ -175,6 +194,7 @@ export function GameFile({ seriesId, number, teams, timeZone, onSaved }: Props) 
                         <span className="file-preview__who">
                           {side && <TeamTag team={side} />}
                           {l.nickname}
+                          {l.standIn && <span className="chip">{t('games.standIn')}</span>}
                           <span className="text-muted">{tc(`position.${l.position}`)}</span>
                         </span>
                       </th>
@@ -196,7 +216,7 @@ export function GameFile({ seriesId, number, teams, timeZone, onSaved }: Props) 
             <button
               className="btn btn--primary btn--sm"
               type="button"
-              disabled={step.kind === 'saving' || step.answer.problems.length > 0}
+              disabled={step.kind === 'saving' || blocking.length > 0 || (standIns.length > 0 && !standInsOk)}
               aria-busy={step.kind === 'saving'}
               onClick={confirm}
             >

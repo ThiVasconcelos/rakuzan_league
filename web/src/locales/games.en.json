@@ -66,5 +66,9 @@
     "gold": "Gold",
     "damage": "Damage",
     "vision": "Vision"
+  },
+  "standIn": {
+    "label": "Stand-in",
+    "tip": "Filled in for the team this game, off its roster."
   }
 }

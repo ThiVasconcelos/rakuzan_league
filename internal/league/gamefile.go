@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
@@ -44,8 +45,12 @@ type FileLine struct {
 // Problem is why a file's line could not become a scoreboard line; the
 // admin reads them on the preview.
 type Problem struct {
-	Code   string `json:"code"`   // unknown_player, side_mixed, position_clash, lines_count, duration, not_custom
+	Code   string `json:"code"`   // unknown_player, side_mixed, position_clash, lines_count, duration, not_custom, stand_in
 	RiotID string `json:"riotId"` // the line's Riot ID, when the problem is about one
+	// A stand_in names the player and the team they filled in for; it is a
+	// problem until the admin confirms the stand-ins.
+	Nickname string `json:"nickname,omitempty"`
+	TeamID   int64  `json:"teamId,omitempty"`
 }
 
 // lcuMatch is the client's match format (web/public/ferramentas/exportar-partidas.txt).
@@ -197,8 +202,10 @@ type rosterPlayer struct {
 // ImportGameFile maps a game file to the series' rosters and, unless
 // preview, stores it as game number's scoreboard. The game comes back as
 // it would be stored (nicknames from the rosters) with the problems found;
-// with any problem nothing is stored.
-func ImportGameFile(ctx context.Context, db *sql.DB, seriesID int64, number int, f GameFile, now time.Time, preview bool) (SeriesGame, []Problem, error) {
+// with any problem nothing is stored. A registered player on neither
+// roster is a stand-in for the side they played on (2026-12-13): a
+// stand_in problem unless standIns, the admin's confirmation.
+func ImportGameFile(ctx context.Context, db *sql.DB, seriesID int64, number int, f GameFile, now time.Time, preview, standIns bool) (SeriesGame, []Problem, error) {
 	l, err := locate(ctx, db, seriesID)
 	if err != nil {
 		return SeriesGame{}, nil, err
@@ -225,14 +232,39 @@ func ImportGameFile(ctx context.Context, db *sql.DB, seriesID int64, number int,
 	sides := map[bool]int64{}
 	taken := map[int64]map[Position]bool{a: {}, b: {}}
 	var winner int64
-	for _, fl := range f.Lines {
+	// Rostered players first: they say which team played which side.
+	resolved := make([]rosterPlayer, len(f.Lines))
+	known := make([]bool, len(f.Lines))
+	for i, fl := range f.Lines {
 		rp, ok := byPUUID[fl.PUUID]
 		if !ok || fl.PUUID == "" {
 			rp, ok = byKey[riot.IDKey(fl.RiotID)]
 		}
+		if ok {
+			resolved[i], known[i] = rp, true
+			if _, seen := sides[fl.Blue]; !seen {
+				sides[fl.Blue] = rp.team
+			}
+		}
+	}
+	for i, fl := range f.Lines {
+		rp, ok := resolved[i], known[i]
+		standIn := false
 		if !ok {
-			problems = append(problems, Problem{Code: "unknown_player", RiotID: fl.RiotID})
-			continue
+			// Off both rosters: a registered player is a stand-in for the side.
+			team, sided := sides[fl.Blue]
+			player, found, err := registeredPlayer(ctx, db, fl.PUUID, fl.RiotID)
+			if err != nil {
+				return SeriesGame{}, nil, err
+			}
+			if !found || !sided {
+				problems = append(problems, Problem{Code: "unknown_player", RiotID: fl.RiotID})
+				continue
+			}
+			rp, standIn = rosterPlayer{id: player.id, nickname: player.nickname, team: team}, true
+			if !standIns {
+				problems = append(problems, Problem{Code: "stand_in", RiotID: fl.RiotID, Nickname: rp.nickname, TeamID: team})
+			}
 		}
 		if team, seen := sides[fl.Blue]; seen && team != rp.team {
 			problems = append(problems, Problem{Code: "side_mixed", RiotID: fl.RiotID})
@@ -252,7 +284,7 @@ func ImportGameFile(ctx context.Context, db *sql.DB, seriesID int64, number int,
 		taken[rp.team][position] = true
 		g.Lines = append(g.Lines, GameLine{PlayerID: rp.id, Nickname: rp.nickname, TeamID: rp.team, Position: position,
 			ChampionID: fl.ChampionID, Kills: fl.Kills, Deaths: fl.Deaths, Assists: fl.Assists, CS: fl.CS,
-			Gold: fl.Gold, Damage: fl.Damage, VisionScore: fl.VisionScore})
+			Gold: fl.Gold, Damage: fl.Damage, VisionScore: fl.VisionScore, StandIn: standIn})
 	}
 	g.BlueTeamID, g.WinnerTeamID = sides[true], winner
 	if len(g.Lines) == 2*TeamLines {
@@ -265,6 +297,31 @@ func ImportGameFile(ctx context.Context, db *sql.DB, seriesID int64, number int,
 	sb := Scoreboard{BlueTeamID: g.BlueTeamID, WinnerTeamID: g.WinnerTeamID, Duration: g.Duration, PlayedAt: f.PlayedAt, Lines: g.Lines}
 	saved, err := SaveScoreboard(ctx, db, seriesID, number, sb, now)
 	return saved, problems, err
+}
+
+// registeredPlayer finds a player of the site by PUUID or Riot ID (a free
+// agent, another team's player): a stand-in's candidate.
+func registeredPlayer(ctx context.Context, db *sql.DB, puuid, riotID string) (rosterPlayer, bool, error) {
+	var rp rosterPlayer
+	if puuid != "" {
+		err := db.QueryRowContext(ctx, `SELECT id, nickname FROM players WHERE puuid = ?`, puuid).Scan(&rp.id, &rp.nickname)
+		if err == nil {
+			return rp, true, nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return rp, false, err
+		}
+	}
+	name, tag, ok := strings.Cut(riotID, "#")
+	if !ok {
+		return rp, false, nil
+	}
+	err := db.QueryRowContext(ctx, `SELECT id, nickname FROM players WHERE riot_game_name = ? COLLATE riot_id AND riot_tag_line = ? COLLATE riot_id`,
+		name, tag).Scan(&rp.id, &rp.nickname)
+	if errors.Is(err, sql.ErrNoRows) {
+		return rp, false, nil
+	}
+	return rp, err == nil, err
 }
 
 // rosterIndex indexes the approved players of two teams by Riot ID key and

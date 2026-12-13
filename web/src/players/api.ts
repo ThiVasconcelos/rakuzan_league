@@ -310,7 +310,7 @@ export interface GameRow {
   matchId: string | null // null: a typed scoreboard
   source: 'riot' | 'manual'
   queue: Queue | 'league'
-  series: { id: number; game: number; opponent: TeamRef } | null
+  series: { id: number; game: number; opponent: TeamRef; standIn?: TeamRef } | null // standIn: the team they filled in for (2026-12-13)
   playedAt: string
   duration: number // seconds
   position: Lane | null

@@ -3021,6 +3021,24 @@ dialog.ballot:not([open]) {
   font-variant-numeric: tabular-nums;
 }
 
+/* A checkbox with its words (2026-12-13): the box, then what ticking it
+   says — a confirmation, an option; the label is the click target. */
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--font-label);
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
 .together__choice {
   display: flex;
   align-items: center;
@@ -6229,6 +6247,7 @@ button.cal__cell:hover {
    of the scoreboard it reads, with the problems above the lines. */
 .game-file {
   grid-column: 1 / -1;
+  overflow-wrap: anywhere; /* the note carries the export command's long URL */
 }
 
 .file-drop {

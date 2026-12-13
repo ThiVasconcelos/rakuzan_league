@@ -201,6 +201,14 @@ on `--color-surface-2`, a control border with a thicker bottom edge (a
 keycap), `--radius-sm`, no wrap. Several in a row are separated by text
 ("W A S D" is four, "Shift" one). Used by the arena's controls list.
 
+### Check
+
+A checkbox with its words (`.check`, 2026-12-13): the box first, then what
+ticking it says, in label type; the whole label is the click target and
+the box keeps the browser's own focus ring. Used for a confirmation an
+action waits on — "Confirmo o complete (sem passar o peak elo)" before a
+game file with stand-ins can be saved.
+
 ### Chip
 
 The state → color (and icon) mapping lives here and only here. Series and
@@ -245,6 +253,7 @@ standings chips open with their icon, then the label — never one alone.
 | Patch note | Nerf | `danger` (new, 2026-12-07) | — |
 | Patch note | New hero of the alley | `gold` | — |
 | Patch note | Change (neither buff nor nerf) | neutral | — |
+| Stand-in | "Complete": a player who filled in for the team in that game, off its roster | neutral | — |
 
 ### Patch notes
 

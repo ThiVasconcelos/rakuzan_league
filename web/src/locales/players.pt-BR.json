@@ -945,7 +945,8 @@
     "versus": "contra {{team}} · jogo {{game}}",
     "win": "Vitória",
     "loss": "Derrota",
-    "kdaValue": "{{kills}}/{{deaths}}/{{assists}}"
+    "kdaValue": "{{kills}}/{{deaths}}/{{assists}}",
+    "standIn": "complete pelo {{team}}"
   },
   "sort": {
     "label": "Ordenar por",

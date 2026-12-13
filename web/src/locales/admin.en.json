@@ -766,7 +766,8 @@
         "side_mixed": "{{riotId}} is on the wrong side: each side must be one whole team.",
         "position_clash": "No position for {{riotId}}: two players at the same lane.",
         "lines_count": "The file does not have 10 players.",
-        "duration": "Duration outside 10 to 90 minutes."
+        "duration": "Duration outside 10 to 90 minutes.",
+        "stand_in": "{{name}} ({{riotId}}) is not on {{team}}'s roster: did they fill in for this game?"
       },
       "error": {
         "not_json": "That file is not a game exported from the client.",
@@ -777,7 +778,9 @@
         "winner_mismatch": "More game wins than the series score.",
         "invalid_scoreboard": "The scoreboard read is not valid.",
         "internal": "Could not read the file. Try again."
-      }
+      },
+      "standInsOk_one": "I confirm the stand-in (not above peak elo). The roster stays as it is.",
+      "standInsOk_other": "I confirm the {{count}} stand-ins (not above peak elo). The rosters stay as they are."
     },
     "fromRiot": "Riot match {{match}}.",
     "blueSide": "Blue side",
@@ -812,7 +815,8 @@
       "winner": "Pick the winner.",
       "duration": "Duration between 10:00 and 90:00.",
       "form": "Complete the marked fields: a player, a champion from the list and whole numbers (0 or more)."
-    }
+    },
+    "standIn": "Stand-in"
   },
   "tavern": {
     "title": "Lucky tickets",

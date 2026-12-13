@@ -44,6 +44,7 @@ export interface GameLine {
   visionScore: number
   killParticipation: number | null // percent; null when the team's total is 0
   damageShare: number | null
+  standIn: boolean // filled in for the team this game, off its roster (2026-12-13)
 }
 
 export const GAMES_CODES = ['invalid_series_id', 'series_not_found'] as const

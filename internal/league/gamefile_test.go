@@ -97,7 +97,7 @@ func TestImportGameFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The preview: mapped, nothing stored.
-	g, problems, err := league.ImportGameFile(t.Context(), conn, jdgMDP, 1, f, gameNow, true)
+	g, problems, err := league.ImportGameFile(t.Context(), conn, jdgMDP, 1, f, gameNow, true, false)
 	if err != nil || len(problems) != 0 || len(g.Lines) != 10 || g.BlueTeamID != jdg || g.WinnerTeamID != jdg || g.Duration != 1935 ||
 		g.PlayedAt != "2026-12-12T22:00:00Z" || g.Lines[0].Nickname == "" || g.Lines[0].PlayerID != jdgIDs[0] || g.Lines[0].Position != "top" ||
 		g.Lines[4].Position != "support" || g.Lines[0].KillParticipation == nil {
@@ -107,7 +107,7 @@ func TestImportGameFile(t *testing.T) {
 		t.Error("the preview stored the game")
 	}
 	// Saved: the game as a typed scoreboard.
-	g, problems, err = league.ImportGameFile(t.Context(), conn, jdgMDP, 1, f, gameNow, false)
+	g, problems, err = league.ImportGameFile(t.Context(), conn, jdgMDP, 1, f, gameNow, false, false)
 	if err != nil || len(problems) != 0 || g.MatchID != "" || len(g.Lines) != 10 {
 		t.Fatalf("save = %+v, %v, %v", g, problems, err)
 	}
@@ -121,7 +121,7 @@ func TestImportGameFile(t *testing.T) {
 	}
 	ids2[mdpIDs[2]] = "Stranger#tag"
 	f2, _ := league.ParseGameFile(lcuFile(t, ids2, jdgIDs, mdpIDs, true))
-	g, problems, err = league.ImportGameFile(t.Context(), conn, jdgMDP, 2, f2, gameNow, false)
+	g, problems, err = league.ImportGameFile(t.Context(), conn, jdgMDP, 2, f2, gameNow, false, false)
 	if err != nil || len(problems) != 1 || problems[0].Code != "unknown_player" || problems[0].RiotID != "Stranger#tag" || len(g.Lines) != 9 {
 		t.Errorf("stranger = %+v, %v, %v", g, problems, err)
 	}
@@ -133,11 +133,63 @@ func TestImportGameFile(t *testing.T) {
 		ids[id] = rid[:1] + "LAYER" + rid[len("Player"):]
 	}
 	f3, _ := league.ParseGameFile(lcuFile(t, ids, jdgIDs, mdpIDs, true))
-	if _, problems, err := league.ImportGameFile(t.Context(), conn, jdgMDP, 2, f3, gameNow, true); err != nil || len(problems) != 0 {
+	if _, problems, err := league.ImportGameFile(t.Context(), conn, jdgMDP, 2, f3, gameNow, true, false); err != nil || len(problems) != 0 {
 		t.Errorf("case-folded ids: %v, %v", problems, err)
 	}
 	// A game beyond the score: refused like any scoreboard.
-	if _, _, err := league.ImportGameFile(t.Context(), conn, jdgMDP, 4, f, gameNow, true); !errors.Is(err, league.ErrInvalidGameNumber) && !errors.Is(err, league.ErrGameOutOfRange) {
+	if _, _, err := league.ImportGameFile(t.Context(), conn, jdgMDP, 4, f, gameNow, true, false); !errors.Is(err, league.ErrInvalidGameNumber) && !errors.Is(err, league.ErrGameOutOfRange) {
 		t.Errorf("game 4 = %v", err)
+	}
+}
+
+// TestImportGameFileStandIn: a registered player off both rosters filled
+// in for a side (2026-12-13): a stand_in problem naming them and the team
+// until the admin confirms; then stored as a stand-in line, the rosters as
+// they were.
+func TestImportGameFileStandIn(t *testing.T) {
+	conn := played(t)
+	ids, jdgIDs, mdpIDs := nameRosters(t, conn)
+	var fill int64
+	if err := conn.QueryRowContext(t.Context(), `
+		SELECT p.id FROM players p JOIN roster_entries r ON r.player_id = p.id AND r.status = 'approved'
+		WHERE r.team_id NOT IN (?, ?) ORDER BY p.id LIMIT 1`, jdg, mdp).Scan(&fill); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.ExecContext(t.Context(), `UPDATE players SET riot_game_name = 'Fill', riot_tag_line = 'tag' WHERE id = ?`, fill); err != nil {
+		t.Fatal(err)
+	}
+	ids[mdpIDs[2]] = "Fill#tag" // Fill played MDP's third lane
+	f, err := league.ParseGameFile(lcuFile(t, ids, jdgIDs, mdpIDs, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, problems, err := league.ImportGameFile(t.Context(), conn, jdgMDP, 1, f, gameNow, false, false)
+	if err != nil || len(problems) != 1 || problems[0].Code != "stand_in" || problems[0].RiotID != "Fill#tag" || problems[0].TeamID != mdp || problems[0].Nickname == "" {
+		t.Fatalf("unconfirmed stand-in: %+v, %v", problems, err)
+	}
+	if games, _ := league.Games(t.Context(), conn, jdgMDP); len(games) != 0 {
+		t.Fatal("an unconfirmed stand-in stored the game")
+	}
+	g, problems, err := league.ImportGameFile(t.Context(), conn, jdgMDP, 1, f, gameNow, false, true)
+	if err != nil || len(problems) != 0 || len(g.Lines) != 10 {
+		t.Fatalf("confirmed: %+v, %v, %v", g, problems, err)
+	}
+	games, _ := league.Games(t.Context(), conn, jdgMDP)
+	stands := 0
+	for _, l := range games[0].Lines {
+		if l.StandIn {
+			stands++
+			if l.PlayerID != fill || l.TeamID != mdp {
+				t.Errorf("stand-in line = %+v, want player %d for MDP", l, fill)
+			}
+		}
+	}
+	if stands != 1 {
+		t.Errorf("%d stand-in lines, want 1", stands)
+	}
+	var onMDP bool
+	_ = conn.QueryRowContext(t.Context(), `SELECT EXISTS (SELECT 1 FROM roster_entries WHERE team_id = ? AND player_id = ?)`, mdp, fill).Scan(&onMDP)
+	if onMDP {
+		t.Error("a stand-in joined the roster")
 	}
 }

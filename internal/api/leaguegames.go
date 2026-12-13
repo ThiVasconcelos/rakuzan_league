@@ -114,6 +114,7 @@ type gameLineView struct {
 	VisionScore       int             `json:"visionScore"`
 	KillParticipation *float64        `json:"killParticipation"`
 	DamageShare       *float64        `json:"damageShare"`
+	StandIn           bool            `json:"standIn"` // filled in for the team this game, off its roster (2026-12-13)
 }
 
 func newSeriesGameView(g league.SeriesGame) seriesGameView {
@@ -126,7 +127,8 @@ func newSeriesGameView(g league.SeriesGame) seriesGameView {
 		v.Players = append(v.Players, gameLineView{PlayerID: l.PlayerID, Nickname: l.Nickname, TeamID: l.TeamID,
 			Position: l.Position, Champion: cards.ChampionOf(l.ChampionID, strconv.Itoa(l.ChampionID)),
 			Kills: l.Kills, Deaths: l.Deaths, Assists: l.Assists, CS: l.CS, Gold: l.Gold, Damage: l.Damage,
-			VisionScore: l.VisionScore, KillParticipation: percentOf(l.KillParticipation), DamageShare: percentOf(l.DamageShare)})
+			VisionScore: l.VisionScore, KillParticipation: percentOf(l.KillParticipation), DamageShare: percentOf(l.DamageShare),
+			StandIn: l.StandIn})
 	}
 	return v
 }
@@ -216,6 +218,7 @@ type scoreboardBody struct {
 		Gold        int             `json:"gold"`
 		Damage      int             `json:"damage"`
 		VisionScore int             `json:"visionScore"`
+		StandIn     bool            `json:"standIn"` // a registered player off the team's roster filling in
 	} `json:"players"`
 }
 
@@ -240,7 +243,7 @@ func (s *server) adminScoreboard(w http.ResponseWriter, r *http.Request) {
 		}
 		sb.Lines = append(sb.Lines, league.GameLine{PlayerID: p.PlayerID, TeamID: p.TeamID, Position: p.Position,
 			ChampionID: p.ChampionID, Kills: p.Kills, Deaths: p.Deaths, Assists: p.Assists, CS: p.CS, Gold: p.Gold,
-			Damage: p.Damage, VisionScore: p.VisionScore})
+			Damage: p.Damage, VisionScore: p.VisionScore, StandIn: p.StandIn})
 	}
 	g, err := league.SaveScoreboard(r.Context(), s.db, id, number, sb, s.now())
 	if err == nil {
@@ -277,7 +280,8 @@ func (s *server) adminGameFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	preview := r.URL.Query().Get("preview") == "1"
-	g, problems, err := league.ImportGameFile(r.Context(), s.db, id, number, f, s.now(), preview)
+	standIns := r.URL.Query().Get("standIns") == "1" // the admin confirmed the stand-ins (2026-12-13)
+	g, problems, err := league.ImportGameFile(r.Context(), s.db, id, number, f, s.now(), preview, standIns)
 	if err != nil {
 		s.writeGame(w, http.StatusOK, nil, err)
 		return

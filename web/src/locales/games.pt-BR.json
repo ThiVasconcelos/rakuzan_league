@@ -66,5 +66,9 @@
     "gold": "Ouro",
     "damage": "Dano",
     "vision": "Visão"
+  },
+  "standIn": {
+    "label": "Complete",
+    "tip": "Completou o time neste jogo, sem ser do elenco."
   }
 }

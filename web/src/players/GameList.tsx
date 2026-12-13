@@ -93,6 +93,12 @@ export function GameList({ games, timeZone }: { games: GameRow[]; timeZone?: str
                     ) : (
                       t(`queue.${g.queue === 'league' ? 'solo' : g.queue}`)
                     )}
+                    {g.series?.standIn && (
+                      <>
+                        {' · '}
+                        <span className="chip">{t('games.standIn', { team: g.series.standIn.tag })}</span>
+                      </>
+                    )}
                     {' · '}
                     {formatValue(g.duration, 'seconds', lng)}
                   </span>

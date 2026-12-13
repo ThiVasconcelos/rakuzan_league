@@ -107,6 +107,9 @@ type GameSeries struct {
 	ID       int64      `json:"id"`
 	Game     int        `json:"game"`
 	Opponent cards.Team `json:"opponent"`
+	// StandIn is the team the player filled in for, off its roster, in this
+	// game (2026-12-13); nil for a game with their own team.
+	StandIn *cards.Team `json:"standIn,omitempty"`
 }
 
 // GameLane is a game's lane differences at 10 and 15 minutes, from its
@@ -292,13 +295,14 @@ func leagueRows(ctx context.Context, db *sql.DB, seasonID, playerID int64, f fil
 		SELECT g.match_id, se.id, g.number, g.played_at, g.duration, sgp.position, sgp.champion_id,
 			g.winner_team_id = sgp.team_id, sgp.kills, sgp.deaths, sgp.assists, sgp.cs, sgp.gold, sgp.damage,
 			sgp.vision_score, sgp.kill_participation, sgp.damage_share, cg.cs_at_10, COALESCE(cg.champion_name, ''),
-			d.stats, t.data, o.id, o.tag, o.name, o.color,
+			d.stats, t.data, o.id, o.tag, o.name, o.color, sgp.stand_in, tm.id, tm.tag, tm.name, tm.color,
 			(SELECT sgp.gold - l.gold FROM series_game_players l
 			 WHERE l.game_id = g.id AND l.position = sgp.position AND l.team_id <> sgp.team_id),
 			(SELECT SUM(CASE WHEN x.team_id = sgp.team_id THEN x.gold ELSE -x.gold END) FROM series_game_players x
 			 WHERE x.game_id = g.id)
 		FROM series_game_players sgp`+leagueJoins+`
 		JOIN teams o ON o.id = CASE WHEN se.team_a_id = sgp.team_id THEN se.team_b_id ELSE se.team_a_id END
+		JOIN teams tm ON tm.id = sgp.team_id
 		LEFT JOIN card_games cg ON cg.match_id = g.match_id AND cg.puuid = sgp.puuid AND cg.usable = 1`+gameJoins+`
 		WHERE st.season_id = ? AND sgp.player_id = ?`+leagueCounts+f.where("sgp")+`
 		ORDER BY g.played_at DESC, g.id DESC
@@ -319,15 +323,24 @@ func leagueRows(ctx context.Context, db *sql.DB, seasonID, playerID int64, f fil
 			kp, share, csAt10      sql.NullFloat64
 			details, timelineJSON  sql.NullString
 			laneGold, teamGold     sql.NullInt64
+			standIn                bool
+			played                 cards.Team
 		)
 		o := &series.Opponent
 		if err := rows.Scan(&matchID, &series.ID, &series.Game, &r.PlayedAt, &r.Duration, &position, &championID,
 			&r.Win, &r.Kills, &r.Deaths, &r.Assists, &r.CS, &gold, &damage, &vis, &kp, &share, &csAt10,
-			&championName, &details, &timelineJSON, &o.ID, &o.Tag, &o.Name, &o.Color, &laneGold, &teamGold); err != nil {
+			&championName, &details, &timelineJSON, &o.ID, &o.Tag, &o.Name, &o.Color,
+			&standIn, &played.ID, &played.Tag, &played.Name, &played.Color, &laneGold, &teamGold); err != nil {
 			return nil, err
 		}
 		if o.TextColor, err = league.TagTextColor(o.Color); err != nil {
 			return nil, err
+		}
+		if standIn {
+			if played.TextColor, err = league.TagTextColor(played.Color); err != nil {
+				return nil, err
+			}
+			series.StandIn = &played
 		}
 		r.Source, r.Queue, r.Series, r.Position = "manual", "league", &series, &position
 		if matchID.Valid {

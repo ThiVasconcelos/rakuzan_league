@@ -355,8 +355,8 @@ export const admin = {
   attachMatch: (seriesId: number, number: number, matchId: string) =>
     call<SeriesGame>('PUT', `/api/admin/series/${seriesId}/games/${number}/match`, { matchId }),
   // A game file (docs/league_rules.md, Game files): preview maps it, else it is stored.
-  gameFile: (seriesId: number, number: number, file: unknown, preview: boolean) =>
-    call<GameFileAnswer>('POST', `/api/admin/series/${seriesId}/games/${number}/file${preview ? '?preview=1' : ''}`, file),
+  gameFile: (seriesId: number, number: number, file: unknown, preview: boolean, standIns = false) =>
+    call<GameFileAnswer>('POST', `/api/admin/series/${seriesId}/games/${number}/file?${preview ? 'preview=1' : ''}${standIns ? '&standIns=1' : ''}`, file),
   deleteGame: (seriesId: number, number: number) => call<void>('DELETE', `/api/admin/series/${seriesId}/games/${number}`),
   champions: () => call<{ champions: ChampionKey[] }>('GET', '/api/admin/champions').then((r) => r.champions),
   // Tournament codes and test games (internal/api/tournament.go;
@@ -528,13 +528,15 @@ export interface GameLine extends GameStats {
   champion: { id: string; name: string }
   killParticipation: number | null
   damageShare: number | null
+  standIn: boolean // filled in for the team this game, off its roster (2026-12-13)
 }
 
 // A game file's answer: the game as it would be (or was) stored and the
 // problems that keep it from being stored.
 export interface GameFileAnswer {
   game: SeriesGame
-  problems: { code: 'unknown_player' | 'side_mixed' | 'position_clash' | 'lines_count' | 'duration'; riotId: string }[]
+  // stand_in: a registered player off both rosters who filled in for teamId; it holds the save until confirmed.
+  problems: { code: 'unknown_player' | 'side_mixed' | 'position_clash' | 'lines_count' | 'duration' | 'stand_in'; riotId: string; nickname?: string; teamId?: number }[]
   saved: boolean
 }
 

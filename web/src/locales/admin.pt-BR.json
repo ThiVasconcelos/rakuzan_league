@@ -766,7 +766,8 @@
         "side_mixed": "{{riotId}} está no lado errado: cada lado tem que ser um time inteiro.",
         "position_clash": "Não deu para dar uma posição a {{riotId}}: duas pessoas na mesma rota.",
         "lines_count": "O arquivo não tem 10 jogadores.",
-        "duration": "Duração fora de 10 a 90 minutos."
+        "duration": "Duração fora de 10 a 90 minutos.",
+        "stand_in": "{{name}} ({{riotId}}) não está no elenco do {{team}}: completou o time neste jogo?"
       },
       "error": {
         "not_json": "Esse arquivo não é uma partida exportada do cliente.",
@@ -777,7 +778,9 @@
         "winner_mismatch": "Mais vitórias do que o placar da série.",
         "invalid_scoreboard": "O placar lido não é válido.",
         "internal": "Não deu para ler o arquivo. Tente de novo."
-      }
+      },
+      "standInsOk_one": "Confirmo o complete (sem passar o peak elo). O elenco não muda.",
+      "standInsOk_other": "Confirmo os {{count}} completes (sem passar o peak elo). Os elencos não mudam."
     },
     "fromRiot": "Partida da Riot {{match}}.",
     "blueSide": "Lado azul",
@@ -812,7 +815,8 @@
       "winner": "Escolha quem venceu.",
       "duration": "Duração entre 10:00 e 90:00.",
       "form": "Complete os campos marcados: jogador, campeão da lista e números inteiros (0 ou mais)."
-    }
+    },
+    "standIn": "Complete"
   },
   "tavern": {
     "title": "Bilhetes da sorte",

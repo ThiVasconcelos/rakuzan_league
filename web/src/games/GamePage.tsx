@@ -303,6 +303,11 @@ function LineCell({ side, team, line, against, maxDamage, standout }: CellProps)
             {line.nickname}
           </Link>
         </span>
+        {line.standIn && (
+          <span className="chip lane__standout" title={t('standIn.tip')}>
+            {t('standIn.label')}
+          </span>
+        )}
         {standout && (
           <span className="chip chip--gold lane__standout" title={t('standout.tip', { score: formatNumber(standout.standout.score, lng, { maximumFractionDigits: 2 }) })}>
             {t(`standout.${standout.kind}`)}

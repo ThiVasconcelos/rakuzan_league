@@ -78,8 +78,16 @@ on disputes.
   application's limit (Player registration). A player plays only once
   they are on the team's approved roster before the series starts
   (Tournament codes accept registered accounts only); a pending proposal
-  or signing does not count. A team that fields anyone else loses the
-  series by walkover, which the admin records. The site caps team
+  or signing does not count. **A stand-in may fill in** ("complete"; the
+  user, 2026-12-13: "um jogador de fora ou de outro time pode completar
+  desde que não passe o peak elo; quem controla é o admin"): a player of
+  another team or a free agent, as long as they are not above the peak
+  elo — the admin judges, the site does not check. The stand-in must be
+  registered on the site (a free agent for someone from outside); their
+  roster does not change. The game counts for the team they filled in for
+  and on their own card; the scoreboard and their games list mark it
+  ("Complete", "complete pelo BIL"). A team that fields anyone else loses
+  the series by walkover, which the admin records. The site caps team
   applications at 10 players but not an admin's or a president's
   additions: the admin keeps rosters within it.
 
@@ -909,7 +917,10 @@ result**, which stays the admin's and the presidents' (Results).
 - **Valid game:** the series has a played result (not a walkover); the
   game number is within the games played; ten players, five per team,
   each position once per team, each on that team's approved roster this
-  season (substitutes included); duration 10 to 90 minutes; after the
+  season (substitutes included) or a stand-in an admin marked so — a
+  registered player on neither team's roster (`series_game_players.stand_in`,
+  migration 0031; the game file names them as `stand_in` problems until
+  the admin ticks the confirmation, `?standIns=1`); duration 10 to 90 minutes; after the
   write, no team has more game wins than its series score. A correction
   that later breaks this leaves the games, ignored by the card, until an
   admin fixes them.
@@ -928,7 +939,7 @@ body; `SeriesGame` below):
 | `GET /api/admin/series/{id}/games` | the same, for the admin panel |
 | `PUT /api/admin/series/{id}/games/{n}/scoreboard` | 200 `SeriesGame`; body `{blueTeamId, winnerTeamId, duration, playedAt \| null, players: [{playerId, teamId, position, championId, kills, deaths, assists, cs, gold, damage, visionScore}]}` (10 lines); `playedAt` null takes the series' agreed time, else now |
 | `PUT /api/admin/series/{id}/games/{n}/match` | 200 `SeriesGame`; body `{matchId}` — `BR1_<digits>` (prefix in any case) or the digits alone |
-| `POST /api/admin/series/{id}/games/{n}/file[?preview=1]` | body: the game file (the client's match JSON or a match-v5 detail, ≤ 4 MB). 200 `{game: SeriesGame, problems: [{code, riotId}], saved}` — with `preview=1` nothing is stored; without it the game is stored when there is no problem, else 409 `game_file_mismatch` with the problems. 400 `invalid_game_file` when the body is not a match |
+| `POST /api/admin/series/{id}/games/{n}/file[?preview=1][&standIns=1]` | body: the game file (the client's match JSON or a match-v5 detail, ≤ 4 MB). 200 `{game: SeriesGame, problems: [{code, riotId, nickname?, teamId?}], saved}` — a `stand_in` problem names a registered player off both rosters and the team they filled in for; `standIns=1` confirms them — with `preview=1` nothing is stored; without it the game is stored when there is no problem, else 409 `game_file_mismatch` with the problems. 400 `invalid_game_file` when the body is not a match |
 | `DELETE /api/admin/series/{id}/games/{n}` | 204 |
 | `GET /api/admin/champions` | `{champions: [{key: 266, id: "Aatrox", name: "Aatrox"}]}`, from the embedded Data Dragon list, for the scoreboard's picker |
 
@@ -936,7 +947,8 @@ body; `SeriesGame` below):
 blueTeamId, winnerTeamId, duration, playedAt, players: [{playerId,
 nickname, teamId, position, champion: {id, name}, kills, deaths, assists,
 cs, gold, damage, visionScore, killParticipation | null, damageShare |
-null}]}` — the two shares in percent with one decimal.
+null, standIn}]}` — the two shares in percent with one decimal; `standIn`
+a line that filled in for the team off its roster.
 
 Errors: 400 `invalid_series_id`, `invalid_game_number` (outside 1 to the
 series' best-of), `invalid_body`, `invalid_scoreboard`,
