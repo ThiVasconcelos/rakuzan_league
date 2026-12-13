@@ -906,7 +906,11 @@ result**, which stays the admin's and the presidents' (Results).
   each on its game in the series editor. The server reads the client's match JSON (or a match-v5
   detail), maps the ten Riot IDs (or PUUIDs) to the two approved rosters
   — case-insensitively, a position from the file's lane and role, else
-  the roster's — and shows the scoreboard with any problem (a Riot ID on
+  the roster's, else (both taken, or a stand-in with no roster lane) the
+  one lane the team has left once the rest are placed; custom games mark
+  lanes badly (2026-12-13). A file whose UTF-8 was read as Latin-1 and
+  written back ("BulhÃµes", the export script under Windows PowerShell
+  5.1 until 2026-12-13) is repaired before reading — and shows the scoreboard with any problem (a Riot ID on
   neither roster, a side with both teams, two players at one lane, not
   ten players, a bad duration) before the admin confirms; it is stored as
   a typed scoreboard and the file is never kept. The typed form stays.

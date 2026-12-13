@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/riot"
 )
@@ -122,6 +123,7 @@ type v5Match struct {
 // ParseGameFile reads a game file in either format. ErrInvalidGameFile
 // when neither fits (no participants).
 func ParseGameFile(data []byte) (GameFile, error) {
+	data = undoLatin1(data)
 	var v5 v5Match
 	if json.Unmarshal(data, &v5) == nil && len(v5.Info.Participants) > 0 {
 		f := GameFile{GameID: v5.Metadata.MatchID, Duration: v5.Info.GameDuration, Custom: v5.Info.GameType == "CUSTOM_GAME"}
@@ -232,6 +234,15 @@ func ImportGameFile(ctx context.Context, db *sql.DB, seriesID int64, number int,
 	sides := map[bool]int64{}
 	taken := map[int64]map[Position]bool{a: {}, b: {}}
 	var winner int64
+	type lateLine struct {
+		line    FileLine
+		rp      rosterPlayer
+		standIn bool
+	}
+	// Lines with no free lane of their own (the file's and the roster's
+	// taken — custom games mark lanes badly — or a stand-in with no roster
+	// lane): once the rest hold theirs, each takes the one its team has left.
+	var late []lateLine
 	// Rostered players first: they say which team played which side.
 	resolved := make([]rosterPlayer, len(f.Lines))
 	known := make([]bool, len(f.Lines))
@@ -262,6 +273,16 @@ func ImportGameFile(ctx context.Context, db *sql.DB, seriesID int64, number int,
 				continue
 			}
 			rp, standIn = rosterPlayer{id: player.id, nickname: player.nickname, team: team}, true
+			if fl.Position == "" || taken[team][fl.Position] {
+				// No lane of their own on the roster: once the rest are placed
+				// they take the one their team has left (custom games mark lanes
+				// badly; the file's own lane comes first).
+				late = append(late, lateLine{line: fl, rp: rp, standIn: true})
+				if !standIns {
+					problems = append(problems, Problem{Code: "stand_in", RiotID: fl.RiotID, Nickname: rp.nickname, TeamID: team})
+				}
+				continue
+			}
 			if !standIns {
 				problems = append(problems, Problem{Code: "stand_in", RiotID: fl.RiotID, Nickname: rp.nickname, TeamID: team})
 			}
@@ -278,13 +299,34 @@ func ImportGameFile(ctx context.Context, db *sql.DB, seriesID int64, number int,
 			position = rp.position
 		}
 		if position == "" || position == "substitute" || taken[rp.team][position] {
-			problems = append(problems, Problem{Code: "position_clash", RiotID: fl.RiotID})
+			late = append(late, lateLine{line: fl, rp: rp, standIn: standIn})
 			continue
 		}
 		taken[rp.team][position] = true
 		g.Lines = append(g.Lines, GameLine{PlayerID: rp.id, Nickname: rp.nickname, TeamID: rp.team, Position: position,
 			ChampionID: fl.ChampionID, Kills: fl.Kills, Deaths: fl.Deaths, Assists: fl.Assists, CS: fl.CS,
 			Gold: fl.Gold, Damage: fl.Damage, VisionScore: fl.VisionScore, StandIn: standIn})
+	}
+	for _, ls := range late {
+		left := Position("")
+		free := 0
+		for _, p := range lanePositions {
+			if !taken[ls.rp.team][p] {
+				left, free = p, free+1
+			}
+		}
+		if free != 1 {
+			problems = append(problems, Problem{Code: "position_clash", RiotID: ls.line.RiotID})
+			continue
+		}
+		taken[ls.rp.team][left] = true
+		fl := ls.line
+		if fl.Win {
+			winner = ls.rp.team
+		}
+		g.Lines = append(g.Lines, GameLine{PlayerID: ls.rp.id, Nickname: ls.rp.nickname, TeamID: ls.rp.team, Position: left,
+			ChampionID: fl.ChampionID, Kills: fl.Kills, Deaths: fl.Deaths, Assists: fl.Assists, CS: fl.CS,
+			Gold: fl.Gold, Damage: fl.Damage, VisionScore: fl.VisionScore, StandIn: ls.standIn})
 	}
 	g.BlueTeamID, g.WinnerTeamID = sides[true], winner
 	if len(g.Lines) == 2*TeamLines {
@@ -297,6 +339,31 @@ func ImportGameFile(ctx context.Context, db *sql.DB, seriesID int64, number int,
 	sb := Scoreboard{BlueTeamID: g.BlueTeamID, WinnerTeamID: g.WinnerTeamID, Duration: g.Duration, PlayedAt: f.PlayedAt, Lines: g.Lines}
 	saved, err := SaveScoreboard(ctx, db, seriesID, number, sb, now)
 	return saved, problems, err
+}
+
+// undoLatin1 repairs a file whose UTF-8 was read as Latin-1 and written
+// back as UTF-8 — Windows PowerShell 5.1 reads a response with no charset
+// that way, and the export script did until 2026-12-13 ("BulhÃµes" for
+// "Bulhões"). Every character then sits under U+0100 and, taken as bytes,
+// spells valid UTF-8 with multi-byte runes; a file right as it is keeps
+// a lone accented byte (invalid) or a rune above U+00FF, and stays.
+func undoLatin1(data []byte) []byte {
+	s := string(data)
+	out := make([]byte, 0, len(data))
+	multi := false
+	for _, r := range s {
+		if r > 0xFF {
+			return data
+		}
+		if r >= 0x80 {
+			multi = true
+		}
+		out = append(out, byte(r))
+	}
+	if !multi || !utf8.Valid(out) {
+		return data
+	}
+	return out
 }
 
 // registeredPlayer finds a player of the site by PUUID or Riot ID (a free

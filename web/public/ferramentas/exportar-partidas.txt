@@ -89,7 +89,9 @@ foreach ($g in @($picked | Sort-Object gameCreation)) {
     $when = [DateTimeOffset]::FromUnixTimeMilliseconds($g.gameCreation).LocalDateTime
     $name = 'rakuzan-jogo{0}-{1:yyyy-MM-dd_HH-mm}-{2}.json' -f $n, $when, $g.gameId
     $game = Invoke-WebRequest -Uri "$base/lol-match-history/v1/games/$($g.gameId)" -Headers $headers -UseBasicParsing
-    [IO.File]::WriteAllText((Join-Path $folder $name), $game.Content, [Text.UTF8Encoding]::new($false))
+    # The client's bytes are UTF-8; Windows PowerShell 5.1 would read them as
+    # Latin-1 (no charset in the answer) and break accented Riot IDs: keep the bytes.
+    [IO.File]::WriteAllBytes((Join-Path $folder $name), $game.RawContentStream.ToArray())
     Write-Host ("Jogo {0}: {1:dd/MM HH:mm}  ->  {2}" -f $n, $when, $name)
 }
 Write-Host ''

@@ -193,3 +193,34 @@ func TestImportGameFileStandIn(t *testing.T) {
 		t.Error("a stand-in joined the roster")
 	}
 }
+
+// TestParseGameFileLatin1: a file whose UTF-8 was read as Latin-1 and
+// written back (Windows PowerShell 5.1) is repaired; a right one is left
+// as it is, accents and all (2026-12-13).
+func TestParseGameFileLatin1(t *testing.T) {
+	file := func(name string) []byte {
+		return []byte(`{"metadata": {"matchId": "BR1_1"}, "info": {"gameDuration": 1800, "gameType": "CUSTOM_GAME",
+			"participants": [{"riotIdGameName": "` + name + `", "riotIdTagline": "BR1", "teamId": 100, "win": true}]}}`)
+	}
+	broken := func(s string) string { // UTF-8 bytes read as Latin-1, then written as UTF-8
+		out := []rune{}
+		for _, b := range []byte(s) {
+			out = append(out, rune(b))
+		}
+		return string(out)
+	}
+	for _, tt := range []struct{ in, want string }{
+		{"Bulhões", "Bulhões"},
+		{broken("Bulhões"), "Bulhões"},
+		{broken("Himmel o Herói"), "Himmel o Herói"},
+		{broken("ラウフ Ω"), "ラウフ Ω"},
+		{"ラウフ Ω", "ラウフ Ω"},
+		{"Héroi", "Héroi"},
+		{"plain", "plain"},
+	} {
+		f, err := league.ParseGameFile(file(tt.in))
+		if err != nil || f.Lines[0].RiotID != tt.want+"#BR1" {
+			t.Errorf("%q: %+v, %v; want %q", tt.in, f.Lines, err, tt.want)
+		}
+	}
+}
