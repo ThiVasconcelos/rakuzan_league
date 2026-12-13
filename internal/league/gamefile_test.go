@@ -233,22 +233,24 @@ func TestParseGameFileLatin1(t *testing.T) {
 // settle it: Kyppe top, Jovi jungle (2026-12-13).
 func TestInferPositions(t *testing.T) {
 	type p struct {
-		name, lane, role string
-		s1, s2, cs, jcs  int
+		name, lane, role     string
+		s1, s2, cs, jcs, rbi int
 	}
+	// Blue as the file had it, quests included; red with no quest items, the
+	// spells and roles alone settling it.
 	blue := []p{
-		{"Kyppe", "JUNGLE", "NONE", 12, 4, 294, 0},
-		{"Jovi", "JUNGLE", "NONE", 11, 4, 39, 199},
-		{"Ortale", "MIDDLE", "CARRY", 14, 4, 236, 0},
-		{"Bulhoes", "BOTTOM", "SOLO", 4, 3, 234, 4},
-		{"Pikachu", "MIDDLE", "SUPPORT", 7, 4, 31, 0},
+		{"Kyppe", "JUNGLE", "NONE", 12, 4, 294, 0, 1221},
+		{"Jovi", "JUNGLE", "NONE", 11, 4, 39, 199, 1209},
+		{"Ortale", "MIDDLE", "CARRY", 14, 4, 236, 0, 1206},
+		{"Bulhoes", "BOTTOM", "SOLO", 4, 3, 234, 4, 3006},
+		{"Pikachu", "MIDDLE", "SUPPORT", 7, 4, 31, 0, 2055},
 	}
 	red := []p{
-		{"Sato", "JUNGLE", "NONE", 14, 4, 213, 0},
-		{"Kairuus", "JUNGLE", "NONE", 11, 4, 15, 170},
-		{"Yato", "MIDDLE", "SOLO", 21, 4, 183, 0},
-		{"Gala", "BOTTOM", "CARRY", 4, 21, 242, 16},
-		{"Bsan", "BOTTOM", "SUPPORT", 4, 3, 21, 4},
+		{"Sato", "JUNGLE", "NONE", 14, 4, 213, 0, 0},
+		{"Kairuus", "JUNGLE", "NONE", 11, 4, 15, 170, 0},
+		{"Yato", "MIDDLE", "SOLO", 21, 4, 183, 0, 0},
+		{"Gala", "BOTTOM", "CARRY", 4, 21, 242, 16, 0},
+		{"Bsan", "BOTTOM", "SUPPORT", 4, 3, 21, 4, 0},
 	}
 	var parts, ids []string
 	n := 0
@@ -256,8 +258,8 @@ func TestInferPositions(t *testing.T) {
 		for _, x := range side {
 			n++
 			parts = append(parts, fmt.Sprintf(`{"participantId": %d, "teamId": %d, "championId": %d, "spell1Id": %d, "spell2Id": %d,
-				"stats": {"win": %v, "totalMinionsKilled": %d, "neutralMinionsKilled": %d}, "timeline": {"lane": %q, "role": %q}}`,
-				n, team, n, x.s1, x.s2, team == 100, x.cs, x.jcs, x.lane, x.role))
+				"stats": {"win": %v, "totalMinionsKilled": %d, "neutralMinionsKilled": %d, "roleBoundItem": %d}, "timeline": {"lane": %q, "role": %q}}`,
+				n, team, n, x.s1, x.s2, team == 100, x.cs, x.jcs, x.rbi, x.lane, x.role))
 			ids = append(ids, fmt.Sprintf(`{"participantId": %d, "player": {"gameName": %q, "tagLine": "BR1"}}`, n, x.name))
 		}
 	}

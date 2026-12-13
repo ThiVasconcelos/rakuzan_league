@@ -909,7 +909,9 @@ result**, which stays the admin's and the presidents' (Results).
   says reliably (2026-12-13: a custom game's lane and role are Riot's guess
   from where the player stood, and the first files had a Teleport top
   laner at JUNGLE): match-v5's declared teamPosition when all five have
-  one; else Smite is the jungle, the support role (else the fewest
+  one; else first the role quest — the lane quest's item each player holds
+  (`roleBoundItem`; "cada rota tem sua missão", the user), when one player
+  alone in the team holds a lane's — then Smite is the jungle, the support role (else the fewest
   minions) the support, the file's guess for top, mid and bot where one
   player alone has it, then Teleport top, Heal or Barrier bot, the rest by
   elimination; the roster's lane, then the one the team has left, only

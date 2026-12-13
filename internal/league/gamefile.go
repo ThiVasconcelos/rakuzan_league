@@ -50,6 +50,7 @@ type FileLine struct {
 	support  bool // the client's role says support
 	spells   [2]int
 	jungleCS int
+	roleItem int // the role quest's item (roleBoundItem)
 }
 
 // Problem is why a file's line could not become a scoreboard line; the
@@ -76,6 +77,7 @@ type lcuMatch struct {
 		Spell1ID      int `json:"spell1Id"`
 		Spell2ID      int `json:"spell2Id"`
 		Stats         struct {
+			RoleBoundItem               int  `json:"roleBoundItem"`
 			Win                         bool `json:"win"`
 			Kills                       int  `json:"kills"`
 			Deaths                      int  `json:"deaths"`
@@ -121,6 +123,7 @@ type v5Match struct {
 			TeamPosition                string `json:"teamPosition"`
 			Summoner1ID                 int    `json:"summoner1Id"`
 			Summoner2ID                 int    `json:"summoner2Id"`
+			RoleBoundItem               int    `json:"roleBoundItem"`
 			Kills                       int    `json:"kills"`
 			Deaths                      int    `json:"deaths"`
 			Assists                     int    `json:"assists"`
@@ -149,7 +152,7 @@ func ParseGameFile(data []byte) (GameFile, error) {
 				ChampionID: p.ChampionID, hint: filePosition(p.TeamPosition, ""), declared: p.TeamPosition != "",
 				Kills: p.Kills, Deaths: p.Deaths, Assists: p.Assists, CS: p.TotalMinionsKilled + p.NeutralMinionsKilled,
 				Gold: p.GoldEarned, Damage: p.TotalDamageDealtToChampions, VisionScore: p.VisionScore,
-				spells: [2]int{p.Summoner1ID, p.Summoner2ID}, jungleCS: p.NeutralMinionsKilled,
+				spells: [2]int{p.Summoner1ID, p.Summoner2ID}, jungleCS: p.NeutralMinionsKilled, roleItem: p.RoleBoundItem,
 			})
 		}
 		inferPositions(f.Lines)
@@ -172,7 +175,7 @@ func ParseGameFile(data []byte) (GameFile, error) {
 		l.Blue, l.Win, l.ChampionID = p.TeamID == 100, p.Stats.Win, p.ChampionID
 		l.hint = filePosition(p.Timeline.Lane, p.Timeline.Role)
 		l.support = strings.Contains(p.Timeline.Role, "SUPPORT")
-		l.spells, l.jungleCS = [2]int{p.Spell1ID, p.Spell2ID}, p.Stats.NeutralMinionsKilled
+		l.spells, l.jungleCS, l.roleItem = [2]int{p.Spell1ID, p.Spell2ID}, p.Stats.NeutralMinionsKilled, p.Stats.RoleBoundItem
 		l.Kills, l.Deaths, l.Assists = p.Stats.Kills, p.Stats.Deaths, p.Stats.Assists
 		l.CS, l.Gold, l.Damage, l.VisionScore = p.Stats.TotalMinionsKilled+p.Stats.NeutralMinionsKilled,
 			p.Stats.GoldEarned, p.Stats.TotalDamageDealtToChampions, p.Stats.VisionScore
@@ -192,6 +195,19 @@ const (
 
 func (l *FileLine) has(spell int) bool { return l.spells[0] == spell || l.spells[1] == spell }
 
+// roleItems are the role quests' items (since 2025 each lane has its own
+// quest; Data Dragon names them "Missão da rota superior", "Recompensa da
+// missão da selva"…): the quest itself and its rewards. The bot lane's
+// reward is boots and a support may still hold a ward in that slot, so
+// those two may be left to the other signs.
+var roleItems = map[int]Position{
+	1222: "top", 1220: "top", 1221: "top",
+	1204: "jungle", 1205: "jungle", 1209: "jungle", 1210: "jungle",
+	1201: "mid", 1206: "mid",
+	1202: "bot", 1207: "bot",
+	1203: "support", 1208: "support",
+}
+
 // inferPositions settles each team's five lanes (the user, 2026-12-13: "cada
 // custom não mostra em qual rota cada player jogou?" — it guesses, from where
 // the player stood, and in a custom game it guesses wrong: a top laner with
@@ -201,7 +217,9 @@ func (l *FileLine) has(spell int) bool { return l.spells[0] == spell || l.spells
 // support (or, with none, the fewest minions of the rest); top, mid and bot
 // come from the file's guess where it names one of them for one player
 // alone; what is left, Teleport goes top and Heal or Barrier bot, the rest
-// by elimination.
+// by elimination. Before all that, the role quest (the user, 2026-12-13:
+// "cada rota tem sua missão"): a player holding one lane's quest item, and
+// alone in the team with it, is that lane — the surest sign in the file.
 func inferPositions(lines []FileLine) {
 	for _, blue := range []bool{true, false} {
 		var team []*FileLine
@@ -251,41 +269,57 @@ func inferPositions(lines []FileLine) {
 			}
 			return best
 		}
-		// The jungle: Smite, else the most camps.
-		var smite []*FileLine
+		// The role quests' items, where one player alone holds a lane's.
+		quest := map[Position][]*FileLine{}
 		for _, l := range team {
-			if l.has(spellSmite) {
-				smite = append(smite, l)
+			if p, ok := roleItems[l.roleItem]; ok {
+				quest[p] = append(quest[p], l)
 			}
 		}
-		var called []*FileLine
-		for _, l := range team {
-			if l.hint == "jungle" {
-				called = append(called, l)
+		for _, p := range lanePositions {
+			if ls := quest[p]; len(ls) == 1 {
+				set(ls[0], p)
 			}
 		}
-		switch {
-		case len(smite) == 1:
-			set(smite[0], "jungle")
-		case len(called) == 1 && len(smite) == 0:
-			set(called[0], "jungle") // no Smite to go by: the file's word, if one player alone has it
-		default:
-			set(pick(team, func(a, b *FileLine) bool { return a.jungleCS > b.jungleCS }), "jungle")
+		// The jungle: Smite, else the one the file calls jungle, else the most camps.
+		if !taken["jungle"] {
+			var smite, called []*FileLine
+			for _, l := range open() {
+				if l.has(spellSmite) {
+					smite = append(smite, l)
+				}
+				if l.hint == "jungle" {
+					called = append(called, l)
+				}
+			}
+			switch {
+			case len(smite) == 1:
+				set(smite[0], "jungle")
+			case len(called) == 1 && len(smite) == 0:
+				set(called[0], "jungle")
+			default:
+				set(pick(open(), func(a, b *FileLine) bool { return a.jungleCS > b.jungleCS }), "jungle")
+			}
 		}
 		// The support: the support role, else the fewest minions.
-		var sup []*FileLine
-		for _, l := range open() {
-			if l.support || l.hint == "support" {
-				sup = append(sup, l)
+		if !taken["support"] {
+			var sup []*FileLine
+			for _, l := range open() {
+				if l.support || l.hint == "support" {
+					sup = append(sup, l)
+				}
 			}
-		}
-		if len(sup) == 1 {
-			set(sup[0], "support")
-		} else {
-			set(pick(open(), func(a, b *FileLine) bool { return a.CS-a.jungleCS < b.CS-b.jungleCS }), "support")
+			if len(sup) == 1 {
+				set(sup[0], "support")
+			} else {
+				set(pick(open(), func(a, b *FileLine) bool { return a.CS-a.jungleCS < b.CS-b.jungleCS }), "support")
+			}
 		}
 		// Top, mid and bot from the file's guess, where one player alone has it.
 		for _, p := range []Position{"top", "mid", "bot"} {
+			if taken[p] {
+				continue
+			}
 			var named []*FileLine
 			for _, l := range open() {
 				if l.hint == p {
