@@ -295,10 +295,10 @@ func (s *server) adminAudit(w http.ResponseWriter, r *http.Request) {
 // adminTickets lists the tavern's lucky tickets with their holders, by
 // number, and whether the sale is open: {"open", "tickets": [...]}.
 func (s *server) adminTickets(w http.ResponseWriter, r *http.Request) {
-	open, err := s.bets.SaleOpen(r.Context())
+	open, err := s.bets.SaleOpen(r.Context(), s.now())
 	var tickets []bets.Holder
 	if err == nil {
-		tickets, err = s.bets.Holders(r.Context())
+		tickets, err = s.bets.Holders(r.Context(), s.now())
 	}
 	s.writePanel(w, http.StatusOK, map[string]any{"open": open, "tickets": tickets}, err)
 }

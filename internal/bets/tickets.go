@@ -62,10 +62,12 @@ type Holder struct {
 	Guaranteed bool   `json:"guaranteed"`
 }
 
-// SaleOpen reports the sale's state this season.
-func (e *Engine) SaleOpen(ctx context.Context) (bool, error) {
+// SaleOpen reports the sale's state this season, the season brought up to
+// now (the caller's clock, as every engine call: the real one in a test
+// settled weeks that had not come).
+func (e *Engine) SaleOpen(ctx context.Context, now time.Time) (bool, error) {
 	var open bool
-	err := e.run(ctx, time.Now(), func(o *op) error {
+	err := e.run(ctx, now, func(o *op) error {
 		var err error
 		open, err = o.saleOpen()
 		return err
@@ -258,9 +260,9 @@ func (o *op) tickets(player int64) (Tickets, error) {
 
 // Holders lists every ticket of the season with its holder, by number:
 // what the admin reads out for the draw.
-func (e *Engine) Holders(ctx context.Context) ([]Holder, error) {
+func (e *Engine) Holders(ctx context.Context, now time.Time) ([]Holder, error) {
 	out := []Holder{}
-	err := e.run(ctx, time.Now(), func(o *op) error {
+	err := e.run(ctx, now, func(o *op) error {
 		rows, err := o.tx.QueryContext(o.ctx, `
 			SELECT t.number, t.player_id, p.nickname, t.guaranteed FROM tavern_tickets t JOIN players p ON p.id = t.player_id
 			WHERE t.season_id = ? ORDER BY t.number`, o.season.ID)

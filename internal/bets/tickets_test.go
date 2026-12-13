@@ -74,7 +74,7 @@ func TestTickets(t *testing.T) {
 	if len(kt.Tickets.Mine) != 1 || !kt.Tickets.Mine[0].Guaranteed || kt.Tickets.Mine[0].Number != 4821 || kt.Tickets.FreeToPick {
 		t.Errorf("Koba's tickets = %+v, want the picked 4821 and nothing left to pick", kt.Tickets)
 	}
-	holders, err := f.e.Holders(t.Context())
+	holders, err := f.e.Holders(t.Context(), now)
 	if err != nil || len(holders) != 3 {
 		t.Errorf("holders = %+v, %v; want 3", holders, err)
 	}
