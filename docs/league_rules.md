@@ -63,8 +63,11 @@ Decided 2026-12-05, defaults the league can adjust. The site records
 none of this: the presidents and players keep to it, and an admin rules
 on disputes.
 
-- **Draft:** standard tournament draft (bans and picks), not fearless:
-  a champion may be picked again in the series' next games.
+- **Draft:** **fearless** (the user, 2026-12-12: "ajuste nas regras: é
+  fearless"; a standard tournament draft until then): bans and picks as
+  in a tournament draft, and a champion picked by either team in a game of
+  the series cannot be picked again, by either team, in that series' later
+  games (Riot's Fearless Draft).
 - **Sides:** a coin flip picks the side of game 1; from game 2 on, the
   loser of the previous game picks.
 - **Remakes:** a remade game does not count and is replayed, sides and
@@ -882,11 +885,17 @@ result**, which stays the admin's and the presidents' (Results).
   lines.
 - **Game files (decided 2026-12-06, permanent):** while no key reads the
   league's custom games — and after, as the fallback when the Tournament
-  API fails — a player of the game exports the match from the LoL client
-  with `tools/eog/export-last-game.ps1` (the client's own match history,
-  which has custom games; replay files lost their stats in patch 13.20)
-  and sends the file to an admin, who drops it on the game in the series
-  editor. The server reads the client's match JSON (or a match-v5
+  API fails — the captain exports the series' games from the LoL client
+  with the site's script, pasted in PowerShell with the client open
+  (`irm https://rakuzanleague.site/ferramentas/exportar-partidas.txt | iex`;
+  `web/public/ferramentas/exportar-partidas.txt`): it lists the custom
+  games among the account's last 20 (when, how long, champion, result),
+  the captain picks the series' games and it saves them as files numbered
+  game 1, 2, 3 in the order played (the client's own match history, which
+  has plain custom games — no tournament code needed; replay files lost
+  their stats in patch 13.20; one game at a time from the repository's
+  `tools/eog` until 2026-12-12) — and sends them to an admin, who drops
+  each on its game in the series editor. The server reads the client's match JSON (or a match-v5
   detail), maps the ten Riot IDs (or PUUIDs) to the two approved rosters
   — case-insensitively, a position from the file's lane and role, else
   the roster's — and shows the scoreboard with any problem (a Riot ID on

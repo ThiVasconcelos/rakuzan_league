@@ -750,7 +750,7 @@
     "typed": "Scoreboard typed or read from a game file.",
     "file": {
       "title": "Game file",
-      "note": "The easy way: a player of the game exports the file from the client (tools/eog in the repository) and sends it to you. The server reads the 10 players, matches them to the rosters and shows the scoreboard before saving. The file is not kept.",
+      "note": "The easy way: the captain runs, in PowerShell with the client open, irm https://rakuzanleague.site/ferramentas/exportar-partidas.txt | iex — picks the series' games and sends you the files. The server reads the 10 players, matches them to the rosters and shows the scoreboard before saving. The file is not kept.",
       "drop": "Drop game {{n}}'s file here",
       "dropHint": "or click to choose (.json)",
       "pick": "Choose game {{n}}'s file",

@@ -8,7 +8,7 @@ import { admin, codeOf, type ErrorCode, type GameFileAnswer, type SeriesGame } f
 
 // The game file (docs/league_rules.md, Championship games → Game files;
 // design-manual → Series editor): the match a player exported from the
-// client (tools/eog), dropped here for one game. The server maps its ten
+// client (web/public/ferramentas/exportar-partidas.txt), dropped here for one game. The server maps its ten
 // Riot IDs to the rosters and answers the game as it would be stored with
 // the problems found; the admin reads the preview, then confirms. The
 // file itself never leaves this step: nothing is stored until Confirm.

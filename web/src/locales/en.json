@@ -134,7 +134,7 @@
     },
     "draft": {
       "title": "Draft and sides",
-      "body": "Standard tournament draft, not fearless. A coin flip picks the side of game 1; after that, the loser of the previous game picks. A remake doesn't count: the game is played again."
+      "body": "Fearless draft: a champion picked by either team in a game of the series can't be picked again, by either team, in that series' later games. Side for game 1 is a coin flip; after that, the loser of the previous game picks. A remake doesn't count: the game is played again."
     },
     "roster": {
       "title": "Substitutes",

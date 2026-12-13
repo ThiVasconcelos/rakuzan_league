@@ -134,7 +134,7 @@
     },
     "draft": {
       "title": "Draft e lados",
-      "body": "Draft de torneio padrão, sem fearless. O lado do jogo 1 sai no cara ou coroa; depois, quem perdeu o jogo anterior escolhe. Remake não conta: o jogo é jogado de novo."
+      "body": "Draft fearless: um campeão escolhido por qualquer time num jogo da série não pode ser escolhido de novo, por nenhum dos dois times, nos jogos seguintes dessa série. O lado do jogo 1 sai no cara ou coroa; depois, quem perdeu o jogo anterior escolhe. Remake não conta: o jogo é jogado de novo."
     },
     "roster": {
       "title": "Reservas",

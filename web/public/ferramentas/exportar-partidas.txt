@@ -1,0 +1,98 @@
+# Rakuzan League - exports the league's games from the open League of
+# Legends client (docs/league_rules.md, Championship games -> Game files).
+#
+# Use: with the client open and signed in on the account that played, open
+# PowerShell and paste:
+#
+#   irm https://rakuzanleague.site/ferramentas/exportar-partidas.txt | iex
+#
+# It lists the custom games among the account's last 20 matches (when, how
+# long, the champion, win or loss), asks which are the series' games, and
+# saves those as JSON files, numbered game 1, 2, 3 in the order played, in a
+# "Rakuzan - partidas" folder on the Desktop, then opens it; the captain sends
+# them to an admin, who drops each on its game in the series editor. Plain
+# custom games do: no tournament code is needed.
+#
+# It reads the client's own match history through the local client API (the
+# "LCU": https://127.0.0.1:<port>, user "riot", the token from the client
+# process). Custom games are there, which is why no Riot key is needed.
+# Nothing is installed and nothing leaves the machine. Served as .txt (plain
+# text) so `irm | iex` reads it as text; ASCII only for the same reason.
+
+$ErrorActionPreference = 'Stop'
+$recent = 20
+
+$client = $null
+foreach ($p in Get-CimInstance Win32_Process -Filter "name = 'LeagueClientUx.exe'") {
+    $line = $p.CommandLine
+    if ($line -match '--remoting-auth-token=([^" ]+)') { $token = $Matches[1] } else { continue }
+    if ($line -match '--app-port=(\d+)') { $port = [int]$Matches[1] } else { continue }
+    $client = @{ port = $port; token = $token }
+    break
+}
+if (-not $client) { throw 'O cliente do League of Legends nao esta aberto. Abra e entre na sua conta, depois rode de novo.' }
+
+# The client's certificate is self-signed: trust it for these calls only
+# (once per PowerShell window: a second run reuses the type).
+if (-not ('RakuzanTrustAll' -as [type])) {
+    Add-Type @"
+using System.Net; using System.Security.Cryptography.X509Certificates;
+public class RakuzanTrustAll : ICertificatePolicy {
+    public bool CheckValidationResult(ServicePoint sp, X509Certificate cert, WebRequest req, int problem) { return true; }
+}
+"@
+}
+[System.Net.ServicePointManager]::CertificatePolicy = New-Object RakuzanTrustAll
+[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
+
+$auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("riot:$($client.token)"))
+$headers = @{ Authorization = "Basic $auth"; Accept = 'application/json' }
+$base = "https://127.0.0.1:$($client.port)"
+
+$history = (Invoke-WebRequest -Uri "$base/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=$recent" -Headers $headers -UseBasicParsing).Content | ConvertFrom-Json
+$custom = @($history.games.games | Where-Object { $_.gameType -eq 'CUSTOM_GAME' })
+if ($custom.Count -eq 0) { throw "Nenhuma partida personalizada nas suas ultimas $recent partidas." }
+
+# The captain picks the series' games: listed newest first, with what the
+# summary carries (when, how long, their champion, win or loss); champion
+# names from the client's own list, the id when it cannot say.
+$custom = @($custom | Sort-Object gameCreation -Descending)
+$names = @{}
+try {
+    $list = (Invoke-WebRequest -Uri "$base/lol-game-data/assets/v1/champion-summary.json" -Headers $headers -UseBasicParsing).Content | ConvertFrom-Json
+    foreach ($c in $list) { $names[[int]$c.id] = $c.name }
+} catch { }
+Write-Host ''
+Write-Host 'Partidas personalizadas recentes:'
+for ($i = 0; $i -lt $custom.Count; $i++) {
+    $g = $custom[$i]
+    $when = [DateTimeOffset]::FromUnixTimeMilliseconds($g.gameCreation).LocalDateTime
+    $me = $g.participants | Select-Object -First 1
+    $result = if ($me.stats.win) { 'vitoria' } else { 'derrota' }
+    $champion = if ($names.ContainsKey([int]$me.championId)) { $names[[int]$me.championId] } else { "#$($me.championId)" }
+    Write-Host ("  [{0}] {1:dd/MM HH:mm}  {2} min  {3}  {4}" -f ($i + 1), $when, [math]::Round($g.gameDuration / 60), $champion, $result)
+}
+Write-Host ''
+$answer = Read-Host 'Digite os numeros das partidas da sua serie, separados por virgula (Enter = todas)'
+$picked = if ([string]::IsNullOrWhiteSpace($answer)) { $custom } else {
+    @($answer -split '[,; ]+' | Where-Object { $_ -match '^\d+$' } | ForEach-Object { [int]$_ } |
+        Where-Object { $_ -ge 1 -and $_ -le $custom.Count } | Sort-Object -Unique | ForEach-Object { $custom[$_ - 1] })
+}
+if ($picked.Count -eq 0) { throw 'Nenhuma partida escolhida.' }
+
+# Numbered game 1, 2, 3... in the order they were played.
+$folder = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Rakuzan - partidas'
+New-Item -ItemType Directory -Force -Path $folder | Out-Null
+$n = 0
+foreach ($g in @($picked | Sort-Object gameCreation)) {
+    $n++
+    $when = [DateTimeOffset]::FromUnixTimeMilliseconds($g.gameCreation).LocalDateTime
+    $name = 'rakuzan-jogo{0}-{1:yyyy-MM-dd_HH-mm}-{2}.json' -f $n, $when, $g.gameId
+    $game = Invoke-WebRequest -Uri "$base/lol-match-history/v1/games/$($g.gameId)" -Headers $headers -UseBasicParsing
+    [IO.File]::WriteAllText((Join-Path $folder $name), $game.Content, [Text.UTF8Encoding]::new($false))
+    Write-Host ("Jogo {0}: {1:dd/MM HH:mm}  ->  {2}" -f $n, $when, $name)
+}
+Write-Host ''
+Write-Host "Pronto: $n arquivo(s) em $folder"
+Write-Host 'Mande esses arquivos para o admin da Rakuzan League.'
+Start-Process explorer.exe $folder

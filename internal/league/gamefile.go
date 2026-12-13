@@ -12,7 +12,7 @@ import (
 )
 
 // A game file (docs/league_rules.md, Championship games — "Game files"): a
-// match the LoL client exported (tools/eog) or a match-v5 detail, which an
+// match the LoL client exported (web/public/ferramentas/exportar-partidas.txt) or a match-v5 detail, which an
 // admin uploads for a game while no Riot key can read the league's custom
 // games. Its ten lines are mapped to the two rosters by Riot ID (or PUUID)
 // and stored as a typed scoreboard: the file itself is never kept.
@@ -48,7 +48,7 @@ type Problem struct {
 	RiotID string `json:"riotId"` // the line's Riot ID, when the problem is about one
 }
 
-// lcuMatch is the client's match format (tools/eog/export-last-game.ps1).
+// lcuMatch is the client's match format (web/public/ferramentas/exportar-partidas.txt).
 type lcuMatch struct {
 	GameID       json.Number `json:"gameId"`
 	GameDuration int         `json:"gameDuration"`

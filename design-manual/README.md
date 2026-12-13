@@ -1297,7 +1297,7 @@ here, never inline on public pages.
   drop zone (`.file-drop`: dashed, the plus icon, "Drop game 1's file
   here" and "or click to choose"; it lights up on hover, drag-over and
   focus; the hidden file input is the accessible control) for the match a
-  player exported from the client (`tools/eog`). The server maps the
+  player exported from the client (the site's `/ferramentas/exportar-partidas.txt`). The server maps the
   file's ten Riot IDs to the rosters and the preview (`.file-preview`)
   shows the file's name, blue side, winner, duration and date, the
   problems as a `warning` notice list (a Riot ID on neither roster, a side

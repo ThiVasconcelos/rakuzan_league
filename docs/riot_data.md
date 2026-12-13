@@ -1346,7 +1346,7 @@ better one won and the other's best part was grafted.
     scoreboard now, match attach once tournament codes exist. Revisited
     2026-12-06 (no production key this championship): a **game file**
     exported from the client's own match history by a one-file script
-    (`tools/eog`), uploaded per game and mapped to the rosters
+    (`web/public/ferramentas/exportar-partidas.txt`), uploaded per game and mapped to the rosters
     (league_rules.md, Game files) — permanent, the fallback beside the
     Tournament API.
 26. **Who types it:** an admin / a president, confirmed by the other →

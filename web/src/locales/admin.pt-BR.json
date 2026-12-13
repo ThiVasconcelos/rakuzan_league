@@ -750,7 +750,7 @@
     "typed": "Placar digitado ou lido de um arquivo da partida.",
     "file": {
       "title": "Arquivo da partida",
-      "note": "O jeito mais fácil: um jogador da partida exporta o arquivo do cliente (tools/eog no repositório) e manda para você. O servidor lê os 10 jogadores, casa com os elencos e mostra o placar antes de salvar. O arquivo não fica guardado.",
+      "note": "O jeito mais fácil: o capitão roda no PowerShell, com o cliente aberto, irm https://rakuzanleague.site/ferramentas/exportar-partidas.txt | iex — escolhe os jogos da série e manda os arquivos para você. O servidor lê os 10 jogadores, casa com os elencos e mostra o placar antes de salvar. O arquivo não fica guardado.",
       "drop": "Arraste o arquivo do jogo {{n}} aqui",
       "dropHint": "ou clique para escolher (.json)",
       "pick": "Escolher o arquivo do jogo {{n}}",
