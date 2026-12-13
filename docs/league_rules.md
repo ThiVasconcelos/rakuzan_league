@@ -905,10 +905,15 @@ result**, which stays the admin's and the presidents' (Results).
   `tools/eog` until 2026-12-12) — and sends them to an admin, who drops
   each on its game in the series editor. The server reads the client's match JSON (or a match-v5
   detail), maps the ten Riot IDs (or PUUIDs) to the two approved rosters
-  — case-insensitively, a position from the file's lane and role, else
-  the roster's, else (both taken, or a stand-in with no roster lane) the
-  one lane the team has left once the rest are placed; custom games mark
-  lanes badly (2026-12-13). A file whose UTF-8 was read as Latin-1 and
+  — case-insensitively, the lanes settled per team from what the file
+  says reliably (2026-12-13: a custom game's lane and role are Riot's guess
+  from where the player stood, and the first files had a Teleport top
+  laner at JUNGLE): match-v5's declared teamPosition when all five have
+  one; else Smite is the jungle, the support role (else the fewest
+  minions) the support, the file's guess for top, mid and bot where one
+  player alone has it, then Teleport top, Heal or Barrier bot, the rest by
+  elimination; the roster's lane, then the one the team has left, only
+  for a clash. A file whose UTF-8 was read as Latin-1 and
   written back ("BulhÃµes", the export script under Windows PowerShell
   5.1 until 2026-12-13) is repaired before reading — and shows the scoreboard with any problem (a Riot ID on
   neither roster, a side with both teams, two players at one lane, not

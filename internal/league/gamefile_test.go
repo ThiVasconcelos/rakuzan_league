@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/ThiVasconcelos/rakuzan_league/internal/league"
@@ -221,6 +222,56 @@ func TestParseGameFileLatin1(t *testing.T) {
 		f, err := league.ParseGameFile(file(tt.in))
 		if err != nil || f.Lines[0].RiotID != tt.want+"#BR1" {
 			t.Errorf("%q: %+v, %v; want %q", tt.in, f.Lines, err, tt.want)
+		}
+	}
+}
+
+// TestInferPositions: a custom game's lanes are Riot's guess from where each
+// player stood; the file of 2026-12-12 put a top laner (Teleport, 294 lane
+// minions) and the jungler (Smite) both at JUNGLE and the support at
+// MIDDLE. Smite, the support role, the file's unique guesses and Teleport
+// settle it: Kyppe top, Jovi jungle (2026-12-13).
+func TestInferPositions(t *testing.T) {
+	type p struct {
+		name, lane, role string
+		s1, s2, cs, jcs  int
+	}
+	blue := []p{
+		{"Kyppe", "JUNGLE", "NONE", 12, 4, 294, 0},
+		{"Jovi", "JUNGLE", "NONE", 11, 4, 39, 199},
+		{"Ortale", "MIDDLE", "CARRY", 14, 4, 236, 0},
+		{"Bulhoes", "BOTTOM", "SOLO", 4, 3, 234, 4},
+		{"Pikachu", "MIDDLE", "SUPPORT", 7, 4, 31, 0},
+	}
+	red := []p{
+		{"Sato", "JUNGLE", "NONE", 14, 4, 213, 0},
+		{"Kairuus", "JUNGLE", "NONE", 11, 4, 15, 170},
+		{"Yato", "MIDDLE", "SOLO", 21, 4, 183, 0},
+		{"Gala", "BOTTOM", "CARRY", 4, 21, 242, 16},
+		{"Bsan", "BOTTOM", "SUPPORT", 4, 3, 21, 4},
+	}
+	var parts, ids []string
+	n := 0
+	for team, side := range map[int][]p{100: blue, 200: red} {
+		for _, x := range side {
+			n++
+			parts = append(parts, fmt.Sprintf(`{"participantId": %d, "teamId": %d, "championId": %d, "spell1Id": %d, "spell2Id": %d,
+				"stats": {"win": %v, "totalMinionsKilled": %d, "neutralMinionsKilled": %d}, "timeline": {"lane": %q, "role": %q}}`,
+				n, team, n, x.s1, x.s2, team == 100, x.cs, x.jcs, x.lane, x.role))
+			ids = append(ids, fmt.Sprintf(`{"participantId": %d, "player": {"gameName": %q, "tagLine": "BR1"}}`, n, x.name))
+		}
+	}
+	f, err := league.ParseGameFile([]byte(`{"gameId": 1, "gameDuration": 1800, "gameType": "CUSTOM_GAME", "participants": [` +
+		strings.Join(parts, ",") + `], "participantIdentities": [` + strings.Join(ids, ",") + `]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]league.Position{"Kyppe": "top", "Jovi": "jungle", "Ortale": "mid", "Bulhoes": "bot", "Pikachu": "support",
+		"Sato": "top", "Kairuus": "jungle", "Yato": "mid", "Gala": "bot", "Bsan": "support"}
+	for _, l := range f.Lines {
+		name, _, _ := strings.Cut(l.RiotID, "#")
+		if l.Position != want[name] {
+			t.Errorf("%s at %q, want %q", name, l.Position, want[name])
 		}
 	}
 }
